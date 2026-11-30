@@ -7,11 +7,10 @@
 //       [--only handle,handle] [--reasoning medium] [--cache DIR] [--out DIR]
 //   bun scripts/link-intake-compare.ts --dry-run
 //
-// Live runs use the real network and the user's own Anthropic sign-in, read the
+// Live runs use the real network and the user's own Anthropic API key, read the
 // way the app reads it (src/ai/auth): credentials.json in the app's data
-// directory and nothing else of it. A token that has expired is refreshed and
-// written back, as the app does, because the refresh token rotates on use. The
-// token never leaves this process. Model calls go through the app's own
+// directory and nothing else of it, and nothing is written back. The key never
+// leaves this process. Model calls go through the app's own
 // background run (runBackgroundTurnOn) on a durable runtime in a temporary
 // directory, and the cost is pi's price table, not a bill.
 //
@@ -27,13 +26,12 @@
 
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Api, Model, Provider, ThinkingLevel, Usage } from "@earendil-works/pi-ai";
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { getValidAnthropicAuth } from "../src/ai/auth/anthropic-oauth";
+import { providers, resolveApiKey } from "../src/ai/providers";
 import { registerSourceSiteAdapters } from "../src/sources/plugins/all";
 import { scriptedTurn, type ScriptedRound } from "../src/reading/ingest/links/scripted-turn";
 import { tcoTarget } from "../src/reading/ingest/x/outbound";
@@ -297,7 +295,7 @@ function tempShelf(dir: string, shelved: Shelved[]): Pick<ArticleIngestDeps, "im
 }
 
 // ---------------------------------------------------------------------------
-// The user's Anthropic sign-in, as the app reads it, and nothing else of AppData.
+// The user's Anthropic API key, as the app reads it, and nothing else of AppData.
 
 const APP_DATA = join(homedir(), ".local/share/com.xinyuan.readingpartner");
 const CREDENTIALS = "credentials.json";
@@ -322,15 +320,7 @@ function credentialsOnlyAppData(): void {
         return null;
       }
     },
-    // A refreshed token goes back where the app keeps it, atomically.
-    writeAtomic: async (p, contents) => {
-      const file = real(p);
-      const tmp = `${file}.compare-${process.pid}.tmp`;
-      // The file keeps the permissions the app gave it.
-      const mode = existsSync(file) ? (await stat(file)).mode & 0o777 : 0o600;
-      await writeFile(tmp, contents, { mode });
-      await rename(tmp, file);
-    },
+    writeAtomic: refuse,
     writeBytes: refuse,
     appendText: refuse,
     readDir: refuse,
@@ -361,16 +351,12 @@ const noUsage = (): RunUsage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite
 
 /** A sub-agent turn as the app's background run, Anthropic direct, usage counted per round. */
 function liveTurn(model: Model<Api>, reasoning: ThinkingLevel | undefined, usage: RunUsage): SubagentTurnFn {
-  const base: Provider = anthropicProvider();
+  const base: Provider = providers["anthropic-api"];
   const provider = Object.assign(Object.create(base) as Provider, {
     auth: {
       apiKey: {
-        name: "Anthropic (the app's sign-in)",
-        resolve: async () => {
-          const apiKey = await getValidAnthropicAuth();
-          if (!apiKey) throw new Error("Anthropic is not connected in the app");
-          return { auth: { apiKey }, source: "app" };
-        },
+        name: "Anthropic (the app's API key)",
+        resolve: async () => ({ auth: { apiKey: await resolveApiKey("anthropic-api") }, source: "app" }),
       },
     },
   });
@@ -394,7 +380,7 @@ function liveTurn(model: Model<Api>, reasoning: ThinkingLevel | undefined, usage
         { runtime },
         {
           ...request,
-          model: { providerId: "anthropic", modelId: model.id, ...(reasoning && model.reasoning ? { reasoning } : {}) },
+          model: { providerId: "anthropic-api", modelId: model.id, ...(reasoning && model.reasoning ? { reasoning } : {}) },
           tools: request.tools.map((tool) => ({
             ...tool,
             execute: async (args: Record<string, unknown>) => {
@@ -643,13 +629,13 @@ async function main(): Promise<void> {
 
   const models = new Map<string, Model<Api>>();
   if (!opts.dryRun) {
-    const known = anthropicProvider().getModels();
+    const known = providers["anthropic-api"].getModels();
     for (const id of opts.models) {
       const m = known.find((k) => k.id === id);
       if (!m) throw new Error(`pi-ai's Anthropic provider has no model ${id}`);
       models.set(id, m as Model<Api>);
     }
-    if (opts.models.length > 0 && !(await getValidAnthropicAuth())) throw new Error("Anthropic is not connected in the app");
+    if (opts.models.length > 0) await resolveApiKey("anthropic-api");
   }
 
   const records: RunRecord[] = [];

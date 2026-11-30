@@ -1,6 +1,6 @@
 // Route AI-provider HTTP through the Tauri http plugin so those requests
-// bypass the webview's CORS (the Anthropic token endpoint sends no CORS
-// headers) and never expose credentials to JS. Everything else — vite dev
+// bypass the webview's CORS (the OAuth token endpoint sends no CORS headers)
+// and never expose credentials to JS. Everything else — vite dev
 // requests, the reader iframe's assets, any localhost traffic — keeps the
 // native fetch: the plugin rejects origins outside its capability allowlist,
 // so bridging globally would break them. Only active inside Tauri.
@@ -10,17 +10,10 @@ import { cleanTauriFetch } from "../platform/app/tauri-fetch";
 import { isCustomHost } from "./custom-provider";
 import { bridgedHosts } from "./providers";
 
-// The hosts the two OAuth flows reach: the authorize pages, the token endpoints,
-// and the inference hosts. The three that are not any provider's baseUrl
-// (platform.claude.com, claude.ai, auth.openai.com) are why this
-// list exists at all. All CORS-free, and none may see the webview origin.
-const OAUTH_HOSTS = [
-	"api.anthropic.com",
-	"platform.claude.com",
-	"claude.ai",
-	"auth.openai.com",
-	"chatgpt.com",
-];
+// The hosts the ChatGPT sign-in reaches: the authorize page and token endpoint
+// (auth.openai.com, no provider's baseUrl, which is why this list exists at
+// all) and the inference host. CORS-free, and none may see the webview origin.
+const OAUTH_HOSTS = ["auth.openai.com", "chatgpt.com"];
 
 // Every host the app's AI traffic goes to: the OAuth endpoints plus whatever the
 // provider table's baseUrls resolve to (src/ai/providers.ts bridgedHosts). Read
@@ -39,9 +32,9 @@ function requestUrl(input: RequestInfo | URL): string {
 }
 
 // The Anthropic SDK adds this header in browser environments; requests routed
-// through the Rust side are not browser requests, and subscription (OAuth)
-// organizations reject any request carrying it ("CORS requests are not
-// allowed for this Organization").
+// through the Rust side are not browser requests, and an organization can
+// reject any request carrying it ("CORS requests are not allowed for this
+// Organization").
 const BROWSER_MARKER = "anthropic-dangerous-direct-browser-access";
 
 // De-browserify headers for the Rust path: drop the SDK's browser marker and

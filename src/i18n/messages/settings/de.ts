@@ -44,9 +44,8 @@ export default {
   "oauth.signInFailed": "Anmeldung fehlgeschlagen",
   "oauth.openFailed": "Die Anmeldeseite konnte nicht geöffnet werden",
   "oauth.invalidCode": "Ungültiger Code",
-  "oauth.pasteHintDevice":
+  "oauth.pasteHint":
     "Kopiere nach der Anmeldung die Adressleiste (die localhost-URL, die nicht lädt) und füge sie hier ein.",
-  "oauth.pasteHintCode": "Füge den Code ein, der nach der Freigabe angezeigt wird.",
   "oauth.opening": "Anmeldeseite wird geöffnet …",
   "oauth.completeInBrowser": "Schließe die Autorisierung im Browser ab …",
   "oauth.withCode": "Mit einem Code anmelden",
@@ -63,6 +62,8 @@ export default {
   "key.replace": "API-Schlüssel ersetzen",
   "key.signsOutOthers": "Ein hier gesicherter Schlüssel meldet dich bei anderen Anbietern ab.",
   "key.more": "Weitere Anbieter",
+  "key.anthropicCredits":
+    "Die Claude-Tarife Max, Ultra und Team enthalten monatliche API-Guthaben. Um sie zu erhalten, verknüpfe in den claude.ai-Einstellungen unter Abrechnung eine Claude-Console-Organisation.",
   "custom.title": "Eigener Endpunkt (OpenAI-kompatibel)",
   "custom.baseUrl": "Basis-URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

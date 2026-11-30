@@ -51,8 +51,8 @@ test("every model in the catalog can be selected, whatever its window", () => {
 	for (const { id, model } of allCatalogModels()) {
 		expect(isSelectableModel(id, model.id)).toBe(true);
 	}
-	expect(isSelectableModel("anthropic", RETIRED)).toBe(false);
-	expect(isSelectableModel("anthropic", null)).toBe(false);
+	expect(isSelectableModel("anthropic-api", RETIRED)).toBe(false);
+	expect(isSelectableModel("anthropic-api", null)).toBe(false);
 });
 
 test("each offered model carries its own context window, for the picker to show", () => {
@@ -90,25 +90,25 @@ test("the default is the preferred model or a model with the widest window", () 
 test("nextDefaultsForActive keeps a model the provider still carries", () => {
 	// A small window is a choice the user is allowed to have made, so re-signing
 	// in to the same provider must not quietly upgrade it.
-	const kept = catalog("anthropic").find((m) => m.contextWindow < 1_000_000);
+	const kept = catalog("anthropic-api").find((m) => m.contextWindow < 1_000_000);
 	expect(kept).toBeDefined();
-	const next = nextDefaultsForActive("anthropic", kept!.id, "anthropic");
-	expect(next).toEqual({ defaultProviderId: "anthropic", defaultModelId: kept!.id });
+	const next = nextDefaultsForActive("anthropic-api", kept!.id, "anthropic-api");
+	expect(next).toEqual({ defaultProviderId: "anthropic-api", defaultModelId: kept!.id });
 });
 
 test("nextDefaultsForActive drops a kept model the provider no longer carries", () => {
-	const next = nextDefaultsForActive("anthropic", RETIRED, "anthropic");
-	expect(next.defaultModelId).toBe(defaultModelFor("anthropic"));
+	const next = nextDefaultsForActive("anthropic-api", RETIRED, "anthropic-api");
+	expect(next.defaultModelId).toBe(defaultModelFor("anthropic-api"));
 });
 
 test("a stored default the catalog doesn't know is replaced and the user is told", () => {
-	const result = enforceKnownModel(settingsFor("anthropic", RETIRED));
-	expect(result.settings.defaultModelId).toBe(defaultModelFor("anthropic"));
+	const result = enforceKnownModel(settingsFor("anthropic-api", RETIRED));
+	expect(result.settings.defaultModelId).toBe(defaultModelFor("anthropic-api"));
 	expect(result.notice).toContain(RETIRED);
-	expect(result.notice).toContain(defaultModelFor("anthropic")!);
+	expect(result.notice).toContain(defaultModelFor("anthropic-api")!);
 	// Nothing else about the settings moves.
 	expect<Settings>({ ...result.settings, defaultModelId: null }).toEqual(
-		settingsFor("anthropic", null),
+		settingsFor("anthropic-api", null),
 	);
 });
 
@@ -141,7 +141,7 @@ test("every provider handles an unusable stored model, whichever branch it lands
 test("settings with nothing configured, or an unknown provider, are passed through", () => {
 	for (const before of [
 		settingsFor(null, null),
-		settingsFor("anthropic", null),
+		settingsFor("anthropic-api", null),
 		settingsFor(null, "claude-opus-5"),
 		settingsFor("some-provider-we-dropped", "some-model"),
 	]) {

@@ -2,13 +2,6 @@
 
 export { installFetchBridge } from "./fetch-bridge";
 export {
-	anthropicLogin,
-	anthropicLoginManualStart,
-	anthropicLoginWithManualCode,
-	anthropicLogout,
-	getValidAnthropicAuth,
-} from "./auth/anthropic-oauth";
-export {
 	openaiLogin,
 	openaiLoginManualStart,
 	openaiLoginWithManualCode,

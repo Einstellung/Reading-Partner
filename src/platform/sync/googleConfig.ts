@@ -28,8 +28,7 @@ export const GOOGLE_CLIENT_SECRET: string = import.meta.env.VITE_GOOGLE_CLIENT_S
 export const GOOGLE_IOS_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID ?? "";
 export const GOOGLE_ANDROID_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_ANDROID_CLIENT_ID ?? "";
 
-// Loopback redirect captured by the Rust listener (oauth_callback.rs), shared
-// with the Anthropic login. Google Desktop clients accept a loopback redirect on
+// Loopback redirect captured by the Rust listener (oauth_callback.rs). Google Desktop clients accept a loopback redirect on
 // any port/path.
 export const GOOGLE_REDIRECT_URI = "http://127.0.0.1:53692/callback";
 

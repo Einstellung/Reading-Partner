@@ -17,7 +17,7 @@ import type { EventPayload, EventType } from "../src/platform/app/events";
 import { parsePlan } from "../src/reading/prep/papers/plan";
 import { parseChapterSpinePlan } from "../src/reading/prep/chapters/plan";
 
-const MODEL = { providerId: "anthropic", modelId: "claude-sonnet-4-5" };
+const MODEL = { providerId: "anthropic-api", modelId: "claude-sonnet-4-5" };
 
 interface Logged {
   topicId: string;
@@ -108,7 +108,7 @@ test("a successful parse logs ok with the tally and no text", () => {
   expect(lines[0].payload).toEqual({
     site: "notes-plan",
     ok: true,
-    provider: "anthropic",
+    provider: "anthropic-api",
     model: "claude-sonnet-4-5",
     attempt: 1,
     fail: null,
@@ -265,7 +265,7 @@ test("tool arguments log which tool and whether the schema took them", () => {
   expect(lines[0].payload).toEqual({
     site: "tool-args",
     ok: true,
-    provider: "anthropic",
+    provider: "anthropic-api",
     model: "claude-sonnet-4-5",
     attempt: 1,
     fail: null,

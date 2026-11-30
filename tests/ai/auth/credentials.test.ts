@@ -18,19 +18,19 @@ const key = (k: string) => ({ type: "apiKey", key: k }) as const;
 
 // --- mutual-exclusion matrix (pairwise) ------------------------------------
 
-test("activating anthropic drops openai and deepseek", () => {
+test("activating the Anthropic API key drops openai and deepseek", () => {
 	const before: CredentialStore = { openai: oauth, deepseek: key("dk") };
-	const after = withActiveCredential(before, "anthropic", oauth);
-	expect(after.anthropic).toEqual(oauth);
+	const after = withActiveCredential(before, "anthropic-api", key("sk"));
+	expect(after["anthropic-api"]).toEqual(key("sk"));
 	expect(after.openai).toBeUndefined();
 	expect(after.deepseek).toBeUndefined();
 });
 
-test("activating openai drops anthropic and deepseek", () => {
-	const before: CredentialStore = { anthropic: oauth, deepseek: key("dk") };
+test("activating openai drops the Anthropic API key and deepseek", () => {
+	const before: CredentialStore = { "anthropic-api": key("sk"), deepseek: key("dk") };
 	const after = withActiveCredential(before, "openai", oauth);
 	expect(after.openai).toEqual(oauth);
-	expect(after.anthropic).toBeUndefined();
+	expect(after["anthropic-api"]).toBeUndefined();
 	expect(after.deepseek).toBeUndefined();
 });
 
@@ -51,28 +51,28 @@ test("the OpenAI platform key and ChatGPT sign-in round trip as separate active 
 	expect(chatgpt).toEqual({ openai: oauth, voiceStt: key("stt") });
 });
 
-test("activating deepseek drops anthropic and openai", () => {
-	const before: CredentialStore = { anthropic: oauth, openai: oauth };
+test("activating deepseek drops the Anthropic API key and openai", () => {
+	const before: CredentialStore = { "anthropic-api": key("sk"), openai: oauth };
 	const after = withActiveCredential(before, "deepseek", key("dk"));
 	expect(after.deepseek).toEqual(key("dk"));
-	expect(after.anthropic).toBeUndefined();
+	expect(after["anthropic-api"]).toBeUndefined();
 	expect(after.openai).toBeUndefined();
 });
 
 test("the device key (voiceStt) survives a provider switch", () => {
 	const before: CredentialStore = {
-		anthropic: oauth,
+		"anthropic-api": key("sk"),
 		voiceStt: key("stt"),
 	};
 	const after = withActiveCredential(before, "deepseek", key("dk"));
 	expect(after.voiceStt).toEqual(key("stt"));
-	expect(after.anthropic).toBeUndefined();
+	expect(after["anthropic-api"]).toBeUndefined();
 });
 
 test("withActiveCredential does not mutate the input store", () => {
-	const before: CredentialStore = { anthropic: oauth };
+	const before: CredentialStore = { "anthropic-api": key("sk") };
 	withActiveCredential(before, "deepseek", key("dk"));
-	expect(before.anthropic).toEqual(oauth);
+	expect(before["anthropic-api"]).toEqual(key("sk"));
 	expect(before.deepseek).toBeUndefined();
 });
 
@@ -119,14 +119,10 @@ test("activeProviderId returns the single provider when only one is set", () => 
 	expect(activeProviderId({})).toBeNull();
 });
 
-test("legacy file with several providers resolves by priority (anthropic > openai > the rest)", () => {
-	expect(activeProviderId({ anthropic: oauth, openai: oauth, deepseek: key("dk") })).toBe(
-		"anthropic",
-	);
+test("legacy file with several providers resolves by priority (openai > the rest)", () => {
 	expect(activeProviderId({ openai: oauth, deepseek: key("dk") })).toBe("openai");
 	// Among the key providers the tie-break is the list's own order.
 	expect(activeProviderId({ xai: key("x"), deepseek: key("dk") })).toBe("deepseek");
-	expect(activeProviderId({ anthropic: oauth, groq: key("g") })).toBe("anthropic");
 });
 
 test("a legacy OpenAI api-key credential is not treated as active", () => {
@@ -139,22 +135,22 @@ test("a legacy OpenAI api-key credential is not treated as active", () => {
 // --- default-conversation chain follow -------------------------------------
 
 test("nextDefaultsForActive points the chain at the new provider with its default model", () => {
-	const next = nextDefaultsForActive("anthropic", "claude-opus-4-8", "deepseek");
+	const next = nextDefaultsForActive("anthropic-api", "claude-opus-4-8", "deepseek");
 	expect(next.defaultProviderId).toBe("deepseek");
 	expect(next.defaultModelId).toBe(defaultModelFor("deepseek"));
 });
 
 test("nextDefaultsForActive keeps the model on a re-login of the same provider", () => {
 	// A non-default anthropic model already selected stays put on re-login.
-	const other = getModels("anthropic").find((m) => m.id !== defaultModelFor("anthropic"))!.id;
-	const next = nextDefaultsForActive("anthropic", other, "anthropic");
-	expect(next.defaultProviderId).toBe("anthropic");
+	const other = getModels("anthropic-api").find((m) => m.id !== defaultModelFor("anthropic-api"))!.id;
+	const next = nextDefaultsForActive("anthropic-api", other, "anthropic-api");
+	expect(next.defaultProviderId).toBe("anthropic-api");
 	expect(next.defaultModelId).toBe(other);
 });
 
 test("nextDefaultsForActive resets an unknown model to the provider default", () => {
-	const next = nextDefaultsForActive("anthropic", "no-such-model", "anthropic");
-	expect(next.defaultModelId).toBe(defaultModelFor("anthropic"));
+	const next = nextDefaultsForActive("anthropic-api", "no-such-model", "anthropic-api");
+	expect(next.defaultModelId).toBe(defaultModelFor("anthropic-api"));
 });
 
 // --- the mutation queue belongs to a store, not to the module ---------------
@@ -187,7 +183,7 @@ test("a second store's mutation does not queue behind the first store's unfinish
 	const second = createCredentialsStore(io);
 
 	const stuck = first.update((s) => {
-		s.anthropic = oauth;
+		s.openai = oauth;
 	});
 	// Let the first store reach its write and stop there.
 	while (!heldOne) await null;

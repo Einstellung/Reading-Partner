@@ -8,7 +8,7 @@ import { initDeviceSettings } from "./platform/app/device";
 import { migrateStoredExperiments } from "./platform/experiments/state";
 import { detectShell } from "./platform/app/shell";
 import { loadVoiceCapability } from "./platform/app/voice-capability";
-import { dropRetiredTtsKey } from "./ai/auth/credentials";
+import { dropRetiredCredentials } from "./ai/auth/credentials";
 import { initPaperTint } from "./ui/components/base/paper-tint";
 import { reloadAfterFailedShell, shellLoaded } from "./dev-reload";
 import "./styles.css";
@@ -148,9 +148,10 @@ if (import.meta.env.VITE_SMOKE === "1") {
   // machine's, whichever shell is showing. A no-op on mobile and in dev.
   startUpdateChecks();
 
-  // The MiMo key from before 2026-10-18, deleted from this device's credentials
-  // once. Not awaited: nothing on screen depends on it.
-  void dropRetiredTtsKey().catch(() => {});
+  // What older builds left in this device's credentials, the Claude sign-in
+  // token among it, deleted once. Not awaited: nothing reads it, so nothing on
+  // screen depends on it.
+  void dropRetiredCredentials().catch(() => {});
 
   // Which shell (docs/22), decided once here: the phone one carries no reader,
   // so the choice also decides whether PDFium is ever loaded. Both are dynamic

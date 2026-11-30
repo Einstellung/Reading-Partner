@@ -1,14 +1,13 @@
 // Concurrency around credentials.json: five AI singletons can ask for a token
 // at the same moment, and Settings can be writing a device key while they do.
-// Covers that a token refresh happens once per provider (both providers rotate
-// the refresh token, so a second exchange would sign the user out), and that a
+// Covers that a token refresh happens once (the refresh token rotates, so a
+// second exchange would sign the user out), and that a
 // refresh landing later merges into the file instead of restoring the snapshot
 // it read at the start. Run: bun test.
 
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { anthropicLogout, getValidAnthropicAuth } from "../../../src/ai/auth/anthropic-oauth";
 import { setActiveCredential } from "../../../src/ai/auth/credentials";
-import { getValidOpenAIAuth } from "../../../src/ai/auth/openai-oauth";
+import { getValidOpenAIAuth, openaiLogout } from "../../../src/ai/auth/openai-oauth";
 import { setSttKey } from "../../../src/ai/voice/config";
 import { installAppData, type FakeDisk } from "../../support/appdata-fake";
 
@@ -19,9 +18,9 @@ const FILE = "credentials.json";
 // them are spied, so the serialisation this file is about is the app's own.
 let disk: FakeDisk;
 
-// Both providers refresh with a POST to their own token endpoint (Anthropic
-// sends JSON, Codex sends a form). The stub records the refresh token it was
-// handed and waits for the test to let it finish; nothing here reaches a network.
+// A refresh is a form POST to the token endpoint. The stub records the refresh
+// token it was handed and waits for the test to let it finish; nothing here
+// reaches a network.
 const refreshCalls: string[] = [];
 let release: () => void = () => {};
 let gate = Promise.resolve();
@@ -33,11 +32,7 @@ function armGate(): void {
 }
 
 function sentRefreshToken(body: string): string | null {
-  try {
-    return JSON.parse(body).refresh_token ?? null;
-  } catch {
-    return new URLSearchParams(body).get("refresh_token");
-  }
+  return new URLSearchParams(body).get("refresh_token");
 }
 
 const realFetch = globalThis.fetch;
@@ -84,11 +79,11 @@ beforeEach(() => {
   armGate();
 });
 
-test("two concurrent getValidAnthropicAuth calls trigger one refresh", async () => {
-  write({ anthropic: expired("r1") });
+test("two concurrent getValidOpenAIAuth calls trigger one refresh", async () => {
+  write({ openai: expired("r1") });
 
-  const a = getValidAnthropicAuth();
-  const b = getValidAnthropicAuth();
+  const a = getValidOpenAIAuth();
+  const b = getValidOpenAIAuth();
   await settle();
   release();
 
@@ -97,31 +92,18 @@ test("two concurrent getValidAnthropicAuth calls trigger one refresh", async () 
   // The second caller joined the first exchange rather than spending r1 twice,
   // which is what would come back invalid_grant against a rotating token.
   expect(refreshCalls).toEqual(["r1"]);
-  expect(read().anthropic.refresh).toBe("next-of-r1");
-});
-
-test("two concurrent getValidOpenAIAuth calls trigger one refresh", async () => {
-  write({ openai: expired("o1") });
-
-  const a = getValidOpenAIAuth();
-  const b = getValidOpenAIAuth();
-  await settle();
-  release();
-
-  expect(await a).toBe("access-after-o1");
-  expect(await b).toBe("access-after-o1");
-  expect(refreshCalls).toEqual(["o1"]);
+  expect(read().openai.refresh).toBe("next-of-r1");
 });
 
 test("a later caller reuses the refreshed token instead of refreshing again", async () => {
-  write({ anthropic: expired("r1") });
+  write({ openai: expired("r1") });
 
-  const first = getValidAnthropicAuth();
+  const first = getValidOpenAIAuth();
   await settle();
   release();
   expect(await first).toBe("access-after-r1");
 
-  expect(await getValidAnthropicAuth()).toBe("access-after-r1");
+  expect(await getValidOpenAIAuth()).toBe("access-after-r1");
   expect(refreshCalls).toEqual(["r1"]);
 });
 
@@ -142,9 +124,9 @@ test("two keys written at once both land", async () => {
 });
 
 test("a device key saved during a refresh survives the refresh write", async () => {
-  write({ anthropic: expired("r1") });
+  write({ openai: expired("r1") });
 
-  const auth = getValidAnthropicAuth();
+  const auth = getValidOpenAIAuth();
   await settle(); // the exchange is now in flight, holding a pre-key snapshot
   await setSttKey("stt-key");
   release();
@@ -152,17 +134,17 @@ test("a device key saved during a refresh survives the refresh write", async () 
 
   const store = read();
   expect(store.voiceStt.key).toBe("stt-key");
-  expect(store.anthropic.access).toBe("access-after-r1");
+  expect(store.openai.access).toBe("access-after-r1");
 });
 
 test("a refresh in flight does not resurrect a credential that was signed out", async () => {
-  write({ anthropic: expired("r1") });
+  write({ openai: expired("r1") });
 
-  const auth = getValidAnthropicAuth();
+  const auth = getValidOpenAIAuth();
   await settle();
-  await anthropicLogout();
+  await openaiLogout();
   release();
   await auth;
 
-  expect(read().anthropic).toBeUndefined();
+  expect(read().openai).toBeUndefined();
 });

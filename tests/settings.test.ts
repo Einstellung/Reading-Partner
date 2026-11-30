@@ -82,7 +82,7 @@ test("loadSettings returns the defaults when nothing is persisted", async () => 
 
 test("loadSettings round-trips a fully persisted object", async () => {
   const saved: Settings = {
-    defaultProviderId: "anthropic",
+    defaultProviderId: "anthropic-api",
     defaultModelId: "claude",
     everydayModelId: "haiku",
     voiceFrontModelId: "haiku",
@@ -142,14 +142,14 @@ test("an old file without the briefing keys loads into the briefing it already h
 // anyone, which is the one outcome this rename may not produce.
 
 test("an old file's briefing model becomes the everyday model", async () => {
-  persist({ defaultProviderId: "anthropic", defaultModelId: "opus", briefingModelId: "haiku" });
+  persist({ defaultProviderId: "anthropic-api", defaultModelId: "opus", briefingModelId: "haiku" });
   const s = await loadSettings();
   expect(s.everydayModelId).toBe("haiku");
   expect(s.defaultModelId).toBe("opus");
 });
 
 test("an old file that never set a briefing model still follows the talk model", async () => {
-  persist({ defaultProviderId: "anthropic", defaultModelId: "opus", briefingModelId: null });
+  persist({ defaultProviderId: "anthropic-api", defaultModelId: "opus", briefingModelId: null });
   expect((await loadSettings()).everydayModelId).toBeNull();
 });
 
@@ -157,7 +157,7 @@ test("an old file that never set a briefing model still follows the talk model",
 // one is the answer, whatever the old one still says.
 test("a file carrying both keys is read as the new one", async () => {
   persist({
-    defaultProviderId: "anthropic",
+    defaultProviderId: "anthropic-api",
     defaultModelId: "opus",
     briefingModelId: "haiku",
     everydayModelId: "flash",
@@ -169,7 +169,7 @@ test("a file carrying both keys is read as the new one", async () => {
 // of settings.json, and the fields merge a sync does would carry a dropped key
 // to it as a deletion — the same reason autoNotes is still there.
 test("the old briefing key is carried through a load untouched", async () => {
-  persist({ defaultProviderId: "anthropic", defaultModelId: "opus", briefingModelId: "haiku" });
+  persist({ defaultProviderId: "anthropic-api", defaultModelId: "opus", briefingModelId: "haiku" });
   const s = (await loadSettings()) as unknown as Record<string, unknown>;
   expect(s.briefingModelId).toBe("haiku");
   expect("briefingModelId" in DEFAULT_SETTINGS).toBe(false);
@@ -207,7 +207,7 @@ test("an unreadable file raises out of the load and is not written over", async 
     disk.unreadable.add(SETTINGS_FILE);
     expect(loadSettings()).rejects.toThrow(SETTINGS_FILE);
 
-    saveSettings({ ...DEFAULT_SETTINGS, defaultProviderId: "anthropic" });
+    saveSettings({ ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api" });
     await flushSettings();
     expect(disk.writes).toEqual([]);
     expect(errors).toContain("settings");
@@ -216,7 +216,7 @@ test("an unreadable file raises out of the load and is not written over", async 
     // The same store, no rebuild: the refusal was a question asked of the disk,
     // not a flag set for the life of the process.
     disk.unreadable.delete(SETTINGS_FILE);
-    saveSettings({ ...DEFAULT_SETTINGS, defaultProviderId: "anthropic" });
+    saveSettings({ ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api" });
     await flushSettings();
     expect(disk.writes).toEqual(["device.json", SETTINGS_FILE]);
     // The provider is the device's; settings.json keeps the value it had.

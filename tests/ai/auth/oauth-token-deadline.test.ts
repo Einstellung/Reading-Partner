@@ -1,10 +1,9 @@
-// Every token request the shared OAuth flow makes carries a 30s deadline. A
+// Every token request the OAuth flow makes carries a 30s deadline. A
 // refresh with no deadline hangs the AI call that triggered it, and the user
 // cannot tell that apart from a slow model; OpenAI's refresh used to send no
 // signal at all. Run: bun test.
 
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { getValidAnthropicAuth } from "../../../src/ai/auth/anthropic-oauth";
 import { getValidOpenAIAuth } from "../../../src/ai/auth/openai-oauth";
 import { installAppData, type FakeDisk } from "../../support/appdata-fake";
 
@@ -39,29 +38,21 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-function writeExpired(provider: "anthropic" | "openai"): void {
+function writeExpired(): void {
   disk.files.set(
     FILE,
     JSON.stringify({
-      [provider]: { type: "oauth", access: "stale", refresh: "r1", expires: Date.now() - 1000 },
+      openai: { type: "oauth", access: "stale", refresh: "r1", expires: Date.now() - 1000 },
     }),
   );
 }
 
 test("the OpenAI refresh sends a 30s deadline", async () => {
-  writeExpired("openai");
+  writeExpired();
 
   expect(await getValidOpenAIAuth()).toBe("fresh-access");
   expect(timeouts).toEqual([TOKEN_TIMEOUT_MS]);
   const signal = sentSignals[0];
   expect(signal).toBeInstanceOf(AbortSignal);
   expect(signal?.aborted).toBe(false);
-});
-
-test("the Anthropic refresh sends the same 30s deadline", async () => {
-  writeExpired("anthropic");
-
-  expect(await getValidAnthropicAuth()).toBe("fresh-access");
-  expect(timeouts).toEqual([TOKEN_TIMEOUT_MS]);
-  expect(sentSignals[0]).toBeInstanceOf(AbortSignal);
 });

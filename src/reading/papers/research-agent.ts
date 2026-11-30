@@ -12,8 +12,8 @@
 //
 // The tool name is lowercase with an underscore. pi-ai rewrites tool names that match
 // Claude Code's canonical set (Read / Bash / WebFetch / WebSearch …, matched
-// case-insensitively) on the OAuth channel, so a tool whose name collides goes out
-// impersonating a different tool with different semantics (docs/24).
+// case-insensitively) when the Anthropic key is an OAuth token, so a tool whose name
+// collides goes out impersonating a different tool with different semantics (docs/24).
 
 import { DEFAULT_SUBAGENT_ROUNDS, type SubagentDefinition } from "../../legion/subagent";
 import type { AgentTool } from "../../legion/durable/contract";

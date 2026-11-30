@@ -12,10 +12,6 @@ import { readSseEvents } from "./sse";
 /** Anthropic's server-side searches per request. */
 export const ANTHROPIC_MAX_USES = 5;
 
-// OAuth (sk-ant-oat) requests that omit this system prompt are refused with an
-// opaque 429 rate_limit_error.
-const CLAUDE_CODE_SYSTEM_PROMPT = "You are Claude Code, Anthropic's official CLI for Claude.";
-
 export interface SearchCall {
   channel: SearchChannel;
   modelId: string;
@@ -78,22 +74,13 @@ export function buildSearchRequest(call: SearchCall, query: string): SearchReque
 }
 
 function anthropicRequest(call: SearchCall, query: string): SearchRequest {
-  const oauth = call.channel === "anthropic";
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "text/event-stream",
     "anthropic-version": "2023-06-01",
     ...call.headers,
+    "x-api-key": call.apiKey,
   };
-  if (oauth) {
-    headers.Authorization = `Bearer ${call.apiKey}`;
-    headers["anthropic-beta"] = "claude-code-20250219,oauth-2025-04-20";
-    // Anthropic refuses OAuth requests from clients older than this.
-    headers["user-agent"] = "claude-cli/2.1.251";
-    headers["x-app"] = "cli";
-  } else {
-    headers["x-api-key"] = call.apiKey;
-  }
   const base = call.channel === "deepseek" ? deepSeekAnthropicBase(call.baseUrl) : call.baseUrl;
   return {
     url: messagesUrl(base),
@@ -101,7 +88,6 @@ function anthropicRequest(call: SearchCall, query: string): SearchRequest {
     body: {
       model: call.modelId,
       max_tokens: Math.min(Math.max(1024, Math.floor(call.maxTokens / 3) || 4096), 8192),
-      ...(oauth ? { system: [{ type: "text", text: CLAUDE_CODE_SYSTEM_PROMPT }] } : {}),
       messages: [{ role: "user", content: query }],
       tools: [
         {
@@ -152,7 +138,6 @@ function responsesRequest(call: SearchCall, query: string): SearchRequest {
 
 const PROVIDER_NAME: Record<SearchChannel, string> = {
   anthropic: "Anthropic",
-  "anthropic-key": "Anthropic",
   deepseek: "DeepSeek",
   codex: "OpenAI",
   responses: "OpenAI",

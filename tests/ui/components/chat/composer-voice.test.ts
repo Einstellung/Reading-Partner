@@ -18,12 +18,12 @@ test("the mic is on unless the caller opts out or the host cannot", () => {
 
 test("the cleanup model is the default chat model at the chat's thinking level", () => {
   expect(
-    cleanupModelFromSettings({ defaultProviderId: "anthropic", defaultModelId: "m", chatThinking: "low" }),
-  ).toEqual({ providerId: "anthropic", modelId: "m", reasoning: "low" });
+    cleanupModelFromSettings({ defaultProviderId: "anthropic-api", defaultModelId: "m", chatThinking: "low" }),
+  ).toEqual({ providerId: "anthropic-api", modelId: "m", reasoning: "low" });
   // "off" omits reasoning rather than sending a level.
   expect(
-    cleanupModelFromSettings({ defaultProviderId: "anthropic", defaultModelId: "m", chatThinking: "off" }),
-  ).toEqual({ providerId: "anthropic", modelId: "m", reasoning: undefined });
+    cleanupModelFromSettings({ defaultProviderId: "anthropic-api", defaultModelId: "m", chatThinking: "off" }),
+  ).toEqual({ providerId: "anthropic-api", modelId: "m", reasoning: undefined });
 });
 
 test("no default provider or model means no polish pass", () => {
@@ -31,7 +31,7 @@ test("no default provider or model means no polish pass", () => {
     cleanupModelFromSettings({ defaultProviderId: null, defaultModelId: "m", chatThinking: "low" }),
   ).toBeNull();
   expect(
-    cleanupModelFromSettings({ defaultProviderId: "anthropic", defaultModelId: null, chatThinking: "low" }),
+    cleanupModelFromSettings({ defaultProviderId: "anthropic-api", defaultModelId: null, chatThinking: "low" }),
   ).toBeNull();
   expect(
     cleanupModelFromSettings({ defaultProviderId: "", defaultModelId: "m", chatThinking: "low" }),

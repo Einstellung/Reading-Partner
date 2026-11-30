@@ -269,6 +269,24 @@ export const DEVICE_SETTING_KEYS = [
 export type DeviceSettingKey = (typeof DEVICE_SETTING_KEYS)[number];
 export type DeviceBoundSettings = Pick<Settings, DeviceSettingKey>;
 
+// Provider ids this app offered once and no longer does. A file that names one
+// reads as a device with no provider, and its stored token is deleted
+// (dropRetiredCredentials, ai/auth/credentials.ts). "anthropic" was the Claude
+// subscription sign-in.
+export const RETIRED_PROVIDER_IDS: readonly string[] = ["anthropic"];
+
+// The models go with the provider: an id means nothing under another one.
+function withoutRetiredProvider(settings: Settings): Settings {
+  if (!settings.defaultProviderId || !RETIRED_PROVIDER_IDS.includes(settings.defaultProviderId)) return settings;
+  return {
+    ...settings,
+    defaultProviderId: null,
+    defaultModelId: null,
+    everydayModelId: null,
+    voiceFrontModelId: null,
+  };
+}
+
 export function deviceBoundOf(settings: Settings): DeviceBoundSettings {
   const out = {} as Record<DeviceSettingKey, string | null>;
   for (const key of DEVICE_SETTING_KEYS) out[key] = settings[key];
@@ -410,7 +428,7 @@ export function createSettingsStore(io: SettingsIo): SettingsStore {
       throw new Error(`${SETTINGS_FILE} could not be read`);
     }
     const account = read.status === "ok" ? migrateSettings(read.value) : { ...DEFAULTS };
-    return { ...account, ...(await io.readDevice()) };
+    return withoutRetiredProvider({ ...account, ...(await io.readDevice()) });
   }
 
   // Debounced write; a failure is reported (never silently lost, pitfall 09).

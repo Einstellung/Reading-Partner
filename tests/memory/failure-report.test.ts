@@ -10,7 +10,7 @@ import { distillFailureReport } from "../../src/memory/observations/distill";
 import { observation, statement } from "../support/memory-fixtures";
 
 const AT = 1_764_400_000_000;
-const MODEL = { providerId: "anthropic", modelId: "claude-sonnet-5" };
+const MODEL = { providerId: "anthropic-api", modelId: "claude-sonnet-5" };
 const observations = [
   observation({ id: "m-1111111111111111", created: "2026-08-01" }),
   observation({ id: "m-2222222222222222", created: "2026-08-02" }),
@@ -46,7 +46,7 @@ test("a dream whose model call threw reports the request stage, its category and
     code: "rate-limit",
     errorName: "ModelCallError",
     httpStatus: 429,
-    provider: "anthropic",
+    provider: "anthropic-api",
     model: "claude-sonnet-5",
     inputChars: result.inputChars,
     occurredAt: AT,
@@ -119,7 +119,7 @@ test("a run that did not complete is sorted by its cause, which the event line l
     code: "rate-limit",
     errorName: "ModelCallError",
     httpStatus: 529,
-    provider: "anthropic",
+    provider: "anthropic-api",
     model: "claude-sonnet-5",
     inputChars: 4096,
   });

@@ -1,6 +1,5 @@
-// Local credential store: AppData/credentials.json. Anthropic and OpenAI hold
-// the OAuth triple (access/refresh/expires); every other provider holds an API
-// key. Write failures are surfaced, never swallowed — a silently dropped
+// Local credential store: AppData/credentials.json. OpenAI holds the OAuth
+// triple (access/refresh/expires); every other provider holds an API key. Write failures are surfaced, never swallowed — a silently dropped
 // credential looks like the login worked until the next request fails.
 //
 // One file, several independent writers: any of the five AI singletons (prep,
@@ -10,6 +9,7 @@
 // resurrects the state it read before another one committed.
 
 import { readGuardedJson, writeTextAtomic, type GuardedRead } from "../../platform/app/atomic-fs";
+import { RETIRED_PROVIDER_IDS } from "../../platform/app/settings";
 import { PROVIDER_IDS, type ProviderId } from "./provider-ids";
 
 const FILE = "credentials.json";
@@ -21,9 +21,6 @@ export interface OAuthCredential {
 	expires: number;
 }
 
-// Anthropic and OpenAI both authenticate via subscription OAuth and share the
-// token shape.
-export type AnthropicCredential = OAuthCredential;
 export type OpenAICredential = OAuthCredential;
 
 export interface ApiKeyCredential {
@@ -53,10 +50,10 @@ export function isOAuthCredential(cred: unknown): cred is OAuthCredential {
 	);
 }
 
-// One provider's stored credential: an OAuth triple for the two subscription
-// providers, an API key for the rest. Anthropic and OpenAI are declared with the
-// union too rather than narrowly, because on-disk data may carry a legacy
-// OpenAI apiKey credential; the OAuth paths narrow with isOAuthCredential.
+// One provider's stored credential: an OAuth triple for the subscription
+// provider, an API key for the rest. OpenAI is declared with the union too
+// rather than narrowly, because on-disk data may carry a legacy OpenAI apiKey
+// credential; the OAuth path narrows with isOAuthCredential.
 export type ProviderCredential = OAuthCredential | ApiKeyCredential | CustomEndpointCredential;
 
 export type CredentialStore = Partial<Record<ProviderCredentialId, ProviderCredential>> & {
@@ -74,13 +71,9 @@ export type ProviderCredentialId = ProviderId;
 // than one provider (written before single-active). The highest-priority present
 // credential is treated as the active one; the rest are ignored on read and get
 // physically dropped the next time any provider is activated. Deterministic and
-// self-contained (no settings needed). The two subscription providers lead
-// because they are the only ones a pre-single-active file could pair with a key.
-const ACTIVE_PRIORITY: ProviderCredentialId[] = [
-	"anthropic",
-	"openai",
-	...PROVIDER_IDS.filter((id) => id !== "anthropic" && id !== "openai"),
-];
+// self-contained (no settings needed). The subscription provider leads because
+// it is the only one a pre-single-active file could pair with a key.
+const ACTIVE_PRIORITY: ProviderCredentialId[] = ["openai", ...PROVIDER_IDS.filter((id) => id !== "openai")];
 
 // Which provider a store counts as active. OpenAI must be a real OAuth triple; a
 // legacy OpenAI API-key credential is ignored (isOAuthCredential). Null when no
@@ -204,7 +197,7 @@ export function updateCredentials(
 
 // Single-active write: store one provider's credential and drop every other
 // one, so credentials.json holds at most one provider. Every sign-in path
-// (Anthropic OAuth, OpenAI OAuth, an API key saved in Settings) routes here, so
+// (OpenAI OAuth, an API key saved in Settings) routes here, so
 // the mutual exclusion lives in one place.
 export async function setActiveCredential(
 	id: ProviderCredentialId,
@@ -213,13 +206,18 @@ export async function setActiveCredential(
 	await updateCredentials((s) => withActiveCredential(s, id, cred));
 }
 
-// The MiMo text-to-speech key (`voiceTts`), saved in Settings until MiMo was
-// removed on 2026-10-18. Nothing reads it any more; this deletes it from the
-// file, and once it is gone the check is a read and nothing else.
-export async function dropRetiredTtsKey(): Promise<void> {
-	const creds = (await loadCredentials()) as Record<string, unknown>;
-	if (!("voiceTts" in creds)) return;
+// What older builds stored here and nothing reads any more: the MiMo
+// text-to-speech key (`voiceTts`, until 2026-10-18) and the tokens of the
+// providers that are gone (the Claude subscription sign-in, `anthropic`, until
+// 2026-11-30).
+const RETIRED_KEYS: readonly string[] = ["voiceTts", ...RETIRED_PROVIDER_IDS];
+
+// Delete them from the file. Once they are gone the check is a read and nothing
+// else.
+export async function dropRetiredCredentials(): Promise<void> {
+	const creds = await loadCredentials();
+	if (!RETIRED_KEYS.some((key) => key in creds)) return;
 	await updateCredentials((c) => {
-		delete (c as Record<string, unknown>).voiceTts;
+		for (const key of RETIRED_KEYS) delete (c as Record<string, unknown>)[key];
 	});
 }

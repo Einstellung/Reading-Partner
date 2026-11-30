@@ -115,7 +115,7 @@ test("the card starts on the connected provider when a key is what connected it"
 });
 
 test("an OAuth provider being connected preselects nothing", () => {
-  expect(initialKeyProviderId(all("anthropic"))).toBeUndefined();
+  expect(initialKeyProviderId(all("openai"))).toBeUndefined();
   expect(initialKeyProviderId(all("openai"))).toBeUndefined();
 });
 

@@ -8,18 +8,17 @@
 // MIT License; see LICENSE.pi-web-search in this directory.
 
 /**
- *   anthropic      Messages API with web_search_20260209, subscription OAuth (Claude Code headers).
- *   anthropic-key  the same request on an Anthropic Console API key, without the Claude Code identity.
+ *   anthropic      Messages API with web_search_20260209, on an Anthropic Console API key.
  *   deepseek       the same tool on DeepSeek's Anthropic-compatible /anthropic route, API key.
  *   codex          ChatGPT subscription on the Codex backend's Responses API.
  *   responses      an OpenAI Responses endpoint with an API key (OpenCode's GPT models).
  *   grok           xAI's Responses dialect: plain-string input, inline citations.
  */
-export type SearchChannel = "anthropic" | "anthropic-key" | "deepseek" | "codex" | "responses" | "grok";
+export type SearchChannel = "anthropic" | "deepseek" | "codex" | "responses" | "grok";
 
 /** The channels that speak the Anthropic Messages API. */
-export function isMessagesChannel(channel: SearchChannel): channel is "anthropic" | "anthropic-key" | "deepseek" {
-  return channel === "anthropic" || channel === "anthropic-key" || channel === "deepseek";
+export function isMessagesChannel(channel: SearchChannel): channel is "anthropic" | "deepseek" {
+  return channel === "anthropic" || channel === "deepseek";
 }
 
 /** The two things about a model the choice reads. */
@@ -34,10 +33,8 @@ const GROK_ID = /^grok([.-]|$)/i;
 export function searchChannel(providerId: string, model: ChannelModel | undefined): SearchChannel | null {
   if (!model) return null;
   switch (providerId) {
-    case "anthropic":
-      return model.api === "anthropic-messages" ? "anthropic" : null;
     case "anthropic-api":
-      return model.api === "anthropic-messages" ? "anthropic-key" : null;
+      return model.api === "anthropic-messages" ? "anthropic" : null;
     case "openai":
       return model.api === "openai-codex-responses" ? "codex" : null;
     case "deepseek":

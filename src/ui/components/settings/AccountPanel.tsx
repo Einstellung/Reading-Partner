@@ -9,10 +9,6 @@
 import { useEffect, useState } from "react";
 
 import {
-  anthropicLogin,
-  anthropicLoginManualStart,
-  anthropicLoginWithManualCode,
-  anthropicLogout,
   getModels,
   listProviders,
   modelChoiceLabel,
@@ -85,28 +81,14 @@ export default function AccountPanel({
     <div className={SETTINGS_PANEL}>
       <SettingsSection title={t("settings.account.providers")}>
         <OAuthCard
-          name="Anthropic (Claude)"
-          signInLabel={t("settings.account.signInWith", { name: "Claude" })}
-          provider={providers.find((p) => p.id === "anthropic")}
-          login={anthropicLogin}
-          loginWithManualCode={anthropicLoginWithManualCode}
-          logout={anthropicLogout}
-          codeFlow={{ kind: "paste", manualStart: anthropicLoginManualStart }}
-          onChanged={refresh}
-          onActivated={() => activate("anthropic")}
-        />
-        <OAuthCard
           name="OpenAI (ChatGPT)"
           signInLabel={t("settings.account.signInWith", { name: "ChatGPT" })}
           provider={providers.find((p) => p.id === "openai")}
           login={openaiLogin}
           loginWithManualCode={openaiLoginWithManualCode}
           logout={openaiLogout}
-          codeFlow={{
-            kind: "device",
-            runDeviceCode: openaiLoginDeviceCode,
-            manualStart: openaiLoginManualStart,
-          }}
+          runDeviceCode={openaiLoginDeviceCode}
+          manualStart={openaiLoginManualStart}
           onChanged={refresh}
           onActivated={() => activate("openai")}
         />

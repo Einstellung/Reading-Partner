@@ -1,7 +1,7 @@
 // A name for a model call that failed inside the durable runtime. pi-ai turns
 // whatever a provider threw into an assistant message with `stopReason:
 // "error"` and only the text survives (probed: a credential lookup that throws
-// ends as "API key auth failed for provider anthropic: …", a refused connection
+// ends as "API key auth failed for provider anthropic-api: …", a refused connection
 // as "Connection error."). Failure logs need offline and not-signed-in apart,
 // so the text is mapped back to a stable name in the shape of an error class.
 

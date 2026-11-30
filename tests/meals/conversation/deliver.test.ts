@@ -20,7 +20,7 @@ const NOW = new Date(2026, 8, 16, 9, 0, 0).getTime();
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic",
+  defaultProviderId: "anthropic-api",
   defaultModelId: "claude-sonnet-4-5",
 };
 

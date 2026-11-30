@@ -1,10 +1,9 @@
-// Provider abstraction over pi-ai. Anthropic and OpenAI authenticate via
-// subscription OAuth (Claude Pro/Max, ChatGPT Plus/Pro); the access token is
-// injected as StreamOptions.apiKey — for Anthropic pi switches to Bearer +
-// Claude Code headers, for OpenAI (Codex backend) pi decodes the account id out
-// of the token and sets the chatgpt-account-id header. Every other provider
-// takes an API key and uses its own pi client (OpenAI Responses, Anthropic
-// Messages, Gemini or another compatible API).
+// Provider abstraction over pi-ai. OpenAI authenticates via subscription OAuth
+// (ChatGPT Plus/Pro); the access token is injected as StreamOptions.apiKey and
+// pi (Codex backend) decodes the account id out of it and sets the
+// chatgpt-account-id header. Every other provider takes an API key and uses its
+// own pi client (OpenAI Responses, Anthropic Messages, Gemini or another
+// compatible API).
 //
 // The factories are imported one file at a time. pi ships a
 // providers/all barrel, but it statically imports the AWS SDK and other
@@ -61,7 +60,6 @@ import type {
 	Transport,
 } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai";
-import { getValidAnthropicAuth } from "./auth/anthropic-oauth";
 import { getValidOpenAIAuth } from "./auth/openai-oauth";
 import {
 	activeProviderId,
@@ -197,13 +195,11 @@ const openaiCodex: Provider = { ...openaiCodexProvider(), name: "OpenAI Codex" }
 
 const anthropic = anthropicProvider();
 
-// Claude on an Anthropic Console API key: the subscription provider's models
-// and api under an id of its own. The durable runtime dispatches a request by
-// its model's `provider` field (durable-models.ts), so if these models still
-// said "anthropic", a key user's turns would resolve the OAuth credential, or
-// an OAuth user's the key. pi's anthropic-messages api reads the auth off the
-// key itself: an sk-ant-oat token goes as Bearer with the Claude Code headers,
-// anything else as x-api-key, which is what a pasted Console key is.
+// Claude on an Anthropic Console API key: pi's anthropic models and api under
+// this app's id. The durable runtime dispatches a request by its model's
+// `provider` field (durable-models.ts), so the models carry that id too.
+// "anthropic" is what stored transcripts call the removed subscription sign-in,
+// and no provider answers to it. A Console key goes out as x-api-key.
 const anthropicApiKey: Provider = createProvider({
 	id: "anthropic-api",
 	name: "Anthropic API",
@@ -236,7 +232,6 @@ const openaiApiKey = createProvider({
 // instances, model lookup, and OAuth/api-key resolution as streamChat. The keys
 // are this app's ids, not pi's: our "openai" is pi's openai-codex.
 export const providers: Record<ProviderId, Provider> = {
-	anthropic,
 	openai: openaiCodex,
 	"anthropic-api": anthropicApiKey,
 	"openai-api": openaiApiKey,
@@ -446,11 +441,6 @@ export async function signedInProvider(): Promise<ProviderId | null> {
 }
 
 export async function resolveApiKey(id: ProviderId): Promise<string> {
-	if (id === "anthropic") {
-		const token = await getValidAnthropicAuth();
-		if (!token) throw new Error("Anthropic is not connected. Open Settings to sign in.");
-		return token;
-	}
 	if (id === "openai") {
 		const token = await getValidOpenAIAuth();
 		if (!token) throw new Error("OpenAI is not connected. Open Settings to sign in with ChatGPT.");
@@ -501,7 +491,10 @@ export async function resolveCall(
 	transport: Transport | undefined;
 	reasoning: ThinkingLevel | undefined;
 }> {
-	const provider = providers[providerId];
+	// A job filed by an older build can name a provider this one no longer has
+	// (a queued book translation keeps the model it was asked for with).
+	const provider: Provider | undefined = providers[providerId];
+	if (!provider) throw new Error(`The provider "${providerId}" is not connected. Open Settings to connect one.`);
 	const model = provider.getModels().find((m) => m.id === modelId);
 	if (!model) throw new Error(`unknown model '${modelId}' for ${provider.name}`);
 

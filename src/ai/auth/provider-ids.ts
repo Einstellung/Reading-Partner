@@ -8,12 +8,11 @@
 // error rather than a dropdown entry that resolves to undefined at runtime.
 
 const AUTH_KIND_TABLE = {
-	// Subscription OAuth (Claude Pro/Max, ChatGPT Plus/Pro).
-	anthropic: "oauth",
+	// Subscription OAuth (ChatGPT Plus/Pro).
 	openai: "oauth",
 	// Everything else: paste a key, save, done. "anthropic-api" is Claude on an
-	// Anthropic Console key: pi's anthropic models under an id of their own, so
-	// the key sits beside the subscription sign-in rather than replacing it.
+	// Anthropic Console key. The id "anthropic" was the Claude subscription
+	// sign-in, removed (RETIRED_PROVIDER_IDS, platform/app/settings.ts).
 	"anthropic-api": "apiKey",
 	"openai-api": "apiKey",
 	// Gemini on an AI Studio key (GEMINI_API_KEY), over pi's google-generative-ai api.

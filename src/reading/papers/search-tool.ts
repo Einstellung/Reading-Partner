@@ -10,8 +10,8 @@
 //
 // The name is lowercase with an underscore on purpose. pi-ai rewrites tool names
 // that match Claude Code's canonical set (Read / Bash / WebFetch / WebSearch …)
-// on the OAuth channel, so a tool called `WebSearch` would go out impersonating a
-// different tool with different semantics (docs/24).
+// when the Anthropic key is an OAuth token, so a tool called `WebSearch` would go
+// out impersonating a different tool with different semantics (docs/24).
 //
 // The search itself is injected, so this file is testable with no network.
 

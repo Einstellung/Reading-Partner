@@ -40,7 +40,7 @@ import { mapDisk } from "../support/map-disk";
 
 const DATE = "2026-10-14";
 const PLACE = { place: "briefing" as const, date: DATE };
-const settings: Settings = { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic", defaultModelId: "claude-sonnet-4-5" };
+const settings: Settings = { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", defaultModelId: "claude-sonnet-4-5" };
 
 const undo: (() => void)[] = [];
 beforeEach(() => {
@@ -83,7 +83,7 @@ test("a think run gets the reads of the desk it is delivered to, the talk model,
   undo.push(registerThinkDesk("briefing", async () => [tool("read_page", "read"), tool("add_source", "write")]));
   let seen: SubagentTurnRequest | null = null;
   const outputs = new Map<string, string>();
-  const model = { providerId: "anthropic" as const, modelId: "claude-sonnet-4-5", reasoning: "medium" as const };
+  const model = { providerId: "anthropic-api" as const, modelId: "claude-sonnet-4-5", reasoning: "medium" as const };
   const run = thinkWorker({
     model: async () => model,
     readBrief: async () => "Why did the yen fall?",
@@ -122,7 +122,7 @@ test("a desk that lays material adds its prompt after the think prompt, and stil
   );
   let seen: SubagentTurnRequest | null = null;
   const run = thinkWorker({
-    model: async () => ({ providerId: "anthropic", modelId: "m" }),
+    model: async () => ({ providerId: "anthropic-api", modelId: "m" }),
     readBrief: async () => "What does page 3 say?",
     writeOutput: async (id) => `legion/outputs/${id}.md`,
     turn: async (request) => {
@@ -144,7 +144,7 @@ test("a desk that lays material adds its prompt after the think prompt, and stil
 test("a place with no desk registered gives a think run no tools", async () => {
   let names: string[] = ["unset"];
   const run = thinkWorker({
-    model: async () => ({ providerId: "anthropic", modelId: "m" }),
+    model: async () => ({ providerId: "anthropic-api", modelId: "m" }),
     readBrief: async () => "q",
     writeOutput: async (id) => `legion/outputs/${id}.md`,
     turn: async (request) => {

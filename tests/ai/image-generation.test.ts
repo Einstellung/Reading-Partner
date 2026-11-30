@@ -42,7 +42,7 @@ test("a provider with no images endpoint is unavailable, and nothing is sent", a
   expect(h.sent).toEqual([]);
   expect(h.recorded).toEqual([]);
   expect(await imageGenerationReady({ providerId: async () => null })).toBe(false);
-  expect(await imageGenerationReady({ providerId: async () => "anthropic" })).toBe(false);
+  expect(await imageGenerationReady({ providerId: async () => "anthropic-api" })).toBe(false);
 });
 
 test("a missing credential is unavailable too", async () => {

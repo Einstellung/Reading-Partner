@@ -28,7 +28,7 @@ beforeEach(() => {
 function persist(over: Partial<Settings>): void {
   disk.files.set(
     SETTINGS_FILE,
-    JSON.stringify({ ...DEFAULT_SETTINGS, defaultProviderId: "anthropic", ...over }),
+    JSON.stringify({ ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", ...over }),
   );
 }
 
@@ -118,11 +118,11 @@ test("each kind reads its own effort setting", async () => {
 const RETIRED = "claude-from-a-previous-build";
 
 function settingsFor(over: Partial<Settings>): Settings {
-  return { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic", ...over };
+  return { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", ...over };
 }
 
 test("a retired everyday model is cleared rather than replaced, and the user is told", () => {
-  const live = defaultModelFor("anthropic")!;
+  const live = defaultModelFor("anthropic-api")!;
   const result = enforceKnownModel(settingsFor({ defaultModelId: live, everydayModelId: RETIRED }));
   // Cleared, not swapped for the widest window the provider has: unset follows
   // the chat model, and picking the widest one is what this setting exists to
@@ -130,14 +130,14 @@ test("a retired everyday model is cleared rather than replaced, and the user is 
   expect(result.settings.everydayModelId).toBeNull();
   expect(result.settings.defaultModelId).toBe(live);
   expect(result.notice).toContain(RETIRED);
-  expect(result.notice).toContain(providers.anthropic.name);
+  expect(result.notice).toContain(providers["anthropic-api"].name);
 });
 
 test("both models retired at once produces one notice naming both", () => {
   const result = enforceKnownModel(
     settingsFor({ defaultModelId: RETIRED, everydayModelId: "another-old-one" }),
   );
-  expect(result.settings.defaultModelId).toBe(defaultModelFor("anthropic"));
+  expect(result.settings.defaultModelId).toBe(defaultModelFor("anthropic-api"));
   expect(result.settings.everydayModelId).toBeNull();
   expect(result.notice).toContain(RETIRED);
   expect(result.notice).toContain("another-old-one");

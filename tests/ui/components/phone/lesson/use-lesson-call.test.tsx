@@ -42,7 +42,7 @@ function rig() {
   const spies = [
     spyOn(settings, "loadSettings").mockResolvedValue({
       ...settings.DEFAULT_SETTINGS,
-      defaultProviderId: "anthropic",
+      defaultProviderId: "anthropic-api",
       defaultModelId: "model-1",
     } as settings.Settings),
     spyOn(bookThread, "resolveBookThread").mockImplementation(async () => ({ status: "ok", thread: thread() })),
@@ -107,7 +107,7 @@ test("the question is written first and handed to the runtime; each view replace
     const { turn, at } = await ask(view, r, "What is attention?");
     expect(tail(r.stored)).toMatchObject({ role: "user", text: "What is attention?" });
     expect(turn.request.line).toEqual({ text: "What is attention?", ts: at });
-    expect(turn.request.model).toEqual({ provider: "anthropic", modelId: "model-1" });
+    expect(turn.request.model).toEqual({ provider: "anthropic-api", modelId: "model-1" });
     expect(turn.request.origin).toMatchObject({ place: "book", bookId: BOOK, threadId: THREAD, home: BOOK });
     // Streaming before the runtime has projected anything.
     expect(view.result.current.streaming).toBe(true);

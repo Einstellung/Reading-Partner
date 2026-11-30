@@ -2,7 +2,7 @@
 // VITE_VERIFY_FAUX=1 carries it; every other build folds the guard to false and
 // drops the body. While localStorage.__fauxPlan holds a JSON array of
 // steps — "text", "tool" (the __fauxTool call) or a [name, args] call of
-// its own — the anthropic provider is a slow faux from startup on,
+// its own — the anthropic-api provider is a slow faux from startup on,
 // so a turn the runtime resumes after a restart streams from it too.
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
 import { providers } from "./ai/providers";
@@ -36,7 +36,7 @@ if (import.meta.env.VITE_VERIFY_FAUX === "1") {
       );
     }
     faux.setResponses(steps);
-    const a = providers.anthropic as unknown as Record<string, unknown>;
+    const a = providers["anthropic-api"] as unknown as Record<string, unknown>;
     const w = window as unknown as { __fauxCalls: number; __fauxContexts: [string, string][][] };
     w.__fauxCalls = 0;
     // What each call was sent, role and the head of its text, so a run can see

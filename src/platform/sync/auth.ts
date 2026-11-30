@@ -1,7 +1,7 @@
 // Google OAuth: authorization code + PKCE, forked by platform in signIn().
 //
 // Desktop (macOS/Windows/Linux): loopback redirect captured by the Rust one-shot
-// listener that Anthropic login already uses (oauth_callback.rs, invoked as
+// listener that the ChatGPT login also uses (oauth_callback.rs, invoked as
 // start_oauth_callback_listener) — same fixed port, matched on `state`. Sends a
 // client_secret alongside PKCE (Desktop client requirement; the secret is not
 // confidential, PKCE protects the exchange).

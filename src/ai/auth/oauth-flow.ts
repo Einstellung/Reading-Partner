@@ -1,18 +1,16 @@
-// The skeleton both subscription OAuth logins are built from: Anthropic
-// (Claude Pro/Max) and OpenAI (ChatGPT Plus/Pro, via the Codex backend). Both
-// are authorization code + PKCE against the provider's own public client, with
-// loopback auto-capture on desktop and a paste fallback when the port is busy or
-// the browser is on another machine. pi-ai's login is Node-only (it spawns an
-// http callback server) and since 0.82 it exports no OAuth primitives at all, so
-// the whole flow lives here per docs/05.
+// The skeleton of a subscription OAuth login, used by OpenAI (ChatGPT Plus/Pro,
+// via the Codex backend): authorization code + PKCE against the provider's own
+// public client, with loopback auto-capture on desktop and a paste fallback when
+// the port is busy or the browser is on another machine. pi-ai's login is
+// Node-only (it spawns an http callback server) and since 0.82 it exports no
+// OAuth primitives at all, so the whole flow lives here per docs/05.
 //
-// What genuinely differs is a field of OAuthProviderConfig — authorize params,
-// token-body encoding, which side checks the state, what the state is derived
-// from — or stays in the provider file, like OpenAI's extra device-code route.
+// What is the provider's own is a field of OAuthProviderConfig or stays in the
+// provider file, like OpenAI's device-code route.
 //
-// platform/sync/authFlow.ts has a third buildAuthUrl. It is not reused here: it
+// platform/sync/authFlow.ts has a second buildAuthUrl. It is not reused here: it
 // takes Google's AuthFlow (client secret included) and always sends
-// access_type/prompt, which neither of these two clients may receive.
+// access_type/prompt, which this client may not receive.
 
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -50,35 +48,24 @@ export interface OAuthProviderConfig {
 	callbackPort: number;
 	callbackPath: string;
 	/**
-	 * Redirect for the paste fallback, when it must differ from the loopback one
-	 * (Anthropic only shows the code on a registered code-display redirect).
-	 */
-	manualRedirectUri?: string;
-	/**
 	 * The authorize query, in wire order, from the PKCE core. `core` arrives as
 	 * client_id, response_type, redirect_uri, scope, code_challenge,
 	 * code_challenge_method, state; a provider reorders it and adds its own
-	 * params. Order is part of the URL we hand a third party, and neither
-	 * endpoint is one this repo can test against, so each provider's order is
-	 * pinned byte for byte by tests/ai/oauth-authorize-url.test.ts.
+	 * params. Order is part of the URL we hand a third party, and the endpoint is
+	 * not one this repo can test against, so the order is pinned byte for byte by
+	 * tests/ai/auth/oauth-authorize-url.test.ts.
 	 */
-	authorizeParams?: (core: Record<string, string>) => Record<string, string>;
-	/** How the token endpoint wants the grant: a JSON object or a form body. */
-	tokenBody: "json" | "form";
-	/** The token endpoint wants the state echoed back with the code. */
-	sendStateToToken: boolean;
-	/** Reject a pasted code whose state does not match the pending one. */
-	verifyPastedState: boolean;
-	/** The state to bake into the authorize URL for this PKCE verifier. */
-	stateFor: (verifier: string) => string;
+	authorizeParams: (core: Record<string, string>) => Record<string, string>;
+	/** A fresh opaque state for an authorize URL. */
+	newState: () => string;
 }
 
 export interface OAuthFlow {
-	buildAuthUrl(challenge: string, state: string, redirectUri?: string): string;
+	buildAuthUrl(challenge: string, state: string): string;
 	exchangeCode(
 		code: string,
 		verifier: string,
-		opts?: { state?: string; redirectUri?: string; signal?: AbortSignal },
+		opts?: { redirectUri?: string; signal?: AbortSignal },
 	): Promise<OAuthCredential>;
 	/** Store the credential single-active and disarm the paste fallback. */
 	store(cred: OAuthCredential): Promise<void>;
@@ -98,42 +85,33 @@ function withTimeout(signal: AbortSignal | undefined): AbortSignal {
 
 export function createOAuthFlow(config: OAuthProviderConfig): OAuthFlow {
 	// Retained across an attempt so the manual-paste fallback can reuse the
-	// verifier that was baked into the already-opened authorize URL. The token
-	// exchange must repeat the redirect_uri the authorize URL carried, so it is
-	// recorded here too.
-	let pending: { verifier: string; state: string; redirectUri: string } | null = null;
+	// verifier that was baked into the already-opened authorize URL.
+	let pending: { verifier: string; state: string } | null = null;
 
-	function buildAuthUrl(
-		challenge: string,
-		state: string,
-		redirectUri: string = config.redirectUri,
-	): string {
+	function buildAuthUrl(challenge: string, state: string): string {
 		const core: Record<string, string> = {
 			client_id: config.clientId,
 			response_type: "code",
-			redirect_uri: redirectUri,
+			redirect_uri: config.redirectUri,
 			scope: config.scopes,
 			code_challenge: challenge,
 			code_challenge_method: "S256",
 			state,
 		};
-		const params = new URLSearchParams(config.authorizeParams?.(core) ?? core);
+		const params = new URLSearchParams(config.authorizeParams(core));
 		return `${config.authorizeUrl}?${params.toString()}`;
 	}
 
-	// Both grants hit the same endpoint; only the encoding differs by provider.
+	// Both grants hit the same endpoint, form-encoded.
 	async function postToken(
 		body: Record<string, string>,
 		what: string,
 		signal?: AbortSignal,
 	): Promise<OAuthCredential> {
-		const json = config.tokenBody === "json";
 		const res = await fetch(config.tokenUrl, {
 			method: "POST",
-			headers: json
-				? { "Content-Type": "application/json", Accept: "application/json" }
-				: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: json ? JSON.stringify(body) : new URLSearchParams(body).toString(),
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams(body).toString(),
 			signal: withTimeout(signal),
 		});
 		if (!res.ok) {
@@ -151,7 +129,7 @@ export function createOAuthFlow(config: OAuthProviderConfig): OAuthFlow {
 	function exchangeCode(
 		code: string,
 		verifier: string,
-		opts: { state?: string; redirectUri?: string; signal?: AbortSignal } = {},
+		opts: { redirectUri?: string; signal?: AbortSignal } = {},
 	): Promise<OAuthCredential> {
 		const body: Record<string, string> = {
 			grant_type: "authorization_code",
@@ -160,7 +138,6 @@ export function createOAuthFlow(config: OAuthProviderConfig): OAuthFlow {
 			redirect_uri: opts.redirectUri ?? config.redirectUri,
 			code_verifier: verifier,
 		};
-		if (config.sendStateToToken && opts.state !== undefined) body.state = opts.state;
 		return postToken(body, "token exchange", opts.signal);
 	}
 
@@ -188,17 +165,15 @@ export function createOAuthFlow(config: OAuthProviderConfig): OAuthFlow {
 	}
 
 	// Generate PKCE, arm the paste fallback, and return the authorize URL to open.
-	async function start(
-		redirectUri: string,
-	): Promise<{ verifier: string; state: string; url: string }> {
+	async function start(): Promise<{ verifier: string; state: string; url: string }> {
 		const { verifier, challenge } = await generatePKCE();
-		const state = config.stateFor(verifier);
-		pending = { verifier, state, redirectUri };
-		return { verifier, state, url: buildAuthUrl(challenge, state, redirectUri) };
+		const state = config.newState();
+		pending = { verifier, state };
+		return { verifier, state, url: buildAuthUrl(challenge, state) };
 	}
 
 	async function login(): Promise<void> {
-		const { verifier, state, url } = await start(config.redirectUri);
+		const { verifier, state, url } = await start();
 
 		// Start the listener first (it binds immediately), then open the browser.
 		const listener = invoke<{ code: string; state: string }>("start_oauth_callback_listener", {
@@ -214,26 +189,20 @@ export function createOAuthFlow(config: OAuthProviderConfig): OAuthFlow {
 		} catch (e) {
 			throw new Error(`AUTO_CALLBACK_FAILED: ${errMsg(e)}`);
 		}
-		await store(await exchangeCode(code, verifier, { state }));
+		await store(await exchangeCode(code, verifier));
 	}
 
 	async function manualStart(): Promise<void> {
-		const { url } = await start(config.manualRedirectUri ?? config.redirectUri);
+		const { url } = await start();
 		await openUrl(url);
 	}
 
 	async function loginWithManualCode(input: string): Promise<void> {
 		if (!pending) throw new Error(`no pending ${config.label} login; start login first`);
 		const { code, state } = parseManualInput(input);
-		if (config.verifyPastedState && state && state !== pending.state) {
-			throw new Error("OAuth state mismatch");
-		}
-		await store(
-			await exchangeCode(code, pending.verifier, {
-				state: state ?? pending.state,
-				redirectUri: pending.redirectUri,
-			}),
-		);
+		// The token endpoint never sees the state, so the check is ours to make.
+		if (state && state !== pending.state) throw new Error("OAuth state mismatch");
+		await store(await exchangeCode(code, pending.verifier));
 	}
 
 	async function logout(): Promise<void> {

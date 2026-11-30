@@ -11,7 +11,7 @@ import { MON, state } from "./fixtures/week";
 import { draftCard } from "./planner/card-fixture";
 
 const env: DeskEnv = {
-  settings: { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic", defaultModelId: "claude-sonnet-4-5" },
+  settings: { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", defaultModelId: "claude-sonnet-4-5" },
   thread: { key: "info-meals", id: "meals" },
 };
 

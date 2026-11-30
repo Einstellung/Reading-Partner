@@ -10,27 +10,13 @@ import { Input } from "../ui/input";
 // The inline "or do it the other way" links under the sign-in button.
 const LINK = "self-start text-xs text-accent-line hover:underline";
 
-// The loopback-free login path for a provider. Anthropic pastes the code the
-// authorize page prints; OpenAI runs the ChatGPT device-code flow (with a
-// paste-the-URL fallback when the account has device sign-in disabled). Both
-// end by exchanging a code through the card's `loginWithManualCode`.
-type CodeFlow =
-  | { kind: "paste"; manualStart: () => Promise<void> }
-  | {
-      kind: "device";
-      runDeviceCode: (o: {
-        onState: (s: DeviceCodeState) => void;
-        signal?: AbortSignal;
-      }) => Promise<void>;
-      manualStart: () => Promise<void>;
-    };
-
-// Subscription-OAuth provider card (Anthropic Claude, OpenAI ChatGPT). Desktop
-// keeps the loopback-capture flow as the primary button with a "Sign in with a
-// code" secondary entry (also handy as a desktop test/fallback route). On iOS
-// there is no loopback listener, so the code flow is promoted to the primary
-// button and loopback is hidden. The code flow itself is per-provider (paste vs
-// device code), supplied via `codeFlow`.
+// Subscription-OAuth provider card (OpenAI ChatGPT). Desktop keeps the
+// loopback-capture flow as the primary button with a "Sign in with a code"
+// secondary entry (also handy as a desktop test/fallback route). On iOS there is
+// no loopback listener, so the code flow is promoted to the primary button and
+// loopback is hidden. The code flow is the device-code one, with a
+// paste-the-URL fallback (`manualStart`, then `loginWithManualCode`) when the
+// account has device sign-in disabled.
 export default function OAuthCard({
   name,
   signInLabel,
@@ -38,7 +24,8 @@ export default function OAuthCard({
   login,
   loginWithManualCode,
   logout,
-  codeFlow,
+  runDeviceCode,
+  manualStart,
   onChanged,
   onActivated,
 }: {
@@ -48,7 +35,11 @@ export default function OAuthCard({
   login: () => Promise<void>;
   loginWithManualCode: (input: string) => Promise<void>;
   logout: () => Promise<void>;
-  codeFlow: CodeFlow;
+  runDeviceCode: (o: {
+    onState: (s: DeviceCodeState) => void;
+    signal?: AbortSignal;
+  }) => Promise<void>;
+  manualStart: () => Promise<void>;
   onChanged: () => void;
   onActivated: () => void;
 }) {
@@ -56,7 +47,7 @@ export default function OAuthCard({
   const ios = isIOS();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // idle: entry buttons; paste: show the code input; device: OpenAI device flow.
+  // idle: entry buttons; paste: show the code input; device: device-code flow.
   const [mode, setMode] = useState<"idle" | "paste" | "device">("idle");
   const [code, setCode] = useState("");
   const [device, setDevice] = useState<DeviceCodeState | null>(null);
@@ -86,7 +77,7 @@ export default function OAuthCard({
     setBusy(true);
     setError(null);
     try {
-      await codeFlow.manualStart();
+      await manualStart();
       setMode("paste");
     } catch (e) {
       setError(e instanceof Error ? e.message : t("settings.oauth.openFailed"));
@@ -95,16 +86,15 @@ export default function OAuthCard({
     }
   };
 
-  // Run the OpenAI device-code flow. runDeviceCode never rejects; it reports
-  // every outcome through onState.
+  // Run the device-code flow. runDeviceCode never rejects; it reports every
+  // outcome through onState.
   const startDevice = () => {
-    if (codeFlow.kind !== "device") return;
     const controller = new AbortController();
     abortRef.current = controller;
     setError(null);
     setMode("device");
     setDevice({ status: "starting" });
-    void codeFlow.runDeviceCode({
+    void runDeviceCode({
       signal: controller.signal,
       onState: (s) => {
         setDevice(s);
@@ -116,8 +106,6 @@ export default function OAuthCard({
       },
     });
   };
-
-  const startCodeFlow = () => (codeFlow.kind === "device" ? startDevice() : void startPaste());
 
   const submitCode = async () => {
     setBusy(true);
@@ -133,11 +121,6 @@ export default function OAuthCard({
       setBusy(false);
     }
   };
-
-  const pasteHint =
-    codeFlow.kind === "device"
-      ? t("settings.oauth.pasteHintDevice")
-      : t("settings.oauth.pasteHintCode");
 
   return (
     <div className={CARD}>
@@ -166,7 +149,7 @@ export default function OAuthCard({
           {ios ? (
             // No loopback on iOS: the code flow is the primary action.
             mode === "idle" && (
-              <Button type="button" disabled={busy} onClick={startCodeFlow}>
+              <Button type="button" disabled={busy} onClick={startDevice}>
                 {busy ? t("settings.oauth.opening") : signInLabel}
               </Button>
             )
@@ -176,7 +159,7 @@ export default function OAuthCard({
                 {busy ? t("settings.oauth.completeInBrowser") : signInLabel}
               </Button>
               {mode === "idle" && (
-                <Button type="button" variant="link" size="link" className={LINK} disabled={busy} onClick={startCodeFlow}>
+                <Button type="button" variant="link" size="link" className={LINK} disabled={busy} onClick={startDevice}>
                   {t("settings.oauth.withCode")}
                 </Button>
               )}
@@ -205,7 +188,7 @@ export default function OAuthCard({
                   {t("settings.oauth.submit")}
                 </Button>
               </div>
-              <p className="m-0 text-xs text-faint-foreground">{pasteHint}</p>
+              <p className="m-0 text-xs text-faint-foreground">{t("settings.oauth.pasteHint")}</p>
             </div>
           )}
 

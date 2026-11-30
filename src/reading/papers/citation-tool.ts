@@ -22,7 +22,7 @@
 //
 // Read-only, so no gate (docs/17's trial gate is for actions with side effects).
 // Lowercase underscored names, because pi-ai rewrites tool names that match Claude
-// Code's canonical set on the OAuth channel (docs/24).
+// Code's canonical set when the Anthropic key is an OAuth token (docs/24).
 
 import { Type } from "typebox";
 import type { AgentTool } from "../../legion/durable/contract";

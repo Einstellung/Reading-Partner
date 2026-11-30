@@ -44,9 +44,8 @@ export default {
   "oauth.signInFailed": "Не удалось войти",
   "oauth.openFailed": "Не удалось открыть страницу входа",
   "oauth.invalidCode": "Неверный код",
-  "oauth.pasteHintDevice":
+  "oauth.pasteHint":
     "После входа скопируйте адресную строку (адрес localhost, который не загружается) и вставьте сюда.",
-  "oauth.pasteHintCode": "Вставьте код, показанный после подтверждения доступа.",
   "oauth.opening": "Открываем страницу входа…",
   "oauth.completeInBrowser": "Завершите авторизацию в браузере…",
   "oauth.withCode": "Войти с кодом",
@@ -63,6 +62,8 @@ export default {
   "key.replace": "Заменить API-ключ",
   "key.signsOutOthers": "Сохранение ключа здесь завершает сеанс у других провайдеров.",
   "key.more": "Другие провайдеры",
+  "key.anthropicCredits":
+    "Тарифы Claude Max, Ultra и Team включают ежемесячные кредиты API. Чтобы получить их, привяжите организацию Claude Console в разделе оплаты в настройках claude.ai.",
   "custom.title": "Свой (совместимый с OpenAI)",
   "custom.baseUrl": "Базовый URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

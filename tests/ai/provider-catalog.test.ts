@@ -27,9 +27,9 @@ test("the id list and the provider table hold the same providers", () => {
 	}
 });
 
-test("only anthropic and openai authenticate by OAuth; custom is its own kind; the rest take a key", () => {
+test("only openai authenticates by OAuth; custom is its own kind; the rest take a key", () => {
 	const oauth = PROVIDER_IDS.filter((id) => AUTH_KIND[id] === "oauth");
-	expect(oauth).toEqual(["anthropic", "openai"]);
+	expect(oauth).toEqual(["openai"]);
 	expect(PROVIDER_IDS.filter((id) => AUTH_KIND[id] === "custom")).toEqual(["custom"]);
 	expect(API_KEY_PROVIDER_IDS).toEqual(PROVIDER_IDS.filter((id) => isApiKeyProvider(id)));
 	// The card the key list drives is worth having.
@@ -101,14 +101,15 @@ test("no bridged host is a template rather than a host", () => {
 test("the fetch bridge adds the OAuth hosts the provider table never names", () => {
 	const hosts = bridgedFetchHosts();
 	for (const host of [
-		"api.anthropic.com",
-		"platform.claude.com",
-		"claude.ai",
 		"auth.openai.com",
 		"chatgpt.com",
 	]) {
 		expect(hosts).toContain(host);
 	}
+	// The Claude sign-in's are gone with it; Claude on a key still has its host.
+	expect(hosts).not.toContain("platform.claude.com");
+	expect(hosts).not.toContain("claude.ai");
+	expect(hosts).toContain("api.anthropic.com");
 	// And it is a superset of what the providers need.
 	for (const host of bridgedHosts()) expect(hosts).toContain(host);
 });

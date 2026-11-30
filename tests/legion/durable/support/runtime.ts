@@ -117,6 +117,8 @@ export interface TestRuntimeOptions {
   rotateAtBytes?: number;
   forceRotateFactor?: number;
   now?: () => number;
+  /** The id the faux provider and its models go by; "faux" when unset. */
+  provider?: string;
   /** The models the runtime calls; the faux provider when unset. */
   models?: MutableModels;
 }
@@ -144,6 +146,7 @@ export function messageLine(message: Message): string {
 export async function openTestRuntime(options: TestRuntimeOptions): Promise<TestRuntime> {
   mkdirSync(options.root, { recursive: true });
   const faux = fauxProvider({
+    ...(options.provider ? { provider: options.provider } : {}),
     tokensPerSecond: options.tokensPerSecond ?? 5000,
     tokenSize: { min: 1, max: 2 },
     models: [{ id: "faux-1", contextWindow: options.contextWindow ?? 200_000, maxTokens: 4096 }],

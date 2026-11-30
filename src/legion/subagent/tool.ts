@@ -20,8 +20,8 @@ import { briefFor } from "./run";
 import { DEFAULT_BRIEF_TOKEN_CAP, DEFAULT_SUBAGENT_ROUNDS, type SubagentBrief, type SubagentDefinition } from "./types";
 
 // pi-ai rewrites tool names that match Claude Code's canonical set (Read, Bash,
-// WebFetch, WebSearch …) on the OAuth channel, so a sub-agent called `WebSearch`
-// would go out impersonating a different tool with different semantics
+// WebFetch, WebSearch …) when the Anthropic key is an OAuth token, so a
+// sub-agent called `WebSearch` would go out impersonating a different tool with different semantics
 // (docs/24). Lowercase-with-underscores cannot collide.
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 

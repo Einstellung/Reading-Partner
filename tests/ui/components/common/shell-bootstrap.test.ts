@@ -52,12 +52,12 @@ function fakeStore(stored: Settings): SettingsAccess & { saved: Settings[]; flus
 test("a stored model the catalog dropped is corrected, told, and written back once", async () => {
   const store = fakeStore({
     ...DEFAULT_SETTINGS,
-    defaultProviderId: "anthropic",
+    defaultProviderId: "anthropic-api",
     defaultModelId: RETIRED,
   });
 
   const { settings, notice } = await loadShellSettings(store);
-  expect(settings.defaultModelId).toBe(defaultModelFor("anthropic"));
+  expect(settings.defaultModelId).toBe(defaultModelFor("anthropic-api"));
   expect(notice).toContain(RETIRED);
   expect(store.saved).toEqual([settings]);
 });
@@ -65,8 +65,8 @@ test("a stored model the catalog dropped is corrected, told, and written back on
 test("settings the catalog still agrees with are not written back at all", async () => {
   const store = fakeStore({
     ...DEFAULT_SETTINGS,
-    defaultProviderId: "anthropic",
-    defaultModelId: defaultModelFor("anthropic"),
+    defaultProviderId: "anthropic-api",
+    defaultModelId: defaultModelFor("anthropic-api"),
   });
 
   const { notice } = await loadShellSettings(store);
@@ -157,14 +157,14 @@ const withProvider = (id: string | null, model: string | null): Settings => ({
 });
 
 test("a provider id that is not in the list counts as unconfigured", () => {
-  const list = [provider("anthropic", true)];
-  expect(isConfigured(withProvider("anthropic", "m"), list)).toBe(true);
+  const list = [provider("anthropic-api", true)];
+  expect(isConfigured(withProvider("anthropic-api", "m"), list)).toBe(true);
   // The id is gone from the catalog (an older build's settings, or one that
   // arrived over sync).
   expect(isConfigured(withProvider("some-retired-provider", "m"), list)).toBe(false);
   // Present but without credentials, and present without a model.
-  expect(isConfigured(withProvider("anthropic", "m"), [provider("anthropic", false)])).toBe(false);
-  expect(isConfigured(withProvider("anthropic", null), list)).toBe(false);
+  expect(isConfigured(withProvider("anthropic-api", "m"), [provider("anthropic-api", false)])).toBe(false);
+  expect(isConfigured(withProvider("anthropic-api", null), list)).toBe(false);
   expect(isConfigured(withProvider(null, null), list)).toBe(false);
 });
 
