@@ -87,7 +87,8 @@ export default {
   "sync.signIn": "Se connecter avec Google",
   "sync.signedOutNote":
     "Tout ce qui date d'après la dernière synchronisation n'existe que sur cet appareil. Reconnectez-vous pour reprendre ; rien de local n'est perdu.",
-  "sync.pitch": "Synchronisez la progression de lecture, les annotations et les livres avec votre propre Google Drive.",
+  "sync.pitch":
+    "Synchronisez la progression de lecture, les annotations et les livres avec votre propre Google Drive. La connexion enregistre aussi l'e-mail de votre compte et cet appareil auprès du backend de Lumen, et lui signale les tâches en arrière-plan qui échouent, sans leur texte.",
   "sync.completeInBrowser": "Terminez la connexion dans votre navigateur…",
   "sync.lastSync": "Dernière synchronisation : {time}",
   "sync.auto": "Synchroniser automatiquement",

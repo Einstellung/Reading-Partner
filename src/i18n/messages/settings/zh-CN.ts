@@ -84,7 +84,7 @@ export default {
   "sync.notConfigured": "未配置 Google 客户端。",
   "sync.signIn": "使用 Google 登录",
   "sync.signedOutNote": "上次同步之后的内容只在这台设备上。重新登录即可恢复同步，本地内容不会丢失。",
-  "sync.pitch": "把阅读进度、标注和书同步到你自己的 Google 云端硬盘。",
+  "sync.pitch": "把阅读进度、标注和书同步到你自己的 Google 云端硬盘。登录后还会把你的账号邮箱和这台设备登记到 Lumen 的后端，并上报后台任务的失败记录，不含任务里的文字。",
   "sync.completeInBrowser": "请在浏览器中完成登录…",
   "sync.lastSync": "上次同步：{time}",
   "sync.auto": "自动同步",

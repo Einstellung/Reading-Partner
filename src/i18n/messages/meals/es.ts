@@ -42,8 +42,7 @@ export default {
     "menos de 18 años, diabetes, una enfermedad renal o hepática, antecedentes de trastornos alimentarios, o " +
     "tomas medicación que depende de lo que comes. Detente y consulta a un médico si sientes mareo, debilidad o malestar.",
   healthDataNote:
-    "Los datos de salud (altura, peso, grasa corporal, cintura) se usan solo para calcular estos objetivos. " +
-    "Se guardan en este dispositivo y en tu cuenta, y nunca se comparten con terceros ni se usan para publicidad.",
+    "El sexo, la edad, la altura, el peso y la grasa corporal se usan para calcular estos objetivos; la cintura solo se guarda. Se guardan en este dispositivo y, si sincronizas, en tu propio Google Drive. Los objetivos se envían a tu proveedor de IA con cada mensaje del chat de Comidas, y el resto cuando la IA lo consulta. El desarrollador no los recibe ni los usa para publicidad.",
   footNote:
     "Valores por 100 g de la Base de Datos de Nutrientes de Alimentos de la FDA de Taiwán y de USDA FoodData Central; " +
     "los productos envasados usan valores típicos de etiqueta. Consulta Método y fuentes. No es un consejo médico.",
@@ -118,14 +117,19 @@ export default {
   "consent.why": "Para qué",
   "consent.where": "Dónde",
   "consent.undo": "Cómo deshacerlo",
-  "consent.whatValue": "Peso, porcentaje de grasa corporal, altura, cintura (la cintura es opcional).",
-  "consent.whyValue": "Solo se usa para calcular cuántas calorías y proteína necesitas cada día, nada más.",
-  "consent.whereValue": "Se guarda solo en este dispositivo y en tu cuenta, nunca se da a terceros ni se usa para publicidad.",
-  "consent.undoValue": "Puedes retirar el consentimiento y borrar estos datos en Ajustes cuando quieras.",
+  "consent.whatValue":
+    "Sexo, edad, altura, peso, y tu objetivo, entrenamiento y tipo de trabajo. El porcentaje de grasa corporal y la cintura son opcionales; la cintura no se usa en ningún cálculo.",
+  "consent.whyValue":
+    "Para calcular cuántas calorías y proteína necesitas cada día y, a partir de ahí, tu plan de comidas, las raciones y la lista de la compra. La IA también puede consultarlos cuando preguntas por tus comidas.",
+  "consent.whereValue":
+    "En este dispositivo y, si sincronizas, en tu propio Google Drive. Tu objetivo, tus días de entrenamiento y tus metas diarias se envían a tu proveedor de IA con cada mensaje del chat de Comidas; el resto también, cuando la IA lo consulta. El desarrollador no los recibe ni los usa para publicidad.",
+  "consent.undoValue":
+    "Puedes cambiar tus respuestas cuando quieras con «Repetir las preguntas iniciales» en la pantalla de Comidas. La app todavía no permite retirar el consentimiento ni borrar estos datos; desactivar Meals en Ajustes no los borra.",
 
   // Onboarding thread (meals/screen/onboarding.ts)
   "onboarding.intro": "Primero unas preguntas, todas con toques, un par de minutos. Cuando respondas, calculo tus calorías y proteína diarias y planifico la semana.",
-  "onboarding.noConsentReply": "De acuerdo, no guardo datos corporales. Entonces no puedo calcular las calorías y solo puedo planificar por raciones. Si cambias de idea, toca la respuesta de arriba.",
+  "onboarding.noConsentReply":
+    "De acuerdo, no guardo nada de estas preguntas. Comidas las necesita para calcular las calorías y planificar. Las respuestas guardadas antes se quedan como están. Si cambias de idea, toca Acepto arriba.",
   "onboarding.q.consent": "Antes de planificar necesito tu peso y tu grasa corporal. Ambos son datos de salud, así que te pregunto aparte si quieres darlos.",
   "onboarding.q.goal": "¿Qué quieres conseguir sobre todo en esta etapa?",
   "onboarding.q.body": "Tus datos corporales. Ajústalos con más y menos. Si no sabes la grasa corporal o la cintura, puedes dejarlas vacías.",

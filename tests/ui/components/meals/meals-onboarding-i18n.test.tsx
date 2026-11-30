@@ -40,7 +40,7 @@ test("English: the intro, the consent card and its buttons are English", async (
   await act(async () => {
     fireEvent.click(getByRole("button", { name: "Don't agree" }));
   });
-  expect(container.textContent).toContain("I won't keep any body data");
+  expect(container.textContent).toContain("I won't save anything from these questions");
   expect(container.textContent).not.toMatch(CJK);
 });
 
@@ -84,5 +84,5 @@ test("zh-CN keeps the original lines and buttons", async () => {
   await act(async () => {
     fireEvent.click(getByRole("button", { name: "不同意" }));
   });
-  expect(container.textContent).toContain("好，不存身体数据。");
+  expect(container.textContent).toContain("好，这些问题的回答都不存。");
 });
