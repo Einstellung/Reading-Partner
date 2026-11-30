@@ -15,6 +15,7 @@ import {
 } from "../../src/housekeeper";
 import { bellMarker } from "../../src/legion/bell";
 import { runFilesMarker } from "../../src/legion/ledger";
+import { liveLibraryGcMarker } from "../../src/reading/delete/library-gc";
 import { PALACE, type PalaceRow } from "../../src/palace";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
@@ -107,6 +108,7 @@ function withDomainMarkers<T>(body: () => T): T {
   const undo = [
     registerGarbageMarker(runFilesMarker()),
     registerGarbageMarker(bellMarker),
+    registerGarbageMarker(liveLibraryGcMarker()),
   ];
   try {
     return body();

@@ -65,6 +65,7 @@ import { startMealsPhotoHousekeeping } from "../../../meals/photos/photo-sweep";
 import { startMealsRecipeHousekeeping } from "../../../meals/live";
 import { registerProseAdjudicateWorker } from "../../../memory/adjudicate/live";
 import { deleteIfUnreferenced } from "../../../reading/delete/delete-book";
+import { liveLibraryGcMarker } from "../../../reading/delete/library-gc";
 import { retireReplacedBook } from "../../../reading/delete/retire-book";
 import { registerTranslateBookWorker, setBookDeleter } from "../../../reading/translate/tool-live";
 import { setBookRetirer } from "../../../reading/replace/live";
@@ -299,6 +300,7 @@ export function bootDomains(): void {
   registerNightlyJob(HOUSEKEEPER_JOB);
   registerGarbageMarker(runFilesMarker());
   registerGarbageMarker(bellMarker);
+  registerGarbageMarker(liveLibraryGcMarker());
 }
 
 export interface ShellBootstrap {

@@ -27,6 +27,7 @@ export {
 export {
   HOUSEKEEPER_JOB,
   HOUSEKEEPER_LOG,
+  appMarkReadIo,
   REMOTE_PURGES_PER_NIGHT,
   collectMarks,
   runHousekeeper,
