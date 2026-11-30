@@ -12,7 +12,7 @@ memory 是采集来的数据的再加工中心，legion 是 agent 的调度中�
 
 | 蒸馏器 | 游标 | 触发 |
 |---|---|---|
-| `distillThread` / `distillMarks` | `observations/meta.json`：`distilledMessageKeys`（已读消息 key，见「消息游标」）和 `distilledMessages`（条数）按 threadId、`distilledMarks` 按 bookId、节流戳 `lastDistilledAt` 和 `lastAnnotationDistillAt` 按 topicId | `arrears.ts` 从盘上算欠账，`startDistillSweeps` 每 30 分钟扫一次，另加挂断、启动、回前台、切书 |
+| `distillThread` / `distillMarks` | `observations/meta.json`：`distilledMessageKeys`（已读消息 key，见「消息游标」）和 `distilledMessages`（条数）按 threadId、`distilledMarks` 按 bookId、节流戳 `lastDistilledAt` 和 `lastAnnotationDistillAt` 按 topicId | `arrears.ts` 从盘上算欠账，`startDistillSweeps` 每 10 分钟扫一次（手机只在前台扫），另加挂断、启动、回前台、切书 |
 | `distillRetell` | 自己在 `retell.ts` 里挑游标 | `useRetell.ts` 里视图卸载 |
 | profile guess、dream | 各自的状态文件 | 各自的闸 |
 
@@ -75,33 +75,31 @@ job 只剩一种，跑哪个 pass 由单元自己说（划线走标记 pass，�
 
 ### pass 运行器
 
-算欠账、过门槛、跑 pass、成了推水位、不成留在原地。门槛沿用 `arrears.ts` 的常数：`SWEEP_INTERVAL_MS` 和 `MIN_DISTILL_GAP_MS` 各 30 分钟，`MIN_NEW_MARKS` 5、`MIN_NEW_MESSAGES` 1。
+算欠账、过门槛、跑 pass、成了推水位、不成留在原地。门槛沿用 `arrears.ts` 的常数：`SWEEP_INTERVAL_MS` 和 `MIN_DISTILL_GAP_MS` 各 10 分钟（一次读书大约半小时，扫描要在读者还在 app 里时赶上），`MIN_NEW_MARKS` 5、`MIN_NEW_MESSAGES` 1。
 
-运行器是一种 legion run kind：脱手，靠 claim 选举保证同一时刻只有一台设备在跑（选举从 info 采集端那套泛化，见 55），失败落进 legion 的 ledger（失败事件已带 `errorName` / `errorMessage`）。今天那个 30 分钟扫描器变成 legion/schedule 上的一条。
+运行器是一种 legion run kind：脱手，同一个 run 谁的 runner 先看到 `pending` 谁跑（见 55），失败落进 legion 的 ledger（失败事件已带 `errorName` / `errorMessage`）。今天那个 10 分钟扫描器变成 legion/schedule 上的一条。
 
 失败不打扰读者这条纪律不变：一条 warn、一条 `distill-failed` 事件、水位留在原地等下次重做，不弹任何 UI。
 
-## dream 是夜班
+## dream 在使用中跑
 
-名字不变。三阶段：
+记忆的事在读者用 app 的过程中做掉，不等夜里，也不指定设备：
 
-1. 付清蒸馏欠账，含没有自然关闭事件的源——`threads-info-<date>.json` 这类，读者不会"挂断"一天。
-2. observation 归并成 statement，即今天 `memory/dream` 做的那一步。
-3. 回收。
+1. 蒸馏欠账由使用中的扫描付清（上一节），每 10 分钟一次，加挂断、启动、回前台、切书。
+2. observation 归并成 statement（`memory/dream`），由 `src/presence/round.ts` 的 memory round 在用户正在用的那台设备上触发：未被引用的观察里没有哪台设备的 dream 读过的够 5 条、app 在前台、没有回合在跑、离上次尝试至少 10 分钟；本机本地日期当天失败满 3 次就不再尝试，第二天恢复。触发和跨设备的做法见 [48](./48-记忆：观察与statement.md)。
+3. 回收由 housekeeper 做，启动后一次，之后每小时一次。
 
-48 定的夜间顺序不变（修复整理 → 蒸馏欠账 → 主动检索与连接 → statement 更新 → 简报备料），回收接在末尾，5 点的简报 pipeline 不等它。48 的迁移闸同样管着这三段：观察目录里还有老布局的文件时整晚停手，回收尤其不能在那种时候动盘。
-
-白天保留一个机会触发：单元关闭，或欠账过门槛。`memory-section` 每轮往上下文里注入未被 statement 覆盖的观察（`dropCoveredObservations`），当天就要用上的跨主题 recall 靠的是它，不能等到夜里。
+`memory-section` 每轮往上下文里注入未被 statement 覆盖的观察（`dropCoveredObservations`），dream 还没读到的观察当轮就用得上。
 
 dream 按同一份契约也是蒸馏器：源是 observation，产出是 statement。它的源永不参与回收，账本对它只是可观测。
 
 ## 回收：memory/gc
 
-回收的整体做法在 [80](../platform/80-回收：retention、garbage marker 与 housekeeper.md)：palace 行写 retention，garbage marker 判，housekeeper 每晚执行、管同步安全删除和请求预算。memory 这一份是 memory 登记的一个 garbage marker，等溯源账本有了再写。
+回收的整体做法在 [80](../platform/80-回收：retention、garbage marker 与 housekeeper.md)：palace 行写 retention，garbage marker 判，housekeeper 在使用中执行、管同步安全删除和请求预算。memory 这一份是 memory 登记的一个 garbage marker，等溯源账本有了再写。
 
 它的判据：一个单元可回收，当且仅当水位到末尾、pass 成功、宽限期过了。纯程序，逐行问账本的水位、那趟 pass 的成败和时间，加一个时钟，不读原文不调模型。动作由源登记表那一行给：删；截到尾部（`info-feedback.jsonl` 留 `FEEDBACK_TAIL` 那 30 行）；降到不同步的本地冷层。
 
-走 `records` / `lines` 合并的文件，另一条同步安全的路是加一行墓碑，就是 `deleted-observations.jsonl` 的形状。代价按请求算不按字节，"合并成更少的文件"优先于"删掉更多的文件"；脏比例不到阈值就整晚不标，判据形状取自 Kafka 的 `min.cleanable.dirty.ratio`。
+走 `records` / `lines` 合并的文件，另一条同步安全的路是加一行墓碑，就是 `deleted-observations.jsonl` 的形状。代价按请求算不按字节，"合并成更少的文件"优先于"删掉更多的文件"；脏比例不到阈值就这一趟不标，判据形状取自 Kafka 的 `min.cleanable.dirty.ratio`。
 
 可解释：删掉一个单元要留一条 stub，由代码写出被删的区间和覆盖它的 observation id。
 

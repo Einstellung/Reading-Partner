@@ -20,12 +20,14 @@ import {
   type MessageCursor,
 } from "./distill";
 
-// How often the app looks, while it is open.
-export const SWEEP_INTERVAL_MS = 30 * 60_000;
+// How often the app looks, while it is open. A reading session is about half
+// an hour, so a look every ten minutes reaches it while the reader is still in
+// the app.
+export const SWEEP_INTERVAL_MS = 10 * 60_000;
 // How long a topic rests after a pass before it may have another. Time and
 // volume both have to be met: a reader who marks two lines an hour all day would
 // otherwise spend a sub-agent run on each pair.
-export const MIN_DISTILL_GAP_MS = 30 * 60_000;
+export const MIN_DISTILL_GAP_MS = 10 * 60_000;
 // New marks that make a pass worth its cost on their own.
 export const MIN_NEW_MARKS = 5;
 // New reader messages that make a pass worth its cost on their own. One is

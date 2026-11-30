@@ -2,6 +2,7 @@
 // about the runs on disk (docs/55).
 
 export {
+  ABANDONED_MS,
   dueRuns,
   reclaimAfterRestart,
   type DueOptions,
@@ -19,16 +20,14 @@ export {
   type FiredStore,
 } from "./fired";
 export {
+  UPKEEP_INTERVAL_MS,
   dueJobs,
-  jobFiredKey,
-  registerNightlyJob,
-  registeredNightlyJobs,
-  type DueJob,
-  type NightlyJob,
+  registerUpkeepJob,
+  registeredUpkeepJobs,
+  type UpkeepJob,
 } from "./jobs";
 export {
   dueSchedules,
-  electForSchedule,
   lastAnchor,
   registerSchedule,
   registeredSchedules,

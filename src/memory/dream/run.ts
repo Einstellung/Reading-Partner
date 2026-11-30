@@ -1,4 +1,4 @@
-// One night of dream (docs/48, "dream"): read every observation nothing stands
+// One dream (docs/48, "dream"): read every observation nothing stands
 // on yet, and write down what is generally true of this reader.
 //
 // The first version does this one thing. No retrieval, no concerns, no
@@ -40,11 +40,21 @@ export interface DreamRunInput extends DreamInput {
   lastInputHash?: string | null;
 }
 
-// Which of the three the night ended in. The enum is the waterline rule
+// Which of the three the run ended in. The enum is the waterline rule
 // (docs/research/dream调研.md, "结局枚举决定水位线"): "merged" and "no-change" advance
 // lastInputHash, "failed" leaves it where it was so the same input is
 // reconsidered rather than written off.
 export type DreamOutcome = "no-change" | "merged" | "failed";
+
+// Why a run ended "failed": the error's own name and message, or for a reply that
+// could not be used, which step it broke at. Never the model's own words.
+export interface DreamFailure {
+  name: string;
+  message: string;
+}
+
+// The longest message kept, in the event line and in dream-state.json.
+export const DREAM_FAILURE_MESSAGE_CAP = 500;
 
 export interface DreamResult {
   outcome: DreamOutcome;
@@ -58,6 +68,17 @@ export interface DreamResult {
   // caller stores what it is given rather than deciding, so the rule above lives
   // in one place.
   inputHash: string | null;
+  // Present on "failed" only.
+  failure?: DreamFailure;
+}
+
+// What a thrown value says about itself: the constructor name and the message,
+// the same pair a distill failure line carries.
+export function describeThrown(e: unknown): DreamFailure {
+  if (e instanceof Error) {
+    return { name: e.constructor.name, message: e.message.slice(0, DREAM_FAILURE_MESSAGE_CAP) };
+  }
+  return { name: typeof e, message: String(e).slice(0, DREAM_FAILURE_MESSAGE_CAP) };
 }
 
 export const DREAM_SYSTEM_PROMPT = [
@@ -134,15 +155,25 @@ export async function runDream(
       systemPrompt: DREAM_SYSTEM_PROMPT,
       task: material.text + TASK_TAIL,
     });
-  } catch {
-    return { ...idle, outcome: "failed", inputHash: null };
+  } catch (e) {
+    return { ...idle, outcome: "failed", inputHash: null, failure: describeThrown(e) };
   }
 
   const raw = parseProposals(reply);
   // An answer that is not an array is a failed night rather than an empty one:
   // the model was asked and its answer was lost, which is not the same as it
   // having nothing to say.
-  if (raw === null) return { ...idle, outcome: "failed", inputHash: null };
+  if (raw === null) {
+    return {
+      ...idle,
+      outcome: "failed",
+      inputHash: null,
+      failure: {
+        name: "ReplyParseError",
+        message: `parse: no JSON array in the reply (${reply.length} chars)`,
+      },
+    };
+  }
 
   const { accepted, dropped } = validateProposals(raw, candidates);
   let written = 0;

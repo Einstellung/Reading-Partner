@@ -121,6 +121,27 @@ test("a model that throws is a failed night, and the hash does not advance", asy
 
   expect(result.outcome).toBe("failed");
   expect(result.inputHash).toBeNull();
+  expect(result.failure).toEqual({ name: "Error", message: "no provider configured" });
+});
+
+test("a thrown message is cut to 500 characters, and a non-Error keeps its type", async () => {
+  const long = await runDream(
+    { observations, statements: [], lastInputHash: null },
+    async () => {
+      throw new Error("x".repeat(900));
+    },
+    fakeStore(),
+  );
+  expect(long.failure?.message.length).toBe(500);
+
+  const odd = await runDream(
+    { observations, statements: [], lastInputHash: null },
+    async () => {
+      throw "rate limited";
+    },
+    fakeStore(),
+  );
+  expect(odd.failure).toEqual({ name: "string", message: "rate limited" });
 });
 
 test("a reply with no JSON array in it is a failed night", async () => {
@@ -132,6 +153,10 @@ test("a reply with no JSON array in it is a failed night", async () => {
 
   expect(result.outcome).toBe("failed");
   expect(result.inputHash).toBeNull();
+  expect(result.failure?.name).toBe("ReplyParseError");
+  expect(result.failure?.message).toContain("no JSON array");
+  // The model's own words are not carried.
+  expect(result.failure?.message).not.toContain("could not find");
 });
 
 test("a state is written with the observation ids its numbers stand for", async () => {
