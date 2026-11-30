@@ -265,11 +265,12 @@ function reportDistillOutcome(
 }
 
 // A pass that threw around its run, sent to the backend after its event line.
-// The model is null when resolving it is what threw.
+// The model is null when resolving it is what threw. A device with no provider
+// set up is not sent: it would fail this way on every sweep, all day.
 function reportSetupFailure(error: unknown, model: ResolvedModel | null): void {
-  sendFailureReport(
-    distillFailureReport({ stage: "setup", error, model, inputChars: null, occurredAt: Date.now() }),
-  );
+  const report = distillFailureReport({ stage: "setup", error, model, inputChars: null, occurredAt: Date.now() });
+  if (report.code === "no-provider") return;
+  sendFailureReport(report);
 }
 
 // One silent distillation pass for a finished (or long-running) thread.
