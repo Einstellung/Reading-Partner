@@ -10,6 +10,7 @@ import { appData } from "../../platform/app/appdata";
 import { writeTextAtomic } from "../../platform/app/atomic-fs";
 import { currentDeviceId } from "../../platform/app/device";
 import { logEvent } from "../../platform/app/events";
+import { localDate } from "../../platform/std/day";
 import { AI_EVENT_TOPIC } from "../../platform/app/structured-output";
 import { callModel } from "../../ai/model-call";
 import { observationFs } from "../live/live";
@@ -24,7 +25,7 @@ import { ObservationFileStore } from "../observations/store";
 import type { Observation } from "../observations/types";
 import { selectDreamCandidates } from "./candidates";
 import { createDreamGate } from "./gate";
-import { runDream, type DreamResult } from "./run";
+import { runDream, type DreamFailure, type DreamResult } from "./run";
 import {
   DREAM_RUNS_DIR,
   dreamRunPath,
@@ -35,6 +36,8 @@ import {
 import {
   DREAM_STATE_FILE,
   EMPTY_DREAM_STATE,
+  afterAttempt,
+  dreamFailureCapReached,
   dreamGapElapsed,
   isDreamOwed,
   type DreamState,
@@ -44,6 +47,12 @@ import {
 // device's own waterline, not content: losing it costs one extra pass over an
 // input the last one already saw, and that pass writes the file back. A field
 // an older build wrote (lastRunDay) is ignored.
+function parseFailure(v: unknown): DreamFailure | null {
+  if (typeof v !== "object" || v === null) return null;
+  const { name, message } = v as { name?: unknown; message?: unknown };
+  return typeof name === "string" && typeof message === "string" ? { name, message } : null;
+}
+
 async function loadDreamState(): Promise<DreamState> {
   try {
     if (!(await appData.exists(DREAM_STATE_FILE))) return EMPTY_DREAM_STATE;
@@ -57,6 +66,12 @@ async function loadDreamState(): Promise<DreamState> {
           ? parsed.lastOutcome
           : null,
       lastRunAt: typeof parsed.lastRunAt === "number" ? parsed.lastRunAt : null,
+      lastError: parseFailure(parsed.lastError),
+      failureDay: typeof parsed.failureDay === "string" ? parsed.failureDay : null,
+      failuresToday:
+        typeof parsed.failuresToday === "number" && parsed.failuresToday > 0
+          ? Math.floor(parsed.failuresToday)
+          : 0,
     };
   } catch {
     return EMPTY_DREAM_STATE;
@@ -116,6 +131,9 @@ export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | nu
   let finished = false;
   try {
     const state = await loadDreamState();
+    const today = localDate(now);
+    // Three failures today: no more attempts until tomorrow (schedule.ts).
+    if (dreamFailureCapReached(state, today)) return null;
     if (!dreamGapElapsed(state.lastRunAt, now)) return null;
     const [observations, statements, records] = await Promise.all([
       allObservations(),
@@ -154,6 +172,7 @@ export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | nu
       lastInputHash: result.inputHash ?? state.lastInputHash,
       lastOutcome: result.outcome,
       lastRunAt: now,
+      ...afterAttempt(state, result.outcome, result.failure ?? null, today),
     });
     // A failed run read nothing: no record, so the same observations still
     // count as unread at the next check once the gap is behind it.
@@ -163,6 +182,12 @@ export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | nu
       candidates: result.candidates,
       written: result.written,
       dropped: result.dropped,
+      ...(result.outcome === "failed"
+        ? {
+            errorName: result.failure?.name ?? null,
+            errorMessage: result.failure?.message ?? null,
+          }
+        : {}),
     });
     return result;
   } catch (e) {

@@ -3,12 +3,18 @@
 
 import { expect, test } from "bun:test";
 import {
+  DREAM_MAX_FAILURES_PER_DAY,
   DREAM_MIN_GAP_MS,
   DREAM_MIN_NEW,
+  EMPTY_DREAM_STATE,
+  afterAttempt,
   countUnread,
+  dreamFailureCapReached,
+  dreamFailuresToday,
   dreamGapElapsed,
   isDreamOwed,
 } from "../../src/memory/dream/schedule";
+import type { DreamState } from "../../src/memory/dream/schedule";
 import { parseDreamRun, readByAnyDevice } from "../../src/memory/dream/runs";
 
 const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `obs-${from + i}`);
@@ -55,4 +61,42 @@ test("a record file that is not one reads as nothing, and an old one as having r
   expect(parseDreamRun('{"deviceId":"d","lastRunAt":5}')).toEqual({ deviceId: "d", lastRunAt: 5, read: [] });
   expect(parseDreamRun('{"deviceId":"d"}')).toBeNull();
   expect(parseDreamRun("not json")).toBeNull();
+});
+
+const failure = { name: "Error", message: "boom" };
+const stateWith = (patch: Partial<DreamState>): DreamState => ({ ...EMPTY_DREAM_STATE, ...patch });
+
+test("three failures on one local day close the day; the next day opens it again", () => {
+  expect(DREAM_MAX_FAILURES_PER_DAY).toBe(3);
+  let state = EMPTY_DREAM_STATE;
+  for (let i = 1; i <= 3; i++) {
+    expect(dreamFailureCapReached(state, "2026-11-29")).toBe(false);
+    state = { ...state, ...afterAttempt(state, "failed", failure, "2026-11-29") };
+    expect(dreamFailuresToday(state, "2026-11-29")).toBe(i);
+  }
+  expect(dreamFailureCapReached(state, "2026-11-29")).toBe(true);
+  expect(dreamFailureCapReached(state, "2026-11-30")).toBe(false);
+  expect(dreamFailuresToday(state, "2026-11-30")).toBe(0);
+});
+
+test("a failure on a new day starts the count at one", () => {
+  const state = stateWith({ failureDay: "2026-11-28", failuresToday: 2 });
+  const next = afterAttempt(state, "failed", failure, "2026-11-29");
+  expect(next).toEqual({ lastError: failure, failureDay: "2026-11-29", failuresToday: 1 });
+});
+
+test("a merged or no-change attempt clears the count and the error", () => {
+  const state = stateWith({ failureDay: "2026-11-29", failuresToday: 2, lastError: failure });
+  for (const outcome of ["merged", "no-change"] as const) {
+    expect(afterAttempt(state, outcome, null, "2026-11-29")).toEqual({
+      lastError: null,
+      failureDay: null,
+      failuresToday: 0,
+    });
+  }
+});
+
+test("a state with no failure fields reads as no failures", () => {
+  expect(dreamFailuresToday(EMPTY_DREAM_STATE, "2026-11-29")).toBe(0);
+  expect(dreamFailureCapReached(EMPTY_DREAM_STATE, "2026-11-29")).toBe(false);
 });

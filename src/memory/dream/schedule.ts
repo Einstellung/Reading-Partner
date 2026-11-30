@@ -5,11 +5,11 @@
 // sooner than DREAM_MIN_GAP_MS after the last attempt on this device. Which
 // observations a dream has read is every device's record together (runs.ts), so
 // a reader who moves from the iPad to the phone does not pay for a second dream
-// over what the iPad already read. There is no time of day and no daily cap.
+// over what the iPad already read. There is no time of day; the only daily limit is on failures (below).
 //
 // Pure. live.ts reads the stores and the records and asks these.
 
-import type { DreamOutcome } from "./run";
+import type { DreamFailure, DreamOutcome } from "./run";
 
 // The file lives at the root of AppData and is deliberately NOT in sync range.
 // It is this device's own waterline: the input hash is what this device last
@@ -26,12 +26,21 @@ export interface DreamState {
   // When the last attempt on this device started, whatever it ended in. The
   // gap below is measured from it.
   lastRunAt: number | null;
+  // Why the last attempt failed; null after one that did not.
+  lastError: DreamFailure | null;
+  // The local day the failures below were counted on, and how many attempts
+  // ended "failed" that day. Persisted so a restart does not clear the count.
+  failureDay: string | null;
+  failuresToday: number;
 }
 
 export const EMPTY_DREAM_STATE: DreamState = {
   lastInputHash: null,
   lastOutcome: null,
   lastRunAt: null,
+  lastError: null,
+  failureDay: null,
+  failuresToday: 0,
 };
 
 // Observations no dream has read yet that make a run worth its cost.
@@ -60,4 +69,34 @@ export function countUnread(candidateIds: readonly string[], read: ReadonlySet<s
 /** Whether a dream is owed: enough candidates no dream has read. */
 export function isDreamOwed(candidateIds: readonly string[], read: ReadonlySet<string>): boolean {
   return countUnread(candidateIds, read) >= DREAM_MIN_NEW;
+}
+
+// Failed attempts after which this device stops trying until the next local day.
+// The gap above already bounds a down provider to six requests an hour; this
+// bounds it to three a day.
+export const DREAM_MAX_FAILURES_PER_DAY = 3;
+
+/** Failed attempts counted on `today` (a local "YYYY-MM-DD"); a count from another day is 0. */
+export function dreamFailuresToday(state: DreamState, today: string): number {
+  return state.failureDay === today ? state.failuresToday : 0;
+}
+
+/** Whether today's failures have used up the day. */
+export function dreamFailureCapReached(state: DreamState, today: string): boolean {
+  return dreamFailuresToday(state, today) >= DREAM_MAX_FAILURES_PER_DAY;
+}
+
+/** The failure fields of the state after an attempt ended in `outcome`: a failure adds one, anything else clears the count. */
+export function afterAttempt(
+  state: DreamState,
+  outcome: DreamOutcome,
+  failure: DreamFailure | null,
+  today: string,
+): Pick<DreamState, "lastError" | "failureDay" | "failuresToday"> {
+  if (outcome !== "failed") return { lastError: null, failureDay: null, failuresToday: 0 };
+  return {
+    lastError: failure,
+    failureDay: today,
+    failuresToday: dreamFailuresToday(state, today) + 1,
+  };
 }

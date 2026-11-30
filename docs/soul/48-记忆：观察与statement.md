@@ -130,7 +130,7 @@ concern 不进聊天段，消费者是 info 分拣和 dream。
 
 ## dream
 
-dream 包含主动检索、记忆更新和 statement，在读者用 app 的过程中跑，不定时点、不指定设备。每台设备都跑 `src/presence/round.ts` 的 memory round（启动、每五分钟、回前台各问一次）。app 在前台、本次启动或回前台后的第一个同步 pass 已拉完（出错也算拉过）、没有回合在跑时，问一次欠不欠：没被任何 standing statement 引用的观察里，没有哪台设备的 dream 读过的达到 5 条，且离本机上次尝试至少 10 分钟（`dream/schedule.ts`）；被拦在同步或回合上时每分钟再看一次。不设每日上限。每次仍读全部未被引用的观察和全部 standing statement。模型回答之后，设备写自己的 `dream-runs/<deviceId>.json`（同步、一设备一文件、单写者），记这次读过的观察 id；各设备的并集就是「读过」，读者从 iPad 换到手机，手机不会把 iPad 读过的再跑一遍。失败的那次不写，过了间隔照样重来；iOS 退后台把请求掐断也是失败。statement 只在模型回答之后写，每条一次整文件原子写，不会写半截。`dream-state.json` 是本机的水位线（上次跑完的输入哈希）和上次尝试时刻，不同步。
+dream 包含主动检索、记忆更新和 statement，在读者用 app 的过程中跑，不定时点、不指定设备。每台设备都跑 `src/presence/round.ts` 的 memory round（启动、每五分钟、回前台各问一次）。app 在前台、本次启动或回前台后的第一个同步 pass 已拉完（出错也算拉过）、没有回合在跑时，问一次欠不欠：没被任何 standing statement 引用的观察里，没有哪台设备的 dream 读过的达到 5 条，且离本机上次尝试至少 10 分钟（`dream/schedule.ts`）；被拦在同步或回合上时每分钟再看一次。不设每日运行上限，但失败有上限：本机本地日期当天 outcome 为 failed 的尝试满 3 次（`DREAM_MAX_FAILURES_PER_DAY`）就不再试，第二天恢复；计数存在 `dream-state.json`（`failureDay` + `failuresToday`），重启不清零，成功（merged、no-change）清零。失败原因（模型调用抛的错误名和消息，或回复解析失败的哪一步，消息截 500 字符）写进 `dream-run` 事件的 `errorName` / `errorMessage` 和 `dream-state.json` 的 `lastError`。每次仍读全部未被引用的观察和全部 standing statement。模型回答之后，设备写自己的 `dream-runs/<deviceId>.json`（同步、一设备一文件、单写者），记这次读过的观察 id；各设备的并集就是「读过」，读者从 iPad 换到手机，手机不会把 iPad 读过的再跑一遍。失败的那次不写，过了间隔照样重来；iOS 退后台把请求掐断也是失败。statement 只在模型回答之后写，每条一次整文件原子写，不会写半截。`dream-state.json` 是本机的水位线（上次跑完的输入哈希）、上次尝试时刻、上次失败原因和当天失败计数，不同步。
 
 两台设备同时在用、都在拉到对方结果之前各跑一次时，两份都留下：`statements.json` 按 id 合并记录，两边新写的条目 id 不同，并集都保留，结论重复一份；两边 supersede 同一条时，合并后只留一个 `supersededBy`，另一边的替代照样 standing。代价是多一次模型调用和一组重复结论，下一次 dream 按「两条 standing 说同一件事就合成一条」收掉。不加锁。
 

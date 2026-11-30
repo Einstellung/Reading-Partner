@@ -86,7 +86,7 @@ job 只剩一种，跑哪个 pass 由单元自己说（划线走标记 pass，�
 记忆的事在读者用 app 的过程中做掉，不等夜里，也不指定设备：
 
 1. 蒸馏欠账由使用中的扫描付清（上一节），每 10 分钟一次，加挂断、启动、回前台、切书。
-2. observation 归并成 statement（`memory/dream`），由 `src/presence/round.ts` 的 memory round 在用户正在用的那台设备上触发：未被引用的观察里没有哪台设备的 dream 读过的够 5 条、app 在前台、没有回合在跑、离上次尝试至少 10 分钟。触发和跨设备的做法见 [48](./48-记忆：观察与statement.md)。
+2. observation 归并成 statement（`memory/dream`），由 `src/presence/round.ts` 的 memory round 在用户正在用的那台设备上触发：未被引用的观察里没有哪台设备的 dream 读过的够 5 条、app 在前台、没有回合在跑、离上次尝试至少 10 分钟；本机本地日期当天失败满 3 次就不再尝试，第二天恢复。触发和跨设备的做法见 [48](./48-记忆：观察与statement.md)。
 3. 回收由 housekeeper 做，启动后一次，之后每小时一次。
 
 `memory-section` 每轮往上下文里注入未被 statement 覆盖的观察（`dropCoveredObservations`），dream 还没读到的观察当轮就用得上。
