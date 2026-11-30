@@ -3,7 +3,10 @@
 // these answers, so this is where the rules are checked. Run: bun test.
 
 import { expect, test } from "bun:test";
+import { AREAS } from "../../../../src/i18n/areas";
+import { LOCALES, type Locale } from "../../../../src/i18n/locale";
 import {
+  creditsHintKey,
   foldedChips,
   initialKeyProviderId,
   isFolded,
@@ -122,4 +125,23 @@ test("an OAuth provider being connected preselects nothing", () => {
 test("nothing connected, and the list not loaded yet, preselect nothing", () => {
   expect(initialKeyProviderId(all(null))).toBeUndefined();
   expect(initialKeyProviderId([])).toBeUndefined();
+});
+
+test("the monthly-credits line sits under the Anthropic API and Gemini chips only", () => {
+  expect(creditsHintKey("anthropic-api")).toBe("settings.key.anthropicCredits");
+  expect(creditsHintKey("google")).toBe("settings.key.geminiCredits");
+  expect(creditsHintKey("openai-api")).toBeUndefined();
+  expect(creditsHintKey("custom")).toBeUndefined();
+  expect(creditsHintKey(undefined)).toBeUndefined();
+});
+
+test("both credits lines exist in every language and name no amounts", () => {
+  const settings = AREAS.settings as unknown as Record<Locale, Record<string, string>>;
+  for (const locale of LOCALES) {
+    for (const key of ["key.anthropicCredits", "key.geminiCredits"]) {
+      const text = settings[locale][key];
+      expect(text).toBeTruthy();
+      expect(text).not.toMatch(/[$€]|USD|\d{2,}/);
+    }
+  }
 });

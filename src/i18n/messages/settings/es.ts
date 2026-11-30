@@ -64,6 +64,8 @@ export default {
   "key.more": "Más proveedores",
   "key.anthropicCredits":
     "Los planes Claude Max, Ultra y Team incluyen créditos de API mensuales. Para obtenerlos, vincula una organización de Claude Console en Facturación, en los ajustes de claude.ai.",
+  "key.geminiCredits":
+    "Los planes Google AI Pro y Ultra incluyen créditos mensuales que funcionan con la API de Gemini. Se obtienen en Google AI Studio; hace falta una cuenta de facturación.",
   "custom.title": "Personalizado (compatible con OpenAI)",
   "custom.baseUrl": "URL base",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

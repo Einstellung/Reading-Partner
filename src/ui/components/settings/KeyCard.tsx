@@ -15,6 +15,7 @@ import { Input } from "../ui/input";
 import { CARD } from "./cardStyles";
 import CustomEndpointForm from "./CustomEndpointForm";
 import {
+  creditsHintKey,
   foldedChips,
   initialKeyProviderId,
   moreProvidersOpen,
@@ -45,6 +46,7 @@ export default function KeyCard({
   // The selected provider is the one holding a key right now.
   const isConnected = connected !== undefined && selected === connected;
   const open = moreProvidersOpen(toggled, selected);
+  const creditsKey = creditsHintKey(selected);
 
   const save = async () => {
     if (!selected || selected === "custom") return;
@@ -120,9 +122,7 @@ export default function KeyCard({
           </Button>
         </div>
       )}
-      {selected === "anthropic-api" && (
-        <p className="m-0 text-xs text-faint-foreground">{t("settings.key.anthropicCredits")}</p>
-      )}
+      {creditsKey && <p className="m-0 text-xs text-faint-foreground">{t(creditsKey)}</p>}
       <p className="m-0 text-xs text-faint-foreground">{t("settings.key.signsOutOthers")}</p>
     </div>
   );
