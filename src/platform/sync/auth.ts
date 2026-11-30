@@ -61,7 +61,10 @@ const EXPIRY_SKEW_MS = 5 * 60 * 1000;
 // How long to wait for the mobile deep-link redirect before giving up.
 const DEEP_LINK_TIMEOUT_MS = 5 * 60 * 1000;
 
-export class GoogleAuthError extends Error {}
+export class GoogleAuthError extends Error {
+  // isAuthFailure (backend.ts) recognises it by this name.
+  override name = "GoogleAuthError";
+}
 
 export interface GoogleAuth {
   access: string;

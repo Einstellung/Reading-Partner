@@ -16,6 +16,7 @@ import {
 import * as device from "../../../src/platform/app/device";
 import { engineDeps } from "../../../src/platform/sync";
 import { freshIdToken, getAccessToken } from "../../../src/platform/sync/auth";
+import { isAuthFailure } from "../../../src/platform/sync/backend";
 import * as googleConfig from "../../../src/platform/sync/googleConfig";
 import { installAppData, type FakeDisk } from "../../support/appdata-fake";
 import { jsonResponse } from "../../support/fetch";
@@ -111,6 +112,23 @@ test("a dead Google refresh token drops the Supabase session, and failure report
   calls = [];
   expect(await reportFailure(REPORT, freshIdToken)).toBe(false);
   expect(calls).toEqual([]);
+});
+
+// The engine drops to signed-out on this predicate and on nothing else.
+test("a dead Google refresh token is an auth failure, and an unreachable Google is not", async () => {
+  const dead = await getAccessToken().catch((e: unknown) => e);
+  expect(isAuthFailure(dead)).toBe(true);
+
+  disk.files.set(
+    "sync-auth.json",
+    JSON.stringify({ access: "", refresh: "google-ref", expires: 0, email: "a@example.com" }),
+  );
+  google = () => {
+    throw new TypeError("offline");
+  };
+  expect(isAuthFailure(await getAccessToken().catch((e: unknown) => e))).toBe(false);
+  google = () => new Response("bad gateway", { status: 502 });
+  expect(isAuthFailure(await getAccessToken().catch((e: unknown) => e))).toBe(false);
 });
 
 test("clearing the session keeps the rest of account.json", async () => {
