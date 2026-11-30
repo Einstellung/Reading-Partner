@@ -1,6 +1,6 @@
 # 回收：retention、garbage marker 与 housekeeper
 
-2026-09-27 定。回收拆成三件：palace 每行写 retention，garbage marker 判哪些该走，housekeeper 每晚执行。读者手动删除（[50](./50-删除.md) 的墓碑、立即生效）不归这里，两边只共用 platform/sync 的同步安全删除。
+2026-09-27 定。回收拆成三件：palace 每行写 retention，garbage marker 判哪些该走，housekeeper 在使用中执行。读者手动删除（[50](./50-删除.md) 的墓碑、立即生效）不归这里，两边只共用 platform/sync 的同步安全删除。
 
 ## retention
 
@@ -20,7 +20,7 @@ palace 行上的 `retention` 字段（`src/palace/kinds.ts`），取代原来只
 
 ## garbage marker
 
-纯函数：通过注入的只读 io 看盘、看时钟，交出一串 `{ path, action, reason }`，`action` 是 `delete`、`truncate-tail`、`demote-local` 之一。它不碰盘。标记不落盘，每晚重算；宽限期从盘上已有的时间戳算，不另存。
+纯函数：通过注入的只读 io 看盘、看时钟，交出一串 `{ path, action, reason }`，`action` 是 `delete`、`truncate-tail`、`demote-local` 之一。它不碰盘。标记不落盘，每趟重算；宽限期从盘上已有的时间戳算，不另存。
 
 领域在启动时 `registerGarbageMarker` 登记自己的 marker（`bootDomains`，和 `registerDistillSource` 一个做法）。housekeeper 只执行一个 marker 对自己名下那些行的标记：标记的路径解析到的行，retention 必须点名这个 marker（通用规则的行归通用 marker），否则拒绝并记日志。`never`、`inline`、`with-parent` 的行和 palace 不认识的路径一律拒绝。
 
@@ -32,12 +32,12 @@ palace 行上的 `retention` 字段（`src/palace/kinds.ts`），取代原来只
 
 housekeeper 管宫里的东西：本文是何时扔，AI 怎么改数据（副本、护栏、上一版）见 [687](./687-housekeeper：AI 写入与护栏.md)，放在子目录 `src/housekeeper/write/`，本节的依赖说的是根目录。
 
-每晚一次：挂在 legion/schedule 的本地夜间任务上（`registerNightlyJob`，每台设备都跑，不选举，锚点记在本机的 `legion/schedule/fired.json`）。触发它的是外壳后台服务里的 `startScheduleClock`（`useBackgroundServices`）：启动时、每五分钟、回到前台时各问一次钟。原先这个 tick 挂在 info 的 `checkDailyRound` 上，而 info pipeline 只在收集机上构建，阅读机（手机、平板）从没跑过夜间任务。
+使用中执行：挂在 legion/schedule 的 upkeep job 上（`registerUpkeepJob`，每台设备给自己的盘跑，不选举）。本次进程起来后第一个同步 pass 拉完就跑一次，之后 app 开着每小时一次（`UPKEEP_INTERVAL_MS`），上次跑的时刻只记在内存里，新进程照跑一次。问钟的是外壳后台服务里的 `startScheduleClock`（`useBackgroundServices`）：启动时、每五分钟、回到前台时各一次。
 
 执行按行的同步通道分：
 
 - `local`：直接删。
-- `data` / `books`：先 `requestRemotePurge()` 再删本地（坑 [208](../pitfall/storage/208-file-deletion-does-not-survive-sync.md)）。所有回收都用这个顺序：中途断掉时本地文件还在，下一晚重新标出、再请求一次；反过来先删本地，断在两步之间就没有东西能再标出它，远端那份留到永远。先请求后删本地的窗口里同步可能把它又传上去一次，下一晚同样收回。每晚的远端删除有请求预算，超了留到下一晚——文件还在盘上，下一晚会被重新标出来。
+- `data` / `books`：先 `requestRemotePurge()` 再删本地（坑 [208](../pitfall/storage/208-file-deletion-does-not-survive-sync.md)）。所有回收都用这个顺序：中途断掉时本地文件还在，下一趟重新标出、再请求一次；反过来先删本地，断在两步之间就没有东西能再标出它，远端那份留到永远。先请求后删本地的窗口里同步可能把它又传上去一次，下一趟同样收回。每趟的远端删除有请求预算（`REMOTE_PURGES_PER_PASS`），超了留到下一趟——文件还在盘上，下一趟会被重新标出来。
 - `remote-only`：拒绝。
 - `truncate-tail` 只对 `local` 做。同步文件截尾没有现成的安全做法，拒绝并记日志。
 - `demote-local` 只定义了动作，没有冷层，执行时记一条「未实现」。
@@ -57,7 +57,7 @@ housekeeper 管宫里的东西：本文是何时扔，AI 怎么改数据（副�
 | `info-daily-files` | `info-cables`、`info-daily-{briefing,articles,items,run}` | 今天以外的日切文件；cables 30 天 |
 | `info-issue-expiry` | `info-shelf` | 只在采集端：日期早于 30 天的简报期。动作是 `flow`：marker 自己的 `carryOut` 走 `deleteBook` 再删索引行，索引文件本身不删（[88](../info/88-主题搜索.md)） |
 
-ledger 折叠写 ledger 行，不是纯 marker：它是 legion 自己的夜间任务 `LEDGER_FOLD_JOB`，同一时刻注册在 housekeeper 之前，折完当晚 run 文件就被 marker 标走。info 生成前的 prune 和阅读机启动时的 prune 都删了，重新分诊从来不 prune 的缺口也随之不存在。`info-daily-pool` 原由 collector 的 `removePoolDays` 即时处理，info 删除（2026-11）后已没有这个文件。
+ledger 折叠写 ledger 行，不是纯 marker：它是 legion 自己的 upkeep job `LEDGER_FOLD_JOB`，注册在 housekeeper 之前，同一趟里先折后标，折完的 run 文件当趟就被 marker 标走。info 生成前的 prune 和阅读机启动时的 prune 都删了，重新分诊从来不 prune 的缺口也随之不存在。`info-daily-pool` 原由 collector 的 `removePoolDays` 即时处理，info 删除（2026-11）后已没有这个文件。
 
 没回收、行上写 `never` 的：
 

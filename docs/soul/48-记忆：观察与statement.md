@@ -124,27 +124,29 @@ statement 目录 `src/memory/statements/`，合并策略 `records`。"profile"�
 
 concern 不进聊天段，消费者是 info 分拣和 dream。
 
-悬项是程序判的，不等 dream：一条 stuck-point 观察，没有被任何更晚的 understood-concept 观察在正文里提及，就算悬着。拷问的出题池就是这个集合。答对了白天写一条 understood-concept 观察提及那条 stuck-point，当天它就从悬项里消失，dream 夜里再把它升成 known。
+悬项是程序判的，不等 dream：一条 stuck-point 观察，没有被任何更晚的 understood-concept 观察在正文里提及，就算悬着。拷问的出题池就是这个集合。答对了白天写一条 understood-concept 观察提及那条 stuck-point，当天它就从悬项里消失，下一次 dream 再把它升成 known。
 
 收口只认后续证据——答对、复述对、亲口说懂了——不认"AI 又讲了一遍"。resolved 的卡点还读作开着，AI 会把他已经懂的再讲一遍，这是最容易被读者看见的失败。
 
 ## dream
 
-夜间机制统一叫 dream，包含主动检索、记忆更新和 statement。每晚一次，由当晚第一台打开的设备跑，桌面、iPad、手机都算（2026-11 起，不再假设有一台常开的电脑）。每台设备都跑 `src/presence/daily.ts` 的每日 round；一晚算欠账的判据是：所有设备都没在「最近一个已过去的凌晨 3 点」之后跑过，所以只在 0-3 点打开的人也会补上前一晚。每台设备跑之前往同步范围里写自己的 `dream-runs/<deviceId>.json`（记开跑时刻，一设备一文件、单写者），别的设备据此知道当晚已经有人跑了。round 先等本次启动或回前台后的第一个同步 pass 拉完（出错也算拉过），再等读者停手：没有回合在跑、3 分钟内没有新回合开始，然后才跑；欠着而被拦下时每分钟再看一次。两台设备几分钟内先后打开都跑一遍的竞态接受，不加锁。`dream-state.json` 仍是本机的水位线（上次跑完的输入哈希），不同步。
+dream 包含主动检索、记忆更新和 statement，在读者用 app 的过程中跑，不定时点、不指定设备。每台设备都跑 `src/presence/round.ts` 的 memory round（启动、每五分钟、回前台各问一次）。app 在前台、本次启动或回前台后的第一个同步 pass 已拉完（出错也算拉过）、没有回合在跑时，问一次欠不欠：没被任何 standing statement 引用的观察里，没有哪台设备的 dream 读过的达到 5 条，且离本机上次尝试至少 10 分钟（`dream/schedule.ts`）；被拦在同步或回合上时每分钟再看一次。不设每日上限。每次仍读全部未被引用的观察和全部 standing statement。模型回答之后，设备写自己的 `dream-runs/<deviceId>.json`（同步、一设备一文件、单写者），记这次读过的观察 id；各设备的并集就是「读过」，读者从 iPad 换到手机，手机不会把 iPad 读过的再跑一遍。失败的那次不写，过了间隔照样重来；iOS 退后台把请求掐断也是失败。statement 只在模型回答之后写，每条一次整文件原子写，不会写半截。`dream-state.json` 是本机的水位线（上次跑完的输入哈希）和上次尝试时刻，不同步。
 
-顺序有依赖：修复整理 → 蒸馏欠账 → 主动检索与连接 → statement 更新 → 简报备料。
+两台设备同时在用、都在拉到对方结果之前各跑一次时，两份都留下：`statements.json` 按 id 合并记录，两边新写的条目 id 不同，并集都保留，结论重复一份；两边 supersede 同一条时，合并后只留一个 `supersededBy`，另一边的替代照样 standing。代价是多一次模型调用和一组重复结论，下一次 dream 按「两条 standing 说同一件事就合成一条」收掉。不加锁。
 
-3 点的理由只有 CPU 空着、一天结束是自然分界，不给它加睡眠的理由——隔夜整理的好处来自没有新的干扰上下文，而批处理本来就没有竞争者。也不加全局夜间衰减：突触缩小是按比例的，乘性缩放保序，对 top-k 毫无影响。
+顺序有依赖：修复整理 → 蒸馏欠账 → 主动检索与连接 → statement 更新。
 
-每晚三问：
+不加全局衰减：突触缩小是按比例的，乘性缩放保序，对 top-k 毫无影响。
+
+每次三问：
 
 - 回放哪些。候选 = 上次之后新写或改过的 + 白天被取用过的（使用日志）+ 悬着的。correction 优先，reading-position 不算。优先级是 gain × need：gain 是预测误差幅度，correction 天生是有符号的预测误差；need 是近期被用到的概率，使用日志给。出现次数不是重要性。
 - 写什么。读者亲口说的当场成立；蒸出来的至少两条独立证据；单次不写。dream 写 profile 和 known，不写 concern；known 的证据只能是 understood-concept 和 stuck-point 观察（`dream/proposals.ts` 校验）。dream 自己写过的 profile 里讲懂不懂的，supersede 时带 `kind: known` 挪进 known；读者写的不动。
-- 谁退出。被引用为证据的观察退出前台。规则漏洞是单次且从未被引用的永远退不出，补一条"考虑过 K 晚都没挂上 → unattached 退出，检索仍然可达"，K 待数据。
+- 谁退出。被引用为证据的观察退出前台。规则漏洞是单次且从未被引用的永远退不出，补一条"考虑过 K 次都没挂上 → unattached 退出，检索仍然可达"，K 待数据。
 
 pass 只做追加和刷新，不做整组替换。哪条下场由有效期决定，不由这一轮没被重新提起决定。140 条 / 10 万字全量重读在这个量级不贵，不设窗口——照抄先例的窗口常数，结果就是"每主题 12 行导致 74% 的记录不可见"。
 
-dream 只能读同步范围内的东西：它跑在 PC 上而阅读发生在 iPad 上，本地状态它看不见。concern 落后阅读最多一趟同步，这个延迟要认。
+dream 只能读同步范围内的东西：跑它的设备未必是阅读发生的那台，别的设备的本地状态它看不见。concern 落后阅读最多一趟同步，这个延迟要认。
 
 supersede 一次可以指多条：两条 statement 说同一件事就合成一条，证据取并集，每条目标各自受 `author` 规则约束。
 
@@ -219,7 +221,7 @@ statement 层的检索用同一套方法在 statement 上重新量，量出不�
 
 删：两个来源标记、`splitProfile` 及其 ok/bad、`GuessRefusal`、重读再拼那套、`ProfileGuess` 与它的行格式与 parse/render、`normalizeGuesses`、五个尺寸常量、四个 build 函数、`runProfileGuessPass`、`GUESS_TOPIC_LINES`、`formatTopicEvidence`、两个事件类型、`PROFILE_SKELETON_GUIDANCE`、`readerProfileSection` 里的免责声明段、`formatProfile`。
 
-留着不动：`feedback.ts` 和注意力日志（消费者变，数据和读取不变）、卡片加 Apply 的交互、采集端选举、扫描骨架、子 agent 运行器。
+留着不动：`feedback.ts` 和注意力日志（消费者变，数据和读取不变）、卡片加 Apply 的交互、扫描骨架、子 agent 运行器。
 
 换指向：`update_profile` → 写 statement 的工具，挂阅读侧；`pipeline.ts` 里 screen 和 triage 的 `loadProfile()` → 读 statement；`readerProfileSection` → statement 段；预算阶梯那一档改名；`isGuessDue` 和状态文件的形状留作 dream 的闸，去掉"记忆戳动过"那个条件。
 

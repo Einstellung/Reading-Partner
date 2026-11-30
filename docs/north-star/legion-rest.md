@@ -19,7 +19,7 @@
 - schedule（`src/legion/schedule/schedule.ts`）只产出 wake 铃，不是任务队列：runner 里「同一 kind 本机同时只跑一个」，不同 kind 之间不拦，没有 FIFO 也没有跨 kind 按资源串行。
 - `legion/claim`（选举和能力标签）2026-11 删了：所有活都不再选机器。将来真有只能在某类机器上跑的 `synced` 活（GPU），要重新定怎么派。
 - schedule 不选机器，每台到点的设备各摇一次 wake 铃；现在没有登记任何 schedule，真要用时先定跨设备怎么去重。
-- 夜里 dream 是 `src/presence/daily.ts` 的每日 round 直接触发（当晚第一台打开的设备跑，`dream-runs/` 去重，见 [48](../soul/48-记忆：观察与statement.md)），不经 schedule 的 wake 铃；analyst 角色也没注册，`registerRole`（`src/soul/roles.ts`）今天只有三餐的 `meals` 角色一行（`src/meals/conversation/role.ts`）。
+- dream 是 `src/presence/round.ts` 的 memory round 在使用中直接触发（未读观察够 5 条、app 在前台、没有回合在跑，见 [48](../soul/48-记忆：观察与statement.md)），不经 schedule 的 wake 铃；analyst 角色也没注册，`registerRole`（`src/soul/roles.ts`）今天只有三餐的 `meals` 角色一行（`src/meals/conversation/role.ts`）。
 - collect 没有拆成分析员和综合两个子 run，batch 续跑目前认的是第一个调用方。见 55 第 12 步、[71](../soul/71-soul.md)。
 - ledger 没有重放：`housekeeping.ts` 和 `fold.ts` 只写 `briefHash`，没有校验哈希、也没有建一个回指原 run 的新 run。折叠只写行；run 文件的回收归 housekeeper 的 `legion-run-files` marker（[80](../platform/80-回收：retention、garbage marker 与 housekeeper.md)）。
 - 死信没有界面：`deadLetters(day)`（`src/legion/ledger/store.ts`）在 src 里没有第二个调用点。

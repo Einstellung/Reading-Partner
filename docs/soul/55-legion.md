@@ -187,9 +187,9 @@ bell 不是 Red Box。Red Box（[60](../info/60-info：白宫与Red Boxes.md)、
 
 `legion/schedule`，提供时点窗口、FIFO 和每资源串行。
 
-schedule 的产物是一条 `wake` 铃，不是直接起 run；派什么由 soul 决定。schedule 不选机器：每台到点的设备各自摇一次，铃的 id 是 schedule 加 anchor，本机靠 `fired.json` 不重复摇。nightly job（ledger fold、housekeeper）每台设备给自己的盘跑，等本次启动或回前台后的第一个同步 pass 拉完才跑。
+schedule 的产物是一条 `wake` 铃，不是直接起 run；派什么由 soul 决定。schedule 不选机器：每台到点的设备各自摇一次，铃的 id 是 schedule 加 anchor，本机靠 `fired.json` 不重复摇。upkeep job（ledger fold、housekeeper）每台设备给自己的盘跑，不定时点：进程起来后第一个同步 pass 拉完跑一次，之后每小时一次。
 
-夜间那个时点是共用的：memory 的 dream 挂在上面，各领域自己的 housekeeping（info 日切缓存、退役设备的残留文件、run 折 ledger）也挂在上面。schedule 只提供时点和串行，不知道挂上来的是什么。
+各领域自己的 housekeeping（退役设备的残留文件、run 折 ledger）挂在 upkeep job 上，schedule 只提供时机和串行，不知道挂上来的是什么。memory 的 dream 不挂在这里，由 memory round 在使用中触发（[48](./48-记忆：观察与statement.md)）。
 
 夜班的编排是情报局登记的一个纯程序 worker，就是 [63](../info/63-情报局：研究室、专项组与态势.md) 的采集经理：读源注册表和态势，扇出 collect → analyze → synthesize 子 run，写 tasking 队列，装盒，零模型调用。soul 夜里被叫醒只做一件事：派它，可带参数（哪个研究室多给预算、哪个跳过）。判断在子 run 里，编排在程序里，每晚同一套流程，反馈按产物版本归因才成立。
 
