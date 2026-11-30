@@ -1,6 +1,7 @@
-// The housekeeper's night (docs/80): ask every marker, then carry out what they
-// marked. Every device runs it for its own disk, once a night, as a nightly job
-// on legion/schedule's clock — the shell registers HOUSEKEEPER_JOB at startup.
+// The housekeeper's pass (docs/80): ask every marker, then carry out what they
+// marked. Every device runs it for its own disk while it is in use, once after
+// start-up and then hourly, as an upkeep job on legion/schedule's clock — the
+// shell registers HOUSEKEEPER_JOB at startup.
 
 import { appData } from "../platform/app/appdata";
 import { requestRemotePurge } from "../platform/sync";
@@ -13,10 +14,10 @@ import { markerFlows, registeredGarbageMarkers, type GarbageMarker, type MarkedB
 export const HOUSEKEEPER_LOG = "housekeeper-log.jsonl";
 
 /**
- * Remote purges one night may ask for. Each is a Drive request on the next sync
- * pass; what is over waits for the next night, still on disk and marked again.
+ * Remote purges one pass may ask for. Each is a Drive request on the next sync
+ * pass; what is over waits for the next pass, still on disk and marked again.
  */
-export const REMOTE_PURGES_PER_NIGHT = 100;
+export const REMOTE_PURGES_PER_PASS = 100;
 
 export const appMarkReadIo: MarkReadIo = {
   async list(dir) {
@@ -80,7 +81,7 @@ export async function collectMarks(
   return out;
 }
 
-/** One night's pass. Never throws. */
+/** One pass. Never throws. */
 export async function runHousekeeper(deps: HousekeeperDeps = {}): Promise<ExecuteResult | null> {
   const now = deps.now ?? Date.now();
   try {
@@ -88,24 +89,19 @@ export async function runHousekeeper(deps: HousekeeperDeps = {}): Promise<Execut
     const marks = await collectMarks(markers, deps.readIo ?? appMarkReadIo, now);
     return await executeMarks(marks, deps.executeIo ?? appExecuteIo, {
       now,
-      remoteBudget: deps.remoteBudget ?? REMOTE_PURGES_PER_NIGHT,
+      remoteBudget: deps.remoteBudget ?? REMOTE_PURGES_PER_PASS,
       flows: markerFlows(markers),
       ...(deps.rows ? { rows: deps.rows } : {}),
     });
   } catch (e) {
-    console.warn("housekeeper: the night's pass failed", e);
+    console.warn("housekeeper: the pass failed", e);
     return null;
   }
 }
 
-/**
- * The nightly job the shell registers with legion/schedule. Four in the
- * morning, after dream's three: nothing depends on the order today, but a
- * marker gated on a distillation watermark will want the night's pass done.
- */
+/** The upkeep job the shell registers with legion/schedule. */
 export const HOUSEKEEPER_JOB = {
   id: "housekeeper",
-  at: { daily: { hour: 4 } },
   run: async (): Promise<void> => {
     await runHousekeeper();
   },

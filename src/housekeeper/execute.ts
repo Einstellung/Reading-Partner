@@ -1,4 +1,4 @@
-// Carrying out the night's marks (docs/80).
+// Carrying out one pass's marks (docs/80).
 //
 // A mark is only carried out when the palace row its path resolves to names the
 // marker that made it: a generic rule belongs to the generic marker, a
@@ -17,9 +17,9 @@
 //                The order legion/ledger/housekeeping.ts uses.
 //   remote-only  refused: not a file this device holds as data.
 //
-// A purge costs Drive requests, so the night has a budget of them; a synced
+// A purge costs Drive requests, so a pass has a budget of them; a synced
 // delete past it is deferred and, because its file is still on disk, marked
-// again the next night. Truncating a synced file has no sync-safe path with the
+// again the next pass. Truncating a synced file has no sync-safe path with the
 // primitives there are, so it is refused rather than attempted.
 
 import { PALACE, type PalaceRow } from "../palace";
@@ -192,7 +192,7 @@ export async function executeMarks(
     // delete
     if (synced) {
       if (result.purged >= opts.remoteBudget) {
-        await settle("deferred", "the night's remote budget is spent");
+        await settle("deferred", "the pass's remote budget is spent");
         continue;
       }
       try {

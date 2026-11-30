@@ -130,6 +130,11 @@ export interface StallWatches {
    * unless it says something within STALL_GRACE_MS.
    */
   back(at: number): void;
+  /**
+   * How many turns are streaming now. What the memory round reads to keep the
+   * dream off while one is (presence/round.ts).
+   */
+  activity(): { live: number };
 }
 
 interface Entry {
@@ -150,6 +155,7 @@ export function createStallWatches(defaults: { timers?: StallTimers } = {}): Sta
   let awaySince: number | null = null;
 
   return {
+    activity: () => ({ live: live.size }),
     watch(options) {
       const timers = options.timers ?? defaults.timers ?? realStallTimers;
       const stallMs = options.stallMs ?? TURN_STALL_MS;

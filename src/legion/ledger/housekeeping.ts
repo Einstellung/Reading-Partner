@@ -1,12 +1,12 @@
-// The nightly fold (docs/55, docs/80): a terminal, delivered run past its grace
+// The ledger fold (docs/55, docs/80): a terminal, delivered run past its grace
 // gets a line in the ledger. That is all this writes. Taking the hot file away
 // is the housekeeper's, through the legion-run-files marker (marker.ts), which
 // marks every run the ledger accounts for — folded here, or on the other device
 // and brought over by sync — and removes it remote first, then local.
 //
 // A job of its own rather than part of the marker because a marker never
-// writes, and the line is a write. It is registered on the same nightly clock
-// ahead of the housekeeper, so a run folded tonight is removed tonight.
+// writes, and the line is a write. It is registered as an upkeep job ahead of
+// the housekeeper, so a run folded in one pass is removed in the same pass.
 //
 // Idempotent: a second pass finds the line already there.
 
@@ -99,12 +99,11 @@ export async function foldPass(
 
 /**
  * The fold as legion/schedule runs it, every device for its own hot layer. The
- * shell registers it ahead of the housekeeper's job at the same hour: within
- * one tick the jobs run in the order they were registered.
+ * shell registers it ahead of the housekeeper's job: due together, within one
+ * tick the jobs run in the order they were registered.
  */
 export const LEDGER_FOLD_JOB = {
   id: "legion-ledger-fold",
-  at: { daily: { hour: 4 } },
   run: async (): Promise<void> => {
     await foldPass();
   },

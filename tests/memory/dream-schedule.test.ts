@@ -1,55 +1,102 @@
-// When a night is due (src/memory/dream/schedule.ts). Run: bun test.
+// When a dream is owed, and what every device's record says was read
+// (src/memory/dream/schedule.ts, runs.ts). Run: bun test.
 
 import { expect, test } from "bun:test";
 import {
-  DREAM_HOUR,
+  DREAM_MAX_FAILURES_PER_DAY,
+  DREAM_MIN_GAP_MS,
+  DREAM_MIN_NEW,
   EMPTY_DREAM_STATE,
-  isDreamDue,
-  type DreamState,
+  afterAttempt,
+  countUnread,
+  dreamFailureCapReached,
+  dreamFailuresToday,
+  dreamGapElapsed,
+  isDreamOwed,
 } from "../../src/memory/dream/schedule";
+import type { DreamState } from "../../src/memory/dream/schedule";
+import { parseDreamRun, readByAnyDevice } from "../../src/memory/dream/runs";
 
-// Local time, because the gate is local: 3 a.m. is 3 a.m. where the reader is.
-function at(day: string, hour: number, minute = 0): number {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y, m - 1, d, hour, minute).getTime();
-}
+const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `obs-${from + i}`);
 
-function state(over: Partial<DreamState> = {}): DreamState {
-  return { ...EMPTY_DREAM_STATE, ...over };
-}
-
-test("a machine that has never run is due once 3 has passed", () => {
-  expect(isDreamDue(state(), at("2026-09-05", DREAM_HOUR))).toBe(true);
+test("a device that has never run owes a dream once five candidates are there", () => {
+  expect(DREAM_MIN_NEW).toBe(5);
+  expect(isDreamOwed(ids(4), new Set())).toBe(false);
+  expect(isDreamOwed(ids(5), new Set())).toBe(true);
 });
 
-test("before 3 nothing is due, however long it has been", () => {
-  expect(isDreamDue(state(), at("2026-09-05", 2, 59))).toBe(false);
-  expect(isDreamDue(state({ lastRunDay: "2026-08-01" }), at("2026-09-05", 0, 1))).toBe(false);
+test("only candidates no dream has read count toward the threshold", () => {
+  // Thirty left uncited by the last dream, four new since.
+  const read = new Set(ids(30));
+  expect(countUnread(ids(34), read)).toBe(4);
+  expect(isDreamOwed(ids(34), read)).toBe(false);
+  expect(isDreamOwed(ids(35), read)).toBe(true);
 });
 
-test("having run yesterday does not stop today's night", () => {
-  expect(isDreamDue(state({ lastRunDay: "2026-09-04" }), at("2026-09-05", 3, 1))).toBe(true);
+test("what another device's dream read is read here too", () => {
+  const records = [
+    { deviceId: "ipad", lastRunAt: 1, read: ids(20) },
+    { deviceId: "phone", lastRunAt: 2, read: ids(3, 20) },
+  ];
+  const read = readByAnyDevice(records);
+  // The phone picked up after the iPad: nothing new, so nothing owed.
+  expect(isDreamOwed(ids(23), read)).toBe(false);
+  expect(countUnread(ids(28), read)).toBe(5);
 });
 
-test("having run today stops it for the rest of the day", () => {
-  expect(isDreamDue(state({ lastRunDay: "2026-09-05" }), at("2026-09-05", 3, 1))).toBe(false);
-  expect(isDreamDue(state({ lastRunDay: "2026-09-05" }), at("2026-09-05", 23, 59))).toBe(false);
+test("two attempts on one device are at least ten minutes apart", () => {
+  expect(DREAM_MIN_GAP_MS).toBe(10 * 60_000);
+  const now = 1_800_000_000_000;
+  expect(dreamGapElapsed(null, now)).toBe(true);
+  expect(dreamGapElapsed(now - DREAM_MIN_GAP_MS + 1, now)).toBe(false);
+  expect(dreamGapElapsed(now - DREAM_MIN_GAP_MS, now)).toBe(true);
 });
 
-test("a night missed at 3 runs at the first opportunity after it", () => {
-  expect(isDreamDue(state({ lastRunDay: "2026-09-04" }), at("2026-09-05", 14))).toBe(true);
+test("a record file that is not one reads as nothing, and an old one as having read nothing", () => {
+  expect(parseDreamRun('{"deviceId":"d","lastRunAt":5,"read":["a",3,"b"]}')).toEqual({
+    deviceId: "d",
+    lastRunAt: 5,
+    read: ["a", "b"],
+  });
+  expect(parseDreamRun('{"deviceId":"d","lastRunAt":5}')).toEqual({ deviceId: "d", lastRunAt: 5, read: [] });
+  expect(parseDreamRun('{"deviceId":"d"}')).toBeNull();
+  expect(parseDreamRun("not json")).toBeNull();
 });
 
-test("days the machine was off are not made up one by one", () => {
-  const missed = state({ lastRunDay: "2026-08-20" });
-  expect(isDreamDue(missed, at("2026-09-05", 9))).toBe(true);
-  // One run answers for all of them: the run stamps today, and today is then
-  // done whatever happened before it.
-  expect(isDreamDue(state({ lastRunDay: "2026-09-05" }), at("2026-09-05", 9))).toBe(false);
+const failure = { name: "Error", message: "boom" };
+const stateWith = (patch: Partial<DreamState>): DreamState => ({ ...EMPTY_DREAM_STATE, ...patch });
+
+test("three failures on one local day close the day; the next day opens it again", () => {
+  expect(DREAM_MAX_FAILURES_PER_DAY).toBe(3);
+  let state = EMPTY_DREAM_STATE;
+  for (let i = 1; i <= 3; i++) {
+    expect(dreamFailureCapReached(state, "2026-11-29")).toBe(false);
+    state = { ...state, ...afterAttempt(state, "failed", failure, "2026-11-29") };
+    expect(dreamFailuresToday(state, "2026-11-29")).toBe(i);
+  }
+  expect(dreamFailureCapReached(state, "2026-11-29")).toBe(true);
+  expect(dreamFailureCapReached(state, "2026-11-30")).toBe(false);
+  expect(dreamFailuresToday(state, "2026-11-30")).toBe(0);
 });
 
-test("the small hours after a run belong to the day that ran, not to the next night", () => {
-  // 00:30 on the 6th, having run on the 5th: the 6th's 3 a.m. has not arrived.
-  expect(isDreamDue(state({ lastRunDay: "2026-09-05" }), at("2026-09-06", 0, 30))).toBe(false);
-  expect(isDreamDue(state({ lastRunDay: "2026-09-05" }), at("2026-09-06", 3, 0))).toBe(true);
+test("a failure on a new day starts the count at one", () => {
+  const state = stateWith({ failureDay: "2026-11-28", failuresToday: 2 });
+  const next = afterAttempt(state, "failed", failure, "2026-11-29");
+  expect(next).toEqual({ lastError: failure, failureDay: "2026-11-29", failuresToday: 1 });
+});
+
+test("a merged or no-change attempt clears the count and the error", () => {
+  const state = stateWith({ failureDay: "2026-11-29", failuresToday: 2, lastError: failure });
+  for (const outcome of ["merged", "no-change"] as const) {
+    expect(afterAttempt(state, outcome, null, "2026-11-29")).toEqual({
+      lastError: null,
+      failureDay: null,
+      failuresToday: 0,
+    });
+  }
+});
+
+test("a state with no failure fields reads as no failures", () => {
+  expect(dreamFailuresToday(EMPTY_DREAM_STATE, "2026-11-29")).toBe(0);
+  expect(dreamFailureCapReached(EMPTY_DREAM_STATE, "2026-11-29")).toBe(false);
 });

@@ -1,4 +1,4 @@
-// The nightly reclamation (docs/80): palace rows say their retention, garbage
+// Reclamation (docs/80): palace rows say their retention, garbage
 // markers say what has outlived it, and the housekeeper carries the marks out
 // sync-safely, on a Drive budget, one log line per mark.
 
@@ -28,7 +28,7 @@ export {
   HOUSEKEEPER_JOB,
   HOUSEKEEPER_LOG,
   appMarkReadIo,
-  REMOTE_PURGES_PER_NIGHT,
+  REMOTE_PURGES_PER_PASS,
   collectMarks,
   runHousekeeper,
   type HousekeeperDeps,

@@ -149,7 +149,7 @@ export function useMealsCall(opts: MealsCallOptions): MealsCallController {
   // Closing the conversation is this side's hangup: what the reader said goes to
   // a distillation pass (memory/distill). Fired and forgotten — a pass has to
   // outlive the component that started it, it never surfaces UI, and a
-  // conversation this misses is picked up by the half-hourly sweep, which reads
+  // conversation this misses is picked up by the ten-minute sweep, which reads
   // the same source.
   const threadId = anchor.threadId;
   useEffect(
