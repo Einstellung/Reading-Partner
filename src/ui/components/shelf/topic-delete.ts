@@ -1,8 +1,7 @@
 // What a topic's delete confirmation says, on both shells (docs/50): which of
-// its files are in no other topic, the box that deletes those too, and the
-// action and the receipt that follow the box. The files come from
-// reading/delete/delete-book.ts listFilesOnlyInTopic; the delete is
-// deleteTopic's alsoDeleteFiles.
+// its files are in no other topic and go with it, how to keep one, and the
+// action and the receipt. The files come from reading/delete/delete-book.ts
+// listFilesOnlyInTopic; the delete is deleteTopic's alsoDeleteFiles.
 
 import { isArticleEntry, type LibraryEntry } from "../../../platform/app/library";
 import type { FileRef, Topic } from "../../../platform/app/topics";
@@ -45,16 +44,16 @@ export interface TopicDeleteRow {
 export interface TopicDeleteWords {
   title: string;
   description: string;
-  /** The files only in this topic, for the list over the box. Empty: no list, no box. */
+  /** The files only in this topic, which go with it. Empty: no list. */
   rows: TopicDeleteRow[];
   /** The list's caption. */
   onlyCaption: string;
-  /** The box's label; null when there is nothing to offer. */
-  checkLabel: string | null;
-  /** The action button, which says what the box added. */
-  action(alsoFiles: boolean): string;
+  /** Under the list: they go with the topic, and Move to… keeps one. Null when there are none. */
+  warning: string | null;
+  /** The action button, which says what goes. */
+  action: string;
   /** The line after it went. */
-  done(alsoFiles: boolean): string;
+  done: string;
 }
 
 export function topicDeleteWords(input: {
@@ -104,24 +103,24 @@ export function topicDeleteWords(input: {
       kind: fileKindLabel(file, entries),
     })),
     onlyCaption: t("library.topicDelete.onlyCaption"),
-    checkLabel:
+    warning:
       n === 0
         ? null
         : n === 1
           ? isArticle(only[0], entries)
-            ? t("library.topicDelete.checkOneArticle")
-            : t("library.topicDelete.checkOneBook")
-          : t("library.topicDelete.checkMany", { tally }),
-    action: (alsoFiles) =>
-      !alsoFiles || n === 0
+            ? t("library.topicDelete.goesOneArticle")
+            : t("library.topicDelete.goesOneBook")
+          : t("library.topicDelete.goesMany", { tally }),
+    action:
+      n === 0
         ? t("library.topicDelete.action")
         : n === 1
           ? isArticle(only[0], entries)
             ? t("library.topicDelete.actionOneArticle")
             : t("library.topicDelete.actionOneBook")
           : t("library.topicDelete.actionAll", { count: n }),
-    done: (alsoFiles) =>
-      !alsoFiles || n === 0
+    done:
+      n === 0
         ? t("library.topicDelete.doneNone", { name })
         : n === 1
           ? t("library.topicDelete.doneOne", { name, tally })

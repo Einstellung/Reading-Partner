@@ -55,7 +55,7 @@ test("deleting a topic goes through the destructive confirmation", () => {
   const own = readFileSync(join(ROOT, "ui/components/library/TopicDeleteDialog.tsx"), "utf8");
   expect(own).toContain("<ConfirmDestructiveDialog");
   // The topic goes with the work done in it (reading/delete/delete-topic.ts);
-  // its files go only when the box is ticked (shelf/topic-delete.ts). The
+  // the files only in it go too (shelf/topic-delete.ts). The
   // wording itself is in the i18n catalog now (docs/ui/81), not the source.
   const words = readFileSync(join(ROOT, "ui/components/shelf/topic-delete.ts"), "utf8");
   expect(words).toContain('t("library.topicDelete.description")');

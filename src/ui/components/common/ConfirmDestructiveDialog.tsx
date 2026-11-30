@@ -35,7 +35,7 @@ export default function ConfirmDestructiveDialog(props: {
   onOpenChange(open: boolean): void;
   onConfirm(): void;
   // Anything the confirmation shows between its sentence and its buttons: a
-  // topic's files that could go with it, and the box that says whether they do.
+  // topic's files that go with it, and how to keep one.
   children?: ReactNode;
 }) {
   const t = useT();

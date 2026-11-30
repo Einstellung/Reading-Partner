@@ -79,9 +79,12 @@ const ja: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "本が1冊、別のトピックにも登録されているため、そちらには残ります。",
   "topicDelete.sharedOneArticle": "記事が1件、別のトピックにも登録されているため、そちらには残ります。",
   "topicDelete.sharedMany": "{tally}は別のトピックにも登録されているため、そちらには残ります。",
-  "topicDelete.checkOneBook": "この本も削除する",
-  "topicDelete.checkOneArticle": "この記事も削除する",
-  "topicDelete.checkMany": "この{tally}も削除する",
+  "topicDelete.goesOneBook":
+    "この本はほかのトピックに入っていないため、トピックと一緒に削除されます。残すには、先に別のトピックへ移動してください（移動…）。",
+  "topicDelete.goesOneArticle":
+    "この記事はほかのトピックに入っていないため、トピックと一緒に削除されます。残すには、先に別のトピックへ移動してください（移動…）。",
+  "topicDelete.goesMany":
+    "この{tally}はほかのトピックに入っていないため、トピックと一緒に削除されます。残したいものは、先に別のトピックへ移動してください（移動…）。",
   "topicDelete.action": "削除",
   "topicDelete.actionOneBook": "トピックと本を削除",
   "topicDelete.actionOneArticle": "トピックと記事を削除",

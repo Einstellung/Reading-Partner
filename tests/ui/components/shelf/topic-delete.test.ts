@@ -1,5 +1,5 @@
 // A topic's delete confirmation (ui/components/shelf/topic-delete.ts): the list
-// of files only in it, the box, and the action and receipt the box changes.
+// of files only in it, which go with it, the warning, and the action and receipt.
 
 import { expect, test } from "bun:test";
 
@@ -24,7 +24,7 @@ test("the tally counts a PDF as a book", () => {
   expect(fileTally([A1], ENTRIES)).toBe("1 article");
 });
 
-test("several files only here: list, box, action and receipt", () => {
+test("several files only here: list, warning, action and receipt", () => {
   const t = topic("JITs", [P1, E1, A1, P2]);
   const other = topic("Other", [P2]);
   const w = topicDeleteWords({ topic: t, topics: [t, other], only: [P1, E1, A1], entries: ENTRIES });
@@ -34,29 +34,42 @@ test("several files only here: list, box, action and receipt", () => {
     ["Thinking Fast", "EPUB"],
     ["Why JITs are fast", "Article"],
   ]);
-  expect(w.checkLabel).toBe("Also delete these 2 books and 1 article");
-  expect(w.action(false)).toBe("Delete");
-  expect(w.action(true)).toBe("Delete topic and all 3");
-  expect(w.done(false)).toBe("Deleted “JITs”");
-  expect(w.done(true)).toBe("Deleted “JITs”, 2 books and 1 article");
+  expect(w.warning).toBe(
+    "These 2 books and 1 article are in no other topic and are deleted with the topic. To keep one, first move it to another topic (Move to…).",
+  );
+  expect(w.action).toBe("Delete topic and all 3");
+  expect(w.done).toBe("Deleted “JITs”, 2 books and 1 article");
   expect(w.description).toContain("One book is also filed under another topic and stays there.");
 });
 
 test("one file only here names its kind", () => {
   const t = topic("T", [A1]);
   const w = topicDeleteWords({ topic: t, topics: [t], only: [A1], entries: ENTRIES });
-  expect(w.checkLabel).toBe("Also delete this article");
-  expect(w.action(true)).toBe("Delete topic and article");
-  expect(w.done(true)).toBe("Deleted “T” and 1 article");
+  expect(w.warning).toBe(
+    "This article is in no other topic and is deleted with the topic. To keep it, first move it to another topic (Move to…).",
+  );
+  expect(w.action).toBe("Delete topic and article");
+  expect(w.done).toBe("Deleted “T” and 1 article");
 });
 
-test("nothing only here: no box, and the shared files are said to stay", () => {
+test("one book only here is said to go, and how to keep it", () => {
+  const t = topic("T", [E1]);
+  const w = topicDeleteWords({ topic: t, topics: [t], only: [E1], entries: ENTRIES });
+  expect(w.warning).toBe(
+    "This book is in no other topic and is deleted with the topic. To keep it, first move it to another topic (Move to…).",
+  );
+  expect(w.action).toBe("Delete topic and book");
+  expect(w.done).toBe("Deleted “T” and 1 book");
+});
+
+test("nothing only here: no warning, and the shared files are said to stay", () => {
   const t = topic("T", [P1, P2, file("never-opened.pdf")]);
   const other = topic("O", [P1, P2]);
   const w = topicDeleteWords({ topic: t, topics: [t, other], only: [], entries: ENTRIES, savedArticles: 2 });
   expect(w.rows).toEqual([]);
-  expect(w.checkLabel).toBeNull();
-  expect(w.action(true)).toBe("Delete");
+  expect(w.warning).toBeNull();
+  expect(w.action).toBe("Delete");
+  expect(w.done).toBe("Deleted “T”");
   expect(w.description).toBe(
     "The topic goes, on every device, with the retells, talks and rehearsals made in it. Articles saved here move to Brief. 2 books are also filed under other topics and stay there.",
   );

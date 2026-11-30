@@ -79,9 +79,12 @@ const ko: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "책 1권은 다른 주제에도 등록되어 있어 그대로 남습니다.",
   "topicDelete.sharedOneArticle": "기사 1건은 다른 주제에도 등록되어 있어 그대로 남습니다.",
   "topicDelete.sharedMany": "{tally}은(는) 다른 주제에도 등록되어 있어 그대로 남습니다.",
-  "topicDelete.checkOneBook": "이 책도 함께 삭제",
-  "topicDelete.checkOneArticle": "이 기사도 함께 삭제",
-  "topicDelete.checkMany": "이 {tally}도 함께 삭제",
+  "topicDelete.goesOneBook":
+    "이 책은 다른 주제에 없어서 주제와 함께 삭제됩니다. 남기려면 먼저 다른 주제로 옮기세요(이동…).",
+  "topicDelete.goesOneArticle":
+    "이 기사는 다른 주제에 없어서 주제와 함께 삭제됩니다. 남기려면 먼저 다른 주제로 옮기세요(이동…).",
+  "topicDelete.goesMany":
+    "이 {tally}은(는) 다른 주제에 없어서 주제와 함께 삭제됩니다. 남길 항목은 먼저 다른 주제로 옮기세요(이동…).",
   "topicDelete.action": "삭제",
   "topicDelete.actionOneBook": "주제와 책 삭제",
   "topicDelete.actionOneArticle": "주제와 기사 삭제",

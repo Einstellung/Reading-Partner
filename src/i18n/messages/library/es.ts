@@ -82,9 +82,12 @@ const es: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "Un libro también está archivado en otro tema y permanecerá allí.",
   "topicDelete.sharedOneArticle": "Un artículo también está archivado en otro tema y permanecerá allí.",
   "topicDelete.sharedMany": "{tally} también están archivados en otros temas y permanecerán allí.",
-  "topicDelete.checkOneBook": "Eliminar también este libro",
-  "topicDelete.checkOneArticle": "Eliminar también este artículo",
-  "topicDelete.checkMany": "Eliminar también estos {tally}",
+  "topicDelete.goesOneBook":
+    "Este libro no está en ningún otro tema y se eliminará con el tema. Para conservarlo, muévelo antes a otro tema (Mover a…).",
+  "topicDelete.goesOneArticle":
+    "Este artículo no está en ningún otro tema y se eliminará con el tema. Para conservarlo, muévelo antes a otro tema (Mover a…).",
+  "topicDelete.goesMany":
+    "Estos {tally} no están en ningún otro tema y se eliminarán con el tema. Para conservar alguno, muévelo antes a otro tema (Mover a…).",
   "topicDelete.action": "Eliminar",
   "topicDelete.actionOneBook": "Eliminar tema y libro",
   "topicDelete.actionOneArticle": "Eliminar tema y artículo",

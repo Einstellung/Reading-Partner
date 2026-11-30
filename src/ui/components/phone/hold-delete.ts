@@ -34,8 +34,8 @@ export const liveHoldDeleteDeps: HoldDeleteDeps = {
 };
 
 /**
- * Delete a topic, with the files the reader ticked (TopicDeleteDialog). Answers
- * the line to say, which names the files that actually went.
+ * Delete a topic, with the files only in it (TopicDeleteDialog). Answers the
+ * line to say, which names the files that actually went.
  */
 export async function runTopicDelete(
   topic: Topic,
@@ -51,7 +51,7 @@ export async function runTopicDelete(
     seen.add(f.hash);
     return true;
   });
-  return topicDeleteWords({ topic, topics, only: went, entries }).done(went.length > 0);
+  return topicDeleteWords({ topic, topics, only: went, entries }).done;
 }
 
 /** Run a confirmed choice. Answers the line to say; throws when it did not go. */

@@ -1,8 +1,8 @@
-// A topic's delete confirmation: the files only in this topic, listed, and a box
-// that deletes them too (docs/50). The words are shelf/topic-delete.ts; the files are
-// counted when the dialog opens and counted again by deleteTopic when it runs.
-// Mounted only while it is open, and shown once the count is in, so the box
-// never appears under a finger already on its way to Delete.
+// A topic's delete confirmation: the files only in this topic, listed, which go
+// with it (docs/50). The words are shelf/topic-delete.ts; the files are counted
+// when the dialog opens and counted again by deleteTopic when it runs. Mounted
+// only while it is open, and shown once the count is in, so the list never
+// appears under a finger already on its way to Delete.
 
 import { useEffect, useState } from "react";
 
@@ -13,8 +13,6 @@ import { listFilesOnlyInTopic } from "../../../reading/delete/delete-book";
 import { loadSavedArticles, savedArticlesForTopic } from "../../../reading/saved/saved-articles";
 import { filesLeavingWithTopic } from "../../../reading/saved/kept-document";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
-import { Checkbox } from "../ui/checkbox";
-import { Label } from "../ui/label";
 import { topicDeleteWords } from "../shelf/topic-delete";
 
 interface Counted {
@@ -27,17 +25,16 @@ export default function TopicDeleteDialog(props: {
   topic: Topic;
   topics: Topic[];
   onOpenChange(open: boolean): void;
-  // The ids of the files to delete with the topic; empty when the box is not ticked.
+  // The ids of the files to delete with the topic: every one only in it.
   onConfirm(alsoDeleteFiles: string[]): void;
 }) {
   const t = useT();
   const { topic, topics } = props;
   const [counted, setCounted] = useState<Counted | null>(null);
-  const [alsoFiles, setAlsoFiles] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    // A count that cannot be made offers nothing: the topic can still go, and
+    // A count that cannot be made lists nothing: the topic can still go, and
     // its files are left where they are.
     void Promise.all([
       listFilesOnlyInTopic(topics, topic.id).catch((): FileRef[] => []),
@@ -47,7 +44,7 @@ export default function TopicDeleteDialog(props: {
       if (!cancelled) {
         setCounted({
           // A kept article's document moves to Brief with its record, so it is
-          // not one of the files offered for deletion.
+          // not one of the files that go.
           only: filesLeavingWithTopic(only, saved, topic.id),
           entries,
           saved: savedArticlesForTopic(saved, topic.id).length,
@@ -72,14 +69,12 @@ export default function TopicDeleteDialog(props: {
     <ConfirmDestructiveDialog
       title={words.title}
       description={words.description}
-      actionLabel={words.action(alsoFiles)}
+      actionLabel={words.action}
       open
       onOpenChange={props.onOpenChange}
-      onConfirm={() =>
-        props.onConfirm(alsoFiles ? counted.only.flatMap((f) => (f.hash ? [f.hash] : [])) : [])
-      }
+      onConfirm={() => props.onConfirm(counted.only.flatMap((f) => (f.hash ? [f.hash] : [])))}
     >
-      {words.checkLabel && (
+      {words.warning && (
         <div className="flex min-w-0 flex-col gap-3">
           <div className="min-w-0 rounded-md border border-border-subtle">
             <div className="px-3 pt-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -96,10 +91,7 @@ export default function TopicDeleteDialog(props: {
               ))}
             </ul>
           </div>
-          <Label>
-            <Checkbox checked={alsoFiles} onCheckedChange={(v) => setAlsoFiles(v === true)} />
-            {words.checkLabel}
-          </Label>
+          <p className="text-sm">{words.warning}</p>
         </div>
       )}
     </ConfirmDestructiveDialog>

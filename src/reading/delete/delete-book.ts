@@ -148,6 +148,16 @@ async function liveThreadIds(bookId: string): Promise<string[]> {
   return Object.keys(parsed.threads ?? {});
 }
 
+export interface DeleteBookOptions {
+  /**
+   * Leave every observation of the book, and of the supplements that go with
+   * it, where it is. The library reclamation (library-gc.ts) passes this: the
+   * reader did not ask for the book to go, so what the memory learnt from it
+   * stays. The mark cursor still goes, because the book does.
+   */
+  keepObservations?: boolean;
+}
+
 /**
  * Delete a book and everything that is about it. What is about the reader —
  * every statement, and the observations a statement rests on — is left alone.
@@ -158,8 +168,9 @@ async function liveThreadIds(bookId: string): Promise<string[]> {
 export async function deleteBook(
   bookId: string,
   deps: DeleteBookDeps = liveDeleteBookDeps,
+  options: DeleteBookOptions = {},
 ): Promise<void> {
-  await deleteOne(bookId, deps, new Set());
+  await deleteOne(bookId, deps, new Set(), options);
 }
 
 // `seen` is what keeps the recursion finite. A supplement is a document like any
@@ -169,6 +180,7 @@ async function deleteOne(
   bookId: string,
   deps: DeleteBookDeps,
   seen: Set<string>,
+  options: DeleteBookOptions,
 ): Promise<void> {
   seen.add(bookId);
   await deps.tombstone(bookId);
@@ -187,15 +199,17 @@ async function deleteOne(
   // neither is scoped to a topic, and what they say does not change while this
   // runs. Which topic an observation is filed under does not come into it — a
   // book is deleted by book id, and the store is one flat directory (docs/48).
-  const statements = await deps.listStatements();
-  const observations = await deps.listObservations();
-  await deps.deleteObservations(observationIdsToDelete(observations, statements, bookId));
+  if (!options.keepObservations) {
+    const statements = await deps.listStatements();
+    const observations = await deps.listObservations();
+    await deps.deleteObservations(observationIdsToDelete(observations, statements, bookId));
+  }
   // The mark cursor is the one other record of the memory keyed by the book.
   // Every device drops it again when it settles the tombstone (settle.ts).
   await deps.forgetDistillCursor(bookId);
 
   await deleteRetells(bookId, deps);
-  await deleteSupplements(bookId, deps, seen);
+  await deleteSupplements(bookId, deps, seen, options);
   await deleteLocalFiles(bookId, deps);
 }
 
@@ -211,6 +225,7 @@ async function deleteSupplements(
   bookId: string,
   deps: DeleteBookDeps,
   seen: Set<string>,
+  options: DeleteBookOptions,
 ): Promise<void> {
   let refs: SupplementRef[];
   let topics: Topic[];
@@ -229,7 +244,7 @@ async function deleteSupplements(
     // deleting — so only this book's reference goes, with its list.
     if (hasOtherReference(ref.hash, topics, lists, seen)) continue;
     try {
-      await deleteOne(ref.hash, deps, seen);
+      await deleteOne(ref.hash, deps, seen, options);
     } catch (e) {
       console.warn("failed to delete a supplement of a deleted book", ref.hash, e);
     }

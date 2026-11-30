@@ -97,9 +97,12 @@ export default {
   "topicDelete.sharedOneBook": "One book is also filed under another topic and stays there.",
   "topicDelete.sharedOneArticle": "One article is also filed under another topic and stays there.",
   "topicDelete.sharedMany": "{tally} are also filed under other topics and stay there.",
-  "topicDelete.checkOneBook": "Also delete this book",
-  "topicDelete.checkOneArticle": "Also delete this article",
-  "topicDelete.checkMany": "Also delete these {tally}",
+  "topicDelete.goesOneBook":
+    "This book is in no other topic and is deleted with the topic. To keep it, first move it to another topic (Move to…).",
+  "topicDelete.goesOneArticle":
+    "This article is in no other topic and is deleted with the topic. To keep it, first move it to another topic (Move to…).",
+  "topicDelete.goesMany":
+    "These {tally} are in no other topic and are deleted with the topic. To keep one, first move it to another topic (Move to…).",
   "topicDelete.action": "Delete",
   "topicDelete.actionOneBook": "Delete topic and book",
   "topicDelete.actionOneArticle": "Delete topic and article",

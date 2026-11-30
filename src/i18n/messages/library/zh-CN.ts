@@ -79,9 +79,12 @@ const zhCN: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "有一本书还归在另一个主题下，会保留在那里。",
   "topicDelete.sharedOneArticle": "有一篇文章还归在另一个主题下，会保留在那里。",
   "topicDelete.sharedMany": "{tally}还归在其他主题下，会保留在那里。",
-  "topicDelete.checkOneBook": "同时删除这本书",
-  "topicDelete.checkOneArticle": "同时删除这篇文章",
-  "topicDelete.checkMany": "同时删除这{tally}",
+  "topicDelete.goesOneBook":
+    "这本书不在其他主题里，会随主题一起删除。要保留，请先把它移到别的主题（移到…）。",
+  "topicDelete.goesOneArticle":
+    "这篇文章不在其他主题里，会随主题一起删除。要保留，请先把它移到别的主题（移到…）。",
+  "topicDelete.goesMany":
+    "这{tally}不在其他主题里，会随主题一起删除。要保留哪一项，请先把它移到别的主题（移到…）。",
   "topicDelete.action": "删除",
   "topicDelete.actionOneBook": "删除主题和这本书",
   "topicDelete.actionOneArticle": "删除主题和这篇文章",

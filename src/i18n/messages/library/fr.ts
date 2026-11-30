@@ -83,9 +83,12 @@ const fr: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "Un livre est aussi classé dans un autre sujet et y restera.",
   "topicDelete.sharedOneArticle": "Un article est aussi classé dans un autre sujet et y restera.",
   "topicDelete.sharedMany": "{tally} sont aussi classés dans d’autres sujets et y resteront.",
-  "topicDelete.checkOneBook": "Supprimer aussi ce livre",
-  "topicDelete.checkOneArticle": "Supprimer aussi cet article",
-  "topicDelete.checkMany": "Supprimer aussi ces {tally}",
+  "topicDelete.goesOneBook":
+    "Ce livre n’est dans aucun autre sujet et sera supprimé avec le sujet. Pour le garder, déplacez-le d’abord dans un autre sujet (Déplacer vers…).",
+  "topicDelete.goesOneArticle":
+    "Cet article n’est dans aucun autre sujet et sera supprimé avec le sujet. Pour le garder, déplacez-le d’abord dans un autre sujet (Déplacer vers…).",
+  "topicDelete.goesMany":
+    "Ces {tally} ne sont dans aucun autre sujet et seront supprimés avec le sujet. Pour en garder un, déplacez-le d’abord dans un autre sujet (Déplacer vers…).",
   "topicDelete.action": "Supprimer",
   "topicDelete.actionOneBook": "Supprimer le sujet et le livre",
   "topicDelete.actionOneArticle": "Supprimer le sujet et l’article",

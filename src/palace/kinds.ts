@@ -260,7 +260,9 @@ export const PALACE = [
     merge: "records",
     shape: { kind: "map", container: "books", idField: null },
     deleteWith: "never",
-    retention: NEVER,
+    // An entry nothing points at goes with its book (docs/platform/718,
+    // reading/delete/library-gc.ts); the file itself stays.
+    retention: marker("library-unreferenced"),
   },
   {
     kind: "book-pdf",
