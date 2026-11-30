@@ -6,7 +6,7 @@
 // device's durable Harness (legion/durable/background.ts), and a tiny change
 // feed so the observations panel refreshes after background writes.
 
-import { resolveModel } from "../../ai/model-call";
+import { resolveModel, type ResolvedModel } from "../../ai/model-call";
 import { runBackgroundTurn } from "../../legion/durable/background";
 import { StoppedError } from "../../legion/durable/watchdog";
 import { logEvent } from "../../platform/app/events";
@@ -32,6 +32,7 @@ import type { TopicObservations } from "../observations/recall";
 import type { Observation, ObservationIndexEntry } from "../observations/types";
 import {
   distillFailurePayload,
+  distillFailureReport,
   distillWritePayload,
   markCursor,
   messageCursor,
@@ -46,6 +47,7 @@ import {
   type DistillUnitPart,
 } from "../observations/distill";
 import { runRetellDistillPass } from "../observations/retell";
+import { sendFailureReport } from "./failure-report";
 import { addContradiction, addEvidence, listStatements } from "./statements";
 import {
   createDistillGate,
@@ -219,6 +221,7 @@ function reportDistillOutcome(
   subject: Record<string, string>,
   label: string,
   result: { coverage: DistillCoverage } & DistillResult,
+  model: ResolvedModel,
 ): void {
   if (!result.ok) {
     // The pass did not finish, so no cursor moved (runDistillPass) and the next
@@ -236,6 +239,16 @@ function reportDistillOutcome(
       }),
       ...distillWritePayload(result),
     });
+    sendFailureReport(
+      distillFailureReport({
+        stage: "run",
+        outcome: result.outcome,
+        ...(result.cause ? { cause: result.cause } : {}),
+        model,
+        inputChars: result.taskChars,
+        occurredAt: Date.now(),
+      }),
+    );
     if (result.created + result.updated + result.deleted > 0) {
       notifyObservationChange(topicId);
     }
@@ -249,6 +262,15 @@ function reportDistillOutcome(
     ...distillWritePayload(result),
   });
   notifyObservationChange(topicId);
+}
+
+// A pass that threw around its run, sent to the backend after its event line.
+// The model is null when resolving it is what threw. A device with no provider
+// set up is not sent: it would fail this way on every sweep, all day.
+function reportSetupFailure(error: unknown, model: ResolvedModel | null): void {
+  const report = distillFailureReport({ stage: "setup", error, model, inputChars: null, occurredAt: Date.now() });
+  if (report.code === "no-provider") return;
+  sendFailureReport(report);
 }
 
 // One silent distillation pass for a finished (or long-running) thread.
@@ -271,12 +293,13 @@ export function distillThread(
 ): Promise<void> {
   const { threadId, messages } = opts;
   return gate.run(threadId, async () => {
+    let model: ResolvedModel | null = null;
     try {
       // Distillation thinks at the chat setting, not the pipelines' — it is a
       // silent turn of the same conversation, so the sub-agent's own default
       // (the background-pipeline thinking setting) is overridden here. Nobody
       // waits on it, so it runs on the everyday model (ai/model-tier.ts).
-      const model = await resolveModel("distill");
+      model = await resolveModel("distill");
       const result = await runDistillPass(
         {
           topicName: opts.topicName,
@@ -314,6 +337,7 @@ export function distillThread(
         { threadId, trigger: opts.trigger },
         "observation distillation",
         result,
+        model,
       );
     } catch (e) {
       // Cancellation is not a failure and is not logged as one: whoever raised the
@@ -327,6 +351,7 @@ export function distillThread(
         trigger: opts.trigger,
         ...distillFailurePayload({ stage: "setup", error: e }),
       });
+      reportSetupFailure(e, model);
     }
   });
 }
@@ -348,8 +373,9 @@ export interface DistillMarksOptions {
 export function distillMarks(opts: DistillMarksOptions): Promise<void> {
   const key = `marks:${opts.bookId}`;
   return gate.run(key, async () => {
+    let model: ResolvedModel | null = null;
     try {
-      const model = await resolveModel("distill");
+      model = await resolveModel("distill");
       const result = await runMarksDistillPass(
         {
           topicName: opts.topicName,
@@ -378,6 +404,7 @@ export function distillMarks(opts: DistillMarksOptions): Promise<void> {
         { bookId: opts.bookId, trigger: opts.trigger },
         "mark distillation",
         result,
+        model,
       );
     } catch (e) {
       if (e instanceof StoppedError) return;
@@ -387,6 +414,7 @@ export function distillMarks(opts: DistillMarksOptions): Promise<void> {
         trigger: opts.trigger,
         ...distillFailurePayload({ stage: "setup", error: e }),
       });
+      reportSetupFailure(e, model);
     }
   });
 }
@@ -632,9 +660,10 @@ export interface DistillRetellOptions {
 export function distillRetell(opts: DistillRetellOptions): Promise<void> {
   const { threadId, topicId } = opts;
   return gate.run(threadId, async () => {
+    let model: ResolvedModel | null = null;
     try {
       // The chat thinking setting on the everyday model, like the reading pass.
-      const model = await resolveModel("distill");
+      model = await resolveModel("distill");
       const result = await runRetellDistillPass(
         {
           topicName: opts.topicName,
@@ -665,6 +694,7 @@ export function distillRetell(opts: DistillRetellOptions): Promise<void> {
         { threadId, retellId: opts.retellId, trigger: opts.trigger },
         "retell distillation",
         result,
+        model,
       );
     } catch (e) {
       if (e instanceof StoppedError) return;
@@ -675,6 +705,7 @@ export function distillRetell(opts: DistillRetellOptions): Promise<void> {
         trigger: opts.trigger,
         ...distillFailurePayload({ stage: "setup", error: e }),
       });
+      reportSetupFailure(e, model);
     }
   });
 }

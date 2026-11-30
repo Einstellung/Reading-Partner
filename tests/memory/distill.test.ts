@@ -126,6 +126,7 @@ test("distillation creates observations through the real tools and counts them",
     rejected: NO_REJECTIONS,
     ok: true,
     outcome: "answered",
+    taskChars: expect.any(Number),
   });
   const entries = await store.list();
   expect(entries).toHaveLength(1);
@@ -240,6 +241,7 @@ test("distillation writes the evolution as a new observation and deletes what wa
     rejected: NO_REJECTIONS,
     ok: true,
     outcome: "answered",
+    taskChars: expect.any(Number),
   });
   const entries = await store.list();
   expect(entries).toHaveLength(2);
@@ -459,6 +461,7 @@ test("a no-op distillation (nothing worth keeping) writes nothing", async () => 
     rejected: NO_REJECTIONS,
     ok: true,
     outcome: "answered",
+    taskChars: expect.any(Number),
   });
   expect(await store.list()).toEqual([]);
 });
@@ -490,6 +493,7 @@ test("invalid tool args become a tool error the loop survives, not a write", asy
     rejected: NO_REJECTIONS,
     ok: true,
     outcome: "answered",
+    taskChars: expect.any(Number),
   });
   expect(await store.list()).toEqual([]);
 });

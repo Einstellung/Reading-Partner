@@ -67,3 +67,23 @@ export function modelCallFailure(message: string): ModelCallFailure {
   if (name === "OfflineError") return { kind: "offline" };
   return { kind: "provider", detail };
 }
+
+// The HTTP status a failed call's text states, when it states one: pi and the
+// provider SDKs put it at the front ("429 {...}", "529 Overloaded") or name it
+// ("HTTP 503", "status 500", "status code 429", "(401)"). Only 4xx and 5xx are
+// read; any other three digits in the text are not a status. The number is
+// all that is kept.
+const HTTP_STATUS = [
+  /^\s*(?:error:\s*)?([45]\d\d)\b/i,
+  /\bhttp\s*([45]\d\d)\b/i,
+  /\bstatus(?:\s*code)?\s*[=:]?\s*([45]\d\d)\b/i,
+  /\(([45]\d\d)\)/,
+];
+
+export function httpStatusFromMessage(message: string): number | null {
+  for (const pattern of HTTP_STATUS) {
+    const m = pattern.exec(message);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}

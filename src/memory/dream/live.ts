@@ -12,7 +12,8 @@ import { currentDeviceId } from "../../platform/app/device";
 import { logEvent } from "../../platform/app/events";
 import { localDate } from "../../platform/std/day";
 import { AI_EVENT_TOPIC } from "../../platform/app/structured-output";
-import { callModel } from "../../ai/model-call";
+import { callModel, resolveModel } from "../../ai/model-call";
+import { sendFailureReport } from "../live/failure-report";
 import { observationFs } from "../live/live";
 import {
   addEvidence,
@@ -25,7 +26,7 @@ import { ObservationFileStore } from "../observations/store";
 import type { Observation } from "../observations/types";
 import { selectDreamCandidates } from "./candidates";
 import { createDreamGate } from "./gate";
-import { runDream, type DreamFailure, type DreamResult } from "./run";
+import { dreamFailureReport, runDream, type DreamFailure, type DreamResult } from "./run";
 import {
   DREAM_RUNS_DIR,
   dreamRunPath,
@@ -189,6 +190,13 @@ export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | nu
           }
         : {}),
     });
+    // After the local record, and not awaited: the report reads the model the
+    // call was for and goes to the backend on its own (docs/platform/723).
+    if (result.outcome === "failed") {
+      void resolveModel("prep")
+        .catch(() => null)
+        .then((model) => sendFailureReport(dreamFailureReport(result, model, now)));
+    }
     return result;
   } catch (e) {
     console.warn("the dream pass failed", e);

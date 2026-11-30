@@ -1,6 +1,7 @@
-// The three Supabase calls the registration makes (docs/platform/665): trade a
-// Google or Apple id_token for a Supabase session, refresh that session, and report this
-// device through the report_device function. Plain fetch, no SDK. The fetch is
+// The Supabase calls the registration makes (docs/platform/665): trade a
+// Google or Apple id_token for a Supabase session, refresh that session, report this
+// device through the report_device function, and insert one row into a table
+// (the failure reports, docs/platform/723). Plain fetch, no SDK. The fetch is
 // injected so the requests and the parsing are tested without a network.
 
 export interface SupabaseBackend {
@@ -51,6 +52,11 @@ export function tokenUrl(backend: SupabaseBackend, grant: "id_token" | "refresh_
 // An Edge Function under supabase/functions/.
 export function functionUrl(backend: SupabaseBackend, name: string): string {
   return `${base(backend)}/functions/v1/${name}`;
+}
+
+// A table under PostgREST, for an insert.
+export function tableUrl(backend: SupabaseBackend, table: string): string {
+  return `${base(backend)}/rest/v1/${table}`;
 }
 
 export function reportDeviceUrl(backend: SupabaseBackend): string {
@@ -175,4 +181,26 @@ export async function reportDevice(
     body: JSON.stringify(reportDeviceBody(device)),
   });
   if (!res.ok) throw new SupabaseHttpError(`supabase: report_device ${res.status}`, res.status);
+}
+
+// One row into a table the session may insert into. Nothing is read back:
+// `return=minimal` asks for no body, so the insert needs no select grant.
+export async function insertRow(
+  backend: SupabaseBackend,
+  session: SupabaseSession,
+  table: string,
+  row: Record<string, unknown>,
+  fetch: FetchLike,
+): Promise<void> {
+  const res = await fetch(tableUrl(backend, table), {
+    method: "POST",
+    headers: {
+      apikey: backend.key,
+      Authorization: `Bearer ${session.accessToken}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new SupabaseHttpError(`supabase: insert ${table} ${res.status}`, res.status);
 }

@@ -136,7 +136,7 @@ export interface SubagentBrief {
   failure?: SubagentFailure;
 }
 
-// What a call that did not complete was: the error's constructor name and its
+// What a call that did not complete was: the error's name (errName) and its
 // message. Both come from the provider or from this app's own code, never from
 // a model, so a caller may write them to a log that ids and numbers otherwise
 // have to themselves.
@@ -204,7 +204,7 @@ export type SubagentTurnOutcome = (
   | { kind: "answer"; text: string }
   // The loop gave up for a reason it can state, with nothing having failed.
   | { kind: "refusal"; message: string }
-  // The call did not complete. `name` is the constructor name of whatever was
+  // The call did not complete. `name` is errName of whatever was
   // thrown, when the turn was ended by a throw; absent when the loop reported a
   // failure it had no error object for.
   | { kind: "error"; message: string; name?: string }

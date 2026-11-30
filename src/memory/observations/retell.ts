@@ -240,10 +240,11 @@ export async function runRetellDistillation(
       else counts.deleted++;
     },
   });
+  const task = buildRetellDistillUserMessage(input);
   const brief = await runSubagent(
     {
       definition: buildRetellDistillAgent(input, tools, deps.model),
-      task: buildRetellDistillUserMessage(input),
+      task,
       signal: deps.signal,
     },
     { run: deps.run },
@@ -258,6 +259,7 @@ export async function runRetellDistillation(
     rejected: emptyRejectionCounts(),
     ok,
     outcome: brief.outcome,
+    taskChars: task.length,
     failure: ok ? undefined : brief.brief,
     ...(brief.failure ? { cause: brief.failure } : {}),
   };
