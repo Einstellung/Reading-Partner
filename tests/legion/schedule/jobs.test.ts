@@ -1,71 +1,49 @@
 import { expect, test } from "bun:test";
 import {
+  UPKEEP_INTERVAL_MS,
   dueJobs,
-  jobFiredKey,
-  lastAnchor,
   runScheduleTick,
   startScheduleClock,
-  type NightlyJob,
+  type UpkeepJob,
 } from "../../../src/legion/schedule";
-import { createFiredStore } from "../../../src/legion/schedule/fired";
 
-const AT = { daily: { hour: 4 } };
-
-function memFired() {
-  let text: string | null = null;
-  return createFiredStore({
-    read: async () => text,
-    write: async (c) => {
-      text = c;
-    },
-  });
-}
-
-function job(runs: number[], id = "sweep"): NightlyJob {
+function job(runs: number[], id = "sweep"): UpkeepJob {
   return {
     id,
-    at: AT,
     run: async () => {
       runs.push(1);
     },
   };
 }
 
-test("a job met for the first time is armed, then runs once per anchor", () => {
-  const now = new Date(2026, 8, 27, 10, 0).getTime();
-  const anchor = lastAnchor(AT, now) as number;
+const NOW = new Date(2026, 8, 27, 10, 0).getTime();
+
+test("a job is due once in a new process, then once per interval", () => {
   const j = job([]);
-  expect(dueJobs([j], {}, now)).toEqual([{ job: j, anchor, action: "arm" }]);
-  expect(dueJobs([j], { [jobFiredKey("sweep")]: anchor }, now)).toEqual([]);
-  expect(dueJobs([j], { [jobFiredKey("sweep")]: anchor - 86_400_000 }, now)).toEqual([
-    { job: j, anchor, action: "run" },
-  ]);
-  // A schedule with the same id does not stand in for the job's stamp.
-  expect(dueJobs([j], { sweep: anchor }, now)[0]?.action).toBe("arm");
+  expect(dueJobs([j], new Map(), NOW)).toEqual([j]);
+  expect(dueJobs([j], new Map([["sweep", NOW]]), NOW + UPKEEP_INTERVAL_MS - 1)).toEqual([]);
+  expect(dueJobs([j], new Map([["sweep", NOW]]), NOW + UPKEEP_INTERVAL_MS)).toEqual([j]);
 });
 
-test("the tick runs a due job on every device, once per night", async () => {
+test("the tick runs a job after start-up and again an interval later, not on every tick", async () => {
   const runs: number[] = [];
-  const fired = memFired();
-  const day = new Date(2026, 8, 27, 10, 0).getTime();
-  const tick = (now: number) =>
-    runScheduleTick({ now, schedules: [], jobs: [job(runs)], fired });
+  const jobRuns = new Map<string, number>();
+  const tick = (now: number) => runScheduleTick({ now, schedules: [], jobs: [job(runs)], jobRuns });
 
-  await tick(day);
-  expect(runs).toHaveLength(0);
-  await tick(day + 86_400_000);
+  await tick(NOW);
   expect(runs).toHaveLength(1);
-  await tick(day + 86_400_000 + 60_000);
+  await tick(NOW + 5 * 60_000);
   expect(runs).toHaveLength(1);
+  await tick(NOW + UPKEEP_INTERVAL_MS);
+  expect(runs).toHaveLength(2);
 });
 
-test("the nightly jobs wait for the first sync pass, and stay owed until it lands", async () => {
+test("the upkeep jobs wait for the first sync pass, and stay owed until it lands", async () => {
   const runs: number[] = [];
-  const fired = memFired();
-  const day = new Date(2026, 8, 27, 10, 0).getTime();
-  await fired.record(jobFiredKey("sweep"), 0);
+  const jobRuns = new Map<string, number>();
   let ready = false;
-  const tick = () => runScheduleTick({ now: day, schedules: [], jobs: [job(runs)], fired, ready: () => ready });
+  const tick = () =>
+    runScheduleTick({ now: NOW, schedules: [], jobs: [job(runs)], jobRuns, ready: () => ready });
   await tick();
   expect(runs).toHaveLength(0);
   ready = true;
@@ -73,21 +51,18 @@ test("the nightly jobs wait for the first sync pass, and stay owed until it land
   expect(runs).toHaveLength(1);
 });
 
-test("a job that throws is late by a night, not retried on the next tick", async () => {
+test("a job that throws is late by an interval, not retried on the next tick", async () => {
   let calls = 0;
-  const fired = memFired();
-  const failing: NightlyJob = {
+  const failing: UpkeepJob = {
     id: "boom",
-    at: AT,
     run: async () => {
       calls += 1;
       throw new Error("disk");
     },
   };
-  const day = new Date(2026, 8, 27, 10, 0).getTime();
-  await fired.record(jobFiredKey("boom"), 0);
-  await runScheduleTick({ now: day, schedules: [], jobs: [failing], fired });
-  await runScheduleTick({ now: day + 60_000, schedules: [], jobs: [failing], fired });
+  const jobRuns = new Map<string, number>();
+  await runScheduleTick({ now: NOW, schedules: [], jobs: [failing], jobRuns });
+  await runScheduleTick({ now: NOW + 60_000, schedules: [], jobs: [failing], jobRuns });
   expect(calls).toBe(1);
 });
 

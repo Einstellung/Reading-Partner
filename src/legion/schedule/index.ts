@@ -20,12 +20,11 @@ export {
   type FiredStore,
 } from "./fired";
 export {
+  UPKEEP_INTERVAL_MS,
   dueJobs,
-  jobFiredKey,
-  registerNightlyJob,
-  registeredNightlyJobs,
-  type DueJob,
-  type NightlyJob,
+  registerUpkeepJob,
+  registeredUpkeepJobs,
+  type UpkeepJob,
 } from "./jobs";
 export {
   dueSchedules,

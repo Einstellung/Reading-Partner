@@ -74,7 +74,7 @@ import type { SyncHealthReport } from "../../../platform/sync";
 import { HOUSEKEEPER_JOB, registerGarbageMarker } from "../../../housekeeper";
 import { bellMarker } from "../../../legion/bell";
 import { LEDGER_FOLD_JOB, runFilesMarker } from "../../../legion/ledger";
-import { registerNightlyJob } from "../../../legion/schedule";
+import { registerUpkeepJob } from "../../../legion/schedule";
 import { applyLanguageSetting } from "../../../i18n";
 import { applyCompanionNameSetting } from "../base/use-companion-name";
 import type { ToastKind } from "./toast-list";
@@ -289,13 +289,14 @@ export function bootDomains(): void {
   registerRehearsalDesk();
   registerMealsDesk();
   registerMealsRole();
-  // The nightly reclamation (docs/80), on every device for its own disk. A
-  // domain's garbage marker is registered in this function with the rest of its
-  // startup; the generic retention rules need nothing registered.
-  // The ledger fold ahead of the housekeeper: at the same hour the jobs run in
-  // the order they were registered, and a run folded first is removed tonight.
-  registerNightlyJob(LEDGER_FOLD_JOB);
-  registerNightlyJob(HOUSEKEEPER_JOB);
+  // Reclamation (docs/80), on every device for its own disk while it is in use:
+  // once after start-up, then hourly. A domain's garbage marker is registered in
+  // this function with the rest of its startup; the generic retention rules
+  // need nothing registered. The ledger fold ahead of the housekeeper: due
+  // together, the jobs run in the order they were registered, and a run folded
+  // first is removed in the same pass.
+  registerUpkeepJob(LEDGER_FOLD_JOB);
+  registerUpkeepJob(HOUSEKEEPER_JOB);
   registerGarbageMarker(runFilesMarker());
   registerGarbageMarker(bellMarker);
 }

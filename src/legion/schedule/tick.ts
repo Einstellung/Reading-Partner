@@ -9,7 +9,7 @@
 import { observeAppLifecycle, type LifecycleTarget } from "../../platform/app/lifecycle";
 import { appBells, type BellStore } from "../bell";
 import { appFired, type FiredStore } from "./fired";
-import { dueJobs, jobFiredKey, registeredNightlyJobs, type NightlyJob } from "./jobs";
+import { dueJobs, registeredUpkeepJobs, type UpkeepJob } from "./jobs";
 import { dueSchedules, registeredSchedules, type DueSchedule, type Schedule } from "./schedule";
 
 export interface ScheduleTickDeps {
@@ -18,14 +18,16 @@ export interface ScheduleTickDeps {
   schedules?: readonly Schedule[];
   /**
    * Whether this device has heard from the others since it came up or came
-   * back. The nightly jobs wait for it: they would otherwise compete with the
+   * back. The upkeep jobs wait for it: they would otherwise compete with the
    * reader's first question for the disk and the network. Defaults to true.
    */
   ready?: () => boolean;
   fired?: FiredStore;
   bells?: BellStore;
-  /** Defaults to every nightly job registered (jobs.ts). */
-  jobs?: readonly NightlyJob[];
+  /** Defaults to every upkeep job registered (jobs.ts). */
+  jobs?: readonly UpkeepJob[];
+  /** When each job last ran; defaults to this process's own. */
+  jobRuns?: Map<string, number>;
 }
 
 /** A wake bell's id: one per schedule per anchor, so a second ring is the same bell. */
@@ -41,7 +43,7 @@ export function wakeBellId(scheduleId: string, anchor: number): string {
 export async function runScheduleTick(deps: ScheduleTickDeps): Promise<DueSchedule[]> {
   const now = deps.now ?? Date.now();
   const due = await ringSchedules(deps, now);
-  await runNightlyJobs(deps, now);
+  await runUpkeepJobs(deps, now);
   return due;
 }
 
@@ -65,7 +67,7 @@ export interface ScheduleClockDeps {
 /**
  * Ask the clock now, every `intervalMs`, and whenever the app comes back to
  * the foreground. Every device and shell starts this (the shell's background
- * services), because the nightly jobs are owed by every device for its own
+ * services), because the upkeep jobs are owed by every device for its own
  * disk. The interval is a hint: a suspended webview runs no timers, which is what the
  * foreground edge is for. Returns the stop.
  */
@@ -117,31 +119,32 @@ async function ringSchedules(deps: ScheduleTickDeps, now: number): Promise<DueSc
   return due;
 }
 
-// The anchor is written down before the job runs, the other way round from a
-// bell: running a job twice for one night is a second full pass, and a job that
-// failed is late by a night rather than retried on every five-minute tick. Two
-// ticks can overlap (a foreground edge lands while the timer's is running), so a
-// job already running in this process is skipped rather than started twice.
+// When each upkeep job last ran in this process. Written down before the job
+// runs: a job that failed is late by an interval rather than retried on every
+// five-minute tick. Two ticks can overlap (a foreground edge lands while the
+// timer's is running), so a job already running is skipped rather than started
+// twice.
+const jobRuns = new Map<string, number>();
 const runningJobs = new Set<string>();
 
-async function runNightlyJobs(deps: ScheduleTickDeps, now: number): Promise<void> {
-  // Not armed or written down either: the anchor stays owed for the next tick.
+async function runUpkeepJobs(deps: ScheduleTickDeps, now: number): Promise<void> {
+  // Nothing written down either: the job stays owed for the next tick.
   if (deps.ready && !deps.ready()) return;
-  const jobs = (deps.jobs ?? registeredNightlyJobs()).filter((j) => !runningJobs.has(j.id));
-  if (jobs.length === 0) return;
-  for (const job of jobs) runningJobs.add(job.id);
+  const runs = deps.jobRuns ?? jobRuns;
+  const jobs = (deps.jobs ?? registeredUpkeepJobs()).filter((j) => !runningJobs.has(j.id));
+  const due = dueJobs(jobs, runs, now);
+  if (due.length === 0) return;
+  for (const job of due) runningJobs.add(job.id);
   try {
-    const fired = deps.fired ?? appFired();
-    for (const item of dueJobs(jobs, await fired.read(), now)) {
-      await fired.record(jobFiredKey(item.job.id), item.anchor);
-      if (item.action !== "run") continue;
+    for (const job of due) {
+      runs.set(job.id, now);
       try {
-        await item.job.run();
+        await job.run();
       } catch (e) {
-        console.warn(`the nightly job ${item.job.id} failed`, e);
+        console.warn(`the upkeep job ${job.id} failed`, e);
       }
     }
   } finally {
-    for (const job of jobs) runningJobs.delete(job.id);
+    for (const job of due) runningJobs.delete(job.id);
   }
 }
