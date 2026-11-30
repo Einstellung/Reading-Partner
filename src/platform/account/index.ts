@@ -1,7 +1,7 @@
 // The account registration bound to the host (docs/platform/665): account.json
 // in AppData, this device's identity and description, and the http plugin.
-// platform/sync calls the two report functions and clears the session on
-// sign-out; a consent screen would call setAccountConsent; the license check
+// platform/sync calls the two report functions and clears the session along
+// with the Google credentials; a consent screen would call setAccountConsent; the license check
 // (platform/license, docs/platform/713) asks for a session through
 // accountSession; memory's background jobs send their failures through
 // reportFailure (docs/platform/723).
@@ -17,7 +17,6 @@ import { readAppVersion } from "../app/version";
 import { ACCOUNT_BACKEND } from "./endpoint";
 import { sendFailureReport, type FailureReport } from "./failures";
 import {
-  clearSession,
   parseAccountState,
   reportAfterSignIn as reportAfterSignInWith,
   reportOnStartup as reportOnStartupWith,
@@ -26,7 +25,7 @@ import {
   type ReportDeps,
 } from "./report";
 import { ensureSession, type SessionOutcome } from "./session";
-import type { SupabaseSession } from "./supabase";
+import { createAccountStore } from "./store";
 
 export { ACCOUNT_BACKEND } from "./endpoint";
 export { functionUrl, type FetchLike, type SupabaseBackend, type SupabaseSession } from "./supabase";
@@ -44,9 +43,10 @@ async function loadState(): Promise<AccountState> {
   }
 }
 
-function saveState(state: AccountState): Promise<void> {
-  return writeTextAtomic(ACCOUNT_FILE, JSON.stringify(state, null, 2));
-}
+const store = createAccountStore({
+  load: loadState,
+  save: (state) => writeTextAtomic(ACCOUNT_FILE, JSON.stringify(state, null, 2)),
+});
 
 function readOsVersion(): string | null {
   try {
@@ -78,14 +78,20 @@ async function deviceInfo(): Promise<DeviceInfo | null> {
   };
 }
 
-const deps: ReportDeps = {
-  backend: ACCOUNT_BACKEND,
-  loadState,
-  saveState,
-  deviceInfo,
-  fetch: (url, init) => cleanTauriFetch(url, init),
-  now: Date.now,
-};
+const tauriFetch: ReportDeps["fetch"] = (url, init) => cleanTauriFetch(url, init);
+
+// One report's dependencies, built when it starts (store.ts sessionWriter).
+function reportDeps(): ReportDeps {
+  return {
+    backend: ACCOUNT_BACKEND,
+    loadState,
+    update: store.update,
+    storeSession: store.sessionWriter(),
+    deviceInfo,
+    fetch: tauriFetch,
+    now: Date.now,
+  };
+}
 
 export async function hasAccountConsent(): Promise<boolean> {
   return (await loadState()).consent;
@@ -93,19 +99,15 @@ export async function hasAccountConsent(): Promise<boolean> {
 
 // Whether the registration may run. On unless this has been set to false.
 export async function setAccountConsent(consent: boolean): Promise<void> {
-  await saveState({ ...(await loadState()), consent });
+  await store.update((state) => ({ ...state, consent }));
 }
 
 export function reportAfterSignIn(idToken: string | null): Promise<boolean> {
-  return reportAfterSignInWith(idToken, deps);
+  return reportAfterSignInWith(idToken, reportDeps());
 }
 
 export function reportOnStartup(idToken: () => Promise<string | null>): Promise<boolean> {
-  return reportOnStartupWith(idToken, deps);
-}
-
-async function storeSession(session: SupabaseSession): Promise<void> {
-  await saveState({ ...(await loadState()), session });
+  return reportOnStartupWith(idToken, reportDeps());
 }
 
 // A usable Supabase session regardless of consent (session.ts). `idToken` is
@@ -119,10 +121,10 @@ export function accountSession(
     {
       backend: ACCOUNT_BACKEND,
       loadSession: async () => (await loadState()).session,
-      storeSession,
+      storeSession: store.sessionWriter(),
       idToken,
-      fetch: deps.fetch,
-      now: deps.now,
+      fetch: tauriFetch,
+      now: Date.now,
     },
     opts,
   );
@@ -130,7 +132,7 @@ export function accountSession(
 
 // Drops the stored Supabase session. Never throws.
 export async function clearAccountSession(): Promise<void> {
-  await clearSession(deps).catch(() => {});
+  await store.clearSession().catch(() => {});
 }
 
 // One failed background job, as a row in failure_reports (failures.ts). Same
@@ -146,6 +148,6 @@ export function reportFailure(
     consent: hasAccountConsent,
     session: () => accountSession(idToken),
     deviceInfo,
-    fetch: deps.fetch,
+    fetch: tauriFetch,
   });
 }

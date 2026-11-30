@@ -49,15 +49,14 @@ export function parseAccountState(raw: unknown): AccountState {
 export interface ReportDeps {
   backend: SupabaseBackend;
   loadState: () => Promise<AccountState>;
-  saveState: (state: AccountState) => Promise<void>;
+  update: (change: (state: AccountState) => AccountState) => Promise<void>;
+  // Stores nothing once this device has signed out since the report began
+  // (store.ts).
+  storeSession: (session: SupabaseSession) => Promise<void>;
   // Null when the device has no identity yet.
   deviceInfo: () => Promise<DeviceInfo | null>;
   fetch: FetchLike;
   now: () => number;
-}
-
-async function storeSession(session: SupabaseSession | null, deps: ReportDeps): Promise<void> {
-  await deps.saveState({ ...(await deps.loadState()), session });
 }
 
 async function send(session: SupabaseSession, deps: ReportDeps): Promise<boolean> {
@@ -69,7 +68,7 @@ async function send(session: SupabaseSession, deps: ReportDeps): Promise<boolean
 
 async function sessionFromIdToken(idToken: string, deps: ReportDeps): Promise<SupabaseSession> {
   const session = await exchangeIdToken(deps.backend, idToken, deps.fetch, deps.now());
-  await storeSession(session, deps);
+  await deps.storeSession(session);
   return session;
 }
 
@@ -80,7 +79,7 @@ export async function reportAfterSignIn(idToken: string | null, deps: ReportDeps
     if (!deps.backend.url || !idToken) return false;
     const state = await deps.loadState();
     if (!state.consent) return false;
-    await deps.saveState({ ...state, lastReportDay: localDate(deps.now()) });
+    await deps.update((s) => ({ ...s, lastReportDay: localDate(deps.now()) }));
     return await send(await sessionFromIdToken(idToken, deps), deps);
   } catch {
     return false;
@@ -103,13 +102,13 @@ export async function reportOnStartup(
     const state = await deps.loadState();
     const today = localDate(deps.now());
     if (!state.consent || state.lastReportDay === today) return false;
-    await deps.saveState({ ...state, lastReportDay: today });
+    await deps.update((s) => ({ ...s, lastReportDay: today }));
 
     let session: SupabaseSession | null = null;
     if (state.session) {
       try {
         session = await refreshSession(deps.backend, state.session.refreshToken, deps.fetch, deps.now());
-        await storeSession(session, deps);
+        await deps.storeSession(session);
       } catch {
         session = null;
       }
@@ -123,10 +122,4 @@ export async function reportOnStartup(
   } catch {
     return false;
   }
-}
-
-// On signing out of Google: the Supabase session belongs to that account.
-export async function clearSession(deps: Pick<ReportDeps, "loadState" | "saveState">): Promise<void> {
-  const state = await deps.loadState();
-  if (state.session) await deps.saveState({ ...state, session: null });
 }

@@ -3,7 +3,6 @@
 
 import { expect, test } from "bun:test";
 import {
-  clearSession,
   parseAccountState,
   reportAfterSignIn,
   reportOnStartup,
@@ -62,8 +61,11 @@ function harness(
   const deps: ReportDeps = {
     backend: { url: ORIGIN, key: "pk" },
     loadState: async () => state,
-    saveState: async (s) => {
-      state = s;
+    update: async (change) => {
+      state = change(state);
+    },
+    storeSession: async (session) => {
+      state = { ...state, session };
     },
     deviceInfo: async () => DEVICE,
     fetch: async (url, init) => {
@@ -185,12 +187,6 @@ test("a device without an identity yet reports nothing", async () => {
   const h = harness({}, {}, { deviceInfo: async () => null });
   expect(await reportAfterSignIn("gid", h.deps)).toBe(false);
   expect(h.urls()).toEqual([ID_GRANT]);
-});
-
-test("clearSession drops the session and keeps the rest", async () => {
-  const h = harness({ consent: false, lastReportDay: "2026-10-20", session: STORED });
-  await clearSession(h.deps);
-  expect(h.state()).toEqual({ consent: false, lastReportDay: "2026-10-20", session: null });
 });
 
 test("parseAccountState: consent is on unless explicitly off", () => {
