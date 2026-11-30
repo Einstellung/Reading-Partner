@@ -11,7 +11,7 @@
 </head>
 <body>
 <h1>Lumen Privacy Policy</h1>
-<p>Last updated: 2026-11-27</p>
+<p>Last updated: 2026-11-29</p>
 
 <p>Lumen (also published as Reading Partner) is a reading app. This page describes what the app sends to our backend when you sign in with Google, and what we do with it.</p>
 
@@ -23,13 +23,15 @@
   <li>a random device ID the app generates when it is installed;</li>
   <li>the device's platform, operating system version and model;</li>
   <li>the app version;</li>
-  <li>when you signed in and when each device was last seen.</li>
+  <li>when you signed in and when each device was last seen;</li>
+<li>when a background memory task (organising what the app has learned about your reading) fails: which task, where it stopped, a short error category and error type, the HTTP status code if there was one, the AI provider and model it used, how many characters of material it was given, the app version, platform and device ID, and when it happened.</li>
 </ul>
-<p>This is sent when you sign in, and then at most once a day when the app starts. Your books, notes and conversations are not sent to our backend: synced data stays in your own Google Drive.</p>
+<p>Account and device details are sent when you sign in, and then at most once a day when the app starts. A failure record is sent each time a background memory task fails. Failure records never contain error message text, prompts, AI replies, or anything you read or wrote. Your books, notes and conversations are not sent to our backend: synced data stays in your own Google Drive.</p>
 
 <h2>Why</h2>
 <ul>
   <li>To identify your account and the devices it is used on.</li>
+<li>To find and fix the reasons background tasks fail.</li>
   <li>To support syncing across your devices.</li>
   <li>To understand how the product is used, through anonymous aggregate analysis (for example, how many devices run each app version).</li>
 </ul>

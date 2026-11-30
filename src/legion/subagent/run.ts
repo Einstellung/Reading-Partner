@@ -32,7 +32,7 @@ import {
   type SubagentTurnOutcome,
   type SubagentTurnStats,
 } from "./types";
-import { errMsg } from "../../platform/std/errors";
+import { errMsg, errName } from "../../platform/std/errors";
 
 export interface SubagentDeps {
   run: SubagentTurnFn;
@@ -245,7 +245,7 @@ export async function runSubagent(
     // Cancellation is not a failure and must never become a brief.
     if (e instanceof StoppedError || signal?.aborted) throw new StoppedError();
     const message = errMsg(e);
-    return brief({ kind: "error", message, name: e instanceof Error ? e.constructor.name : typeof e });
+    return brief({ kind: "error", message, name: errName(e) });
   } finally {
     deps.quota?.settle(reserved, rounds);
   }

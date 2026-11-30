@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { modelCallFailure, providerDetail, providerFailureName } from "../../src/ai/provider-failure";
+import { httpStatusFromMessage, modelCallFailure, providerDetail, providerFailureName } from "../../src/ai/provider-failure";
 
 test("pi-ai's texts for a failed credential lookup and a refused connection map to their names", () => {
   expect(providerFailureName("API key auth failed for provider anthropic: Anthropic is not connected")).toBe("NotSignedInError");
@@ -23,4 +23,17 @@ test("a model the provider refuses is told apart, with its id, from other provid
   expect(modelCallFailure("Connection error.")).toEqual({ kind: "offline" });
   expect(modelCallFailure('429 {"error":{"message":"Rate limit reached"}}')).toEqual({ kind: "provider", detail: "Rate limit reached" });
   expect(modelCallFailure("529 overloaded_error")).toEqual({ kind: "provider", detail: "529 overloaded_error" });
+});
+
+test("the HTTP status a failed call's text states is read, and nothing else is", () => {
+  expect(httpStatusFromMessage('429 {"error":{"message":"Rate limit reached"}}')).toBe(429);
+  expect(httpStatusFromMessage("529 overloaded_error")).toBe(529);
+  expect(httpStatusFromMessage("Error: 503 Service Unavailable")).toBe(503);
+  expect(httpStatusFromMessage("Request failed with status 500")).toBe(500);
+  expect(httpStatusFromMessage("HTTP request failed. status=502; url=x")).toBe(502);
+  expect(httpStatusFromMessage("OpenAI Codex token refresh failed (401): bad")).toBe(401);
+  expect(httpStatusFromMessage("xAI OAuth refresh failed (HTTP 403)")).toBe(403);
+  expect(httpStatusFromMessage("Connection error.")).toBeNull();
+  expect(httpStatusFromMessage("the window holds 200000 tokens, 4096 left")).toBeNull();
+  expect(httpStatusFromMessage("200 OK but the stream ended")).toBeNull();
 });

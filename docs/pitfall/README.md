@@ -54,6 +54,7 @@
 | 给 soul、角色或 desk item 挂工具 | AI 调用与上下文窗口 |
 | 给工具写 TypeBox 参数 schema | AI 调用与上下文窗口 |
 | 给回合加埋点、读 AI 埋点日志对账 | AI 调用与上下文窗口 |
+| 记错误名、按错误类分支 | AI 调用与上下文窗口 |
 | 顶栏、工具条、下拉浮层的定位 | 浮层与 shadcn 原语 |
 | 输入框、软键盘、按键盘让位 | 浮层与 shadcn 原语 |
 | 全局样式、Tailwind layer、字体与行高 | 排版基线与 Tailwind + EmbedPDF 引擎 |
@@ -496,6 +497,7 @@
 - [673-codex-reasoning-is-silence-to-the-stall-watch](./ai/673-codex-reasoning-is-silence-to-the-stall-watch.md) — Codex 思考时 `pi.live` 不动，停摆看门狗最长 32 s 收不到节拍；线上每 5 s 有一行 SSE 注释、解析后的事件最长隔 30 s，pi 都不认。前台 90 秒够用，回前台的 `back()` 却会掐掉活过冻结的连接，要改得看连接上的字节，先上 iPhone 量
 - [674-a-meals-revision-cannot-see-the-draft-card](./ai/674-a-meals-revision-cannot-see-the-draft-card.md) — 对话回放只带文字，草稿卡和上一回合的工具调用都不回放；改一顿的回合模型看不到卡，搜完对话说「已生成卡片不准确」。卡没确认时把卡上的主菜、锅、备餐写进三餐说明
 - [685-a-meals-dislike-is-saved-but-never-applied](./ai/685-a-meals-dislike-is-saved-but-never-applied.md) — 说「我不吃西兰花」，档案存了「西兰花」，可种子菜用的全是冷冻西兰花，`foodAllowed` 一对一比名字，一道菜都没挡；`update_meals_profile` 不碰草稿卡，结果只说已保存，模型就说改好了。名字按 id、中文名、别名、英文名认，鲜品冻品算一样，认不出的不存；改档案后程序自己重补卡和计划，结果逐顿写改了什么、哪几顿还有
+- [724-constructor-name-is-minified-in-a-release-build](./ai/724-constructor-name-is-minified-in-a-release-build.md) — 发布包经 esbuild 压缩，自定义错误类的 `constructor.name` 变成 `r`、`t`，失败记录里的错误名没法读；用 `e.name`（`errName`），错误类自己写 `this.name`
 
 ## 开发环境
 

@@ -8,6 +8,10 @@
 // Pure but for the two things injected: the model call and the statement store.
 // Everything that decides whether a model is called at all happens before it.
 
+import { httpStatusFromMessage } from "../../ai/provider-failure";
+import type { FailureReport } from "../../platform/account/failures";
+import { errName } from "../../platform/std/errors";
+import { classifyFailureText } from "../observations/distill";
 import type { CreateStatementInput, Statement } from "../statements/types";
 import { selectDreamCandidates, type DreamInput } from "./candidates";
 import { materializeDream } from "./materialize";
@@ -56,6 +60,13 @@ export interface DreamFailure {
 // The longest message kept, in the event line and in dream-state.json.
 export const DREAM_FAILURE_MESSAGE_CAP = 500;
 
+// Where a failed run stopped: the model call threw ("request", which covers
+// resolving the provider and the context gate as well as the HTTP call), or it
+// answered with something that is not a JSON array ("parse"). Nothing after
+// that fails a run: a proposal the rules or the store refuse is one proposal
+// dropped.
+export type DreamFailureStage = "request" | "parse";
+
 export interface DreamResult {
   outcome: DreamOutcome;
   // Observations offered to the model this run.
@@ -68,17 +79,43 @@ export interface DreamResult {
   // caller stores what it is given rather than deciding, so the rule above lives
   // in one place.
   inputHash: string | null;
+  // The length of the material the model is or would be sent, in characters.
+  inputChars: number;
   // Present on "failed" only.
   failure?: DreamFailure;
+  failureStage?: DreamFailureStage;
 }
 
-// What a thrown value says about itself: the constructor name and the message,
-// the same pair a distill failure line carries.
+// What a thrown value says about itself: its name and its message, the same
+// pair a distill failure line carries.
 export function describeThrown(e: unknown): DreamFailure {
-  if (e instanceof Error) {
-    return { name: e.constructor.name, message: e.message.slice(0, DREAM_FAILURE_MESSAGE_CAP) };
-  }
-  return { name: typeof e, message: String(e).slice(0, DREAM_FAILURE_MESSAGE_CAP) };
+  const message = e instanceof Error ? e.message : String(e);
+  return { name: errName(e), message: message.slice(0, DREAM_FAILURE_MESSAGE_CAP) };
+}
+
+// A failed run as a row for the backend (docs/platform/723): the stage, the
+// category the failure's own text falls in, its name, the status the text
+// states, the model it was for and the size of the material. The message stays
+// on the device.
+export function dreamFailureReport(
+  result: DreamResult,
+  model: { providerId: string; modelId: string } | null,
+  occurredAt: number,
+): FailureReport | null {
+  if (result.outcome !== "failed" || !result.failure) return null;
+  const stage = result.failureStage ?? "request";
+  const { name, message } = result.failure;
+  return {
+    job: "dream",
+    stage,
+    code: stage === "parse" ? "parse" : classifyFailureText(`${name}: ${message}`),
+    errorName: name,
+    httpStatus: stage === "parse" ? null : httpStatusFromMessage(message),
+    provider: model?.providerId ?? null,
+    model: model?.modelId ?? null,
+    inputChars: result.inputChars,
+    occurredAt,
+  };
 }
 
 export const DREAM_SYSTEM_PROMPT = [
@@ -141,6 +178,7 @@ export async function runDream(
     written: 0,
     dropped: 0,
     inputHash: material.hash,
+    inputChars: material.text.length,
   };
   // Nothing to read, or the same bytes as last night. Either way there is
   // nothing a model could say that it did not already say, so it is not called.
@@ -156,7 +194,13 @@ export async function runDream(
       task: material.text + TASK_TAIL,
     });
   } catch (e) {
-    return { ...idle, outcome: "failed", inputHash: null, failure: describeThrown(e) };
+    return {
+      ...idle,
+      outcome: "failed",
+      inputHash: null,
+      failure: describeThrown(e),
+      failureStage: "request",
+    };
   }
 
   const raw = parseProposals(reply);
@@ -172,6 +216,7 @@ export async function runDream(
         name: "ReplyParseError",
         message: `parse: no JSON array in the reply (${reply.length} chars)`,
       },
+      failureStage: "parse",
     };
   }
 
@@ -239,5 +284,6 @@ export async function runDream(
     written,
     dropped: dropped + refused,
     inputHash: material.hash,
+    inputChars: material.text.length,
   };
 }

@@ -21,7 +21,10 @@ import {
   type SubagentOutcome,
   type SubagentTurnFn,
 } from "../../legion/subagent";
+import { httpStatusFromMessage } from "../../ai/provider-failure";
+import type { FailureReport } from "../../platform/account/failures";
 import type { EventPayload } from "../../platform/app/events";
+import { errName } from "../../platform/std/errors";
 import { clipLine } from "../../platform/std/text";
 import type { ObservationAdapter } from "./adapter";
 import { resolveMessageAnchor } from "./anchors";
@@ -429,6 +432,9 @@ export interface DistillResult {
   // make are already on disk.
   ok: boolean;
   outcome: SubagentOutcome;
+  // The length of the task text the sub-agent was sent, in characters: the
+  // pass's input size for a failure report (docs/platform/723).
+  taskChars: number;
   // The sub-agent's own sentence about why the pass did not finish. Set only when
   // ok is false, and this is the only use the brief's text has here: a pass that
   // did finish ends with the word "done" (the prompt asks for it) and its product
@@ -509,6 +515,12 @@ function errorText(error: unknown): string {
   return typeof error === "string" ? error : "";
 }
 
+// The category the patterns give an error's own text ("Name: message").
+export function classifyFailureText(text: string): DistillFailureReason {
+  for (const [pattern, reason] of REASON_PATTERNS) if (pattern.test(text)) return reason;
+  return "unknown";
+}
+
 // One category for a failure, from the sub-agent's outcome when there is one and
 // from the error's own message when there is not. The message itself is read here
 // and goes no further.
@@ -529,9 +541,7 @@ export function classifyDistillFailure(input: {
     default:
       break;
   }
-  const text = errorText(input.error);
-  for (const [pattern, reason] of REASON_PATTERNS) if (pattern.test(text)) return reason;
-  return "unknown";
+  return classifyFailureText(errorText(input.error));
 }
 
 export interface DistillFailureInput {
@@ -577,7 +587,7 @@ export function failureIdentity(input: {
   const e = input.error;
   if (e === undefined) return { name: null, message: null };
   if (e instanceof Error) {
-    return { name: e.constructor.name, message: e.message.slice(0, FAILURE_MESSAGE_CAP) };
+    return { name: errName(e), message: e.message.slice(0, FAILURE_MESSAGE_CAP) };
   }
   return { name: typeof e, message: String(e).slice(0, FAILURE_MESSAGE_CAP) };
 }
@@ -602,6 +612,37 @@ export function distillFailurePayload(input: DistillFailureInput): EventPayload 
     created: input.counts?.created ?? null,
     updated: input.counts?.updated ?? null,
     deleted: input.counts?.deleted ?? null,
+  };
+}
+
+// A failed pass as a row for the backend (docs/platform/723): where it stopped,
+// its category, the error's name and the status its text states, the model, and
+// how much material the pass was sent. The message itself stays on the device.
+// The category also reads a run's cause, which the event line's `reason` does
+// not, so a provider error that reached the run is sorted rather than left
+// "unknown".
+export function distillFailureReport(
+  input: DistillFailureInput & {
+    model: { providerId: string; modelId: string } | null;
+    inputChars: number | null;
+    occurredAt: number;
+  },
+): FailureReport {
+  const identity = failureIdentity(input);
+  let code = classifyDistillFailure(input);
+  if (code === "unknown" && identity.name !== null && identity.message !== null) {
+    code = classifyFailureText(`${identity.name}: ${identity.message}`);
+  }
+  return {
+    job: "distill",
+    stage: input.stage,
+    code,
+    errorName: identity.name,
+    httpStatus: identity.message === null ? null : httpStatusFromMessage(identity.message),
+    provider: input.model?.providerId ?? null,
+    model: input.model?.modelId ?? null,
+    inputChars: input.inputChars,
+    occurredAt: input.occurredAt,
   };
 }
 
@@ -857,6 +898,7 @@ async function runObservationPass(
     ...tally.counts,
     ok,
     outcome: brief.outcome,
+    taskChars: spec.task.length,
     failure: ok ? undefined : brief.brief,
     ...(brief.failure ? { cause: brief.failure } : {}),
   };

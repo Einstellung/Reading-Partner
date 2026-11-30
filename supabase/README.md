@@ -14,6 +14,7 @@ Under Authentication > Sign In / Providers > Google: enable the provider, list t
 
 - `accounts`: a signed-in user can read their own row. Rows are created by a trigger on `auth.users`; nothing is writable from the client.
 - `devices`: a signed-in user can read their own devices and write only through `rpc/report_device`, which upserts by device id under the caller's user id.
+- `failure_reports`: a signed-in user can insert rows for themselves (one per failed background memory job, docs/platform/723) and read nothing back.
 - `admin_overview`: a summary view for the dashboard, not readable through the API.
 - `app_config`: server switches, readable only by the Edge Functions. `licensing_enforced` (default false) decides whether `license-status` answers anything but `open`.
 

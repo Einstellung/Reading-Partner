@@ -3,7 +3,8 @@
 // platform/sync calls the two report functions and clears the session on
 // sign-out; a consent screen would call setAccountConsent; the license check
 // (platform/license, docs/platform/713) asks for a session through
-// accountSession.
+// accountSession; memory's background jobs send their failures through
+// reportFailure (docs/platform/723).
 
 import { invoke } from "@tauri-apps/api/core";
 import { version as osVersion } from "@tauri-apps/plugin-os";
@@ -14,6 +15,7 @@ import { currentPlatform } from "../app/platform";
 import { cleanTauriFetch } from "../app/tauri-fetch";
 import { readAppVersion } from "../app/version";
 import { ACCOUNT_BACKEND } from "./endpoint";
+import { sendFailureReport, type FailureReport } from "./failures";
 import {
   clearSession,
   parseAccountState,
@@ -29,6 +31,7 @@ import type { SupabaseSession } from "./supabase";
 export { ACCOUNT_BACKEND } from "./endpoint";
 export { functionUrl, type FetchLike, type SupabaseBackend, type SupabaseSession } from "./supabase";
 export type { SessionOutcome } from "./session";
+export type { FailureJob, FailureReport } from "./failures";
 
 const ACCOUNT_FILE = "account.json";
 
@@ -128,4 +131,21 @@ export function accountSession(
 // Drops the stored Supabase session. Never throws.
 export async function clearAccountSession(): Promise<void> {
   await clearSession(deps).catch(() => {});
+}
+
+// One failed background job, as a row in failure_reports (failures.ts). Same
+// consent as the device report; the session is accountSession's, so a device
+// that is signed out sends nothing. Returns whether the row was accepted; never
+// throws.
+export function reportFailure(
+  report: FailureReport,
+  idToken: () => Promise<string | null>,
+): Promise<boolean> {
+  return sendFailureReport(report, {
+    backend: ACCOUNT_BACKEND,
+    consent: hasAccountConsent,
+    session: () => accountSession(idToken),
+    deviceInfo,
+    fetch: deps.fetch,
+  });
 }
