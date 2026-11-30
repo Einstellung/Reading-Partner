@@ -96,3 +96,14 @@ export function initialKeyProviderId(infos: ProviderInfo[]): KeyCardChoice | und
   const active = infos.find((p) => p.configured && (p.authKind === "apiKey" || p.authKind === "custom"));
   return active ? (active.id as KeyCardChoice) : undefined;
 }
+
+// The one line under the key field about monthly API credits that come with a
+// subscription, for the providers that have such a plan. The catalog key it
+// names, or undefined when the choice has none.
+export function creditsHintKey(
+  choice: KeyCardChoice | undefined,
+): "settings.key.anthropicCredits" | "settings.key.geminiCredits" | undefined {
+  if (choice === "anthropic-api") return "settings.key.anthropicCredits";
+  if (choice === "google") return "settings.key.geminiCredits";
+  return undefined;
+}

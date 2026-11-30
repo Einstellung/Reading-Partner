@@ -64,6 +64,8 @@ export default {
   "key.more": "Weitere Anbieter",
   "key.anthropicCredits":
     "Die Claude-Tarife Max, Ultra und Team enthalten monatliche API-Guthaben. Um sie zu erhalten, verknüpfe in den claude.ai-Einstellungen unter Abrechnung eine Claude-Console-Organisation.",
+  "key.geminiCredits":
+    "Die Google-AI-Tarife Pro und Ultra enthalten monatliche Guthaben, die mit der Gemini API funktionieren. Du kannst sie in Google AI Studio einlösen; dafür ist ein Rechnungskonto nötig.",
   "custom.title": "Eigener Endpunkt (OpenAI-kompatibel)",
   "custom.baseUrl": "Basis-URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

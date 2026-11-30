@@ -64,6 +64,8 @@ export default {
   "key.more": "More providers",
   "key.anthropicCredits":
     "Claude Max, Ultra and Team plans include monthly API credits. To claim them, link a Claude Console organization under Billing in claude.ai settings.",
+  "key.geminiCredits":
+    "Google AI Pro and Ultra plans include monthly credits that work with the Gemini API. Claim them in Google AI Studio; a billing account is needed.",
   "custom.title": "Custom (OpenAI-compatible)",
   "custom.baseUrl": "Base URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

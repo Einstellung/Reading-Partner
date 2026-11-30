@@ -62,6 +62,8 @@ export default {
   "key.more": "更多服务商",
   "key.anthropicCredits":
     "Claude Max、Ultra 和 Team 套餐每月附带 API 额度。在 claude.ai 设置的账单页关联一个 Claude Console 组织即可领取。",
+  "key.geminiCredits":
+    "Google AI Pro 和 Ultra 套餐每月附带可用于 Gemini API 的额度。在 Google AI Studio 中领取，需要有结算账号。",
   "custom.title": "自定义（OpenAI 兼容）",
   "custom.baseUrl": "Base URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",
