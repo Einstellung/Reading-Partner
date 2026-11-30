@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reading Partner — Privacy Policy</title>
+<title>Lumen — Privacy Policy</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -48,92 +48,145 @@
 <body>
 <main>
 
-<h1>Reading Partner — Privacy Policy</h1>
-<p class="meta">Effective August 4, 2026</p>
+<h1>Lumen — Privacy Policy</h1>
+<p class="meta">Effective November 29, 2026. Describes version 0.29.0.</p>
 
-<p class="lead">Reading Partner does not collect your data. There is no Reading Partner account, no Reading Partner server, and no analytics, crash reporting, advertising, or tracking of any kind in the app. Everything the app produces stays on your device unless you turn on a feature that sends it somewhere you chose.</p>
+<p class="lead">Lumen keeps your books, notes, highlights, conversations and memory on your device, and in your own Google Drive if you turn on sync. None of that is sent to the developer. If you sign in with Google, the app also sends the developer's backend a small set of account, device and failure records, listed below. The app contains no advertising and no tracking for advertising. Other data leaves your device only through the features described on this page, and goes to the services they use.</p>
 
 <h2>Who this policy is from</h2>
-<p>Reading Partner is an independent app published by Xinyuan (GitHub: <a href="https://github.com/Einstellung">Einstellung</a>). Its source is public at <a href="https://github.com/Einstellung/Reading-Partner">github.com/Einstellung/Reading-Partner</a>, so every claim below can be checked against the code.</p>
+<p>Lumen: AI Reading Partner is an independent app published by Xinyuan (GitHub: <a href="https://github.com/Einstellung">Einstellung</a>). It was first published as Reading Partner, and that name still appears in the app, its data folders and its source repository. The source is public at <a href="https://github.com/Einstellung/Reading-Partner">github.com/Einstellung/Reading-Partner</a>, so what this page says about the app can be checked against the code. "The developer" below means the publisher.</p>
 
 <h2>What is collected</h2>
-<p>Nothing. The developer operates no backend, receives no copy of your books, notes, conversations, or usage, and has no way to identify you. The app contains no analytics SDK, no crash reporter, no advertising SDK, and no third-party tracking library.</p>
+<p>If you never sign in with Google, the app sends no account, device or failure record to the developer. There is no analytics SDK, crash reporter or advertising SDK in the app.</p>
+
+<h3>Account and device records (only while signed in with Google)</h3>
+<p>Signing in with Google turns on Drive sync and also registers the account and the device with the developer's backend. In this version the two cannot be separated, and there is no setting that turns the registration off while you stay signed in. The backend receives:</p>
+<ul>
+  <li>the Google sign-in token, which contains your Google account email address and Google's identifier for your account. The app does not ask Google for your name or photo;</li>
+  <li>a user ID the backend assigns to your account, and the times the account was created and last signed in;</li>
+  <li>a random device ID the app generates when it first starts;</li>
+  <li>the device's platform, operating system version and hardware model (the model is not read on Windows and Linux);</li>
+  <li>the app version;</li>
+  <li>the times the backend first and last heard from each device.</li>
+</ul>
+<p>These are sent when you sign in, and then at most once a day, when the app starts. They have been sent since version 0.28.2, and failure records since version 0.29.0.</p>
+
+<h3>Failure records (only while signed in with Google)</h3>
+<p>The app organises what it has learned about your reading in background memory tasks. When one of these tasks fails, the app sends one record with: your user ID, which task it was, where it stopped, a short error category, the error's type name, the HTTP status code if there was one, the AI provider and model it used, how many characters of material the task was given, the app version, platform and device ID, when it happened, and when the backend received it.</p>
+<p>A failure record contains only codes, names and numbers. It never contains error message text, prompts, AI replies, book or topic titles, or anything you read or wrote.</p>
+
+<h3>Why</h3>
+<ul>
+  <li>To identify your account and the devices it is used on.</li>
+  <li>To see overall numbers, such as how many accounts there are, how many devices are active on a day, and which app versions are in use.</li>
+  <li>To find and fix the reasons background tasks fail.</li>
+</ul>
+
+<h3>Who holds it</h3>
+<p>The records are stored with <a href="https://supabase.com/privacy">Supabase</a>, the backend provider, which processes them on the developer's behalf. The developer can read them. As with any web request, Supabase also sees the IP address the request came from. The developer does not currently give these records to any other third party. If that is ever wanted, your separate consent will be asked for first.</p>
+
+<h3>Stopping it and deleting it</h3>
+<p>Signing out of Google in the app's Settings stops further reports from that device. Do this before revoking the app in your Google account: revoking stops sync, but does not by itself end the app's session with the backend.</p>
+<p>The app sets no expiry on these records. To have your account, device and failure records deleted, email <a href="mailto:einstellungsu@gmail.com">einstellungsu@gmail.com</a> from the address of the Google account you signed in with. Sign out on all your devices first, because a device that is still signed in registers the account again.</p>
 
 <h2>What the app stores, and where</h2>
-<p>All app data is written to the app's own private data directory on your device: the sandboxed application-support container on iOS and iPadOS, <code>~/Library/Application Support/com.xinyuan.readingpartner</code> on macOS, <code>%APPDATA%\com.xinyuan.readingpartner</code> on Windows, <code>~/.local/share/com.xinyuan.readingpartner</code> on Linux.</p>
+<p>App data is written to the app's own private data directory on your device: the sandboxed application-support container on iOS and iPadOS, app-private storage on Android, <code>~/Library/Application Support/com.xinyuan.readingpartner</code> on macOS, <code>%APPDATA%\com.xinyuan.readingpartner</code> on Windows, <code>~/.local/share/com.xinyuan.readingpartner</code> on Linux. Downloaded voice models are kept in the matching local data directory.</p>
 <p>That includes:</p>
 <ul>
-  <li>Copies of the PDFs you open, imported into the app's library.</li>
-  <li>Reading positions, highlights and handwritten marks, chapter and overview notes, lesson-prep plans and their downloaded papers, generated slide decks.</li>
-  <li>Your conversations with the AI, images you paste into them, the per-topic memory the app distills from those conversations, and the reader profile it builds from your feedback.</li>
-  <li>Your topics, your subscribed news sources, articles you saved, and cached article bodies.</li>
-  <li>App settings, cover thumbnails rendered locally from your own PDFs, and search indexes built locally from your own books.</li>
-  <li>Credentials for the services you connected (see below), in a local file that is never synced.</li>
+  <li>Copies of the PDF and EPUB files you add, and the documents the app makes from links you give it.</li>
+  <li>Reading positions, highlights and handwritten marks, lesson-prep plans and notes with their downloaded papers, and your retellings, talk outlines and rehearsals with their transcripts.</li>
+  <li>Your conversations with the AI, images you paste into them, and the memory the app distils from your reading and conversations: observations, and statements drawn from them about what you know and care about.</li>
+  <li>Your topics and the articles you saved.</li>
+  <li>If you turn on Meals: your answers to its opening questions, meal plans, shopping list, recipes, pictures and the Meals conversation.</li>
+  <li>App settings, cover thumbnails rendered from your own books, search indexes built from your own books, and logs of the app's own AI calls, background tasks and edits.</li>
+  <li>Credentials for the services you connected, in local files. Provider, voice and Google credentials, and the session with the developer's backend, are never synced. The optional Semantic Scholar and OpenAlex keys are the exception: they are ordinary settings and sync to your Drive.</li>
 </ul>
-<p>None of this is transmitted anywhere by default.</p>
+<p>None of this is sent to the developer, apart from the records described above.</p>
 
 <h2>When data leaves your device</h2>
-<p>Only through features you enable, and only to the service you picked. In every case the request goes straight from the app to that service — it is never relayed through a server operated by the developer, because there is none.</p>
+<p>Besides the records above, data leaves your device through the features in this section. In every case the request goes straight from the app to the service named. It is not relayed through the developer.</p>
 
 <h3>Google Drive sync (optional, off until you sign in)</h3>
-<p>Sync targets <em>your own</em> Google Drive, not anyone else's storage. The app creates a visible folder named "Reading Partner" in your Drive with <code>books/</code> and <code>data/</code> inside it, and keeps it in step across your devices.</p>
-<p>Synced: your imported books, library index, reading positions, highlights, AI conversation threads, topics, per-topic memory, reader profile, lesson-prep plans and notes, book notes, subscribed sources, saved articles, info feedback log, and app settings.</p>
-<p>Not synced: your provider credentials, derived caches (full-text indexes, extracted figures, downloaded prep PDFs, daily briefings and article caches), cover thumbnails, images pasted into conversations, generated slide decks, and sync's own local bookkeeping.</p>
-<p>The app requests only the <code>drive.file</code> scope, which limits it to files it created itself — the rest of your Drive stays invisible to it — plus <code>openid</code> and <code>email</code> so the app can display which account is linked. Your Google account email is used for that display only; it is not sent anywhere else. Google's handling of your Drive is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can revoke the app at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+<p>Sync targets <em>your own</em> Google Drive, not anyone else's storage. The app creates a visible folder named "Reading Partner" in your Drive with <code>books/</code> and <code>data/</code> inside it, and keeps it in step across your devices. Automatic sync is on after you sign in and can be turned off in Settings. That does not turn off the account and device records.</p>
+<p>Synced: your books, library index, reading positions, highlights and marks, EPUB page tables, AI conversations, topics, memory (observations and statements, and the record of which were used), lesson-prep plans and notes, supplements, retellings, outlines, rehearsals and their transcripts, saved articles, the source records of X posts you added, Meals data, the list of background runs and what the companion handed back, earlier versions of data the AI edited, the log of deleted items, and app settings. Each device also publishes a list of the files it holds, with its device ID, platform and app version, for your other devices to read.</p>
+<p>Not synced: credentials other than the two literature keys above, the model and voice settings tied to a device's credentials, derived caches (full-text indexes, extracted figures, downloaded prep PDFs), cover thumbnails, images pasted into conversations, imported rehearsal slide files, downloaded dish pictures, local logs, and sync's own local bookkeeping.</p>
+<p>The app requests only the <code>drive.file</code> scope, which limits it to files it created itself or that you opened with it, so the rest of your Drive stays invisible to it, plus <code>openid</code> and <code>email</code>. Your Google account email is used to show which account is linked and, through the sign-in token, to register your account as described above. It is not sent anywhere else. Google's handling of your Drive is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can revoke the app at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
 
 <h3>AI providers (optional, off until you connect one)</h3>
-<p>You connect your own account: a Claude subscription, a ChatGPT subscription, or a DeepSeek API key. Requests then go directly from the app to that provider (<code>api.anthropic.com</code>, <code>chatgpt.com</code>, or <code>api.deepseek.com</code>).</p>
-<p>A request carries what the AI needs to answer: passages of the book or article you are reading, images of pages or figures when you ask about them, your highlights and notes, the conversation itself, and the topic memory and reader profile the app has built. Send nothing you would not want that provider to see.</p>
-<p>Your tokens and API keys are stored in the app's local credentials file, are excluded from Drive sync, and are sent to no one but the provider they belong to. What the provider does with a request is governed by its own policy — <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>, <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a> — and by the terms of the account you signed in with. Signing out from Settings deletes the stored credential.</p>
+<p>You connect your own account, and requests go directly from the app to that provider. The choices are:</p>
+<ul>
+  <li>a Claude subscription or a ChatGPT subscription, by signing in;</li>
+  <li>an API key for Anthropic, OpenAI, Gemini, DeepSeek, OpenCode Zen, OpenCode Go, OpenRouter, Vercel AI Gateway, Hugging Face, NVIDIA, Together, Qwen, Moonshot AI, Z.AI, Groq, Ant Ling, Xiaomi, Cerebras, Fireworks, Kimi For Coding, MiniMax or xAI;</li>
+  <li>any other OpenAI-compatible endpoint whose address you type in.</li>
+</ul>
+<p>A request carries what the AI needs to answer: text from the book or article you are reading, up to the whole of it, and from other materials in the topic; images of pages or figures, and images you paste; your highlights and notes; the conversation itself; and the memory the app has built, which can include observations from other books. Some providers also receive an identifier of the conversation, used for routing and caching. Do not send anything you would not want that provider to see.</p>
+<p>Some requests are made in the background while you use the app, without a separate question from you. Memory tasks send your conversations, marks, retellings and stored observations to the provider you connected, to update the memory. Lesson prep, translation and adding links also use it.</p>
+<p>Your tokens and API keys are stored in the app's local credentials file, are excluded from Drive sync, and are sent to no one but the provider they belong to. What the provider does with a request is governed by its own policy, for example <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>, <a href="https://policies.google.com/privacy">Google</a> or <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">DeepSeek</a>, and by the terms of the account or key you use. Some of the choices are gateways that pass requests on to other model companies. Signing out of Claude or ChatGPT in Settings deletes the stored credential, and so does connecting a different provider. A saved API key has no remove button of its own: it goes when you connect another provider or delete the app's data.</p>
 
-<h3>Voice input (optional, needs your own transcription key)</h3>
-<p>Holding the microphone button records audio into memory. The recording is never written to disk. When you release the button it is encoded as a WAV and posted to the speech-to-text endpoint configured in Settings — SiliconFlow by default, or any OpenAI-compatible endpoint you point it at — and discarded once the transcript comes back. The transcript is then sent to your AI provider for a cleanup pass before it appears in the input box. Without a transcription key configured, the microphone is not used at all.</p>
+<h3>Web search and web pages</h3>
+<p>With Claude, ChatGPT, DeepSeek, xAI and some OpenCode models, the AI can search the web. The search is a request to that same provider, which runs the search; it carries the search query. The AI can also open web pages while answering. Those pages are fetched directly from your device.</p>
 
-<h3>Illustration generation (optional, needs your own key)</h3>
-<p>When you ask for illustrated slides, the app sends the image prompt it wrote, and optionally a previous illustration for style consistency, to the image endpoint configured in Settings (rightapi.ai by default, or any endpoint you point it at). It sends nothing else.</p>
+<h3>Voice</h3>
+<p><strong>iPhone and iPad.</strong> Holding the bar to talk, and speaking during a rehearsal, is transcribed on the device by Apple's speech framework. The audio is not uploaded. The system may download Apple's speech model for the language.</p>
+<p><strong>Voice calls</strong> (iPhone, iPad and capable Android devices, with the companion turned on in Settings under Experiments, or during a Meals cooking session). Listening and speaking both run on the device. The audio is not uploaded. The models are downloaded when you ask for them, from Hugging Face and, on Android, also from GitHub.</p>
+<p><strong>Desktop</strong> (needs your own transcription key). Holding the microphone button records audio into memory; the recording is not written to disk. When you release it, the audio is posted as a WAV to the speech-to-text endpoint configured in Settings, SiliconFlow by default or any OpenAI-compatible endpoint you point it at. The transcript then goes to your AI provider for a cleanup pass, with the title and chapter titles of the open book, before it appears in the input box. During a rehearsal the desktop app records continuously and uploads the recording to the same endpoint in segments. Without a transcription key, the microphone is not used.</p>
+<p>In every case the resulting text is treated like text you typed: it can be sent to your AI provider, saved in your conversations or rehearsals, and synced.</p>
 
 <h3>Literature search</h3>
-<p>Paper lookups query arXiv, OpenAlex, Semantic Scholar, and PubMed, and download open-access PDFs from the links those services return. What is sent is the search query or the paper identifier. These requests carry no account, no device id, and no identifier for you; they carry a fixed contact string naming the app and its developer, which is what those services' usage policies ask of API clients. Like any web request, they reveal your IP address to the service.</p>
+<p>Paper lookups and lesson prep query arXiv, OpenAlex, Semantic Scholar and PubMed, and download open-access PDFs from the links those services return. What is sent is the search query, a paper's title or its identifier. Requests carry a fixed contact string naming the app and its developer, which is what those services' usage policies ask of API clients, and no identifier for you, unless you enter your own Semantic Scholar or OpenAlex key, which is then sent to that service. Like any web request, they reveal your IP address to the service.</p>
 
-<h3>News and article sources</h3>
-<p>The app fetches feeds and pages from the sites you subscribe to and the links you paste, directly from your device, presenting an ordinary browser user-agent. Images inside an article are fetched by a request handler running inside the app on your device — not a remote proxy — which sends the article's own page URL as the <code>Referer</code>, as a browser loading that page would. Those sites see the requests, and your IP address, exactly as they would if you had opened the page in a browser.</p>
+<h3>Articles and links</h3>
+<p>The app fetches the links you paste, and links the AI follows from them, directly from your device. Depending on the link this includes web pages, PDFs, GitHub, publicly shared Google Drive files, and X posts. Posts on X are read from X's public embed service and, on macOS and Linux, also by opening the post in a hidden browser view that is not signed in. Cookies that sites set in that view are kept in the app's data directory.</p>
+<p>Images inside an article are fetched by a request handler running inside the app on your device, not a remote proxy, which sends the article's own page URL as the <code>Referer</code>, as a browser loading that page would. Those sites see the requests, and your IP address, much as they would if you had opened the page in a browser.</p>
 
-<h3>Links you open</h3>
-<p>Tapping an external link hands the URL to your system browser. From that point your browser's own privacy behavior applies.</p>
+<h3>Meals (experimental, off until you turn it on)</h3>
+<p>Meals asks for your goal, sex, age, height, weight, training and work pattern, household, shops, kitchen and foods you avoid, and optionally body fat and waist. You are asked for consent before the body questions and can decline. The answers are stored with your other app data and, if you sync, in your own Drive. They are not sent to the developer. Requests to your AI provider carry your goal, training days, household and food preferences and the daily nutrition targets worked out from your body data, and can include the body numbers themselves, for example when you type them in the chat.</p>
+<p>Pictures come from several places: dish pictures are downloaded from the developer's public GitHub repository; ingredient pictures from TheMealDB and Spoonacular; on macOS and Linux, missing ingredient pictures are searched for on Bing Images in the hidden browser view, with the ingredient's name; and where your provider can draw, the app sends it a description of the dish. All of these see your IP address.</p>
+
+<h3>Updates (desktop)</h3>
+<p>The macOS and Windows apps check GitHub for a new version when they start and every six hours, and download it in the background. The check carries no account or device ID. GitHub sees your IP address. This check runs on its own.</p>
+
+<h3>Links you open and files you share</h3>
+<p>Tapping an external link hands the URL to your system browser. From that point your browser's own privacy behavior applies. "Open in" on iPhone and iPad hands the file to the app you pick in the share sheet.</p>
+
+<h3>Purchases and Sign in with Apple</h3>
+<p>The app contains code for a future purchase option, including RevenueCat's purchase SDK, and for Sign in with Apple. Both are switched off in this version and make no network requests.</p>
 
 <h2>Third-party services</h2>
-<p>Google, your AI provider, your transcription and image endpoints, the literature databases, and the sites you subscribe to are independent services with their own privacy policies and their own relationship with you. The developer of Reading Partner is not a party to them, receives nothing from them, and cannot access what you send them. Review their policies before connecting them.</p>
+<p>Google, your AI provider, your transcription endpoint, the literature databases, GitHub, Hugging Face, and the sites you read from are independent services with their own privacy policies and their own relationship with you. The developer receives none of the content you send them. Review their policies before connecting them. The stores and sites you install the app from, such as Apple's App Store and TestFlight or GitHub, may collect information about the installation under their own terms, and TestFlight makes testers' crash, usage and feedback information available to the developer.</p>
 
 <h2>Device permissions</h2>
 <ul>
-  <li><strong>Microphone</strong> — only while you hold the push-to-talk button, and only if you configured a transcription key.</li>
-  <li><strong>Files</strong> — to read a PDF you explicitly choose to open.</li>
-  <li><strong>Network</strong> — for the features above. With none of them enabled, the app makes no network requests.</li>
+  <li><strong>Microphone</strong>: while you hold to talk, while a rehearsal is recording, and during a voice call. On Android a voice call runs as a foreground service.</li>
+  <li><strong>Files</strong>: to read a PDF or EPUB you choose to open, or that another app hands over.</li>
+  <li><strong>Clipboard</strong>: to read an image you paste into a conversation.</li>
+  <li><strong>Start with the computer</strong> (desktop): off unless you turn it on.</li>
+  <li><strong>Network</strong>: for the features above. On a phone or tablet, the app sends nothing at start-up unless you have signed in to a service or turned a feature on; on desktop, only the update check.</li>
 </ul>
 
 <h2>Deleting your data</h2>
-<p>The developer holds nothing to delete, so there is no request to make. You control every copy:</p>
+<p>Account, device and failure records held by the developer: email as described under "Stopping it and deleting it". You control every other copy:</p>
 <ul>
-  <li>Delete individual books, notes, conversations, and saved articles inside the app.</li>
-  <li>Uninstalling the app removes its entire local data container.</li>
-  <li>If you enabled sync, delete the "Reading Partner" folder in your Google Drive, and revoke the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-  <li>Signing out of a provider in Settings deletes its stored credential from the device.</li>
-  <li>Data already sent to an AI provider is subject to that provider's retention policy and its own deletion controls.</li>
+  <li>Delete individual books, topics, conversations and saved articles inside the app. With sync on, the deletion also reaches your Drive and your other devices. Memory the app already drew from them can remain: observations that a statement about you rests on, and statements themselves, are kept in the <code>observations/</code> folder and <code>statements.json</code> in the app's data directory.</li>
+  <li>On iPhone, iPad and Android, uninstalling the app removes its local data. On desktop, delete the data directory named above as well.</li>
+  <li>If you enabled sync, sign out of Google in the app, delete the "Reading Partner" folder in your Google Drive, and revoke the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+  <li>Signing out of Claude or ChatGPT in Settings, or connecting a different provider, deletes the stored credential from the device. You can also revoke a token or key at the provider.</li>
+  <li>Data already sent to an AI provider or another service is subject to that service's retention policy and its own deletion controls.</li>
 </ul>
 
 <h2>Security</h2>
-<p>App data, credentials included, is stored unencrypted by the app inside its private data directory, protected by the operating system's app sandbox and by device-level encryption. Anyone with unlocked access to your device or its backups can read it. All outbound requests use HTTPS.</p>
+<p>App data, credentials included, is stored unencrypted by the app inside its private data directory, protected by the operating system's own protections and by device-level encryption where you have it. Anyone with unlocked access to your device or its backups can read it. A device backup, for example to iCloud or Google, may include app data. Requests to the developer's backend, Google and AI providers use HTTPS. An image in an article may be fetched over plain HTTP if that is how the article links it.</p>
 
 <h2>Children</h2>
-<p>Reading Partner is not directed at children under 13 and no data is collected from anyone, of any age.</p>
+<p>Lumen is not directed at children under 13. The app does not ask how old you are when you sign in with Google, so the account, device and failure records described above are sent for anyone who signs in.</p>
 
 <h2>Changes to this policy</h2>
-<p>Changes are published on this page with a new effective date. This page has no other version; its full edit history is public in the repository. If a future version of the app ever collects anything, this document will say so before that version ships.</p>
+<p>Changes are published on this page with a new effective date. The edit history of this page is public in the repository.</p>
 
 <h2>Contact</h2>
 <p><a href="mailto:einstellungsu@gmail.com">einstellungsu@gmail.com</a></p>
 
-<footer>Reading Partner is source-available under PolyForm Noncommercial 1.0.0.</footer>
+<footer>Lumen is source-available under the PolyForm Strict License 1.0.0.</footer>
 
 </main>
 </body>
