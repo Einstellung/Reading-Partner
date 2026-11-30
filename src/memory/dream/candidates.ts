@@ -1,8 +1,8 @@
-// What one night of dream is allowed to look at (docs/48, "dream").
+// What one dream is allowed to look at (docs/48, "dream").
 //
 // Two lists, and both are facts on disk rather than anything ranked: the
 // observations no standing statement has read yet, and the statements that
-// still stand. There is no window and no nightly cap — the store is in the
+// still stand. There is no window and no cap — the store is in the
 // hundreds and the whole of it is cheap to read, while every precedent's window
 // constant was tuned for a corpus three orders of magnitude bigger (docs/research/dream调研.md,
 // "明确拒绝": copying one is how "12 lines per topic hid 74% of the records"

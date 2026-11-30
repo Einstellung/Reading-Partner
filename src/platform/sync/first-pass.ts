@@ -2,9 +2,9 @@
 // back to the front: the first sync pass after that edge has finished.
 //
 // Work that has to know what the other devices already did waits for it. The
-// dream asks whether another device ran tonight (presence/daily.ts), the runner
-// asks whether another device already took a run (legion/runner), and the
-// nightly jobs would otherwise race the reader's first question for the
+// dream asks what another device's dream already read (presence/round.ts), the
+// runner asks whether another device already took a run (legion/runner), and
+// the upkeep jobs would otherwise race the reader's first question for the
 // network (legion/schedule).
 //
 // A pass that ended in an error still counts: what is waited for is the look,

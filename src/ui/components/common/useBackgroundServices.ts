@@ -1,6 +1,6 @@
 // The process-level services both shells (App, PhoneApp) start once they are
 // up: account sync and the shelf's pull route, the soul's inbox, legion's
-// runner, the schedule's clock, the daily round, the soul's session, and the
+// runner, the schedule's clock, the memory round, the soul's session, and the
 // stall watch. Beside useShellBootstrap
 // rather than inside it because these start later, once the shell has the
 // shelf refresh the pull route calls.
@@ -22,7 +22,7 @@ import { appToolCatalog } from "./durable-catalog";
 import { mealsPlace } from "../../../meals/conversation/durable";
 import { startRunner } from "../../../legion/runner/runner";
 import { SCHEDULE_TICK_MS, startScheduleClock } from "../../../legion/schedule";
-import { startDailyRound } from "../../../presence/live";
+import { startMemoryRound } from "../../../presence/live";
 import { watchAppAwayForStalls } from "../../../legion/durable/stall";
 import { purgeLegacyChapterNotes } from "../../../reading/prep/chapters/purge";
 import { settleDeletions } from "../../../reading/delete/settle";
@@ -87,10 +87,10 @@ export function useBackgroundServices({
   // another device already took is seen as taken.
   useEffect(() => startRunner({ intervalMs: TICK_MS, ready: firstSyncPassSettled }), []);
 
-  // The schedule's clock (docs/55, docs/80): the wake bells and the nightly jobs
-  // every device owes its own disk — the ledger fold and the housekeeper. The
-  // jobs wait for the first sync pass, so they never compete with the reader's
-  // first question.
+  // The schedule's clock (docs/55, docs/80): the wake bells and the upkeep jobs
+  // every device owes its own disk — the ledger fold and the housekeeper, once
+  // after start-up and then hourly. The jobs wait for the first sync pass, so
+  // they never compete with the reader's first question.
   useEffect(
     () =>
       startScheduleClock({
@@ -102,9 +102,10 @@ export function useBackgroundServices({
     [],
   );
 
-  // The daily round (src/presence): the nightly dream on whichever device finds
-  // it owed first, and the prose conflict sweep. Every device runs it.
-  useEffect(() => startDailyRound(), []);
+  // The memory round (src/presence): the dream on the device in use, once
+  // enough observations are unread, and the prose conflict sweep. Every device
+  // runs it.
+  useEffect(() => startMemoryRound(), []);
 
   // The old runtime's session directory goes on the first start after the
   // upgrade (docs/soul/87, phase 4).

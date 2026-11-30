@@ -1,8 +1,8 @@
 // Live wiring of prose adjudication (docs/59 §6): the worker legion runs, and
-// the sweep the daily round (src/presence/daily.ts) calls on every device.
+// the sweep the memory round (src/presence/round.ts) calls on every device.
 //
 // The model call is background work nobody is waiting on, so it runs on the
-// everyday tier ("prep") and is accounted as the nightly pass's is — the plan
+// everyday tier ("prep") and is accounted as the dream's is — the plan
 // budget, spent as "distill" — the same class as dream.
 
 import { registerWorker } from "../../legion/runner/worker";

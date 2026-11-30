@@ -1,11 +1,10 @@
-// Live wiring of dream: the two stores it reads, the state file it keeps, and
-// the real model call.
+// Live wiring of dream: the two stores it reads, the state file and the run
+// record it keeps, and the real model call.
 //
-// The entry points are dreamOwedNow and runDreamIfDue, and the only caller is
-// the daily round (src/presence/daily.ts), which every device runs. Which device
-// runs a night is whichever finds it owed first once its first sync pass has
-// landed: each device writes down when it ran (runs.ts), and the others read
-// that before deciding.
+// The entry point is runDreamIfOwed, and the only caller is the memory round
+// (src/presence/round.ts), which every device runs and which only asks while the
+// app is in front, its first sync pass has landed and no turn is running. What
+// counts as owed is schedule.ts.
 
 import { appData } from "../../platform/app/appdata";
 import { writeTextAtomic } from "../../platform/app/atomic-fs";
@@ -23,32 +22,33 @@ import {
 } from "../live/statements";
 import { ObservationFileStore } from "../observations/store";
 import type { Observation } from "../observations/types";
+import { selectDreamCandidates } from "./candidates";
 import { createDreamGate } from "./gate";
 import { runDream, type DreamResult } from "./run";
 import {
   DREAM_RUNS_DIR,
   dreamRunPath,
-  latestDreamRun,
   parseDreamRun,
+  readByAnyDevice,
   type DreamRunRecord,
 } from "./runs";
 import {
   DREAM_STATE_FILE,
   EMPTY_DREAM_STATE,
-  dreamNight,
-  isDreamDue,
+  dreamGapElapsed,
+  isDreamOwed,
   type DreamState,
 } from "./schedule";
 
 // An unreadable or absent state file reads as "never ran". This is one
 // device's own waterline, not content: losing it costs one extra pass over an
-// input the last one already saw, and that pass writes the file back.
+// input the last one already saw, and that pass writes the file back. A field
+// an older build wrote (lastRunDay) is ignored.
 async function loadDreamState(): Promise<DreamState> {
   try {
     if (!(await appData.exists(DREAM_STATE_FILE))) return EMPTY_DREAM_STATE;
     const parsed = JSON.parse(await appData.readText(DREAM_STATE_FILE)) as Partial<DreamState>;
     return {
-      lastRunDay: typeof parsed.lastRunDay === "string" ? parsed.lastRunDay : null,
       lastInputHash: typeof parsed.lastInputHash === "string" ? parsed.lastInputHash : null,
       lastOutcome:
         parsed.lastOutcome === "merged" ||
@@ -67,8 +67,8 @@ async function saveDreamState(state: DreamState): Promise<void> {
   await writeTextAtomic(DREAM_STATE_FILE, JSON.stringify(state, null, 2));
 }
 
-// Every device's record of its last night. A file that will not read is one
-// device's record missing, which at worst is one extra night.
+// Every device's record of its last dream. A file that will not read is one
+// device's record missing, which at worst is one extra run.
 async function readDreamRuns(): Promise<DreamRunRecord[]> {
   const entries = await appData.readDir(DREAM_RUNS_DIR).catch(() => []);
   const out: DreamRunRecord[] = [];
@@ -88,25 +88,8 @@ async function writeDreamRun(record: DreamRunRecord): Promise<void> {
   await writeTextAtomic(dreamRunPath(record.deviceId), JSON.stringify(record, null, 2));
 }
 
-async function latestRunAt(): Promise<number | null> {
-  const [state, records] = await Promise.all([loadDreamState(), readDreamRuns()]);
-  return latestDreamRun(state.lastRunAt, records);
-}
-
-/**
- * Whether a night is owed by every device's records as this one has them.
- * Never throws. The daily round asks it before it waits for the reader to stop.
- */
-export async function dreamOwedNow(now = Date.now()): Promise<boolean> {
-  try {
-    return isDreamDue(await latestRunAt(), now);
-  } catch {
-    return false;
-  }
-}
-
 // Every observation there is. Statements are not scoped to a topic, so neither
-// is the input a night reads; a store that will not open is an empty night
+// is the input a dream reads; a store that will not open is an empty input
 // rather than a failed one, the same posture collectGuessEvidence takes to a bad
 // read.
 async function allObservations(): Promise<Observation[]> {
@@ -117,27 +100,33 @@ async function allObservations(): Promise<Observation[]> {
 // start-up, foreground and the five-minute tick all reach the same object.
 const gate = createDreamGate();
 
-// One night, if one is due. Never throws: this rides the daily round's
-// five-minute tick (src/presence/daily.ts), and a night that cannot run must not
-// take the round's schedule down with it.
-export async function runDreamIfDue(now = Date.now()): Promise<DreamResult | null> {
+/**
+ * One dream, if one is owed. Never throws: this rides the memory round's
+ * five-minute tick (src/presence/round.ts), and a dream that cannot run must
+ * not take the round's schedule down with it.
+ */
+export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | null> {
   // The record below is filed under this id; before device.json is read there
   // is no id to file it under.
   const deviceId = currentDeviceId();
   if (!deviceId) return null;
-  const day = dreamNight(now);
   // Turned away rather than queued: three entry points fire within seconds of a
-  // launch, and a queue would run the night once per caller (gate.ts).
-  if (!gate.enter(day)) return null;
+  // launch, and a queue would run once per caller (gate.ts).
+  if (!gate.enter(now)) return null;
   let finished = false;
   try {
     const state = await loadDreamState();
-    if (!isDreamDue(latestDreamRun(state.lastRunAt, await readDreamRuns()), now)) return null;
-    // Written before the model is called, so a device whose first pass lands
-    // while this night is still running already sees it taken.
-    await writeDreamRun({ deviceId, lastRunAt: now });
+    if (!dreamGapElapsed(state.lastRunAt, now)) return null;
+    const [observations, statements, records] = await Promise.all([
+      allObservations(),
+      listStatements(),
+      readDreamRuns(),
+    ]);
+    // The same selection runDream makes from the same lists, read here for the
+    // ids: what is owed and what the record says was read are both these.
+    const offered = selectDreamCandidates({ observations, statements }).observations.map((o) => o.id);
+    if (!isDreamOwed(offered, readByAnyDevice(records))) return null;
 
-    const [observations, statements] = await Promise.all([allObservations(), listStatements()]);
     const result = await runDream(
       { observations, statements, lastInputHash: state.lastInputHash },
       ({ systemPrompt, task }) =>
@@ -148,26 +137,27 @@ export async function runDreamIfDue(now = Date.now()): Promise<DreamResult | nul
           task,
           { signal: new AbortController().signal, onProgress: () => {} },
           // Planning like every other pipeline call, and the one whose spend has
-          // to be readable on its own: it is the nightly pass, not a reader
+          // to be readable on its own: it is background upkeep, not a reader
           // waiting on an answer.
           { spend: { caller: "distill" } },
         ),
       { createStatement, addEvidence, supersede, markSuperseded },
     );
-    // Marked here rather than after the write below: the day is used up by the
-    // look, and a state file that would not save must not buy a second night.
+    // Marked here rather than after the writes below: the gap is between
+    // looks, and a state file that would not save must not buy a second one.
     finished = true;
 
-    // The day advances whatever happened, including a failure: the gate is one
-    // look a day, and without it a provider that is down turns a five-minute
-    // tick into a call every five minutes. The hash is the waterline and only
-    // an outcome entitled to advance it carries one (run.ts).
+    // The attempt is recorded whatever happened, so the gap holds after a
+    // failure too. The hash is the waterline and only an outcome entitled to
+    // advance it carries one (run.ts).
     await saveDreamState({
-      lastRunDay: day,
       lastInputHash: result.inputHash ?? state.lastInputHash,
       lastOutcome: result.outcome,
       lastRunAt: now,
     });
+    // A failed run read nothing: no record, so the same observations still
+    // count as unread at the next check once the gap is behind it.
+    if (result.outcome !== "failed") await writeDreamRun({ deviceId, lastRunAt: now, read: offered });
     logEvent(AI_EVENT_TOPIC, "dream-run", {
       outcome: result.outcome,
       candidates: result.candidates,
@@ -176,9 +166,9 @@ export async function runDreamIfDue(now = Date.now()): Promise<DreamResult | nul
     });
     return result;
   } catch (e) {
-    console.warn("the nightly dream pass failed", e);
+    console.warn("the dream pass failed", e);
     return null;
   } finally {
-    gate.leave(day, finished);
+    gate.leave(now, finished);
   }
 }

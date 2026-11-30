@@ -391,7 +391,7 @@ export const PALACE = [
     sync: "local",
     deleteWith: "never",
     retention: { rule: "tail", lines: 2000 },
-    note: "one line per thing the nightly housekeeper did or refused (src/housekeeper, docs/80); it trims itself",
+    note: "one line per thing the housekeeper did or refused (src/housekeeper, docs/80); it trims itself",
   },
   {
     kind: "housekeeper-version",
@@ -1106,7 +1106,7 @@ export const PALACE = [
     merge: "opaque",
     deleteWith: "never",
     retention: NEVER,
-    note: "when a device last started the nightly dream (src/memory/dream/runs.ts, docs/48), read by every device before it starts one. One per device and written by that device alone, so there is never a merge to do",
+    note: "the observation ids a device's last dream read (src/memory/dream/runs.ts, docs/48), read by every device before it starts one so what one dream read is not owed again on another. One per device and written by that device alone, so there is never a merge to do",
   },
 
   // -- info -----------------------------------------------------------------

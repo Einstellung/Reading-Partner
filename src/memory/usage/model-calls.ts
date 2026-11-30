@@ -22,7 +22,7 @@ export type ModelCaller =
   | "translate"
   // A spoken turn (src/ai/voice).
   | "voice"
-  // The nightly distillation pass (src/memory/dream).
+  // The dream (src/memory/dream).
   | "distill"
   // The unattended pipelines: plans, overviews, outlines, news triage.
   | "prep"

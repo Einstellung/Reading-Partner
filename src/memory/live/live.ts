@@ -307,7 +307,7 @@ export function distillThread(
         },
       );
       // Nothing new since the last pass over this thread. The ordinary case once a
-      // sweep looks every half hour, and not worth a log line.
+      // sweep looks every ten minutes, and not worth a log line.
       if (!result.ran) return;
       reportDistillOutcome(
         opts.topicId,
@@ -459,7 +459,7 @@ export interface DistillInfoThreadOptions {
  *
  * Never throws and never surfaces UI, the same posture as every other trigger:
  * the reader closed a conversation and is owed nothing about the bookkeeping
- * behind it. A conversation this misses is picked up by the half-hourly sweep,
+ * behind it. A conversation this misses is picked up by the ten-minute sweep,
  * which reads the same source.
  */
 export async function distillInfoThread(opts: DistillInfoThreadOptions): Promise<void> {

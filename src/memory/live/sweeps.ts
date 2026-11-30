@@ -18,14 +18,12 @@ export interface SweepCadence {
 }
 
 /**
- * The desktop sweeps every SWEEP_INTERVAL_MS whatever the window is doing. The
- * phone sweeps only while it is in front, and half as often: a backgrounded
- * phone gets seconds of runtime, and the return to the front sweeps anyway.
+ * Both shells sweep every SWEEP_INTERVAL_MS. The desktop does whatever the
+ * window is doing; the phone only while it is in front: a backgrounded phone
+ * gets seconds of runtime, and the return to the front sweeps anyway.
  */
 export function sweepCadence(form: Shell): SweepCadence {
-  return form === "phone"
-    ? { intervalMs: 2 * SWEEP_INTERVAL_MS, foregroundOnly: true }
-    : { intervalMs: SWEEP_INTERVAL_MS, foregroundOnly: false };
+  return { intervalMs: SWEEP_INTERVAL_MS, foregroundOnly: form === "phone" };
 }
 
 // What set a pass going. Recorded on the event so a log can be read back — a

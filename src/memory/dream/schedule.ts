@@ -1,63 +1,63 @@
-// When a night is owed, and what one device remembers between nights.
+// When a dream is owed, and what one device remembers between runs (docs/48).
 //
-// The night belongs to 3 a.m. on the reader's own clock (docs/48: the CPU is
-// idle and the end of a day is a natural boundary — no claim about sleep is
-// being made). The app is not always up at 3, so the rule is "no device has
-// run since the most recent 3 a.m. that has gone by" rather than a timer that
-// has to fire on time: a device opened at nine runs that morning, and one only
-// ever opened at one in the morning runs then, for the night before. Missed
-// days are not made up. Nothing is owed per day; what is owed is a look at the
-// current store, and one look answers for however many days were skipped.
+// A dream runs while the reader is using the app, on the device they are using:
+// once enough observations have arrived that no dream has read yet, and never
+// sooner than DREAM_MIN_GAP_MS after the last attempt on this device. Which
+// observations a dream has read is every device's record together (runs.ts), so
+// a reader who moves from the iPad to the phone does not pay for a second dream
+// over what the iPad already read. There is no time of day and no daily cap.
+//
+// Pure. live.ts reads the stores and the records and asks these.
 
-import { localDate } from "../observations/files";
 import type { DreamOutcome } from "./run";
 
 // The file lives at the root of AppData and is deliberately NOT in sync range.
 // It is this device's own waterline: the input hash is what this device last
 // finished on, and a copy from another device would say an input had been seen
-// that this one may not have pulled yet. Who ran tonight, across devices, is
+// that this one may not have pulled yet. What every device has read is
 // dream-runs/ (runs.ts). Losing this file costs one extra run.
 export const DREAM_STATE_FILE = "dream-state.json";
 
 export interface DreamState {
-  // The night the last run on this device was for, "YYYY-MM-DD": the local day
-  // of the 3 a.m. it answered. For a person reading the file; the gate reads
-  // lastRunAt.
-  lastRunDay: string | null;
   // The materialized input the last run finished on (run.ts). Only an outcome
   // that advances the waterline writes it.
   lastInputHash: string | null;
   lastOutcome: DreamOutcome | null;
+  // When the last attempt on this device started, whatever it ended in. The
+  // gap below is measured from it.
   lastRunAt: number | null;
 }
 
 export const EMPTY_DREAM_STATE: DreamState = {
-  lastRunDay: null,
   lastInputHash: null,
   lastOutcome: null,
   lastRunAt: null,
 };
 
-// The hour a night belongs to, local.
-export const DREAM_HOUR = 3;
+// Observations no dream has read yet that make a run worth its cost.
+export const DREAM_MIN_NEW = 5;
 
-/** The most recent 3 a.m. at or before `now`, local. */
-export function lastDreamAnchor(now: number): number {
-  const at = new Date(now);
-  const anchor = new Date(at.getFullYear(), at.getMonth(), at.getDate(), DREAM_HOUR);
-  if (anchor.getTime() > now) anchor.setDate(anchor.getDate() - 1);
-  return anchor.getTime();
-}
+// The least time between two attempts on one device, a failed one included: a
+// provider that is down costs one request per gap while the reader is in the
+// app, not one per check.
+export const DREAM_MIN_GAP_MS = 10 * 60_000;
 
-/** The night a run at `now` answers, "YYYY-MM-DD". */
-export function dreamNight(now: number): string {
-  return localDate(lastDreamAnchor(now));
+/** Whether the last attempt on this device is far enough behind. */
+export function dreamGapElapsed(lastRunAt: number | null, now: number): boolean {
+  return lastRunAt === null || now - lastRunAt >= DREAM_MIN_GAP_MS;
 }
 
 /**
- * Whether a night is owed: no device has started one since the most recent
- * 3 a.m. `lastRunAt` is the latest across devices (runs.ts latestDreamRun).
+ * How many of the candidate observations (candidates.ts: nothing standing rests
+ * on them) no device's dream has read yet.
  */
-export function isDreamDue(lastRunAt: number | null, now: number): boolean {
-  return lastRunAt === null || lastRunAt < lastDreamAnchor(now);
+export function countUnread(candidateIds: readonly string[], read: ReadonlySet<string>): number {
+  let n = 0;
+  for (const id of candidateIds) if (!read.has(id)) n += 1;
+  return n;
+}
+
+/** Whether a dream is owed: enough candidates no dream has read. */
+export function isDreamOwed(candidateIds: readonly string[], read: ReadonlySet<string>): boolean {
+  return countUnread(candidateIds, read) >= DREAM_MIN_NEW;
 }

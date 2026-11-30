@@ -14,7 +14,7 @@
 // screen and no setting that says which tasks are everyday: a new task that
 // should run cheap is one line in the table below. Every headless kind in use
 // today is background work and runs everyday: lesson prep, the sub-agent
-// runs, the observation distillation passes, the nightly dream, and the meals
+// runs, the observation distillation passes, the dream, and the meals
 // line's headless write-the-recipe pass.
 // "chat" is the talk kind, for a headless call the reader is waiting on.
 // Conversations are always talk: the reader is watching the reply come in,

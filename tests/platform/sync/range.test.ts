@@ -50,7 +50,7 @@ test("core user-data files are in range", () => {
     // index is the record per article; the bodies are one immutable file each.
     "saved-articles.json",
     "article-bodies/0123456789abcdef0123456789abcdef.json",
-    // When a device last ran the nightly dream, left for the others (docs/48).
+    // What a device's last dream read, left for the others (docs/48).
     "dream-runs/4d9f1b0a.json",
     // The standing meals conversation (docs/73): one thread file with a fixed
     // name, written on whichever device the reader plans dinner on.

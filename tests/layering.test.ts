@@ -255,9 +255,9 @@ const LAYER: Record<string, Layer> = {
   // Drive), plus read_page. reading/papers and reading's link intake reach
   // them here.
   sources: "domain",
-  // The daily round every device runs: memory's dream on whichever device
-  // finds it owed first, and the prose conflict sweep. Before Intel was removed
-  // it was the collector's.
+  // The memory round every device runs: memory's dream on the device in use,
+  // and the prose conflict sweep. Before Intel was removed it was the
+  // collector's.
   presence: "domain",
   // One file per library; a directory of its own because each plugin knows one API.
   "sources/plugins": "domain",

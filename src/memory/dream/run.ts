@@ -1,4 +1,4 @@
-// One night of dream (docs/48, "dream"): read every observation nothing stands
+// One dream (docs/48, "dream"): read every observation nothing stands
 // on yet, and write down what is generally true of this reader.
 //
 // The first version does this one thing. No retrieval, no concerns, no
@@ -40,7 +40,7 @@ export interface DreamRunInput extends DreamInput {
   lastInputHash?: string | null;
 }
 
-// Which of the three the night ended in. The enum is the waterline rule
+// Which of the three the run ended in. The enum is the waterline rule
 // (docs/research/dream调研.md, "结局枚举决定水位线"): "merged" and "no-change" advance
 // lastInputHash, "failed" leaves it where it was so the same input is
 // reconsidered rather than written off.

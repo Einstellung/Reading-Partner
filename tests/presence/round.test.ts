@@ -1,18 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
-  createDailyRound,
-  DAILY_RETRY_MS,
-  DAILY_TICK_MS,
-  DREAM_IDLE_MS,
-  readerIdle,
-  type DailyRoundDeps,
-} from "../../src/presence/daily";
+  createMemoryRound,
+  ROUND_RETRY_MS,
+  ROUND_TICK_MS,
+  type MemoryRoundDeps,
+} from "../../src/presence/round";
 import { createFirstPassWatch } from "../../src/platform/sync/first-pass";
 
 interface World {
-  owed: boolean;
   synced: boolean;
-  idle: boolean;
+  foreground: boolean;
+  turn: boolean;
 }
 
 function harness(world: World) {
@@ -20,16 +18,15 @@ function harness(world: World) {
   const timers: { ms: number; cb: () => void }[] = [];
   let foreground: (() => void) | null = null;
   let exit: (() => void) | null = null;
-  const deps: DailyRoundDeps = {
+  const deps: MemoryRoundDeps = {
     edge: () => {
       calls.edge += 1;
     },
     synced: () => world.synced,
-    idle: () => world.idle,
-    dreamOwed: async () => world.owed,
+    foreground: () => world.foreground,
+    turnRunning: () => world.turn,
     dream: async () => {
       calls.dream += 1;
-      world.owed = false;
     },
     sweep: async () => {
       calls.sweep += 1;
@@ -48,7 +45,7 @@ function harness(world: World) {
     },
   };
   return {
-    round: createDailyRound(deps),
+    round: createMemoryRound(deps),
     calls,
     timers,
     foreground: () => foreground!(),
@@ -59,56 +56,63 @@ function harness(world: World) {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const last = <T,>(xs: T[]): T => xs[xs.length - 1];
 
-describe("the daily round", () => {
-  test("an owed night waits for the first sync pass and then for the reader to stop", async () => {
-    const world = { owed: true, synced: false, idle: true };
+describe("the memory round", () => {
+  test("the dream waits for the first sync pass and for the running turn to end", async () => {
+    const world = { synced: false, foreground: true, turn: false };
     const h = harness(world);
     h.round.start();
     await settle();
     expect(h.calls.dream).toBe(0);
     // Held back, so the next look is the short one.
-    expect(last(h.timers).ms).toBe(DAILY_RETRY_MS);
+    expect(last(h.timers).ms).toBe(ROUND_RETRY_MS);
 
     world.synced = true;
-    world.idle = false;
+    world.turn = true;
     last(h.timers).cb();
     await settle();
     expect(h.calls.dream).toBe(0);
-    expect(last(h.timers).ms).toBe(DAILY_RETRY_MS);
+    expect(last(h.timers).ms).toBe(ROUND_RETRY_MS);
 
-    world.idle = true;
+    world.turn = false;
     last(h.timers).cb();
     await settle();
     expect(h.calls.dream).toBe(1);
-    expect(last(h.timers).ms).toBe(DAILY_TICK_MS);
+    expect(last(h.timers).ms).toBe(ROUND_TICK_MS);
   });
 
-  test("a night another device already ran is not run here", async () => {
-    // dreamOwed reads every device's record; one from today answers false.
-    const h = harness({ owed: false, synced: true, idle: true });
+  test("in the background the dream is not asked for, and nothing is held", async () => {
+    const h = harness({ synced: true, foreground: false, turn: false });
     expect(await h.round.check()).toBe(false);
     expect(h.calls.dream).toBe(0);
     expect(h.calls.sweep).toBe(1);
   });
 
+  test("every check in front asks the dream, which decides whether one is owed", async () => {
+    const h = harness({ synced: true, foreground: true, turn: false });
+    await h.round.check();
+    await h.round.check();
+    expect(h.calls.dream).toBe(2);
+  });
+
   test("the conflict sweep runs on every check, synced or not", async () => {
-    const h = harness({ owed: true, synced: false, idle: false });
+    const h = harness({ synced: false, foreground: true, turn: true });
     expect(await h.round.check()).toBe(true);
     expect(h.calls.sweep).toBe(1);
   });
 
   test("a return to the front marks the sync edge before it checks", async () => {
-    const h = harness({ owed: false, synced: true, idle: true });
+    const h = harness({ synced: true, foreground: true, turn: false });
     h.round.start();
     await settle();
     h.foreground();
     expect(h.calls.edge).toBe(1);
     await settle();
     expect(h.calls.sweep).toBe(2);
+    expect(h.calls.dream).toBe(2);
   });
 
   test("start is idempotent and exit cancels the pending tick", async () => {
-    const h = harness({ owed: false, synced: true, idle: true });
+    const h = harness({ synced: true, foreground: true, turn: false });
     h.round.start();
     h.round.start();
     await settle();
@@ -121,24 +125,22 @@ describe("the daily round", () => {
 // Most readers never sign in to sync. initSync still sets graceSince and
 // announces a status with no engine (platform/sync/index.ts), and the
 // first-pass watch reads that as nothing to wait for — on the way up and on
-// every return to the front — so the night is held only by the reader.
+// every return to the front — so the dream is held only by a running turn.
 describe("a device that does not sync", () => {
-  test("runs the night once the reader has stopped", async () => {
-    let clock = 1_800_000_000_000;
+  test("asks for the dream once initSync has run and no turn is running", async () => {
+    const clock = 1_800_000_000_000;
     const watch = createFirstPassWatch(() => clock);
-    let lastStartAt: number | null = clock;
-    let owed = true;
+    let turn = false;
     let dreams = 0;
     const timers: (() => void)[] = [];
     let foreground: (() => void) | null = null;
-    const round = createDailyRound({
+    const round = createMemoryRound({
       edge: () => watch.edge(),
       synced: () => watch.settled(),
-      idle: () => readerIdle({ live: 0, lastStartAt }, clock),
-      dreamOwed: async () => owed,
+      foreground: () => true,
+      turnRunning: () => turn,
       dream: async () => {
         dreams += 1;
-        owed = false;
       },
       sweep: async () => {},
       setTimer: (_ms, cb) => {
@@ -157,38 +159,22 @@ describe("a device that does not sync", () => {
     await settle();
     expect(dreams).toBe(0);
 
-    // initSync, signed out: no engine, nothing to wait for.
+    // initSync, signed out: no engine, nothing to wait for. A turn is running.
     watch.status({ graceSince: clock, engineStarted: false, running: false, lastSyncAt: null });
     expect(watch.settled()).toBe(true);
-    // The reader asked something a minute ago.
-    clock += 60_000;
+    turn = true;
     last(timers)();
     await settle();
     expect(dreams).toBe(0);
 
-    clock += DREAM_IDLE_MS;
+    turn = false;
     last(timers)();
     await settle();
     expect(dreams).toBe(1);
 
-    // The next night, after a return to the front: the edge does not hold it.
-    owed = true;
-    lastStartAt = null;
-    clock += 24 * 3_600_000;
+    // After a return to the front: the edge does not hold it.
     foreground!();
     await settle();
     expect(dreams).toBe(2);
-  });
-});
-
-describe("readerIdle", () => {
-  const NOW = 1_800_000_000_000;
-  test("a turn streaming is never idle", () => {
-    expect(readerIdle({ live: 1, lastStartAt: NOW - 10 * DREAM_IDLE_MS }, NOW)).toBe(false);
-  });
-  test("idle once no turn has started for DREAM_IDLE_MS", () => {
-    expect(readerIdle({ live: 0, lastStartAt: null }, NOW)).toBe(true);
-    expect(readerIdle({ live: 0, lastStartAt: NOW - DREAM_IDLE_MS + 1 }, NOW)).toBe(false);
-    expect(readerIdle({ live: 0, lastStartAt: NOW - DREAM_IDLE_MS }, NOW)).toBe(true);
   });
 });

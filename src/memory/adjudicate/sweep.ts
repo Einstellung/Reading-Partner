@@ -1,6 +1,6 @@
 // Finding the parked copies and asking for a run for each (docs/59 §6).
 //
-// Every device sweeps, on its daily round. The run is keyed by the conflict's
+// Every device sweeps, on its memory round. The run is keyed by the conflict's
 // content (conflicts.ts), so two devices asking for the same one reach the same
 // run file, and whichever device's runner sees it pending first executes it
 // (legion/schedule due.ts). The sweep only ever creates pending runs; it never
