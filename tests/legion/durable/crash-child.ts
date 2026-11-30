@@ -5,6 +5,7 @@
 //   unsafe-tool  armed inside `note` (not replay-safe)
 //   safe-tool    armed inside `lookup` (replay-safe)
 //   land         armed inside the lander, after the file is written
+//   anthropic    safe-tool, on a provider that goes by "anthropic"
 
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -28,16 +29,18 @@ const t = await openTestRuntime({
       ? [fauxAssistantMessage(fauxText(CRASH_ANSWER))]
       : mode === "unsafe-tool"
         ? [tool("note", { text: "tides" })]
-        : mode === "safe-tool"
+        : mode === "safe-tool" || mode === "anthropic"
           ? [tool("lookup", { query: "tides" })]
           : [fauxAssistantMessage(fauxText("Short answer."))],
   desk: {
     note: async () => (arm(), forever()),
     lookup: async () => (arm(), forever()),
   },
+  ...(mode === "anthropic" ? { provider: "anthropic" } : {}),
   ...(mode === "land" ? { afterLand: async () => (arm(), forever()) } : {}),
 });
-const turn = await startTurn(t.runtime, readerTurn(t, "Explain the tides.", 1000), ctx);
+const model = mode === "anthropic" ? { model: { provider: "anthropic", modelId: "faux-1" } } : {};
+const turn = await startTurn(t.runtime, readerTurn(t, "Explain the tides.", 1000, model), ctx);
 if (mode === "mid-text") {
   whenStoredText(t.runtime.harness, turn.conversation.id, 200, (partial) => arm(String(partial.length)));
 }

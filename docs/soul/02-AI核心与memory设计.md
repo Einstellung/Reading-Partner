@@ -37,7 +37,7 @@
 
 ## 已知注意点（如实记录）
 
-1. 凭据放客户端，本地应用模式：Anthropic 和 OpenAI 走订阅 OAuth，DeepSeek 走 API key，细节见 [05](./05-AI接入备忘.md)。将来若公开发行再加代理后端。
+1. 凭据放客户端，本地应用模式：OpenAI 走订阅 OAuth，其余走 API key，细节见 [05](./05-AI接入备忘.md)。将来若公开发行再加代理后端。
 2. CORS：webview 直连各家 API 可能受限。解法是 HTTP 请求走 Tauri Rust 侧发出，这是第一个要碰原生层的地方，量很小。
 3. pi 项目年轻、API 会变：锁版本应对；MIT 协议下最坏情况 vendor 进来自维护。
 4. pi-agent-core 的浏览器兼容性需实测（pi-ai 已确认支持浏览器）。兜底方案：基于 pi-ai 自写精简 agent 循环——这条后来就是实际走的路。

@@ -34,9 +34,7 @@ const DEVICE_VERIFICATION_URI = `${AUTH_BASE}/codex/device`;
 const DEVICE_REDIRECT_URI = `${AUTH_BASE}/deviceauth/callback`;
 const DEVICE_TIMEOUT_SECONDS = 15 * 60;
 
-// Random opaque state. Unlike Anthropic (which reuses the PKCE verifier as the
-// state), the Codex flow uses an independent value and never sends state to the
-// token endpoint, so the mismatch check on a pasted code is ours to make.
+// Random opaque state, independent of the PKCE verifier.
 function generateState(): string {
 	return base64Url(crypto.getRandomValues(new Uint8Array(16)));
 }
@@ -60,12 +58,7 @@ const flow = createOAuthFlow({
 		codex_cli_simplified_flow: "true",
 		originator: "pi",
 	}),
-	// Codex's token endpoint takes form-encoded params and does not want the
-	// state back.
-	tokenBody: "form",
-	sendStateToToken: false,
-	verifyPastedState: true,
-	stateFor: generateState,
+	newState: generateState,
 });
 
 /** The ChatGPT account id the Codex backend wants beside the token, read off the token's JWT. */

@@ -6,7 +6,7 @@ iPad `.dev` 包设成 openai / gpt-6-luna、放好 ChatGPT 登录的 access toke
 
 ## 原因
 
-durable 回合的模型引用用的是 app 的 provider id（`settings.defaultProviderId`，这里是 `openai`）。`createAppModels`（`src/ai/durable-models.ts`）按 pi 的 `provider.id` 登记，而 app 的 `openai` 是 pi 的 `openai-codex`，于是 pico3 的 `rt.models.resolve({provider: "openai"})` 找不到模型，`generation` 直接 `failStep(no_model)`。只有 id 两边不一样的 provider 中招，目前只有 openai；Anthropic 一直验得过就是因为两边都叫 `anthropic`。
+durable 回合的模型引用用的是 app 的 provider id（`settings.defaultProviderId`，这里是 `openai`）。`createAppModels`（`src/ai/durable-models.ts`）按 pi 的 `provider.id` 登记，而 app 的 `openai` 是 pi 的 `openai-codex`，于是 pico3 的 `rt.models.resolve({provider: "openai"})` 找不到模型，`generation` 直接 `failStep(no_model)`。只有 id 两边不一样的 provider 中招，目前只有 openai。
 
 ## 解法
 

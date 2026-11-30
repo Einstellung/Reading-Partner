@@ -20,7 +20,7 @@ function ports(settings: DoorToolPorts["settings"]): DoorToolPorts {
 
 test("the door says when to search where it can, and that it cannot where it cannot", () => {
   const searching = doorTools(
-    ports({ defaultProviderId: "anthropic", defaultModelId: providers.anthropic.getModels()[0].id, everydayModelId: null }),
+    ports({ defaultProviderId: "anthropic-api", defaultModelId: providers["anthropic-api"].getModels()[0].id, everydayModelId: null }),
   );
   const names = searching.map((t) => t.name);
   expect(names).toContain("web_search");

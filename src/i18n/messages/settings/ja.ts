@@ -44,9 +44,8 @@ export default {
   "oauth.signInFailed": "サインインに失敗しました",
   "oauth.openFailed": "サインインページを開けませんでした",
   "oauth.invalidCode": "コードが無効です",
-  "oauth.pasteHintDevice":
+  "oauth.pasteHint":
     "サインイン後、アドレスバー（読み込みに失敗する localhost の URL）をコピーしてここに貼り付けてください。",
-  "oauth.pasteHintCode": "アクセスを許可した後に表示されるコードを貼り付けてください。",
   "oauth.opening": "サインインページを開いています…",
   "oauth.completeInBrowser": "ブラウザで認証を完了してください…",
   "oauth.withCode": "コードでサインイン",
@@ -63,6 +62,8 @@ export default {
   "key.replace": "API キーを置き換える",
   "key.signsOutOthers": "ここでキーを保存すると、ほかのプロバイダからサインアウトします。",
   "key.more": "その他のプロバイダ",
+  "key.anthropicCredits":
+    "Claude の Max、Ultra、Team プランには毎月の API クレジットが含まれます。受け取るには、claude.ai の設定の請求ページで Claude Console の組織をリンクします。",
   "custom.title": "カスタム（OpenAI 互換）",
   "custom.baseUrl": "ベース URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

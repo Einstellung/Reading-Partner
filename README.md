@@ -4,7 +4,7 @@ An AI reading companion for academic surveys and technical books. It doesn't jus
 
 ![Reading a survey with the lesson-prep panel open](docs/assets/app-overview.png)
 
-Local-first: books, annotations, prep notes and observations are files on your device, and in your own Google Drive if you sign in to sync. Sign in with your Claude or ChatGPT subscription, or paste an API key for one of about two dozen other providers; what the AI works on, such as passages, marks, conversations and notes, goes to that provider.
+Local-first: books, annotations, prep notes and observations are files on your device, and in your own Google Drive if you sign in to sync. Sign in with your ChatGPT subscription, or paste an API key for one of more than two dozen providers, Claude (Anthropic Console) among them; what the AI works on, such as passages, marks, conversations and notes, goes to that provider.
 
 There is a small backend for accounts. Signing in with Google registers your account email and this device there (a device ID, platform, OS version, model and app version), again at most once a day when the app starts, and reports failed background memory tasks, without their text. It never receives books, notes or conversations. Without a Google sign-in nothing is sent to it.
 
@@ -109,7 +109,7 @@ Prebuilt binaries for Linux, macOS (Apple silicon only, no Intel build), Windows
 
 The iPhone app needs **iOS 26 or later, on an iPhone 14 or newer**. It listens on the device — hold the composer's bar and speak, and the transcript is written by the phone with nothing uploaded — and the framework behind that (`SpeechAnalyzer`) is iOS 26 API whose availability is also a hardware answer: it is false on a Neural Engine below a certain size, and always false in the simulator. Measured reports put the real cutoff at iPhone 12; the stated floor keeps a notch of margin. Either way it is the whole app's floor, not the feature's.
 
-First run: open Settings and connect one provider — Sign in with ChatGPT or Sign in with Claude uses your subscription through an OAuth flow in the browser (no API key), or paste a key for one of the others on the list (DeepSeek, OpenRouter, Moonshot, Groq and a couple of dozen more). Only one provider is active at a time; connecting one signs the others out. Optionally add a Semantic Scholar API key for lesson prep and a SiliconFlow key for voice input. The AI's output language is set here too and governs chat and prep notes — nine languages, or auto to follow the language you write in.
+First run: open Settings and connect one provider — Sign in with ChatGPT uses your subscription through an OAuth flow in the browser (no API key), or paste a key for one of the others on the list (Anthropic, OpenAI, Gemini, DeepSeek, OpenRouter, Moonshot, Groq and a couple of dozen more). Only one provider is active at a time; connecting one signs the others out. Optionally add a Semantic Scholar API key for lesson prep and a SiliconFlow key for voice input. The AI's output language is set here too and governs chat and prep notes — nine languages, or auto to follow the language you write in.
 
 Closing the desktop window puts the app in the system tray rather than ending it; the tray menu brings the window back and has the one Quit that actually stops it. Settings has a switch to start the app when the computer starts, off by default. That switch belongs to that computer and is not carried to your other devices.
 

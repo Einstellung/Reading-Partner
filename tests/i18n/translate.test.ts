@@ -36,9 +36,9 @@ test("auto follows the system, any other value is the locale itself", () => {
 
 test("t reads the current locale and interpolates", () => {
   setLocale("en");
-  expect(t("settings.account.signInWith", { name: "Claude" })).toBe("Sign in with Claude");
+  expect(t("settings.account.signInWith", { name: "ChatGPT" })).toBe("Sign in with ChatGPT");
   setLocale("ja");
-  expect(t("settings.account.signInWith", { name: "Claude" })).toBe("Claude でサインイン");
+  expect(t("settings.account.signInWith", { name: "ChatGPT" })).toBe("ChatGPT でサインイン");
 });
 
 test("a plural picks the form its language's rules name", () => {
@@ -80,7 +80,7 @@ function typeChecks(): void {
   // @ts-expect-error a placeholder left out
   t("settings.account.signInWith");
   // @ts-expect-error a placeholder misnamed
-  t("settings.account.signInWith", { nmae: "Claude" });
+  t("settings.account.signInWith", { nmae: "ChatGPT" });
   // @ts-expect-error a plural without its count
   t("settings.sync.minutesAgo");
 }

@@ -44,9 +44,8 @@ export default {
   "oauth.signInFailed": "Sign-in failed",
   "oauth.openFailed": "Could not open the sign-in page",
   "oauth.invalidCode": "Invalid code",
-  "oauth.pasteHintDevice":
+  "oauth.pasteHint":
     "After signing in, copy the address bar (the localhost URL that fails to load) and paste it here.",
-  "oauth.pasteHintCode": "Paste the code shown after you approve access.",
   "oauth.opening": "Opening the sign-in page…",
   "oauth.completeInBrowser": "Complete authorization in your browser…",
   "oauth.withCode": "Sign in with a code",
@@ -63,6 +62,8 @@ export default {
   "key.replace": "Replace API key",
   "key.signsOutOthers": "Saving a key here signs out other providers.",
   "key.more": "More providers",
+  "key.anthropicCredits":
+    "Claude Max, Ultra and Team plans include monthly API credits. To claim them, link a Claude Console organization under Billing in claude.ai settings.",
   "custom.title": "Custom (OpenAI-compatible)",
   "custom.baseUrl": "Base URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

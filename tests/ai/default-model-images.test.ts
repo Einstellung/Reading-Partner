@@ -26,5 +26,5 @@ test("no default model set means no images", () => {
 });
 
 test("an unknown model id does not take images", () => {
-	expect(defaultModelTakesImages({ defaultProviderId: "anthropic", defaultModelId: "no-such-model" })).toBe(false);
+	expect(defaultModelTakesImages({ defaultProviderId: "anthropic-api", defaultModelId: "no-such-model" })).toBe(false);
 });

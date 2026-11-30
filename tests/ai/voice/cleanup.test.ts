@@ -12,7 +12,7 @@ import {
   type CleanupRunner,
 } from "../../../src/ai/voice/cleanup";
 
-const model: CleanupModel = { providerId: "anthropic", modelId: "claude", reasoning: "low" };
+const model: CleanupModel = { providerId: "anthropic-api", modelId: "claude", reasoning: "low" };
 
 test("buildGlossary joins the title and outline titles, de-duplicated", () => {
   const g = buildGlossary({

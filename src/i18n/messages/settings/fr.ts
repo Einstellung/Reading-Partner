@@ -44,9 +44,8 @@ export default {
   "oauth.signInFailed": "Échec de la connexion",
   "oauth.openFailed": "Impossible d'ouvrir la page de connexion",
   "oauth.invalidCode": "Code non valide",
-  "oauth.pasteHintDevice":
+  "oauth.pasteHint":
     "Après vous être connecté, copiez la barre d'adresse (l'URL localhost qui ne se charge pas) et collez-la ici.",
-  "oauth.pasteHintCode": "Collez le code affiché après avoir autorisé l'accès.",
   "oauth.opening": "Ouverture de la page de connexion…",
   "oauth.completeInBrowser": "Terminez l'autorisation dans votre navigateur…",
   "oauth.withCode": "Se connecter avec un code",
@@ -63,6 +62,8 @@ export default {
   "key.replace": "Remplacer la clé API",
   "key.signsOutOthers": "Enregistrer une clé ici déconnecte les autres fournisseurs.",
   "key.more": "Plus de fournisseurs",
+  "key.anthropicCredits":
+    "Les forfaits Claude Max, Ultra et Team incluent des crédits API mensuels. Pour les obtenir, liez une organisation Claude Console dans Facturation, dans les paramètres de claude.ai.",
   "custom.title": "Personnalisé (compatible OpenAI)",
   "custom.baseUrl": "URL de base",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

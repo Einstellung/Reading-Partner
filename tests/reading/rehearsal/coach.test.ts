@@ -15,7 +15,7 @@ import { newTalkOutline, type TalkOutline } from "../../../src/reading/talk/type
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic",
+  defaultProviderId: "anthropic-api",
   defaultModelId: "claude-sonnet-4-5",
 };
 

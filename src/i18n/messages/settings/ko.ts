@@ -43,9 +43,8 @@ export default {
   "oauth.signInFailed": "로그인하지 못했습니다",
   "oauth.openFailed": "로그인 페이지를 열 수 없습니다",
   "oauth.invalidCode": "잘못된 코드입니다",
-  "oauth.pasteHintDevice":
+  "oauth.pasteHint":
     "로그인한 후 주소 표시줄(로드되지 않는 localhost URL)을 복사해 여기에 붙여 넣으세요.",
-  "oauth.pasteHintCode": "접근을 승인한 후 표시되는 코드를 붙여 넣으세요.",
   "oauth.opening": "로그인 페이지를 여는 중…",
   "oauth.completeInBrowser": "브라우저에서 인증을 완료하세요…",
   "oauth.withCode": "코드로 로그인",
@@ -62,6 +61,8 @@ export default {
   "key.replace": "API 키 교체",
   "key.signsOutOthers": "여기서 키를 저장하면 다른 제공업체에서 로그아웃됩니다.",
   "key.more": "더 많은 제공업체",
+  "key.anthropicCredits":
+    "Claude Max, Ultra, Team 요금제에는 매월 API 크레딧이 포함됩니다. 받으려면 claude.ai 설정의 결제 페이지에서 Claude Console 조직을 연결하세요.",
   "custom.title": "사용자 지정 (OpenAI 호환)",
   "custom.baseUrl": "기본 URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

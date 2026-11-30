@@ -61,7 +61,7 @@ function run(over: Partial<Run> = {}): Run {
 test("a task book names the document and the session it was asked in", () => {
   const text = JSON.stringify({
     target: { bookId: "b1", title: TITLE, article: true, home: { kind: "topic", topicId: "t1" } },
-    ref: { bookId: "b1", docId: "b1", topicId: "t1", model: { providerId: "anthropic", modelId: "m" } },
+    ref: { bookId: "b1", docId: "b1", topicId: "t1", model: { providerId: "anthropic-api", modelId: "m" } },
   });
   const brief = parseTranslateBrief(text);
   expect(brief.target.title).toBe(TITLE);

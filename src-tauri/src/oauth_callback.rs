@@ -2,8 +2,8 @@
 // frontend right before the system browser is opened; blocks until the matching
 // redirect arrives, returns the authorization code to the frontend, and shuts
 // the listener down. The port and callback path are parameterized because each
-// provider registers a different redirect URI: Anthropic and Google share
-// localhost:53692/callback, OpenAI (ChatGPT) uses localhost:1455/auth/callback.
+// provider registers a different redirect URI: Google uses
+// 127.0.0.1:53692/callback, OpenAI (ChatGPT) uses localhost:1455/auth/callback.
 // std only.
 
 use std::io::{Read, Write};

@@ -29,7 +29,7 @@ export type CallHost = Parameters<typeof useCall<CallRow, StagedImage>>[0];
 // out "there was nobody to send to" as the reason.
 export const callSettings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic",
+  defaultProviderId: "anthropic-api",
   defaultModelId: "some-model",
 };
 

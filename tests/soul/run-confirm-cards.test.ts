@@ -12,7 +12,7 @@ import { memIo } from "../housekeeper/write-fixture";
 import { installAppData } from "../support/appdata-fake";
 import { mapDisk } from "../support/map-disk";
 
-const settings: Settings = { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic", defaultModelId: "claude-sonnet-4-5" };
+const settings: Settings = { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", defaultModelId: "claude-sonnet-4-5" };
 
 function record(pendingId: string, runId: string | undefined, lines: string[]): PendingRecord {
   return {

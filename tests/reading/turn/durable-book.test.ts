@@ -94,7 +94,7 @@ test("a response's cache line carries the turn's surface, inline mode, thread, r
   const message = {
     role: "assistant",
     content: [],
-    provider: "anthropic",
+    provider: "anthropic-api",
     model: "claude",
     usage: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0, totalTokens: 115, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
     stopReason: "stop",
@@ -104,7 +104,7 @@ test("a response's cache line carries the turn's surface, inline mode, thread, r
   const line = cacheLine(message, origin, 2, { surface: "reading", inline: "chapter" });
   expect(line).toMatchObject({
     telemetry: { surface: "reading", inline: "chapter", thread: "t1" },
-    providerId: "anthropic",
+    providerId: "anthropic-api",
     modelId: "claude",
     round: 2,
     startedAt: 4242,

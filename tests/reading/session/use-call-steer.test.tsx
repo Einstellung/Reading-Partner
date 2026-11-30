@@ -86,7 +86,7 @@ test("the turn is asked with the reader's line as the file holds it, and a row s
     const view = await mounted(r);
     const { request } = r.book.last();
     expect(request.line).toEqual({ text: "why this?", ts: r.stored[0]!.ts });
-    expect(request.model).toEqual({ provider: "anthropic", modelId: "some-model" });
+    expect(request.model).toEqual({ provider: "anthropic-api", modelId: "some-model" });
     expect(request.origin).toMatchObject({ place: "book", bookId: BOOK, threadId: THREAD, home: BOOK });
     expect(shape(view)).toEqual([
       ["user", "why this?", false],

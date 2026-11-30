@@ -43,8 +43,7 @@ export default {
   "oauth.signInFailed": "登录失败",
   "oauth.openFailed": "无法打开登录页面",
   "oauth.invalidCode": "代码无效",
-  "oauth.pasteHintDevice": "登录后，复制地址栏（那个加载失败的 localhost 网址）并粘贴到这里。",
-  "oauth.pasteHintCode": "粘贴授权后显示的代码。",
+  "oauth.pasteHint": "登录后，复制地址栏（那个加载失败的 localhost 网址）并粘贴到这里。",
   "oauth.opening": "正在打开登录页面…",
   "oauth.completeInBrowser": "请在浏览器中完成授权…",
   "oauth.withCode": "使用代码登录",
@@ -61,6 +60,8 @@ export default {
   "key.replace": "替换 API 密钥",
   "key.signsOutOthers": "在此保存密钥会退出其他服务商。",
   "key.more": "更多服务商",
+  "key.anthropicCredits":
+    "Claude Max、Ultra 和 Team 套餐每月附带 API 额度。在 claude.ai 设置的账单页关联一个 Claude Console 组织即可领取。",
   "custom.title": "自定义（OpenAI 兼容）",
   "custom.baseUrl": "Base URL",
   "custom.baseUrlPlaceholder": "https://api.example.com/v1",

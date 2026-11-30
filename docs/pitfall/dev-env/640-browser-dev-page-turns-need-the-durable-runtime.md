@@ -14,5 +14,5 @@
 
 - `durable_sqlite_*` 用 Playwright 的 `exposeFunction` 交给 Node 的 `node:sqlite`（`DatabaseSync`，语句 `setReadBigInts(true)`，读出的整数在安全范围内转回 number）。内存盘的 `invoke` 遇到这些命令就转过去。
 - 装好盘之后在页面里 `import('/src/reading/turn/durable-runtime.ts')`，照 `useBackgroundServices` 的参数再调一次 `startReadingDurable`。
-- 写一份 `credentials.json`（anthropic 的 oauth，`expires` 设远），再 `dispatchPull(['settings.json', 'library.json', ...])`（`/src/platform/sync/pull-routes.ts`）让外壳按同步到达重读；设置面板开一下再关，供应商列表才刷新。
+- 写一份 `credentials.json`（`anthropic-api` 的 `{"type":"apiKey","key":"x"}`，设置里的 `defaultProviderId` 同名），再 `dispatchPull(['settings.json', 'library.json', ...])`（`/src/platform/sync/pull-routes.ts`）让外壳按同步到达重读；设置面板开一下再关，供应商列表才刷新。
 - 2026-10-15 简报书整条流程的截图就是这么拍的。

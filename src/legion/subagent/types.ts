@@ -29,8 +29,8 @@ export interface SubagentModel {
 export interface SubagentDefinition {
   // The tool name the parent mounts this under, and the name that appears in
   // every honest-failure sentence. Lowercase with underscores: pi-ai rewrites
-  // tool names matching Claude Code's canonical set on the OAuth channel
-  // (docs/24), and subagentTool rejects anything that could collide.
+  // tool names matching Claude Code's canonical set when the Anthropic key is an
+  // OAuth token (docs/24), and subagentTool rejects anything that could collide.
   name: string;
   // What the parent model reads to decide whether to call it.
   description: string;

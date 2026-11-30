@@ -120,6 +120,9 @@ export default function KeyCard({
           </Button>
         </div>
       )}
+      {selected === "anthropic-api" && (
+        <p className="m-0 text-xs text-faint-foreground">{t("settings.key.anthropicCredits")}</p>
+      )}
       <p className="m-0 text-xs text-faint-foreground">{t("settings.key.signsOutOthers")}</p>
     </div>
   );

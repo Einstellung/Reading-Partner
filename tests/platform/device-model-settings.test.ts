@@ -57,7 +57,7 @@ function makeDevice(shared: { text: string | null }): Device {
 }
 
 const GPT = defaultModelFor("openai");
-const CLAUDE = defaultModelFor("anthropic");
+const CLAUDE = defaultModelFor("anthropic-api");
 
 test("two devices signed in to different providers each keep their own through a pull", async () => {
   const shared = account(DEFAULT_SETTINGS as unknown as Record<string, unknown>);
@@ -68,7 +68,7 @@ test("two devices signed in to different providers each keep their own through a
   await a.store.flush();
   b.store.save({
     ...(await b.store.load()),
-    defaultProviderId: "anthropic",
+    defaultProviderId: "anthropic-api",
     defaultModelId: CLAUDE,
     sttApiBase: "https://stt.b.test",
     aiLanguage: "ja",
@@ -84,7 +84,7 @@ test("two devices signed in to different providers each keep their own through a
   expect(onA.sttApiBase).toBeNull();
 
   const onB = await b.store.load();
-  expect(onB.defaultProviderId).toBe("anthropic");
+  expect(onB.defaultProviderId).toBe("anthropic-api");
   expect(onB.defaultModelId).toBe(CLAUDE);
   expect(onB.sttApiBase).toBe("https://stt.b.test");
 });
@@ -116,11 +116,11 @@ test("changing only the provider or model writes device.json and not settings.js
   const shared = account(DEFAULT_SETTINGS as unknown as Record<string, unknown>);
   const d = makeDevice(shared);
   const before = shared.text;
-  d.store.save({ ...(await d.store.load()), defaultProviderId: "anthropic", defaultModelId: CLAUDE });
+  d.store.save({ ...(await d.store.load()), defaultProviderId: "anthropic-api", defaultModelId: CLAUDE });
   await d.store.flush();
   expect(d.settingsWrites).toBe(0);
   expect(shared.text).toBe(before);
-  expect(d.device).toMatchObject({ defaultProviderId: "anthropic", defaultModelId: CLAUDE });
+  expect(d.device).toMatchObject({ defaultProviderId: "anthropic-api", defaultModelId: CLAUDE });
   expect(await d.store.deviceOwned()).toBe(true);
 });
 
@@ -148,9 +148,9 @@ test("another device's choice gives way to this device's provider defaults", () 
   expect(
     deviceModelFromAccount(
       { defaultProviderId: "openai", defaultModelId: GPT, everydayModelId: "cheap" },
-      "anthropic",
+      "anthropic-api",
     ),
-  ).toEqual({ defaultProviderId: "anthropic", defaultModelId: CLAUDE, everydayModelId: null });
+  ).toEqual({ defaultProviderId: "anthropic-api", defaultModelId: CLAUDE, everydayModelId: null });
 });
 
 test("a device signed in to nothing keeps nothing", () => {
@@ -181,12 +181,12 @@ test("first start, same provider: the device takes the account's choice into dev
 test("first start, other provider: the device starts on its own provider's defaults", async () => {
   const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "openai", defaultModelId: GPT });
   const d = makeDevice(shared);
-  const { settings, notice } = await loadShellSettings(shellOver(d, async () => "anthropic"));
+  const { settings, notice } = await loadShellSettings(shellOver(d, async () => "anthropic-api"));
   await d.store.flush();
   expect(notice).toBeNull();
-  expect(settings.defaultProviderId).toBe("anthropic");
+  expect(settings.defaultProviderId).toBe("anthropic-api");
   expect(settings.defaultModelId).toBe(CLAUDE);
-  expect(d.device).toMatchObject({ defaultProviderId: "anthropic", defaultModelId: CLAUDE });
+  expect(d.device).toMatchObject({ defaultProviderId: "anthropic-api", defaultModelId: CLAUDE });
   // The old build's value stays for the old build.
   expect((JSON.parse(shared.text ?? "{}") as Settings).defaultProviderId).toBe("openai");
 });
@@ -207,7 +207,7 @@ test("credentials that cannot be read leave the takeover for the next start", as
 test("a device that already took over is not asked again", async () => {
   const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "openai", defaultModelId: GPT });
   const d = makeDevice(shared);
-  d.device = { defaultProviderId: "anthropic", defaultModelId: CLAUDE, everydayModelId: null };
+  d.device = { defaultProviderId: "anthropic-api", defaultModelId: CLAUDE, everydayModelId: null };
   let asked = false;
   const { settings } = await loadShellSettings(
     shellOver(d, async () => {
@@ -216,5 +216,5 @@ test("a device that already took over is not asked again", async () => {
     }),
   );
   expect(asked).toBe(false);
-  expect(settings.defaultProviderId).toBe("anthropic");
+  expect(settings.defaultProviderId).toBe("anthropic-api");
 });

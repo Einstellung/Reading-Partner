@@ -98,7 +98,7 @@ const savedArticle: SavedArticle = {
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic",
+  defaultProviderId: "anthropic-api",
   defaultModelId: "claude-sonnet-4-5",
 };
 
