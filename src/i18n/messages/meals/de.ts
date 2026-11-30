@@ -43,8 +43,7 @@ export default {
     "Vorgeschichte hast oder Medikamente nimmst, die von der Ernährung abhängen. Bei Schwindel, Schwäche oder " +
     "Unwohlsein sofort abbrechen und einen Arzt aufsuchen.",
   healthDataNote:
-    "Gesundheitsdaten (Größe, Gewicht, Körperfett, Taillenumfang) werden nur zur Berechnung dieser Ziele verwendet. " +
-    "Sie bleiben auf diesem Gerät und in deinem Konto und werden nie an Dritte weitergegeben oder für Werbung genutzt.",
+    "Geschlecht, Alter, Größe, Gewicht und Körperfett werden zur Berechnung dieser Ziele verwendet; der Taillenumfang wird nur gespeichert. Die Daten liegen auf diesem Gerät und, wenn du synchronisierst, in deinem eigenen Google Drive. Die Ziele gehen mit jeder Nachricht im Mahlzeiten-Chat an deinen KI-Anbieter, die übrigen Daten, wenn die KI sie nachsieht. Der Entwickler erhält sie nicht und nutzt sie nicht für Werbung.",
   footNote:
     "Nährwerte pro 100 g aus der taiwanesischen FDA-Lebensmitteldatenbank und USDA FoodData Central; " +
     "verpackte Lebensmittel nutzen die üblichen Etikettenwerte. Siehe Methode & Quellen. Kein medizinischer Rat.",
@@ -119,14 +118,19 @@ export default {
   "consent.why": "Warum",
   "consent.where": "Wo",
   "consent.undo": "Rückgängig machen",
-  "consent.whatValue": "Gewicht, Körperfettanteil, Größe, Taillenumfang (Taillenumfang optional).",
-  "consent.whyValue": "Wird nur genutzt, um zu berechnen, wie viele Kalorien und wie viel Eiweiß du täglich brauchst — sonst nichts.",
-  "consent.whereValue": "Bleibt nur auf diesem Gerät und in deinem Konto, wird nie an Dritte weitergegeben oder für Werbung genutzt.",
-  "consent.undoValue": "Du kannst deine Zustimmung jederzeit in den Einstellungen widerrufen und diese Daten löschen.",
+  "consent.whatValue":
+    "Geschlecht, Alter, Größe, Gewicht sowie dein Ziel, dein Training und die Art deiner Arbeit. Körperfettanteil und Taillenumfang sind optional; der Taillenumfang geht in keine Berechnung ein.",
+  "consent.whyValue":
+    "Um zu berechnen, wie viele Kalorien und wie viel Eiweiß du täglich brauchst, und daraus Essensplan, Portionen und Einkaufsliste. Die KI kann die Angaben auch nachsehen, wenn du nach deinen Mahlzeiten fragst.",
+  "consent.whereValue":
+    "Auf diesem Gerät und, wenn du synchronisierst, in deinem eigenen Google Drive. Dein Ziel, deine Trainingstage und deine Tagesziele gehen mit jeder Nachricht im Mahlzeiten-Chat an deinen KI-Anbieter, die übrigen Angaben, wenn die KI sie nachsieht. Der Entwickler erhält sie nicht und nutzt sie nicht für Werbung.",
+  "consent.undoValue":
+    "Du kannst deine Antworten jederzeit über „Einstiegsfragen wiederholen“ im Bereich Mahlzeiten ändern. Die Zustimmung widerrufen oder diese Daten löschen kannst du in der App noch nicht; Meals in den Einstellungen auszuschalten löscht sie nicht.",
 
   // Onboarding thread (meals/screen/onboarding.ts)
   "onboarding.intro": "Zuerst ein paar Fragen, alles zum Antippen, ein bis zwei Minuten. Danach rechne ich deine täglichen Kalorien und dein Eiweiß aus und plane die Woche.",
-  "onboarding.noConsentReply": "Okay, ich speichere keine Körperdaten. Dann kann ich keine Kalorien berechnen und nur nach Portionen planen. Wenn du es dir anders überlegst, tippe oben auf die Antwort.",
+  "onboarding.noConsentReply":
+    "Okay, ich speichere nichts aus diesen Fragen. Mahlzeiten braucht die Angaben, um Kalorien zu berechnen und zu planen. Früher gespeicherte Antworten bleiben, wie sie sind. Wenn du es dir anders überlegst, tippe oben auf Zustimmen.",
   "onboarding.q.consent": "Für die Planung brauche ich dein Gewicht und deinen Körperfettanteil. Beides sind Gesundheitsdaten, deshalb frage ich getrennt, ob du sie angeben möchtest.",
   "onboarding.q.goal": "Was möchtest du in der nächsten Zeit vor allem erreichen?",
   "onboarding.q.body": "Deine Körperdaten. Stelle sie mit Plus und Minus ein. Körperfett und Taille kannst du leer lassen, wenn du sie nicht kennst.",

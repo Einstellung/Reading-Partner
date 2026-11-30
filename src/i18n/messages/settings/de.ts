@@ -87,7 +87,8 @@ export default {
   "sync.signIn": "Mit Google anmelden",
   "sync.signedOutNote":
     "Alles seit der letzten Synchronisierung liegt nur auf diesem Gerät. Melde dich erneut an, um fortzufahren; lokal geht nichts verloren.",
-  "sync.pitch": "Lesefortschritt, Markierungen und Bücher mit deinem eigenen Google Drive synchronisieren.",
+  "sync.pitch":
+    "Lesefortschritt, Markierungen und Bücher mit deinem eigenen Google Drive synchronisieren. Mit der Anmeldung werden außerdem deine Konto-E-Mail und dieses Gerät beim Backend von Lumen registriert und fehlgeschlagene Hintergrundaufgaben dorthin gemeldet, ohne deren Text.",
   "sync.completeInBrowser": "Schließe die Anmeldung im Browser ab …",
   "sync.lastSync": "Zuletzt synchronisiert: {time}",
   "sync.auto": "Automatisch synchronisieren",

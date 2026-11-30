@@ -42,8 +42,7 @@ export default {
     "moins de 18 ans, êtes diabétique, souffrez d'une maladie rénale ou hépatique, avez des antécédents de troubles " +
     "alimentaires, ou prenez un médicament dépendant de votre alimentation. Arrêtez et consultez un médecin en cas de vertiges, de malaise ou si vous vous sentez mal.",
   healthDataNote:
-    "Les données de santé (taille, poids, masse grasse, tour de taille) ne servent qu'à calculer ces objectifs. " +
-    "Elles restent sur cet appareil et sur votre compte, et ne sont jamais transmises à des tiers ni utilisées à des fins publicitaires.",
+    "Le sexe, l'âge, la taille, le poids et la masse grasse servent à calculer ces objectifs ; le tour de taille est seulement conservé. Ces données sont conservées sur cet appareil et, si vous synchronisez, dans votre propre Google Drive. Les objectifs sont envoyés à votre fournisseur d'IA avec chaque message du chat de Repas, et le reste quand l'IA le consulte. Le développeur ne les reçoit pas et ne les utilise pas pour de la publicité.",
   footNote:
     "Valeurs pour 100 g issues de la base de données nutritionnelle de la FDA taïwanaise et d'USDA FoodData Central ; " +
     "les produits emballés utilisent les valeurs habituelles de l'étiquette. Voir Méthode et sources. Ceci n'est pas un avis médical.",
@@ -118,14 +117,19 @@ export default {
   "consent.why": "Pourquoi",
   "consent.where": "Où",
   "consent.undo": "Comment annuler",
-  "consent.whatValue": "Poids, pourcentage de masse grasse, taille, tour de taille (facultatif).",
-  "consent.whyValue": "Utilisées uniquement pour calculer les calories et les protéines dont vous avez besoin chaque jour, rien d'autre.",
-  "consent.whereValue": "Conservées uniquement sur cet appareil et sur votre compte, jamais transmises à des tiers ni utilisées pour de la publicité.",
-  "consent.undoValue": "Vous pouvez retirer votre consentement et supprimer ces données à tout moment dans Réglages.",
+  "consent.whatValue":
+    "Sexe, âge, taille, poids, ainsi que votre objectif, votre entraînement et votre type de travail. Le pourcentage de masse grasse et le tour de taille sont facultatifs ; le tour de taille n'entre dans aucun calcul.",
+  "consent.whyValue":
+    "Pour calculer les calories et les protéines dont vous avez besoin chaque jour, puis en tirer votre plan de repas, les portions et la liste de courses. L'IA peut aussi les consulter quand vous posez une question sur vos repas.",
+  "consent.whereValue":
+    "Sur cet appareil et, si vous synchronisez, dans votre propre Google Drive. Votre objectif, vos jours d'entraînement et vos cibles quotidiennes sont envoyés à votre fournisseur d'IA avec chaque message du chat de Repas ; le reste l'est aussi quand l'IA le consulte. Le développeur ne les reçoit pas et ne les utilise pas pour de la publicité.",
+  "consent.undoValue":
+    "Vous pouvez modifier vos réponses à tout moment avec « Refaire les questions de départ » sur l'écran Repas. L'application ne permet pas encore de retirer votre consentement ni de supprimer ces données ; désactiver Meals dans Réglages ne les supprime pas.",
 
   // Onboarding thread (meals/screen/onboarding.ts)
   "onboarding.intro": "D'abord quelques questions, tout se fait en touchant, une ou deux minutes. Une fois que vous avez répondu, je calcule vos calories et vos protéines par jour, puis je planifie la semaine.",
-  "onboarding.noConsentReply": "D'accord, je ne garde aucune donnée corporelle. Je ne pourrai donc pas calculer les calories et ne planifierai que par portions. Si vous changez d'avis, touchez la réponse ci-dessus.",
+  "onboarding.noConsentReply":
+    "D'accord, je n'enregistre rien de ces questions. Repas en a besoin pour calculer les calories et planifier. Les réponses déjà enregistrées restent telles quelles. Si vous changez d'avis, touchez J'accepte ci-dessus.",
   "onboarding.q.consent": "Avant de planifier, j'ai besoin de votre poids et de votre masse grasse. Ce sont des données de santé, donc je vous demande à part si vous voulez les donner.",
   "onboarding.q.goal": "Que voulez-vous surtout obtenir pendant cette période ?",
   "onboarding.q.body": "Vos données corporelles. Réglez-les avec plus et moins. Vous pouvez laisser la masse grasse et le tour de taille vides si vous ne les connaissez pas.",

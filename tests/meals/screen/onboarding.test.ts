@@ -175,7 +175,7 @@ describe("the thread follows the UI language", () => {
 
   test("zh-CN keeps the original lines", () => {
     expect(introLine()).toBe("先问几个问题，都是点选，一两分钟。答完我算出你每天的热量和蛋白，再排这一周。");
-    expect(noConsentReply()).toBe("好，不存身体数据。那就算不了热量，只能按份量给你排。改主意了点上面那条回答。");
+    expect(noConsentReply()).toBe("好，这些问题的回答都不存。算热量、排三餐要用到它们。以前存过的回答还在，不会变。改主意了点上面的「同意」。");
     expect(questionText("consent")).toBe("排之前要用到你的体重和体脂。这两项属于健康信息，先单独问你要不要给。");
     expect(questionText("logistics")).toBe("最后几件杂事，一屏点完。");
     expect(optionLabel("不吃辣")).toBe("不吃辣");
@@ -186,7 +186,7 @@ describe("the thread follows the UI language", () => {
   test("English shows English everywhere, and the stored words do not change", () => {
     setLocale("en");
     expect(introLine()).toContain("A few questions first");
-    expect(noConsentReply()).toContain("I won't keep any body data");
+    expect(noConsentReply()).toContain("I won't save anything from these questions");
     for (const id of STEPS) expect(questionText(id)).not.toMatch(CJK);
     expect(answerText(answers, "consent")).toBe("Agree");
     expect(answerText(answers, "goal")).toBe("Lose fat");

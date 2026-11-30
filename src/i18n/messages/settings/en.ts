@@ -87,7 +87,8 @@ export default {
   "sync.signIn": "Sign in with Google",
   "sync.signedOutNote":
     "Everything since the last sync is on this device only. Sign in again to resume; nothing local is lost.",
-  "sync.pitch": "Sync reading progress, marks, and books to your own Google Drive.",
+  "sync.pitch":
+    "Sync reading progress, marks, and books to your own Google Drive. Signing in also registers your account email and this device with Lumen's backend, and reports failed background tasks to it, without their text.",
   "sync.completeInBrowser": "Complete sign-in in your browser…",
   "sync.lastSync": "Last sync: {time}",
   "sync.auto": "Sync automatically",

@@ -4,76 +4,13 @@ An AI reading companion for academic surveys and technical books. It doesn't jus
 
 ![Reading a survey with the lesson-prep panel open](docs/assets/app-overview.png)
 
-It reads the day's news for you too: the sources you subscribe to, screened and triaged into one finite briefing instead of a feed.
+Local-first: books, annotations, prep notes and observations are files on your device, and in your own Google Drive if you sign in to sync. Sign in with your Claude or ChatGPT subscription, or paste an API key for one of about two dozen other providers; what the AI works on, such as passages, marks, conversations and notes, goes to that provider.
 
-Local-first and backend-free: sign in with your Claude or ChatGPT subscription, or paste an API key for one of about two dozen other providers. Books, annotations, prep notes, observations, and credentials never leave your machine.
+There is a small backend for accounts. Signing in with Google registers your account email and this device there (a device ID, platform, OS version, model and app version), again at most once a day when the app starts, and reports failed background memory tasks, without their text. It never receives books, notes or conversations. Without a Google sign-in nothing is sent to it.
 
-## Two machines
+## What it holds about you
 
-The desktop app collects. The phone app reads what it collected.
-
-Collecting means polling every source around the clock, opening article pages in a real browser engine, and running the AI passes that judge them — tens of seconds per article, all day. A backgrounded phone gets seconds of runtime at a time, so iOS and Android are readers and are not offered the choice. Every desktop starts as a collector and can be switched to reader in Settings; when several are signed into the same account, one of them collects and the others don't, so you never pay twice for the same day.
-
-The collector publishes the finished briefing and the text of the articles in it into your Drive folder, and every reader picks them up from there. On a reader, asking for a fresh briefing hands the request to the collector rather than running it locally. Subscribing to a source and signing in to a site are the collector's too, because both have to prove they can actually fetch an article before they mean anything.
-
-A phone with no desktop behind it gets an app with no briefing in it. Books are the other half and need no collector: the phone reads the EPUBs in your Drive and teaches the PDFs on its own, AI included (see [Reading on the phone](#reading-on-the-phone)).
-
-The iPhone app needs **iOS 26 or later, on an iPhone 14 or newer**. It listens on the device — hold the composer's bar and speak, and the transcript is written by the phone with nothing uploaded — and the framework behind that (`SpeechAnalyzer`) is iOS 26 API whose availability is also a hardware answer: it is false on a Neural Engine below a certain size, and always false in the simulator. Measured reports put the real cutoff at iPhone 12; the stated floor keeps a notch of margin. Either way it is the whole app's floor, not the feature's.
-
-## Daily briefing
-
-The app opens to a Today home: one card to continue the book you were reading, one for the day's briefing. The briefing is a finite document you read top to bottom, sorted into four tiers, with a clear end.
-
-The AI reads every item that survives the funnel and sorts each into exactly one tier against your reading profile:
-
-- Worth your time — two to four items that earn opening, each with a one-line reason written to you and referencing your interests, not generic praise.
-- In one line — the items worth knowing but not opening; the line carries the actual news, what happened and the number that matters, so reading it is the whole point.
-- Out of your lane — at most one deliberate anti-echo-chamber pick: something important you would not normally follow, labeled and set apart. On a day with no honest candidate there is none.
-- Filtered — everything else, collapsed to a tally ("vendor PR ×8, conference recap ×6") that expands to the dropped titles, each with a Show anyway.
-
-A one-line overview opens the page and is allowed to say the day is mostly noise. When the same story runs in more than one outlet — including a Chinese source and an English one reporting the same event — triage keeps one entry, names both outlets, and files the rest as duplicate coverage.
-
-Underneath, a day is a funnel. Each source is polled on its own schedule — a feed holding twenty items for six hours gets visited every few hours, one holding three weeks gets visited daily — and the headlines accumulate in a pool, so a busy outlet doesn't scroll past between briefings. Building the briefing then runs four phases: discover, screen every headline for whether it is worth fetching at all, fetch only the survivors, triage those. The two expensive steps see dozens of items instead of hundreds, which is what stops a day's cost from tracking how much you subscribe to. Screening judges each item on its own with no quota — it may keep a whole batch or drop one — and when the daily cap does bite, the number it left out is printed on the card, in the progress line, and in the briefing.
-
-There is no Generate button. The collector builds the day's briefing on its own and the way to ask for another is to say so to the companion.
-
-Read any item in the app: a clean typographic page with its images. Keep one and it is stored whole, and shows up in the Saved list on your phone. Your reactions feed back — opening, dismissing, and appealing a filtered item are logged and shown to the next day's triage, so it learns your taste over time. The overview, reasons, and one-liners are written in your configured AI output language, even when the source article is in another.
-
-![The briefing page: the day's overview and the Worth your time tier](docs/assets/briefing-day.png)
-
-## Subscribe by talking
-
-There are no built-in sources. On first run the AI introduces itself and asks what you follow — one or two questions at a time, digging before it proposes anything, never dumping a list. It suggests outlets from its own knowledge only once a concrete interest has surfaced.
-
-Adding a source is a conversation. Name an outlet or paste a link, and the AI scouts the site — reading a homepage's navigation to find the real URL of the channel you meant — then probes it for a usable feed: trying the common paths, detecting RSS/Atom/RDF/JSON, judging whether the feed carries full text or only summaries, and telling a server-rendered list page from a browser-only app when there is no feed. It then fetches sample articles as a trial. A confirm card shows the titles with their character counts and whether the full body came back, and the AI subscribes only after you say yes.
-
-Each source is a small declarative JSON descriptor — how to discover its items, where the body text comes from, how often to poll it — that a generic engine runs. The AI writes or adapts it (a new URL, a tweaked link pattern, a same-site shape cloned) and proves it by actually fetching, so a wrong draft simply fails at the trial and the AI tells you. This connects sites that have no obvious feed.
-
-The Sources page is the account of what you subscribe to: one row per source with its lane and pipe type, an on/off toggle, a health dot (green when the last run succeeded, amber when it failed — click for the last-success time and the error), and a delete. A box at the top takes a pasted site or RSS URL and probes, trials, and adds it in place, without going through the chat. There is no ordering or grouping — ranking is triage's job.
-
-## Sources you sign in to
-
-Some sites give an anonymous reader five hundred characters of a story that runs to two thousand for a subscriber. A source can declare that its body text comes from a real browser engine and name the site's own login page; you sign in there yourself, in a window the app opens onto that page. The cookie stays in that window's jar. The app stores no password, fetches on nobody's behalf, and the text it gets goes to your own devices and nowhere else. The Sources page carries a row per site with whether the session still holds, and a check that reloads the front page to find out.
-
-Only Linux can do this today. The hidden window is WebKitGTK's; macOS and Windows answer `unsupported` and a phone has no such command at all. On those hosts the same source still contributes its headlines and standfirst, and the app says the host has no window for the rest, not that the source withheld it.
-
-## The briefing companion
-
-Every briefing carries a chat, and every item has its own Ask that anchors a thread to that article, with its full text and the day's overview in context. The companion sees the whole document, including the full filtered list with each item's category, so it can tell you what came in today, break it down per source, or defend why something was dropped.
-
-Voice a standing preference — "be harsher on vendor PR", "keep the paper explainers", "I care more about robotics now" — and the AI drafts a complete revised profile and shows it on a confirm card. Nothing is saved until you Apply; when today's briefing already exists, applying offers to re-triage it on the spot against the new profile.
-
-Ask it to redo the briefing and it runs one of two depths: a re-triage that re-sorts the day's already-collected items with the current profile (no fetching — for after a profile change or a bad sort), or a full re-collection that polls every source again, including any you just added, and re-triages. It starts a background job and returns at once; a progress card tracks the run — sources discovered, headlines screened, articles fetched, then triage — and settles into the finished briefing. The AI only regenerates when you ask, never on its own.
-
-![Asking the companion to regenerate: the finished card and the updated-briefing note](docs/assets/briefing-companion.png)
-
-## Reading profile
-
-One profile in two halves, steering both the briefing's triage and the reading companion, synced across devices.
-
-What you declared — interests, taste, background, what you're reading now — changes only through a confirm card you Apply. Nothing is preset; the AI drafts and revises it from preferences you actually voiced.
-
-The other half is what the AI guesses, and it writes that one itself. Not a reading log — that is on disk already — but a read on why you do what you do: you pick macro-trend investment books and mark the capital-flow passages, so what you are after is a judgment about the era, not a stock-picking method. At most eight guesses, each dated and carrying the one behavior it came from; a guess it cannot source doesn't get written. An automatic write may replace that half and nothing else, and both sides go into prompts labeled for what they are, so a guess is used as a hunch rather than a rule.
+On top of the [observations](#ai-observations) the AI keeps short statements: how you like to be taught, what you do and do not understand, what you are watching at the moment. Some are your own words, recorded when you say them in a reading conversation; the rest a background pass concludes from the observations while you use the app. Each points back at its evidence, the two are kept apart, and a new statement supersedes an old one rather than overwriting it. They sync across devices.
 
 ## PDF and EPUB
 
@@ -160,7 +97,7 @@ Every chat composer on the desktop has a push-to-talk mic. Hold to record, relea
 
 ## Sync across devices
 
-Sign in with Google in Settings and everything syncs — books, reading positions, marks and highlights, conversations, prep material, retells and talk outlines, your profile, your sources, and the briefing the collector published — through a visible "Reading Partner" folder in your own Google Drive. No accounts, no server: your data stays in your Drive, and you can open the folder and see the files. Sync runs automatically after sign-in, with a manual toggle and a Sync now button in Settings. Books are content-addressed, so the same book opened on two devices lines up; the phone does not mirror the shelf and pulls a book down when you open it. AI provider credentials are the one thing that never leaves the device.
+Sign in with Google in Settings and your library syncs — books, reading positions, marks and highlights, conversations, prep notes, retells and talk outlines, observations and statements, meal plans and the body data they are worked out from — through a visible "Reading Partner" folder in your own Google Drive. You can open the folder and see the files. The sign-in also registers you with the account backend described at the top; synced data does not pass through it. Sync runs automatically after sign-in, with a manual toggle and a Sync now button in Settings. Books are content-addressed, so the same book opened on two devices lines up; the phone does not mirror the shelf and pulls a book down when you open it. AI provider credentials and the voice keys never sync; they stay on the device and are sent only to the service they belong to.
 
 ## Thinking levels
 
@@ -170,11 +107,11 @@ Adaptive reasoning is on by default: low effort for conversation (fast answers, 
 
 Prebuilt binaries for Linux, macOS (Apple silicon only, no Intel build), Windows and Android are on the [releases page](https://github.com/Einstellung/Reading-Partner/releases). The desktop builds are unsigned: macOS will refuse the first launch until you right-click the app and choose Open, and Windows SmartScreen will warn once. The Android build is a signed arm64 APK you install directly, so the phone will ask you to allow installs from this source.
 
-Install the desktop app first. It is the one that collects, and the phone reads what it published (see [Two machines](#two-machines)).
+The iPhone app needs **iOS 26 or later, on an iPhone 14 or newer**. It listens on the device — hold the composer's bar and speak, and the transcript is written by the phone with nothing uploaded — and the framework behind that (`SpeechAnalyzer`) is iOS 26 API whose availability is also a hardware answer: it is false on a Neural Engine below a certain size, and always false in the simulator. Measured reports put the real cutoff at iPhone 12; the stated floor keeps a notch of margin. Either way it is the whole app's floor, not the feature's.
 
-First run: open Settings and connect one provider — Sign in with ChatGPT or Sign in with Claude uses your subscription through an OAuth flow in the browser (no API key), or paste a key for one of the others on the list (DeepSeek, OpenRouter, Moonshot, Groq and a couple of dozen more). Only one provider is active at a time; connecting one signs the others out. Optionally add a Semantic Scholar API key for lesson prep and a SiliconFlow key for voice input. The AI's output language is set here too and governs chat, prep notes, and the briefing — nine languages, or auto to follow the language you write in. With no sources yet, the AI starts a guided conversation to help you subscribe to your first few.
+First run: open Settings and connect one provider — Sign in with ChatGPT or Sign in with Claude uses your subscription through an OAuth flow in the browser (no API key), or paste a key for one of the others on the list (DeepSeek, OpenRouter, Moonshot, Groq and a couple of dozen more). Only one provider is active at a time; connecting one signs the others out. Optionally add a Semantic Scholar API key for lesson prep and a SiliconFlow key for voice input. The AI's output language is set here too and governs chat and prep notes — nine languages, or auto to follow the language you write in.
 
-A collector collects for as long as it is running, whether or not its window is in front. Closing the window puts it in the system tray rather than ending it; the tray menu shows when it last collected, brings the window back, and has the one Quit that actually stops it. Settings has a switch to start the app when the computer starts, off by default. That switch and the machine's role belong to that computer and are not carried to your other devices.
+Closing the desktop window puts the app in the system tray rather than ending it; the tray menu brings the window back and has the one Quit that actually stops it. Settings has a switch to start the app when the computer starts, off by default. That switch belongs to that computer and is not carried to your other devices.
 
 Drawing that tray icon on Linux needs `libayatana-appindicator3` (Debian/Ubuntu: `libayatana-appindicator3-1`; Fedora: `libayatana-appindicator-gtk3`) and a desktop that shows StatusNotifier items — GNOME needs the AppIndicator extension, KDE and most others show them out of the box. Without a host the icon is registered and simply not drawn; the app still goes windowless when you close the window, and the only way to quit it is to kill the process.
 
@@ -197,18 +134,18 @@ Drive sync needs your own Google OAuth Desktop client: copy `.env.example` to `.
 
 ## Architecture
 
-- `src/platform/` — `app/` is the host (settings, per-device settings, lifecycle, filesystem); `sync/` is the Drive backend and the record-level merge.
+- `src/platform/` — `app/` is the host (settings, per-device settings, lifecycle, filesystem); `sync/` is the Drive backend and the record-level merge; `account/` is the account registration and the failure reports. The backend's tables and functions are in `supabase/`.
 - `src/ai/` — provider streaming, the agent tool loop, and sub-agents. `src/budget/` — context-window accounting. `src/fulltext/` — the search index.
 - `src/workshop/` — turning raw material into usable material: `extract/` turns a page into readable HTML and text (including the hidden-webview path), `bindery/` turns material (a fetched page, HTML, text, Markdown, or whatever a site adapter a domain registered reads) into an EPUB, turns back what has nothing to read in it, and holds the sanitizer and zip the EPUB reader shares.
-- `src/info/` — the briefing half: `sources/` holds the descriptor format and the generic engine that runs one, `briefing/` is the collector, the funnel, the item pool and the reader-side view of what a collector published, `companion/` is the chat over a briefing.
-- `src/reading/` — the book half: `engine/` is the EmbedPDF adapter (assembles the headless core + plugins, renders from in-memory bytes, converts annotations at the boundary), `epub/` is the other engine (unzip, sanitize, lay out into fixed paper pages, CFI marks, behind the same reader contract), `prep/` prepares a document in one of two kinds (`papers/` for a survey's citations, `chapters/` for a book's chapter spines), `papers/` is the citation graph and the four literature clients, `chapters/` is the book's own chapter table, `lecture/` decides what a teaching turn is handed, `figures/` crops figures off the page, `sources/` fetches and extracts a pasted link, and `retell/`, `talk/` and `rehearsal/` are the second stage — the questioning, the outline it settles, and giving the talk out loud.
-- `src/memory/` — what the AI has noticed about the reader: `observations/` is one observation on disk (format, per-topic store, recall and cross-topic search, agent tools) plus the silent passes that write them and the arrears that decide when one runs, `profile/` the user profile document and the guess pass, `live/` the running state and the background sweeps.
+- `src/meals/` — meal planning, an experiment that is off by default. `src/sources/` — one file per literature or code library (arXiv, GitHub, Hugging Face, Semantic Scholar, OpenAlex, PubMed).
+- `src/reading/` — the book half: `engine/` is the EmbedPDF adapter (assembles the headless core + plugins, renders from in-memory bytes, converts annotations at the boundary), `epub/` is the other engine (unzip, sanitize, lay out into fixed paper pages, CFI marks, behind the same reader contract), `prep/` prepares a document in one of two kinds (`papers/` for a survey's citations, `chapters/` for a book's chapter spines), `papers/` is the citation graph and the paper search over `src/sources/`, `chapters/` is the book's own chapter table, `lecture/` decides what a teaching turn is handed, `figures/` crops figures off the page, `sources/` fetches and extracts a pasted link, and `retell/`, `talk/` and `rehearsal/` are the second stage — the questioning, the outline it settles, and giving the talk out loud.
+- `src/memory/` — what the AI has noticed about the reader: `observations/` is one observation on disk (format, per-topic store, recall and cross-topic search, agent tools) plus the silent passes that write them and the arrears that decide when one runs, `statements/` what is held to be true about the reader, `dream/` the pass that concludes them, `live/` the running state and the background sweeps.
 - `public/pdfium/pdfium.wasm` — the PDFium engine binary, self-hosted (gitignored; staged by `bun run wasm` from the npm package, no CDN at build or runtime). `vendor/foliate-js/` — the CFI and text-walking pieces of foliate-js, copied from a pinned upstream commit (MIT). `public/fonts/` — the Noto Serif faces an EPUB is laid out in (OFL). `src-tauri/` — Tauri 2 app, including the tray and the hidden-webview fetch. `plugins/voice/` — the Tauri plugin behind recording and the phone's on-device dictation.
 - Design consensus documents (in Chinese) live in `docs/`; hard-won engine/Tauri surprises are indexed in `docs/pitfall/`.
 
 ## Status
 
-Early development, moving fast. Books are PDF or EPUB; EPUB arrived in 0.16.0, and the phone started reading EPUBs in 0.20.0. Features get removed as well as added: the generated slide deck and the whole-book notes tab both shipped and are both gone. The screenshots above come from real reading sessions.
+Early development, moving fast. Books are PDF or EPUB; EPUB arrived in 0.16.0, and the phone started reading EPUBs in 0.20.0. Features get removed as well as added: the generated slide deck, the whole-book notes tab and the daily briefing (removed in 0.28.0) all shipped and are all gone. The screenshots above come from real reading sessions.
 
 ## License
 

@@ -52,8 +52,7 @@ export default {
     "kidney or liver disease, a history of eating disorders, or take medication that depends on what you eat. " +
     "Stop and see a doctor if you feel dizzy, faint or unwell.",
   healthDataNote:
-    "Health data (height, weight, body fat, waist) is used only to calculate these targets. It stays on this " +
-    "device and in your account, and is never given to third parties or used for ads.",
+    "Sex, age, height, weight and body fat are used to calculate these targets; waist is only stored. They are kept on this device, and in your own Google Drive if you sync. The targets go to your AI provider with each message in the Meals chat, and the rest when the AI looks it up. The developer does not receive them or use them for ads.",
   footNote:
     "Food values per 100 g from the Taiwan FDA Food Nutrient Database and USDA FoodData Central; packaged " +
     "foods use typical label values. See Method & sources. Not medical advice.",
@@ -132,15 +131,18 @@ export default {
   "consent.why": "Why",
   "consent.where": "Where",
   "consent.undo": "Undo",
-  "consent.whatValue": "Weight, body fat percentage, height, waist (waist optional).",
+  "consent.whatValue": "Sex, age, height, weight, and your goal, training and kind of work. Body fat percentage and waist are optional; waist is not used in any calculation.",
   "consent.whyValue":
-    "Used only to work out how many calories and how much protein you need each day — nothing else.",
-  "consent.whereValue": "Kept only on this device and in your account. Never given to third parties or used for ads.",
-  "consent.undoValue": "You can withdraw consent and delete this data in Settings at any time.",
+    "To work out your daily calories and protein, and from them your meal plan, portions and shopping list. The AI can also look it up when you ask about your meals.",
+  "consent.whereValue":
+    "On this device, and in your own Google Drive if you sync. Your goal, training days and daily targets go to your AI provider with each message in the Meals chat; the rest goes too when the AI looks it up. The developer does not receive it or use it for ads.",
+  "consent.undoValue":
+    "You can change your answers at any time with “Replay onboarding” on the Meals screen. The app has no way yet to withdraw consent or delete this data; turning Meals off in Settings does not delete it.",
 
   // Onboarding thread (meals/screen/onboarding.ts)
   "onboarding.intro": "A few questions first, all taps, a minute or two. Once you answer, I work out your daily calories and protein, then plan the week.",
-  "onboarding.noConsentReply": "OK, I won't keep any body data. That means I can't work out calories and can only plan by portion. If you change your mind, tap the answer above.",
+  "onboarding.noConsentReply":
+    "OK, I won't save anything from these questions. Meals needs them to work out calories and plan. Answers saved earlier stay as they are. If you change your mind, tap Agree above.",
   "onboarding.q.consent": "Before planning I need your weight and body fat. Both count as health information, so I'm asking separately whether you want to share them.",
   "onboarding.q.goal": "What do you mainly want from this stretch?",
   "onboarding.q.body": "Your body numbers. Tap plus and minus to set them. Body fat and waist can stay empty if you don't know them.",

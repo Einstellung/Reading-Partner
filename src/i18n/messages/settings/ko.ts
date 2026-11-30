@@ -86,7 +86,8 @@ export default {
   "sync.signIn": "Google로 로그인",
   "sync.signedOutNote":
     "마지막 동기화 이후의 내용은 이 기기에만 있습니다. 다시 로그인하면 동기화가 재개되며, 로컬 데이터는 사라지지 않습니다.",
-  "sync.pitch": "읽기 진행 상황, 표시, 책을 내 Google 드라이브에 동기화합니다.",
+  "sync.pitch":
+    "읽기 진행 상황, 표시, 책을 내 Google 드라이브에 동기화합니다. 로그인하면 계정 이메일과 이 기기가 Lumen 백엔드에 등록되고, 실패한 백그라운드 작업도 보고됩니다. 작업에 쓰인 글은 보내지 않습니다.",
   "sync.completeInBrowser": "브라우저에서 로그인을 완료하세요…",
   "sync.lastSync": "마지막 동기화: {time}",
   "sync.auto": "자동으로 동기화",
