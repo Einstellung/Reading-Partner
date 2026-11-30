@@ -81,9 +81,12 @@ const de: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "Ein Buch ist auch in einem anderen Thema abgelegt und bleibt dort erhalten.",
   "topicDelete.sharedOneArticle": "Ein Artikel ist auch in einem anderen Thema abgelegt und bleibt dort erhalten.",
   "topicDelete.sharedMany": "{tally} sind auch in anderen Themen abgelegt und bleiben dort erhalten.",
-  "topicDelete.checkOneBook": "Dieses Buch ebenfalls löschen",
-  "topicDelete.checkOneArticle": "Diesen Artikel ebenfalls löschen",
-  "topicDelete.checkMany": "Diese {tally} ebenfalls löschen",
+  "topicDelete.goesOneBook":
+    "Dieses Buch ist in keinem anderen Thema und wird mit dem Thema gelöscht. Um es zu behalten, verschiebe es vorher in ein anderes Thema (Verschieben nach…).",
+  "topicDelete.goesOneArticle":
+    "Dieser Artikel ist in keinem anderen Thema und wird mit dem Thema gelöscht. Um ihn zu behalten, verschiebe ihn vorher in ein anderes Thema (Verschieben nach…).",
+  "topicDelete.goesMany":
+    "Diese {tally} sind in keinem anderen Thema und werden mit dem Thema gelöscht. Um eines davon zu behalten, verschiebe es vorher in ein anderes Thema (Verschieben nach…).",
   "topicDelete.action": "Löschen",
   "topicDelete.actionOneBook": "Thema und Buch löschen",
   "topicDelete.actionOneArticle": "Thema und Artikel löschen",

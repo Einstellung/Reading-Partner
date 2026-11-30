@@ -99,9 +99,12 @@ const ru: Translation<typeof en> = {
   "topicDelete.sharedOneBook": "Одна книга также числится в другой теме и останется там.",
   "topicDelete.sharedOneArticle": "Одна статья также числится в другой теме и останется там.",
   "topicDelete.sharedMany": "{tally} также числятся в других темах и останутся там.",
-  "topicDelete.checkOneBook": "Удалить также эту книгу",
-  "topicDelete.checkOneArticle": "Удалить также эту статью",
-  "topicDelete.checkMany": "Удалить также эти {tally}",
+  "topicDelete.goesOneBook":
+    "Этой книги нет в других темах, и она будет удалена вместе с темой. Чтобы сохранить её, сначала переместите её в другую тему («Переместить в…»).",
+  "topicDelete.goesOneArticle":
+    "Этой статьи нет в других темах, и она будет удалена вместе с темой. Чтобы сохранить её, сначала переместите её в другую тему («Переместить в…»).",
+  "topicDelete.goesMany":
+    "Всё перечисленное ({tally}) есть только в этой теме и будет удалено вместе с ней. Чтобы что-то сохранить, сначала переместите это в другую тему («Переместить в…»).",
   "topicDelete.action": "Удалить",
   "topicDelete.actionOneBook": "Удалить тему и книгу",
   "topicDelete.actionOneArticle": "Удалить тему и статью",

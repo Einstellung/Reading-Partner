@@ -14,6 +14,7 @@ import {
   removeFromTopic,
   type DeleteBookDeps,
 } from "../../../src/reading/delete/delete-book";
+import { reclaimBook } from "../../../src/reading/delete/library-gc";
 import type { Observation } from "../../../src/memory/observations/types";
 import type { Statement } from "../../../src/memory/statements/types";
 import type { Topic } from "../../../src/platform/app/topics";
@@ -173,6 +174,31 @@ test("a supplement of a supplement goes too, and a cycle stops", async () => {
   expect(log.calls).toContain("tombstone dddd4444");
   // The book names itself back through its supplement, and is tombstoned once.
   expect(log.calls.filter((c) => c === "tombstone " + BOOK)).toHaveLength(1);
+});
+
+// The library's reclamation (library-gc.ts) deletes a book the reader never
+// asked to delete, so what the memory took from it stays. The mark cursor goes:
+// the book does.
+test("a reclaimed book goes the whole way, its supplements too, but keeps their observations", async () => {
+  const reader: Log = { calls: [] };
+  await deleteBook(BOOK, deps(reader, { listSupplements: supplementsOf({ [BOOK]: [SUPPLEMENT] }) }));
+  const log: Log = { calls: [] };
+  const read: string[] = [];
+  await reclaimBook(
+    BOOK,
+    deps(log, {
+      listSupplements: supplementsOf({ [BOOK]: [SUPPLEMENT] }),
+      listObservations: async () => {
+        read.push("observations");
+        return Object.values(OBSERVATIONS).flat();
+      },
+    }),
+  );
+  expect(log.calls).toEqual(reader.calls.filter((c) => !c.startsWith("observation ")));
+  expect(read).toEqual([]);
+  expect(log.calls).toContain("cursor " + BOOK);
+  expect(log.calls).toContain("cursor " + SUPPLEMENT);
+  expect(log.calls).toContain("tombstone " + SUPPLEMENT);
 });
 
 test("a supplement list that cannot be read leaves the rest of the delete standing", async () => {

@@ -1,5 +1,6 @@
 // The library's own reclamation (docs/platform/718): a book nothing points at
-// any more goes, through the same deleteBook the reader's delete takes.
+// any more goes, through the same deleteBook the reader's delete takes, except
+// that the observations of the book stay: the reader did not ask for it to go.
 //
 // A document is live when something outside the library names it, or a live
 // document lists it as a supplement. What names a document is read off the
@@ -40,7 +41,7 @@
 //
 // The verdict is pure; the marker reads the disk through the housekeeper's
 // read-only io, and its flow judges again just before each deletion, so a
-// book filed while the night ran stays.
+// book filed while the housekeeper ran stays.
 
 import { appMarkReadIo, type GarbageMarker, type Mark, type MarkReadIo } from "../../housekeeper";
 import { resolvePalace } from "../../palace";
@@ -51,7 +52,7 @@ import { isObject } from "../../platform/std/json";
 import { loadState } from "../../platform/sync/state";
 import { INTAKES_DIR, parseIntake } from "../ingest/intake-store";
 import { SAVED_ARTICLES_FILE } from "../saved/saved-articles";
-import { deleteBook } from "./delete-book";
+import { deleteBook, liveDeleteBookDeps, type DeleteBookDeps } from "./delete-book";
 
 /** The name the library row's retention gives (palace/kinds.ts). */
 export const LIBRARY_GC_MARKER = "library-unreferenced";
@@ -266,7 +267,7 @@ export async function readLibraryGcInput(
 export interface LibraryGcDeps {
   /** sync-state.json's lastSyncAt: null when signed out or never clean. */
   lastCleanPassAt(): Promise<number | null>;
-  /** reading's deleteBook: the book and everything about it. */
+  /** reclaimBook on the real host. */
   deleteBook(bookId: string): Promise<void>;
   /** What the flow reads the disk through before each deletion. */
   io: MarkReadIo;
@@ -311,11 +312,22 @@ export function libraryGcMarker(deps: LibraryGcDeps): GarbageMarker {
   };
 }
 
+/**
+ * Delete a reclaimed book: everything the reader's delete takes, the mark
+ * cursor included, but not the observations of the book or its supplements.
+ */
+export async function reclaimBook(
+  bookId: string,
+  deps: DeleteBookDeps = liveDeleteBookDeps,
+): Promise<void> {
+  await deleteBook(bookId, deps, { keepObservations: true });
+}
+
 /** The marker on the real host, as the shell registers it (useShellBootstrap). */
 export function liveLibraryGcMarker(): GarbageMarker {
   return libraryGcMarker({
     lastCleanPassAt: async () => (await loadState()).lastSyncAt,
-    deleteBook: (id) => deleteBook(id),
+    deleteBook: (id) => reclaimBook(id),
     io: appMarkReadIo,
   });
 }

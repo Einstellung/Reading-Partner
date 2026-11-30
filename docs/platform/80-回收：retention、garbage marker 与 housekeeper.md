@@ -56,7 +56,7 @@ housekeeper 管宫里的东西：本文是何时扔，AI 怎么改数据（副�
 | `legion-bell` | `bell` | 已 ack 且 ack 后 14 天。重响只发生在 run 还热或 tick 响铃未记账时，run 最迟 ack 后 7 天折叠 |
 | `info-daily-files` | `info-cables`、`info-daily-{briefing,articles,items,run}` | 今天以外的日切文件；cables 30 天 |
 | `info-issue-expiry` | `info-shelf` | 只在采集端：日期早于 30 天的简报期。动作是 `flow`：marker 自己的 `carryOut` 走 `deleteBook` 再删索引行，索引文件本身不删（[88](../info/88-主题搜索.md)） |
-| `library-unreferenced` | `library` | 没有主题、复述、收藏文章、待归档的 link intake 指着，也不在活书的 supplements 里；本机有干净 pass、持有字节、且持有早于那趟 pass 前 7 天。动作是 `flow`，走 `deleteBook`（[718](./718-书库按引用回收.md)） |
+| `library-unreferenced` | `library` | 没有主题、复述、收藏文章、待归档的 link intake 指着，也不在活书的 supplements 里；本机有干净 pass、持有字节、且持有早于那趟 pass 前 7 天。动作是 `flow`，走 `deleteBook` 但留下观察（[718](./718-书库按引用回收.md)） |
 
 ledger 折叠写 ledger 行，不是纯 marker：它是 legion 自己的 upkeep job `LEDGER_FOLD_JOB`，注册在 housekeeper 之前，同一趟里先折后标，折完的 run 文件当趟就被 marker 标走。info 生成前的 prune 和阅读机启动时的 prune 都删了，重新分诊从来不 prune 的缺口也随之不存在。`info-daily-pool` 原由 collector 的 `removePoolDays` 即时处理，info 删除（2026-11）后已没有这个文件。
 

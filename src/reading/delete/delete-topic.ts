@@ -230,8 +230,8 @@ export function handledKinds(): PalaceKind[] {
 export interface DeleteTopicOptions {
   /**
    * Documents to delete once the topic is gone: the ones the confirmation
-   * listed as only in this topic (delete-book.ts listFilesOnlyInTopic) and the
-   * reader chose to delete too. Each is counted again at delete time and goes
+   * listed as only in this topic (delete-book.ts listFilesOnlyInTopic), which
+   * always go with it. Each is counted again at delete time and goes
    * through deleteIfUnreferenced, so one filed somewhere else in the meantime
    * stays.
    */
