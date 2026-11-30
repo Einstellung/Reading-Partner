@@ -109,6 +109,7 @@
 - [713 试用与买断](./platform/713-试用与买断.md) — 3 个月全功能试用后一次性买断 9.99 美元；强制登录、Supabase 后端、RevenueCat、离线宽限 7 天
 - [718 书库按引用回收](./platform/718-书库按引用回收.md) — 没有主题、复述、收藏、待归档 intake 或活书 supplement 指着的书，在使用中走 deleteBook（留下观察）；只在有干净 pass、持有字节超过 7 天的设备上收
 - [723 后台失败上报](./platform/723-后台失败上报.md) — dream 和蒸馏每次失败往 Supabase 插一行代码、名字和数字，不带消息原文和用户内容
+- [725 免费起步](./platform/725-免费起步.md) — 没有 API key 的人也能开始用：18 岁及以上、连 OpenRouter 账号、每账号一次性 Gemini 欢迎额度（未排期）
 
 ## pitfall
 
