@@ -26,7 +26,7 @@ export class Refused extends Error {
   }
 }
 
-interface TextFile {
+export interface TextFile {
   bytes: Buffer;
   text: string;
   mode: number;
@@ -34,7 +34,7 @@ interface TextFile {
 
 // A regular file of UTF-8 text, or null when nothing is there. Refuses anything
 // else that is there.
-function strictRead(path: string): TextFile | null {
+export function strictRead(path: string): TextFile | null {
   try {
     const st = lstatSync(path);
     if (!st.isFile()) throw new Refused([`${path} is not a regular file`]);
@@ -91,7 +91,7 @@ export async function planLines(root: string, request: RecordRequest): Promise<s
 
 // Write a file that was not there, through to the disk. Never over one that
 // was, and nothing is left behind when it fails.
-function writeNew(path: string, bytes: Buffer, mode: number): void {
+export function writeNew(path: string, bytes: Buffer, mode: number): void {
   const fd = openSync(path, "wx", mode);
   try {
     try {
