@@ -1830,6 +1830,7 @@ export default function App() {
         liftPx={companionPlacement.liftPx}
         inReader={inReader}
         openBookId={bookIdRef.current}
+        bookTitle={inReader ? title : null}
         targets={companionTargets}
       />
       )}

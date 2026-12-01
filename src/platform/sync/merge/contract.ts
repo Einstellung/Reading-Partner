@@ -61,11 +61,6 @@ export type MergeFile = (input: MergeInput) => MergeOutput;
 // Which of a file's keys the fields strategy is forbidden to settle one at a
 // time. The groups are declared on the rows (palace/kinds.ts); this is where
 // the callers have always reached for the type.
-//
-// sttApiBase and sttModel are not a group: they moved to device.json with the
-// provider and models (DEVICE_SETTING_KEYS, docs/36), and an older build that
-// still writes them into settings.json gets the same per-key merge it always
-// had.
 export type { FieldGroups };
 
 const NO_GROUPS: FieldGroups = [];

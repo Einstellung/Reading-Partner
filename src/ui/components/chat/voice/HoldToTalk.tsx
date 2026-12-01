@@ -109,7 +109,12 @@ export function HoldToTalk({
 	async function begin() {
 		const source = nativeDictation({
 			locale,
-			contextualStrings: glossary ? glossary.split('\n').filter(Boolean) : undefined,
+			contextualStrings: glossary
+				? glossary
+						.split(/[;\n]+/)
+						.map((s) => s.trim())
+						.filter(Boolean)
+				: undefined,
 		});
 		if (!source) {
 			dispatch({ type: 'failed', message: 'This device cannot dictate.' });

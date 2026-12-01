@@ -293,7 +293,12 @@ impl EngineLink {
 
     /// `Open`. The call's events are held until `begin_emitting`; on an error
     /// they are let go first (`state failed` among them), then it is returned.
-    pub async fn open(&self, files: ModelFiles, threads: Threads) -> std::result::Result<(), String> {
+    pub async fn open(
+        &self,
+        files: ModelFiles,
+        threads: Threads,
+        contextual_strings: Vec<String>,
+    ) -> std::result::Result<(), String> {
         let conn = match self.conn_async().await {
             Ok(conn) => conn,
             Err(e) => {
@@ -309,7 +314,7 @@ impl EngineLink {
             call.holding = true;
             call.live = false;
         }
-        let reply = match conn.request(|id| ToEngine::Open { id, files, threads }, None) {
+        let reply = match conn.request(|id| ToEngine::Open { id, files, threads, contextual_strings }, None) {
             Ok(rx) => wait(rx).await,
             Err(e) => Err(e),
         };

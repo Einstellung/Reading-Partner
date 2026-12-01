@@ -11,30 +11,9 @@
 import { platform } from "@tauri-apps/plugin-os";
 import { voiceCallCapable } from "./voice-capability";
 
-// Whether the host can capture the microphone. Voice input records through the
-// Rust side (src-tauri/src/voice.rs), which is compiled `#[cfg(desktop)]` — on a
-// phone the commands are not registered at all, so a mic button there can only
-// produce "command not found". Voice input is a desktop feature and stays one
-// (docs/22): a phone keyboard already dictates, and better. This gates the
-// button on the capability rather than on the form factor, so the rule holds
-// wherever the app runs.
-const NATIVE_RECORDER_PLATFORMS = new Set(["linux", "macos", "windows"]);
-
-export function hasNativeRecorder(): boolean {
-	try {
-		return NATIVE_RECORDER_PLATFORMS.has(platform());
-	} catch {
-		// Not running under Tauri (unit tests, plain-browser dev): no commands at
-		// all, so no recorder either.
-		return false;
-	}
-}
-
 // Whether the host transcribes speech on the device, streaming partials as it
 // goes (docs/15). Only iOS does: the commands behind it wrap SpeechAnalyzer,
-// which exists nowhere else. A second voice path rather than a fallback for
-// hasNativeRecorder — that one records a WAV and ships it to an STT host, this
-// one never leaves the phone and has no key to configure.
+// which exists nowhere else.
 export function hasOnDeviceDictation(): boolean {
 	try {
 		return platform() === "ios";
@@ -60,11 +39,10 @@ export function hasNativeSpeech(): boolean {
 }
 
 // Whether the host can render an article in a hidden webview
-// (src-tauri/src/webview_fetch, docs/17). Same shape as hasNativeRecorder: the
-// command is compiled `#[cfg(desktop)]`, and behind it is a bridge into the
-// hidden page's DOM, which exists for WebKitGTK on Linux and for WKWebView on
-// macOS. Windows is registered but returns `unsupported`; iOS has no command at
-// all.
+// (src-tauri/src/webview_fetch, docs/17). The command is compiled
+// `#[cfg(desktop)]`, and behind it is a bridge into the hidden page's DOM,
+// which exists for WebKitGTK on Linux and for WKWebView on macOS. Windows is
+// registered but returns `unsupported`; iOS has no command at all.
 const WEBVIEW_FETCH_PLATFORMS = new Set(["linux", "macos"]);
 
 export function hasWebviewFetch(): boolean {

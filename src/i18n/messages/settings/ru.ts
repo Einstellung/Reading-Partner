@@ -121,8 +121,7 @@ export default {
   "features.autostartHint":
     "По умолчанию выключено. Включите на том компьютере, который должен собирать источники весь день: вместе со значком в трее сводка собирается независимо от того, открывали ли вы приложение. Настройка относится к этому компьютеру и не переносится на другие устройства.",
 
-  "optional.intro":
-    "Ключи для внешних сервисов, все необязательные. Два голосовых ключа хранятся вместе с учётными данными этого устройства и не синхронизируются, поэтому каждому устройству нужны свои.",
+  "optional.intro": "Ключи для внешних сервисов, все необязательные.",
   "optional.meals": "Питание",
   "optional.mealsHint":
     "Планируйте завтраки, обеды и ужины на неделю, ведите список покупок и сообщайте, если съели что-то другое.",
@@ -153,12 +152,6 @@ export default {
   "optional.onDeviceVoiceFailed": "Загрузка остановилась на {percent}%. Повтор продолжит с того же места.",
   "optional.onDeviceVoiceRetry": "Повторить",
   "optional.onDeviceVoiceReady": "Загружено",
-  "optional.sttKey": "API-ключ распознавания речи",
-  "optional.sttKeyReplace": "Заменить API-ключ распознавания речи",
-  "optional.model": "Модель",
-  "optional.baseUrl": "Базовый URL",
-  "optional.sttHint":
-    "Удерживайте микрофон в поле чата, чтобы говорить. Тариф SenseVoice от SiliconFlow бесплатный, и его API-ключ работает сразу; подойдёт и любой сервис распознавания, совместимый с OpenAI.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

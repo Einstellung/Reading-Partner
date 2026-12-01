@@ -28,6 +28,8 @@ import type { Attention } from "./companion-motion";
 export interface VoiceCallOptions {
   /** Whether the reader has a book open behind the corner: the door call's front is told so. */
   inReader?: boolean;
+  openBookId?: string | null;
+  bookTitle?: string | null;
 }
 
 
@@ -46,7 +48,7 @@ export interface VoiceCallState extends VoiceCallView {
 }
 
 export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
-  const { inReader = false } = opts;
+  const { inReader = false, openBookId = null, bookTitle = null } = opts;
   const [phase, setPhase] = useState<SessionPhase>("idle");
   const [error, setError] = useState<VoiceCallError | null>(null);
   const [card, setCard] = useState<FrontCard | null>(null);
@@ -68,8 +70,8 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   // The latest options, read at start time: a call is started from a gesture,
   // not from a render, and rebuilding the callbacks per render would churn the
   // orb's props for no reason.
-  const optsRef = useRef({ inReader });
-  optsRef.current = { inReader };
+  const optsRef = useRef({ inReader, openBookId, bookTitle });
+  optsRef.current = { inReader, openBookId, bookTitle };
 
   const subscribeLevel = useCallback((cb: (level: number) => void) => {
     levelCbs.current.add(cb);
@@ -119,7 +121,13 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
         const hooks = { onShow: setCard, onRunning: setRunning };
         const call = build
           ? await build(hooks)
-          : await createDoorVoiceCall({ date: doorDate(), inReader: optsRef.current.inReader, ...hooks });
+          : await createDoorVoiceCall({
+              date: doorDate(),
+              inReader: optsRef.current.inReader,
+              openBookId: optsRef.current.openBookId,
+              bookTitle: optsRef.current.bookTitle,
+              ...hooks,
+            });
         if (!call) {
           setError({ reason: "start-failed", message: NO_VOICE_CALL });
           return;

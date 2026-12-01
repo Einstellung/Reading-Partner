@@ -20,7 +20,8 @@ import { frontFixedPrompt } from "../front/context";
 import { nativeFiller } from "../front/filler";
 import { logMarks } from "../front/marks";
 import { liveFrontModel } from "../front/model";
-import { nativeConversation } from "../conversation";
+import { nativeConversation, type ConversationSource } from "../conversation";
+import { mergeContextualStrings, withLowConfidenceRepair } from "../glossary-repair";
 import { createVoiceCall, voiceOpeningKickoff, type VoiceCall } from "../voice-call";
 import { harnessLocale, traceModel, traceSource, voiceTrace } from "../harness/trace";
 import { callTranscriptWriter, type CallThread } from "./call-transcript";
@@ -62,6 +63,21 @@ export interface LiveCallSpec extends LiveCallHooks {
   afterStop?: () => void;
 }
 
+function withGlossaryRepair(
+  source: ConversationSource,
+  glossary: () => readonly string[],
+): ConversationSource {
+  return {
+    start: (onEvent) => source.start((event) => onEvent(withLowConfidenceRepair(event, glossary()))),
+    stop: () => source.stop(),
+    setVolume: (value) => source.setVolume(value),
+    speakBegin: () => source.speakBegin(),
+    speakPush: (text) => source.speakPush(text),
+    speakClose: () => source.speakClose(),
+    speakStop: () => source.speakStop(),
+  };
+}
+
 /**
  * One call, wired to the device. Null where there is no plugin to hold one —
  * the same `hasNativeSpeech()` gate every other native voice path is behind,
@@ -73,8 +89,12 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   const name = companionNameOf(settings);
   // The silent bench's script names the recogniser's language for its run.
   const locale = harnessLocale() ?? settings.dictationLocale;
-  const bridge = nativeConversation({ locale, contextualStrings: spec.contextualStrings });
-  if (!bridge) return null;
+  const baseTerms = mergeContextualStrings(spec.contextualStrings, callExtra()?.glossary?.(), [name]);
+  const rawBridge = nativeConversation({ locale, contextualStrings: baseTerms });
+  if (!rawBridge) return null;
+  const bridge = withGlossaryRepair(rawBridge, () =>
+    mergeContextualStrings(baseTerms, callExtra()?.glossary?.()),
+  );
 
   // The front answers each turn with one short call and hands the rest to the
   // back half (docs/companion/136); the turns are not on the durable runtime.

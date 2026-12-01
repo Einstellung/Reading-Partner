@@ -81,6 +81,12 @@ export interface SpeechRange {
   endMs: number;
 }
 
+/** A word/phrase run whose recognition confidence fell below threshold. */
+export interface UncertainSpan {
+  text: string;
+  confidence: number;
+}
+
 /** Why a conversation is up or down. */
 export type ConversationReason =
   | "opened"
@@ -110,11 +116,11 @@ export type ConversationEvent =
   | { kind: "speech-resume"; turn: number }
   // The user stopped talking: this is their turn, as the recognizer had it at
   // the moment the hangover expired. `silentMs` is the measured gap.
-  | { kind: "speech-end"; turn: number; text: string; silentMs: number }
+  | { kind: "speech-end"; turn: number; text: string; silentMs: number; uncertain?: UncertainSpan[] }
   // A stretch the recognizer settled after the turn had already been answered.
   // `range` is what says which turn it belongs to — a final can arrive a second
   // after the turn it completes was sent to the model.
-  | { kind: "final"; turn: number; text: string; range: SpeechRange }
+  | { kind: "final"; turn: number; text: string; range: SpeechRange; uncertain?: UncertainSpan[] }
   // Input level 0..1, for the orb. Carries no text.
   | { kind: "level"; turn: number; value: number }
   // The call itself came up or went away. `reason` is why.
@@ -187,6 +193,21 @@ export function speechEnvelope(v: unknown): SpeechEnvelope | null {
 /** The text an event claims to carry, or null if it carries none. */
 export function speechText(v: unknown): string | null {
   return typeof v === "string" ? v : null;
+}
+
+/** Validated low-confidence spans from an event payload, or []. */
+export function speechUncertain(v: unknown): UncertainSpan[] {
+  if (!Array.isArray(v)) return [];
+  const spans: UncertainSpan[] = [];
+  for (const item of v) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    const text = typeof raw.text === "string" ? raw.text.trim() : "";
+    const confidence = finite(raw.confidence);
+    if (!text || confidence === null || confidence < 0 || confidence > 1) continue;
+    spans.push({ text, confidence });
+  }
+  return spans;
 }
 
 /**

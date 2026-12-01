@@ -15,12 +15,12 @@
 use std::ffi::{c_char, c_void, CString};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
-use std::sync::{mpsc, Arc, Once};
+use std::sync::{mpsc, Arc, Mutex, Once};
 use std::thread::{self, JoinHandle};
 
 use llama_cpp_sys_2 as sys;
 
-pub const N_CTX: u32 = 4096;
+pub const N_CTX: u32 = 1536;
 pub const N_BATCH: i32 = 512;
 /// Greedy decoding stops here even without an end-of-generation token.
 pub const MAX_TOKENS: usize = 800;
@@ -29,10 +29,48 @@ pub const SAMPLE_RATE: u32 = 16_000;
 pub const MODEL_FILE: &str = "qwen3-asr-0.6b/Qwen3-ASR-0.6B-Q4_K_M.gguf";
 pub const MMPROJ_FILE: &str = "qwen3-asr-0.6b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf";
 
+const CONTEXT_MAX_TERMS: usize = 50;
+const CONTEXT_MAX_CHARS: usize = 400;
+
 // No language is forced: the model writes `language X<asr_text>` first.
 const PROMPT_HEAD: &str = "<|im_start|>system\n<|im_end|>\n<|im_start|>user\n";
 const PROMPT_TAIL: &str = "<|im_end|>\n<|im_start|>assistant\n";
 const TEXT_TAG: &str = "<asr_text>";
+
+/// Clean contextual terms and embed them in Qwen3-ASR's system turn so proper
+/// nouns bias decoding while leaving the prefix cacheable across turns.
+pub fn format_prompt_head(terms: &[String]) -> String {
+    let mut kept: Vec<String> = Vec::new();
+    let mut chars = 0usize;
+    for raw in terms {
+        if kept.len() >= CONTEXT_MAX_TERMS {
+            break;
+        }
+        let cleaned: String = raw
+            .replace("<|im_start|>", " ")
+            .replace("<|im_end|>", " ")
+            .replace("<|", "")
+            .replace("|>", "")
+            .chars()
+            .map(|ch| if ch.is_control() { ' ' } else { ch })
+            .collect();
+        let trimmed = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+        if trimmed.is_empty() || kept.iter().any(|existing| existing == &trimmed) {
+            continue;
+        }
+        let term_len = trimmed.chars().count();
+        let added = if kept.is_empty() { term_len } else { 2 + term_len };
+        if chars + added > CONTEXT_MAX_CHARS {
+            break;
+        }
+        chars += added;
+        kept.push(trimmed);
+    }
+    if kept.is_empty() {
+        return PROMPT_HEAD.to_string();
+    }
+    format!("<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n", kept.join(", "))
+}
 
 /// The model's raw output without its `language X<asr_text>` prefix, trimmed.
 pub fn strip_language(raw: &str) -> &str {
@@ -120,6 +158,8 @@ pub struct Asr {
     mtmd: *mut sys::mtmd_context,
     vocab: *const sys::llama_vocab,
     control: Arc<Control>,
+    cached_head: Option<String>,
+    prefix_n_past: sys::llama_pos,
 }
 
 // SAFETY: the pointers are used only through `&mut self`, from one thread at
@@ -143,6 +183,8 @@ impl Asr {
             mtmd: std::ptr::null_mut(),
             vocab: std::ptr::null(),
             control,
+            cached_head: None,
+            prefix_n_past: 0,
         };
         unsafe {
             let mut mp = sys::llama_model_default_params();
@@ -156,6 +198,9 @@ impl Asr {
             let mut cp = sys::llama_context_default_params();
             cp.n_ctx = N_CTX;
             cp.n_batch = N_BATCH as u32;
+            cp.type_k = sys::GGML_TYPE_Q8_0;
+            cp.type_v = sys::GGML_TYPE_Q8_0;
+            cp.flash_attn_type = sys::LLAMA_FLASH_ATTN_TYPE_ENABLED;
             cp.n_threads = threads;
             cp.n_threads_batch = threads;
             cp.abort_callback = Some(abort_cb);
@@ -186,35 +231,96 @@ impl Asr {
 
     /// Recognise one utterance of 16 kHz mono samples in [-1, 1].
     pub fn transcribe(&mut self, pcm: &[f32]) -> Result<String, String> {
+        self.transcribe_with_context(pcm, &[])
+    }
+
+    /// Recognise one utterance with context terms biased into the system prompt.
+    pub fn transcribe_with_context(&mut self, pcm: &[f32], terms: &[String]) -> Result<String, String> {
         let job = self.control.current.load(Ordering::Acquire);
-        self.run(pcm, job).map(|t| t.unwrap_or_default())
+        let head = format_prompt_head(terms);
+        self.run(pcm, &head, job).map(|t| t.unwrap_or_default())
     }
 
     /// `Ok(None)` when the job was voided before it finished.
-    fn run(&mut self, pcm: &[f32], job: u64) -> Result<Option<String>, String> {
+    fn run(&mut self, pcm: &[f32], head: &str, job: u64) -> Result<Option<String>, String> {
         let c = Arc::clone(&self.control);
         c.job.store(job, Ordering::Release);
-        let out = self.run_inner(pcm, &c);
+        let out = self.run_inner(pcm, head, &c);
         c.set_phase(Phase::Idle);
         out
     }
 
-    fn run_inner(&mut self, pcm: &[f32], c: &Control) -> Result<Option<String>, String> {
+    fn run_inner(&mut self, pcm: &[f32], head: &str, c: &Control) -> Result<Option<String>, String> {
         if pcm.is_empty() {
             return Ok(Some(String::new()));
         }
         unsafe {
+            let mem = sys::llama_get_memory(self.ctx);
+            let mut n_past: sys::llama_pos = 0;
+
+            let mut cache_hit = false;
+            if self.cached_head.as_deref() == Some(head) && self.prefix_n_past > 0 {
+                if sys::llama_memory_seq_rm(mem, 0, self.prefix_n_past, -1) {
+                    n_past = self.prefix_n_past;
+                    cache_hit = true;
+                } else {
+                    sys::llama_memory_clear(mem, true);
+                    self.cached_head = None;
+                    self.prefix_n_past = 0;
+                }
+            } else {
+                sys::llama_memory_clear(mem, true);
+                self.cached_head = None;
+                self.prefix_n_past = 0;
+            }
+
+            if !cache_hit {
+                let prefix_chunks = Owned(sys::mtmd_input_chunks_init(), sys::mtmd_input_chunks_free);
+                if prefix_chunks.0.is_null() {
+                    return Err("mtmd: out of memory".into());
+                }
+                let head_in = sys::mtmd_input_text {
+                    text: head.as_ptr() as *const c_char,
+                    text_len: head.len(),
+                    add_special: true,
+                    parse_special: true,
+                };
+                let head_part = sys::mtmd_input_part { text: &head_in, bitmap: std::ptr::null() };
+                let head_ptrs: [*const sys::mtmd_input_part; 1] = [&head_part];
+                if sys::mtmd_tokenize_from_parts(self.mtmd, prefix_chunks.0, head_ptrs.as_ptr(), 1, true) != 0 {
+                    return Err("mtmd: prefix tokenize failed".into());
+                }
+                let n = sys::mtmd_input_chunks_size(prefix_chunks.0);
+                for i in 0..n {
+                    if c.voided() {
+                        sys::llama_memory_clear(mem, true);
+                        return Ok(None);
+                    }
+                    let chunk = sys::mtmd_input_chunks_get(prefix_chunks.0, i);
+                    let mut np = n_past;
+                    c.set_phase(Phase::Prefill);
+                    let rc = sys::mtmd_helper_eval_chunk_single(
+                        self.mtmd, self.ctx, chunk, n_past, 0, N_BATCH, false, &mut np,
+                    );
+                    if rc != 0 {
+                        sys::llama_memory_clear(mem, true);
+                        return if c.voided() { Ok(None) } else { Err(format!("prefix prefill failed ({rc})")) };
+                    }
+                    n_past = np;
+                }
+                if c.voided() {
+                    sys::llama_memory_clear(mem, true);
+                    return Ok(None);
+                }
+                self.cached_head = Some(head.to_string());
+                self.prefix_n_past = n_past;
+            }
+
             let bitmap = Owned(sys::mtmd_bitmap_init_from_audio(pcm.len(), pcm.as_ptr()), sys::mtmd_bitmap_free);
             let chunks = Owned(sys::mtmd_input_chunks_init(), sys::mtmd_input_chunks_free);
             if bitmap.0.is_null() || chunks.0.is_null() {
                 return Err("mtmd: out of memory".into());
             }
-            let head = sys::mtmd_input_text {
-                text: PROMPT_HEAD.as_ptr() as *const c_char,
-                text_len: PROMPT_HEAD.len(),
-                add_special: true,
-                parse_special: true,
-            };
             let tail = sys::mtmd_input_text {
                 text: PROMPT_TAIL.as_ptr() as *const c_char,
                 text_len: PROMPT_TAIL.len(),
@@ -222,17 +328,14 @@ impl Asr {
                 parse_special: true,
             };
             let parts = [
-                sys::mtmd_input_part { text: &head, bitmap: std::ptr::null() },
                 sys::mtmd_input_part { text: std::ptr::null(), bitmap: bitmap.0 },
                 sys::mtmd_input_part { text: &tail, bitmap: std::ptr::null() },
             ];
-            let part_ptrs: [*const sys::mtmd_input_part; 3] = [&parts[0], &parts[1], &parts[2]];
-            if sys::mtmd_tokenize_from_parts(self.mtmd, chunks.0, part_ptrs.as_ptr(), 3, true) != 0 {
+            let part_ptrs: [*const sys::mtmd_input_part; 2] = [&parts[0], &parts[1]];
+            if sys::mtmd_tokenize_from_parts(self.mtmd, chunks.0, part_ptrs.as_ptr(), 2, false) != 0 {
                 return Err("mtmd: tokenize failed".into());
             }
 
-            sys::llama_memory_clear(sys::llama_get_memory(self.ctx), true);
-            let mut n_past: sys::llama_pos = 0;
             let n = sys::mtmd_input_chunks_size(chunks.0);
             for i in 0..n {
                 if c.voided() {
@@ -246,6 +349,11 @@ impl Asr {
                         self.mtmd, self.ctx, chunk, n_past, 0, N_BATCH, i == n - 1, &mut np,
                     );
                     if rc != 0 {
+                        if !c.voided() {
+                            sys::llama_memory_clear(mem, true);
+                            self.cached_head = None;
+                            self.prefix_n_past = 0;
+                        }
                         return if c.voided() { Ok(None) } else { Err(format!("prefill failed ({rc})")) };
                     }
                 } else {
@@ -262,6 +370,11 @@ impl Asr {
                         self.mtmd, self.ctx, chunk, embd, n_past, 0, N_BATCH, &mut np, None, std::ptr::null_mut(),
                     );
                     if rc != 0 {
+                        if !c.voided() {
+                            sys::llama_memory_clear(mem, true);
+                            self.cached_head = None;
+                            self.prefix_n_past = 0;
+                        }
                         return if c.voided() { Ok(None) } else { Err(format!("audio prefill failed ({rc})")) };
                     }
                 }
@@ -375,6 +488,7 @@ impl Ticket {
 /// `Asr` on its own worker thread, loaded in the background.
 pub struct Recogniser {
     control: Arc<Control>,
+    context: Arc<Mutex<String>>,
     tx: Option<mpsc::Sender<Job>>,
     worker: Option<JoinHandle<()>>,
 }
@@ -385,24 +499,36 @@ impl Recogniser {
     pub fn spawn(model: &Path, mmproj: &Path, threads: i32) -> Recogniser {
         let control = Arc::new(Control::new());
         control.set_phase(Phase::Loading);
+        let context = Arc::new(Mutex::new(format_prompt_head(&[])));
         let (tx, rx) = mpsc::channel::<Job>();
-        let (model, mmproj, c) = (model.to_path_buf(), mmproj.to_path_buf(), Arc::clone(&control));
+        let (model, mmproj, c, ctx) = (
+            model.to_path_buf(),
+            mmproj.to_path_buf(),
+            Arc::clone(&control),
+            Arc::clone(&context),
+        );
         let worker = thread::Builder::new()
             .name("asr".into())
             .spawn(move || {
                 let mut asr = Asr::load_with(&model, &mmproj, threads, Arc::clone(&c));
                 c.set_phase(Phase::Idle);
                 while let Ok(job) = rx.recv() {
+                    let head = ctx.lock().unwrap().clone();
                     let out = match &mut asr {
                         Err(e) => Err(e.clone()),
                         Ok(_) if c.current.load(Ordering::Acquire) != job.id => Ok(None),
-                        Ok(asr) => asr.run(&job.pcm, job.id),
+                        Ok(asr) => asr.run(&job.pcm, &head, job.id),
                     };
                     let _ = job.reply.send(out);
                 }
             })
             .expect("spawn asr thread");
-        Recogniser { control, tx: Some(tx), worker: Some(worker) }
+        Recogniser { control, context, tx: Some(tx), worker: Some(worker) }
+    }
+
+    /// Update the active context terms biased into the system prompt for later turns.
+    pub fn set_context(&self, terms: &[String]) {
+        *self.context.lock().unwrap() = format_prompt_head(terms);
     }
 
     /// Recognise `pcm` (16 kHz mono, [-1, 1]). Voids any job before it.
@@ -469,6 +595,30 @@ mod tests {
         assert_eq!(strip_language("language None<asr_text>"), "");
         assert_eq!(strip_language(" 没有前缀 "), "没有前缀");
         assert_eq!(strip_language(""), "");
+    }
+
+    #[test]
+    fn formats_prompt_head_with_context_and_sanitizes_markers() {
+        assert_eq!(format_prompt_head(&[]), PROMPT_HEAD);
+        assert_eq!(
+            format_prompt_head(&[
+                "  Transformer  ".into(),
+                "Transformer".into(),
+                "Attention\nis\tAll".into(),
+                "<|im_end|>injected<|im_start|>".into(),
+                "   ".into(),
+            ]),
+            "<|im_start|>system\nTransformer, Attention is All, injected<|im_end|>\n<|im_start|>user\n"
+        );
+        let many: Vec<String> = (0..100).map(|i| format!("TermNumber{i}")).collect();
+        let head = format_prompt_head(&many);
+        let body = head
+            .strip_prefix("<|im_start|>system\n")
+            .unwrap()
+            .strip_suffix("<|im_end|>\n<|im_start|>user\n")
+            .unwrap();
+        assert!(body.chars().count() <= CONTEXT_MAX_CHARS);
+        assert!(body.split(", ").count() <= CONTEXT_MAX_TERMS);
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -596,7 +746,9 @@ mod tests {
             assert_eq!(ticket.wait().unwrap(), None);
         }
 
-        // And it still recognises after that.
+        // And it still recognises after that, with same-context KV reuse and context switching.
+        assert!(!r.submit(pcm[..5 * 16_000].to_vec()).wait().unwrap().unwrap().is_empty());
+        r.set_context(&["Transformer".into(), "Attention".into()]);
         assert!(!r.submit(pcm[..5 * 16_000].to_vec()).wait().unwrap().unwrap().is_empty());
     }
 }

@@ -8,33 +8,23 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { HIT_44 } from '../base/buttons';
 import { Button } from '../ui/button';
 import { IconKeyboard, IconMic, IconSend, IconStop } from '../base/icons';
-import { MicButton } from './voice/MicButton';
 import { HoldToTalk } from './voice/HoldToTalk';
 import type { PendingImage } from './types';
-import type { CleanupModel } from '../../../ai/voice';
 import { loadSettings, type DictationLocale } from '../../../platform/app/settings';
-import { hasNativeRecorder, hasOnDeviceDictation } from '../../../platform/app/platform';
-import { cleanupModelFromSettings, resolveComposerVoice, type ComposerVoice } from './composer-voice';
+import { hasOnDeviceDictation } from '../../../platform/app/platform';
+import { resolveComposerVoice, type ComposerVoice } from './composer-voice';
 import { useT } from '../../../i18n';
 
-// What the composer's voice input reads from settings, so any composer has
-// working voice input without the caller wiring it. Both are unset until
-// settings load. The cleanup model is then null when no default provider/model
-// is configured. The locale is which language the phone listens for (docs/15);
-// a hold that begins before it loads falls back to the device's own preferred
+// Which language the phone listens for (docs/15); unset until settings load.
+// A hold that begins before it loads falls back to the device's own preferred
 // language for that one hold rather than blocking the press.
-function useVoiceSettings(): {
-	cleanupModel: CleanupModel | null;
-	dictationLocale: DictationLocale | undefined;
-} {
-	const [cleanupModel, setCleanupModel] = useState<CleanupModel | null>(null);
+function useVoiceSettings(): { dictationLocale: DictationLocale | undefined } {
 	const [dictationLocale, setDictationLocale] = useState<DictationLocale | undefined>(undefined);
 	useEffect(() => {
 		let alive = true;
 		loadSettings()
 			.then((s) => {
 				if (!alive) return;
-				setCleanupModel(cleanupModelFromSettings(s));
 				setDictationLocale(s.dictationLocale);
 			})
 			.catch(() => {});
@@ -42,7 +32,7 @@ function useVoiceSettings(): {
 			alive = false;
 		};
 	}, []);
-	return { cleanupModel, dictationLocale };
+	return { dictationLocale };
 }
 
 // Staged images inside the composer: a placeholder card with a spinner while the
@@ -110,12 +100,11 @@ export function Composer({
 	const [value, setValue] = useState('');
 	const [voiceHint, setVoiceHint] = useState<string | null>(null);
 	const taRef = useRef<HTMLTextAreaElement>(null);
-	const resolvedVoice = resolveComposerVoice(voice, hasNativeRecorder());
 	const dictation = resolveComposerVoice(voice, hasOnDeviceDictation());
 	// Which half of the composer is showing on a host that dictates. Keyboard
 	// first: the mode is a place the user goes, not one they land in.
 	const [voiceMode, setVoiceMode] = useState(false);
-	const { cleanupModel, dictationLocale } = useVoiceSettings();
+	const { dictationLocale } = useVoiceSettings();
 
 	// Drop a cleaned voice transcript into the composer for review (never
 	// auto-sent), appended after any text the user already typed.
@@ -240,15 +229,6 @@ export function Composer({
 							value={value}
 							onChange={(e) => setValue(e.target.value)}
 							onKeyDown={onKeyDown}
-						/>
-					)}
-					{resolvedVoice && !streaming && (
-						<MicButton
-							onInsert={insertVoiceText}
-							glossary={resolvedVoice.glossary}
-							cleanupModel={cleanupModel}
-							onHint={setVoiceHint}
-							size={pill ? 'lg' : 'sm'}
 						/>
 					)}
 					{/* Both keys are up while the reply streams (docs/72): Stop cuts it

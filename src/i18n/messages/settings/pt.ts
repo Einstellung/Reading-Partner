@@ -117,8 +117,7 @@ export default {
   "features.autostartHint":
     "Desativado por padrão. Ative na máquina que você quer que colete suas fontes o dia todo: junto com o ícone da bandeja, os seus boletins são montados quer você abra o app ou não. Este ajuste pertence a este computador e não vai para os seus outros dispositivos.",
 
-  "optional.intro":
-    "Chaves para serviços externos, todas opcionais. As duas chaves de voz ficam com as credenciais deste dispositivo e nunca são sincronizadas, então cada dispositivo precisa das suas.",
+  "optional.intro": "Chaves para serviços externos, todas opcionais.",
   "optional.meals": "Refeições",
   "optional.mealsHint":
     "Planeje os cafés da manhã, almoços e jantares da semana, mantenha a lista de compras e avise quando comer outra coisa.",
@@ -149,12 +148,6 @@ export default {
   "optional.onDeviceVoiceFailed": "O download parou em {percent}%. Tentar de novo continua de onde parou.",
   "optional.onDeviceVoiceRetry": "Tentar de novo",
   "optional.onDeviceVoiceReady": "Baixada",
-  "optional.sttKey": "Chave de API de STT",
-  "optional.sttKeyReplace": "Substituir chave de API de STT",
-  "optional.model": "Modelo",
-  "optional.baseUrl": "URL base",
-  "optional.sttHint":
-    "Segure o microfone na caixa de chat para falar. O plano SenseVoice da SiliconFlow é gratuito e a chave de API funciona direto; qualquer serviço de transcrição compatível com OpenAI também serve.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

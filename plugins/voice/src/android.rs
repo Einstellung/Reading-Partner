@@ -124,10 +124,14 @@ impl<R: Runtime> Voice<R> {
     pub async fn start_conversation(
         &self,
         _locale: Option<String>,
-        _contextual_strings: Option<Vec<String>>,
+        contextual_strings: Option<Vec<String>>,
     ) -> crate::Result<()> {
         self.link
-            .open(self.models.engine_files(), Threads::default())
+            .open(
+                self.models.engine_files(),
+                Threads::default(),
+                contextual_strings.unwrap_or_default(),
+            )
             .await
             .map_err(Error::Speech)?;
         let link = self.link.clone();

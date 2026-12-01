@@ -85,6 +85,30 @@ export function prepCallPlace(view: TimelineView): string {
   ].join("\n");
 }
 
+const PREP_GLOSSARY_CAP = 24;
+
+/** Deduplicated pot names, device labels, and step phrases for ASR biasing/repair. */
+export function prepGlossaryTerms(view: TimelineView): string[] {
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  const push = (raw: string | null | undefined) => {
+    const trimmed = raw?.trim();
+    if (!trimmed || seen.has(trimmed) || terms.length >= PREP_GLOSSARY_CAP) return;
+    seen.add(trimmed);
+    terms.push(trimmed);
+  };
+  for (const step of view.steps) {
+    if (step.pot) push(step.pot.replace(/[-_]+/g, " "));
+  }
+  for (const step of view.steps) {
+    push(step.deviceLabel);
+  }
+  for (const step of view.steps) {
+    if (!step.program) push(step.text);
+  }
+  return terms;
+}
+
 // --- the front's two tools ----------------------------------------------------------
 
 export interface PrepToolDeps {

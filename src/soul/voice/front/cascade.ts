@@ -11,7 +11,8 @@
 // that only calls a run back gets a short acknowledgement; one that fails before
 // it said or did anything gets the lost cue when the reader can try again.
 
-import type { ConversationEvent } from "../conversation";
+import { speechUncertain, type ConversationEvent, type UncertainSpan } from "../conversation";
+import { formatUncertainHint } from "../glossary-repair";
 import type { SessionEffect, SessionPhase, VoiceTurn } from "../voice-session";
 import { INTERRUPTED_MARK } from "../voice-session";
 import { KICKOFF_TURN, type VoiceCallModel, type VoiceCallTranscript } from "../voice-call";
@@ -155,6 +156,7 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
 
   let lines: CallLine[] = [];
   let lineAt = new Map<string, number>();
+  let uncertainByTurn = new Map<number, UncertainSpan[]>();
   const programs = new Map<number, Program>();
   let notes: FrontNote[] = [];
   let reads: Program[] = [];
@@ -357,6 +359,14 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     const { system, messages } = frontRequest(ctx instanceof Promise ? await ctx : ctx);
     // The opening line is asked with a note the driver never records.
     if (messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", text: req.text });
+    const hintSpans = uncertainByTurn.get(turn);
+    const hint = hintSpans ? formatUncertainHint(hintSpans) : null;
+    if (hint) {
+      const last = messages[messages.length - 1];
+      if (last?.role === "user") {
+        messages[messages.length - 1] = { role: "user", text: `${last.text}\n${hint}` };
+      }
+    }
     let said = false;
     let handed = false;
     let calledBack = false;
@@ -484,6 +494,7 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     begin() {
       lines = [];
       lineAt = new Map();
+      uncertainByTurn = new Map();
     },
     record: keep,
   };
@@ -550,6 +561,17 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       if (e?.kind === "speech-resume" || e?.kind === "speech-end") {
         userSpeaking = false;
         quietSince = now();
+      }
+      if (e?.kind === "speech-end") {
+        const spans = speechUncertain(e.uncertain);
+        if (spans.length > 0) uncertainByTurn.set(e.turn, spans);
+        else uncertainByTurn.delete(e.turn);
+      } else if (e?.kind === "final") {
+        const spans = speechUncertain(e.uncertain);
+        if (spans.length > 0) {
+          const prev = uncertainByTurn.get(e.turn) ?? [];
+          uncertainByTurn.set(e.turn, [...prev, ...spans]);
+        }
       }
       if (e?.kind === "speech-end" && typeof e.text === "string" && e.text.trim()) marks.mark(e.turn, "speech-end");
       schedule();

@@ -120,23 +120,23 @@ describe("Android: the call package", () => {
   const QWEN = 484_216_288;
   const MMPROJ = 214_392_480;
   const SILERO = 2_327_524;
-  const SMART_TURN = 32_411_198;
+  const SMART_TURN = 8_679_182;
 
   function listen(have: number[]) {
     const sizes = [
       ["Qwen3-ASR-0.6B-Q4_K_M.gguf", QWEN],
       ["mmproj-Qwen3-ASR-0.6B-Q8_0.gguf", MMPROJ],
       ["silero_vad.onnx", SILERO],
-      ["smart-turn-v3.2-gpu.onnx", SMART_TURN],
+      ["smart-turn-v3.2-cpu.onnx", SMART_TURN],
     ] as const;
     return sizes.map(([path, size], i) => ({ path, size, have: have[i], ready: have[i] === size }));
   }
   const allListen = [QWEN, MMPROJ, SILERO, SMART_TURN];
 
   test("the fallback total is the five files of the design", () => {
-    expect(ANDROID_FALLBACK_TOTAL_BYTES).toBe(1_073_761_412);
+    expect(ANDROID_FALLBACK_TOTAL_BYTES).toBe(1_050_029_396);
     expect(ANDROID_FALLBACK_TOTAL_BYTES).toBe(FP32 + 2 * VOICE + QWEN + MMPROJ + SILERO + SMART_TURN);
-    expect(fallbackTotalBytes("android")).toBe(1_073_761_412);
+    expect(fallbackTotalBytes("android")).toBe(1_050_029_396);
     expect(fallbackTotalBytes("ios")).toBe(FALLBACK_TOTAL_BYTES);
     expect(fallbackTotalBytes("linux")).toBe(FALLBACK_TOTAL_BYTES);
     expect(isCallVoice("android")).toBe(true);
@@ -145,8 +145,8 @@ describe("Android: the call package", () => {
 
   test("no status reads as idle at the Android total", () => {
     spyOn(os, "platform").mockImplementation((() => "android") as typeof os.platform);
-    expect(voiceRowView(null)).toEqual({ kind: "idle", totalMB: 1074, resumable: false, percent: 0 });
-    expect(variantBytes(status({ files: [] }), "fp32")).toEqual({ have: 0, total: 1_073_761_412 });
+    expect(voiceRowView(null)).toEqual({ kind: "idle", totalMB: 1050, resumable: false, percent: 0 });
+    expect(variantBytes(status({ files: [] }), "fp32")).toEqual({ have: 0, total: 1_050_029_396 });
   });
 
   test("variantBytes adds the listening files to the Kokoro ones", () => {

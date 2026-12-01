@@ -16,6 +16,11 @@ import AVFoundation
 import Foundation
 import Speech
 
+struct UncertainSpan: Encodable {
+    let text: String
+    let confidence: Double
+}
+
 enum Recogniser {
     // A space goes into a seam unless a CJK character sits on either side of it.
     // The webview's joinSpeech is the same rule over the same ranges; the two
@@ -97,6 +102,30 @@ enum Recogniser {
             transcriptionOptions: [],
             reportingOptions: [.volatileResults, .fastResults],
             attributeOptions: [.transcriptionConfidence, .audioTimeRange])
+    }
+
+    static let lowConfidenceThreshold: Double = 0.5
+
+    /// Extract low-confidence word/phrase runs when `.transcriptionConfidence`
+    /// is enabled so downstream callers can repair or annotate uncertain names.
+    static func lowConfidenceSpans(
+        in attributed: AttributedString,
+        threshold: Double = lowConfidenceThreshold
+    ) -> [UncertainSpan] {
+        var spans: [UncertainSpan] = []
+        for run in attributed.runs {
+            guard let confidence = run[AttributeScopes.SpeechAttributes.ConfidenceAttribute.self],
+                confidence.isFinite, confidence < threshold
+            else { continue }
+            let slice = String(attributed[run.range].characters)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !slice.isEmpty else { continue }
+            if slice.unicodeScalars.allSatisfy({ CharacterSet.punctuationCharacters.contains($0) }) {
+                continue
+            }
+            spans.append(UncertainSpan(text: slice, confidence: confidence))
+        }
+        return spans
     }
 
     static func installModelIfNeeded(for transcriber: SpeechTranscriber, locale: Locale) async

@@ -9,7 +9,9 @@
 import { aiLanguageName } from "../../platform/app/settings";
 import { appendMessage, createThread, getThread, loadThreads, patchThreadMessage, type PersistedPart } from "../../platform/app/threads";
 import type { MealsPrepCardData } from "../cards";
+import { mergeContextualStrings } from "../../soul/voice/glossary-repair";
 import { createLiveCall, type LiveCallHooks, type LiveCallSpec } from "../../soul/voice/live/call";
+import { callExtra } from "../../soul/voice/live/call-host";
 import type { CallThread } from "../../soul/voice/live/call-transcript";
 import type { VoiceCall } from "../../soul/voice/voice-call";
 import { MEALS_BOOK_ID, MEALS_THREAD_ID } from "./anchor";
@@ -38,14 +40,18 @@ export function mealsCallThreads(threadId: string): CallThread[] {
 }
 
 /** Everything the meals prep call is. */
-export function mealsPrepCallSpec(hooks: LiveCallHooks, openThread: () => Promise<{ id: string }> = openMealsThread): LiveCallSpec {
+export function mealsPrepCallSpec(
+  hooks: LiveCallHooks & { contextualStrings?: readonly string[] },
+  openThread: () => Promise<{ id: string }> = openMealsThread,
+): LiveCallSpec {
+  const { contextualStrings, ...callHooks } = hooks;
   return {
-    contextualStrings: [],
+    contextualStrings: mergeContextualStrings(contextualStrings, callExtra()?.glossary?.()),
     place: MEALS_CALL_PLACE,
     kickoff: mealsPrepKickoff,
     deliverTo: { place: "meals" },
     threads: async () => mealsCallThreads((await openThread()).id),
-    ...hooks,
+    ...callHooks,
   };
 }
 

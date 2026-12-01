@@ -54,11 +54,6 @@ serde = { version = "1", features = ["derive"] }
 # generate_context! expands the deep-link plugin config into serde_json values,
 # so the app crate needs serde_json as a direct dependency.
 serde_json = "1"
-# Push-to-talk voice input records the mic in Rust: WebKitGTK's getUserMedia is
-# unreliable on Linux (the primary desktop), so cpal captures samples and hound
-# encodes a 16 kHz mono WAV for the STT request (docs/15).
-cpal = "0.15"
-hound = "3.5"
 # Ours (plugins/voice): microphone capture, echo cancellation and on-device
 # SpeechAnalyzer recognition in Swift for hold-to-talk dictation (docs/15,
 # docs/33). Registered on every platform — off iOS it rejects the start with a
@@ -140,10 +135,6 @@ objc2-web-kit = { version = "=0.3.2", features = [
 block2 = "=0.6.2"
 
 [dev-dependencies]
-# Only for the ignored microphone measurements in voice.rs: a `tauri::State` can
-# only be handed out by a running App, so they drive the recording commands
-# through `tauri::test::mock_app` (headless, no window, no webview). Feature
-# resolution keeps this out of every non-test build.
 tauri = { version = "2", features = ["test"] }
 
 # tauri-plugin-http 2.5.9 with one change in src/error.rs: a failed request

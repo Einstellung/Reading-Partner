@@ -44,7 +44,7 @@ pub const MODELS_DIR: &str = "voice-models";
 pub const QWEN_FILE: &str = "qwen3-asr-0.6b/Qwen3-ASR-0.6B-Q4_K_M.gguf";
 pub const MMPROJ_FILE: &str = "qwen3-asr-0.6b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf";
 pub const SILERO_FILE: &str = "silero-vad-v6.0/silero_vad.onnx";
-pub const SMART_TURN_FILE: &str = "smart-turn-v3.2-gpu.onnx";
+pub const SMART_TURN_FILE: &str = "smart-turn-v3.2-cpu.onnx";
 
 /// One file of the listening pack: where it goes and where it comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,9 +91,9 @@ pub fn listen_files() -> Vec<ListenFile> {
         // BSD-2-Clause.
         ListenFile::new(
             SMART_TURN_FILE,
-            "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-gpu.onnx",
-            32_411_198,
-            "ab8dc64b88713f90b571c15b714bd1330e6c883cad8763dacf65c9376dc539be",
+            "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx",
+            8_679_182,
+            "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
         ),
     ]
 }
@@ -580,7 +580,7 @@ mod tests {
         assert_eq!(paths, [QWEN_FILE, MMPROJ_FILE, SILERO_FILE, SMART_TURN_FILE]);
         assert!(!s.listen_ready);
         // docs/companion/89 and ANDROID_FALLBACK_TOTAL_BYTES.
-        assert_eq!(s.total_bytes, 1_073_761_412);
+        assert_eq!(s.total_bytes, 1_050_029_396);
         for f in listen_files() {
             assert_eq!(f.sha256.len(), 64);
             assert!(f.url.starts_with("https://") && !f.url.contains("/main/"), "{}", f.url);
@@ -602,7 +602,7 @@ mod tests {
         }
         let s = d.status();
         assert!(s.listen_ready && s.listen.iter().all(|f| f.ready));
-        assert_eq!((s.have_bytes, s.total_bytes), (1_073_761_412, 1_073_761_412));
+        assert_eq!((s.have_bytes, s.total_bytes), (1_050_029_396, 1_050_029_396));
         let _ = fs::remove_dir_all(&base);
     }
 

@@ -2,7 +2,7 @@
 // quiet is over. The input is pipecat's `inference.py`: the turn's last 8 s,
 // zeros in front when it is shorter, the whole window normalised to zero mean
 // and unit variance, the Whisper log-mel of it (`mel.rs`) as `[1,80,800]`. The
-// fp32 model ends in a Sigmoid, so its output is already the probability.
+// int8 CPU model ends in a Sigmoid, so its output is already the probability.
 
 use std::path::Path;
 
@@ -13,7 +13,7 @@ use ort::value::Tensor;
 use crate::mel::{LogMel, N_MELS};
 
 /// The model's path inside the voice-models directory.
-pub const SMART_TURN_FILE: &str = "smart-turn-v3.2-gpu.onnx";
+pub const SMART_TURN_FILE: &str = "smart-turn-v3.2-cpu.onnx";
 /// 8 s at 16 kHz.
 pub const WINDOW: usize = 128_000;
 /// The model card's line: above it, the turn is complete.
