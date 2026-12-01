@@ -68,6 +68,11 @@ const LAYER: Record<string, Layer> = {
   // sign-in and at startup, and it never reaches back for sync.
   "platform/account": "platform",
   "platform/http": "platform",
+  // The per-account AI switch (docs/platform/713, "AI 开关"): the account row's
+  // ai_disabled flag, its sticky local copy and the gate src/ai's credential
+  // lookups assert. Reads platform/account for the session and platform/sync
+  // for the Google sign-in; src/ai imports only state.ts, never the check.
+  "platform/ai-access": "platform",
   // Trial and purchase (docs/platform/713): the signed status from the
   // license-status function, the offline grace and the gate the shells mount.
   // Reads platform/account for the Supabase session and platform/sync for the

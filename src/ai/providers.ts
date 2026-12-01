@@ -60,6 +60,7 @@ import type {
 	Transport,
 } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai";
+import { assertAiEnabled } from "../platform/ai-access/state";
 import { getValidOpenAIAuth } from "./auth/openai-oauth";
 import {
 	activeProviderId,
@@ -440,7 +441,13 @@ export async function signedInProvider(): Promise<ProviderId | null> {
 	return activeProviderId(creds);
 }
 
+// The credential for a call to a provider, and the gate every model call passes
+// on its way to one: streamChat and the voice front (resolveCall), every durable
+// turn (durable-models.ts auth), web search and image generation all ask here.
+// Throws AiDisabledError while this account's AI switch is off
+// (platform/ai-access, docs/platform/713).
 export async function resolveApiKey(id: ProviderId): Promise<string> {
+	await assertAiEnabled();
 	if (id === "openai") {
 		const token = await getValidOpenAIAuth();
 		if (!token) throw new Error("OpenAI is not connected. Open Settings to sign in with ChatGPT.");

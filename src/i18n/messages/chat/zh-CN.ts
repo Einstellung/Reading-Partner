@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": "已把这段对话归档到「{name}」。",
   "errors.noProvider": "未配置 AI 服务商（请在设置中配置）。",
+  "errors.aiDisabled": "此账号的 AI 已关闭。",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "已归档",

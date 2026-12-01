@@ -5,9 +5,14 @@
 // the same pair the license check uses.
 
 import { reportFailure, type FailureReport } from "../../platform/account";
+import { isAiDisabled } from "../../platform/ai-access/state";
 import { freshIdToken } from "../../platform/sync/auth";
 
+// Nothing is sent while this account's AI switch is off (platform/ai-access):
+// a job turned away by it has not failed.
 export function sendFailureReport(report: FailureReport | null): void {
   if (!report) return;
-  void reportFailure(report, freshIdToken).catch(() => false);
+  void isAiDisabled()
+    .then((disabled) => (disabled ? false : reportFailure(report, freshIdToken)))
+    .catch(() => false);
 }

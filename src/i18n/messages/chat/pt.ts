@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": 'Arquivei esta conversa em "{name}".',
   "errors.noProvider": "Nenhum provedor de IA configurado (Ajustes).",
+  "errors.aiDisabled": "A IA está desativada para esta conta.",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "Arquivada",

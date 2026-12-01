@@ -32,6 +32,7 @@
 // the cascade front, docs/companion/136).
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { failedReplyText } from "../../ai/provider-failure";
 import { applyRowChange } from "../../ai/turn-view/turn-rows";
 import { catalogDescribe, landUnseenFailure, type DeviceDurable } from "../../legion/durable/device";
 import { STALL_MESSAGE } from "../../legion/durable/stall";
@@ -184,7 +185,7 @@ export function withPlaceTurnRows<M extends CallRow>(
 function failureRow(kind: "refusal" | "error", message: string, ts: number): CallRow {
   return applyRowChange<CallRow>(
     { role: "ai", text: "", ts },
-    kind === "refusal" ? { kind: "refusal", text: message } : { kind: "error", text: `⚠️ Couldn't reach the model. ${message}` },
+    kind === "refusal" ? { kind: "refusal", text: message } : { kind: "error", text: failedReplyText(message) },
   );
 }
 

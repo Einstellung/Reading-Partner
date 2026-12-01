@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": "Этот разговор отнесён к теме «{name}».",
   "errors.noProvider": "Провайдер ИИ не настроен (Настройки).",
+  "errors.aiDisabled": "ИИ отключён для этой учётной записи.",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "Отправлено в архив",

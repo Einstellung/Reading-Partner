@@ -9,6 +9,7 @@
 import { resolveModel, type ResolvedModel } from "../../ai/model-call";
 import { runBackgroundTurn } from "../../legion/durable/background";
 import { StoppedError } from "../../legion/durable/watchdog";
+import { isAiDisabled } from "../../platform/ai-access/state";
 import { logEvent } from "../../platform/app/events";
 import { observeAppLifecycle } from "../../platform/app/lifecycle";
 import type { Shell } from "../../platform/app/shell";
@@ -52,6 +53,7 @@ import { addContradiction, addEvidence, listStatements } from "./statements";
 import {
   createDistillGate,
   createSweeps,
+  type DistillGate,
   sweepCadence,
   type DistillTrigger,
   type SweepCadence,
@@ -209,7 +211,19 @@ const statementEdges = {
 // One pass at a time per subject: a thread id for a transcript pass, "marks:<bookId>"
 // for a silent-marking pass. Covers every trigger, so the sweep cannot start a
 // second pass over what a hangup is already distilling (sweeps.ts).
-let gate = createDistillGate();
+let gate = skipWhileAiOff(createDistillGate());
+
+// While this account's AI switch is off (platform/ai-access) a pass is skipped
+// before it starts: no model call, no failure event, no report.
+function skipWhileAiOff(inner: DistillGate): DistillGate {
+  return {
+    busy: () => inner.busy(),
+    run: async (subject, pass) => {
+      if (await isAiDisabled()) return;
+      await inner.run(subject, pass);
+    },
+  };
+}
 
 // What a pass that ran is reported as: one log line either way, the panel told
 // whenever anything reached disk, and a warn carrying the sub-agent's own

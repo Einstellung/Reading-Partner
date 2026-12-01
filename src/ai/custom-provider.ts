@@ -11,6 +11,7 @@
 // read, and what a test request with a tool on it has to come back with.
 
 import type { Model, Provider } from "@earendil-works/pi-ai";
+import { assertAiEnabled } from "../platform/ai-access/state";
 import { createProvider } from "@earendil-works/pi-ai/models";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 
@@ -169,6 +170,13 @@ export async function probeToolCalls(
 	key: string,
 	fetchFn: FetchFn = fetch,
 ): Promise<ToolProbeVerdict> {
+	// A real model call on a key typed into the form, so it asks the AI switch
+	// the way resolveApiKey does for every stored key.
+	try {
+		await assertAiEnabled();
+	} catch (e) {
+		return { kind: "failed", detail: e instanceof Error ? e.message : String(e) };
+	}
 	return withProbeHost(endpoint.baseUrl, async () => {
 		let res: Response;
 		try {

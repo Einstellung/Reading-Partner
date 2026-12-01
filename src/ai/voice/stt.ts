@@ -3,6 +3,7 @@
 // transcript. Request building and response parsing are pure and the transport
 // is injected, so the flow runs in bun tests with a scripted fetch — no network.
 
+import { assertAiEnabled } from "../../platform/ai-access/state";
 import type { SttConfig } from "./config";
 
 const AUDIO_FILENAME = "audio.wav";
@@ -54,13 +55,16 @@ export type SttFetch = (
 ) => Promise<SttFetchResponse>;
 
 // Transcribe WAV bytes. Throws a clear message on HTTP or parse failure so the
-// mic UI can surface it; the caller decides whether to fall back.
+// mic UI can surface it; the caller decides whether to fall back. The STT key is
+// its own credential, so this asks the AI switch itself (resolveApiKey does it
+// for every other model call).
 export async function transcribe(
   config: SttConfig,
   wav: Uint8Array,
   fetchImpl: SttFetch,
   signal?: AbortSignal,
 ): Promise<string> {
+  await assertAiEnabled();
   const { url, headers } = buildTranscriptionRequest(config);
   const res = await fetchImpl(url, {
     method: "POST",

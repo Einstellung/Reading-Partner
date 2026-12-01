@@ -5,7 +5,9 @@
 // as "Connection error."). Failure logs need offline and not-signed-in apart,
 // so the text is mapped back to a stable name in the shape of an error class.
 
-export type ProviderFailureName = "NotSignedInError" | "OfflineError" | "ModelCallError";
+import { aiDisabledReply } from "../platform/ai-access/state";
+
+export type ProviderFailureName = "AiDisabledError" | "NotSignedInError" | "OfflineError" | "ModelCallError";
 
 const NOT_SIGNED_IN =
   /auth failed for provider|is not connected|no api key|invalid x-api-key|authentication_error|unauthorized|\b401\b/i;
@@ -14,9 +16,21 @@ const OFFLINE =
   /connection error|fetch failed|load failed|networkerror|network connection was lost|internet connection appears to be offline|econnrefused|econnreset|enotfound|eai_again|could not connect/i;
 
 export function providerFailureName(message: string): ProviderFailureName {
+  // Before the not-signed-in pattern: the durable runtime wraps the switch's
+  // sentence in "auth failed for provider …".
+  if (aiDisabledReply(message)) return "AiDisabledError";
   if (NOT_SIGNED_IN.test(message)) return "NotSignedInError";
   if (OFFLINE.test(message)) return "OfflineError";
   return "ModelCallError";
+}
+
+/**
+ * What a row says in place of a reply that failed: the AI switch's own sentence
+ * when that is why (platform/ai-access), else that the model could not be
+ * reached, and the failure's text.
+ */
+export function failedReplyText(message: string): string {
+  return aiDisabledReply(message) ?? `⚠️ Couldn't reach the model. ${message}`;
 }
 
 /**

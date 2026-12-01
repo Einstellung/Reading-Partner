@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": 'Dieses Gespräch wurde unter „{name}" abgelegt.',
   "errors.noProvider": "Kein KI-Anbieter eingerichtet (Einstellungen).",
+  "errors.aiDisabled": "KI ist für dieses Konto deaktiviert.",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "Abgelegt",

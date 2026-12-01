@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "../../../../i18n";
+import { failedReplyText } from "../../../../ai/provider-failure";
 import { applyRowChange } from "../../../../ai/turn-view/turn-rows";
 import { toolLabel } from "../../../../legion/durable/tool-result";
 import {
@@ -324,7 +325,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
           row,
           kind === "refusal"
             ? { kind: "refusal", text: message }
-            : { kind: "error", text: `⚠️ Couldn't reach the model. ${message}` },
+            : { kind: "error", text: failedReplyText(message) },
         );
       };
 

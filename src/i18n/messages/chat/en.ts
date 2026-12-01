@@ -123,6 +123,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": 'Filed this conversation under "{name}".',
   "errors.noProvider": "No AI provider configured (Settings).",
+  "errors.aiDisabled": "AI is turned off for this account.",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "Filed",

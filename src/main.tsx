@@ -2,6 +2,7 @@ import "./dev-faux";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { installFetchBridge } from "./ai/fetch-bridge";
+import { startAiAccessChecks } from "./platform/ai-access";
 import { applyStoredAutostart } from "./platform/app/autostart";
 import { startUpdateChecks } from "./platform/app/updater";
 import { initDeviceSettings } from "./platform/app/device";
@@ -128,6 +129,11 @@ if (import.meta.env.VITE_SMOKE === "1") {
   // case the underlying SDK captures a reference to the global fetch at module
   // load. Hence the dynamic import.
   installFetchBridge();
+
+  // Whether this account's AI is switched off (docs/platform/713, "AI 开关"):
+  // asked now, on returns to the front and when the Google sign-in flips. A
+  // signed-out device asks nothing.
+  startAiAccessChecks();
 
   // This machine's own file (docs/36), read before anything asks what the
   // machine is for. Then make the login sequence agree with what it asked for —

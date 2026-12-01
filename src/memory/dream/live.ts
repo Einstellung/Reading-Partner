@@ -6,6 +6,7 @@
 // app is in front, its first sync pass has landed and no turn is running. What
 // counts as owed is schedule.ts.
 
+import { isAiDisabled } from "../../platform/ai-access/state";
 import { appData } from "../../platform/app/appdata";
 import { writeTextAtomic } from "../../platform/app/atomic-fs";
 import { currentDeviceId } from "../../platform/app/device";
@@ -126,6 +127,9 @@ export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | nu
   // is no id to file it under.
   const deviceId = currentDeviceId();
   if (!deviceId) return null;
+  // This account's AI switch is off (platform/ai-access): no attempt, so nothing
+  // counts toward the day's failures and nothing is reported.
+  if (await isAiDisabled().catch(() => false)) return null;
   // Turned away rather than queued: three entry points fire within seconds of a
   // launch, and a queue would run once per caller (gate.ts).
   if (!gate.enter(now)) return null;
@@ -162,6 +166,8 @@ export async function runDreamIfOwed(now = Date.now()): Promise<DreamResult | nu
         ),
       { createStatement, addEvidence, supersede, markSuperseded },
     );
+    // Turned off while the call was out: not an attempt either.
+    if (result.outcome === "failed" && (await isAiDisabled().catch(() => false))) return null;
     // Marked here rather than after the writes below: the gap is between
     // looks, and a state file that would not save must not buy a second one.
     finished = true;

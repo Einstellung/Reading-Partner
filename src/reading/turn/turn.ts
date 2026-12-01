@@ -12,7 +12,9 @@
 // Pure assembly plus reads — it never touches React state and never starts the
 // stream; the caller owns the durable turn.
 
+import { failedReplyText } from "../../ai/provider-failure";
 import type { BoxOrigin } from "../../box";
+import { aiDisabledReply } from "../../platform/ai-access/state";
 import type { AgentTool } from "../../legion/durable/contract";
 import { assembleTurn } from "../../soul";
 import { deskKindRegistered, openDesk, type DeskEnv } from "../../desk";
@@ -117,8 +119,11 @@ export interface TurnFailureView {
 // or drift into the error path's wording.
 export function turnFailureView(kind: TurnFailure, message: string): TurnFailureView {
   if (kind === "refusal") return { text: message, as: "notice", toast: null, retry: false };
+  // The account's AI switch is off: Retry would be turned away the same way.
+  const disabled = aiDisabledReply(message);
+  if (disabled) return { text: disabled, as: "reply", toast: disabled, retry: false };
   return {
-    text: `⚠️ Couldn't reach the model. ${message}`,
+    text: failedReplyText(message),
     as: "reply",
     toast: "AI reply failed",
     retry: true,

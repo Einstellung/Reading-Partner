@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": "이 대화를 「{name}」에 정리했습니다.",
   "errors.noProvider": "AI 제공자가 설정되지 않았습니다 (설정에서 확인).",
+  "errors.aiDisabled": "이 계정에서는 AI가 꺼져 있습니다.",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "정리됨",

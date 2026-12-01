@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": "この会話を「{name}」に整理しました。",
   "errors.noProvider": "AI プロバイダーが設定されていません（設定を確認してください）。",
+  "errors.aiDisabled": "このアカウントでは AI がオフになっています。",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "整理済み",

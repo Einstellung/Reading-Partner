@@ -119,6 +119,7 @@ export default {
   // Said in a conversation outside a book (the door, meals)
   "call.note.topicFiled": 'Cette conversation a été classée sous « {name} ».',
   "errors.noProvider": "Aucun fournisseur d'IA configuré (Réglages).",
+  "errors.aiDisabled": "L'IA est désactivée pour ce compte.",
 
   // --- Topic proposal card (TopicProposalCard.tsx) --------------------------
   "topicCard.filed": "Classée",
