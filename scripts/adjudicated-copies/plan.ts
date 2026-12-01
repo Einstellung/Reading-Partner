@@ -15,7 +15,10 @@ import { isNamed, type SettledCopy } from "../../src/platform/app/settled-copies
 import { encode, textDigest } from "../../src/platform/sync/merge/text";
 
 /** A finished run, from the ledger or still in the hot layer (no briefHash there). */
-export type FinishedRun = FoldedRun & { id: string; briefHash?: string | null };
+export type FinishedRun = FoldedRun & { id: string; briefHash?: string | null; endedAt?: number };
+
+/** The one condition a person may waive, copy by copy (record.ts). */
+export const DIGEST_MISMATCH = "the bytes do not match the digest in the name";
 
 export interface CopyOnDisk {
   path: string;
@@ -116,7 +119,7 @@ async function rowFor(copy: CopyOnDisk, input: BackfillInput): Promise<BackfillR
     reasons.push("the copy here is not what sync last agreed it holds");
   }
   if (textDigest(encode(text)) === conflict.digest) matched.push("digest");
-  else reasons.push("the bytes do not match the digest in the name");
+  else reasons.push(DIGEST_MISMATCH);
   const briefHashes = new Set(done.flatMap((r) => (typeof r.briefHash === "string" ? [r.briefHash] : [])));
   if (briefHashes.size > 0) {
     if (briefHashes.size === 1 && briefHashes.has(hash)) matched.push("briefHash");

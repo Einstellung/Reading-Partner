@@ -68,10 +68,17 @@ function finishedRuns(root: string): FinishedRun[] {
   for (const name of names(root, "legion/runs", "file")) {
     const run = json(root, `legion/runs/${name}`);
     if (run?.kind !== ADJUDICATE_KIND) continue;
-    const { id, state, brief, output } = run;
+    const { id, state, brief, output, endedAt } = run;
     if (typeof id !== "string" || typeof brief !== "string") continue;
     if (state !== "done" && state !== "failed" && state !== "cancelled") continue;
-    out.push({ id, kind: ADJUDICATE_KIND, state, brief, ...(typeof output === "string" ? { output } : {}) });
+    out.push({
+      id,
+      kind: ADJUDICATE_KIND,
+      state,
+      brief,
+      ...(typeof output === "string" ? { output } : {}),
+      ...(typeof endedAt === "number" ? { endedAt } : {}),
+    });
   }
   return out;
 }

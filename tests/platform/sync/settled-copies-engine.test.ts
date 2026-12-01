@@ -4,6 +4,7 @@
 // pinned here is as much what must not be deleted as what must. Run: bun test.
 
 import { expect, test } from "bun:test";
+import { backfillRecord } from "../../../scripts/adjudicated-copies/record";
 import { adjudicate, resolvedByFor } from "../../../src/memory/adjudicate/adjudicate";
 import { adjudicationKey, parseConflictPath } from "../../../src/memory/adjudicate/conflicts";
 import { ADJUDICATE_KIND } from "../../../src/memory/adjudicate/sweep";
@@ -811,4 +812,189 @@ test("a whole-file kind is recognised by the bytes that were written, and only b
   await settle(A, B);
   expect(remote.has(copy!)).toBe(false);
   expect(B.has(copy!)).toBe(false);
+});
+
+// --- and recorded for it afterwards (scripts/adjudicated-copies-record.ts) ---------------------
+
+// What an earlier build left behind on the device that settled the copy: the
+// kept file with its mark, the copy gone here, no line anywhere.
+async function settledUnrecorded(d: Device, copy: string): Promise<string> {
+  const runId = await deriveRunId(ADJUDICATE_KIND, adjudicationKey(parseConflictPath(copy)!));
+  await d.store.resolveConflict(copy, { summary: "Both", body: "Both." }, resolvedByFor(runId));
+  expect(d.has(copy)).toBe(false);
+  expect(d.has(DELETED_BOOKS_FILE)).toBe(false);
+  return resolvedByFor(runId);
+}
+
+async function backfill(d: Device, copy: string, parked: string, resolvedBy: string): Promise<void> {
+  d.log(
+    await backfillRecord({
+      copy,
+      hash: await contentHash(enc(parked)),
+      kept: d.text(KEPT)!,
+      resolvedBy,
+      settledAt: Date.parse("2026-09-26T12:00:00Z"),
+    }),
+  );
+}
+
+// A migration rewrote the copy after it was named: the digest in the name is of
+// bytes nothing holds any more.
+async function migrate(copy: string, A: Device, B: Device): Promise<void> {
+  A.put(copy, A.text(copy)!.replace("summary: A summary", "summary: A summary, rewritten"));
+  await settle(A, B);
+  expect(conflictCopyPath(KEPT, enc(A.text(copy)!))).not.toBe(copy);
+  expect(B.text(copy)).toBe(A.text(copy)!);
+}
+
+test("recorded afterwards: a copy that is only in the remote goes, journalled first, whatever its name says", async () => {
+  for (const migrated of [false, true]) {
+    const { remote, A, B, copy } = await inConflict();
+    if (migrated) await migrate(copy, A, B);
+    const parked = A.text(copy)!;
+    const by = await settledUnrecorded(A, copy);
+    B.remove(copy);
+    await settle(A, B);
+    expect([A.has(copy), B.has(copy), remote.has(copy)]).toEqual([false, false, true]);
+
+    await backfill(A, copy, parked, by);
+    await A.sync();
+    expect(remote.has(copy)).toBe(false);
+    expect(A.trashed.map((t) => [t.path, t.record])).toEqual([[copy, parked]]);
+    await settle(B, A);
+    for (const d of [A, B]) {
+      expect(d.copies()).toEqual([]);
+      expect(d.snapshot()[copy]).toBeUndefined();
+      expect(d.error()).toBeNull();
+    }
+    const before = remote.ops.length;
+    await settle(A, B);
+    expect(remote.ops.length).toBe(before);
+  }
+});
+
+test("recorded afterwards: a copy that is only on another device goes when that device syncs", async () => {
+  for (const migrated of [false, true]) {
+    const { remote, A, B, copy } = await inConflict();
+    if (migrated) await migrate(copy, A, B);
+    const parked = A.text(copy)!;
+    const by = await settledUnrecorded(A, copy);
+    await settle(A);
+    await remote.backend.remove(copy);
+    await backfill(A, copy, parked, by);
+    await settle(A);
+    expect(A.trashed).toEqual([]);
+    expect(B.text(copy)).toBe(parked);
+
+    // B has been away since before the copy was settled.
+    const from = remote.ops.length;
+    await settle(B, A);
+    expect([A.has(copy), B.has(copy), remote.has(copy)]).toEqual([false, false, false]);
+    expect(B.text(KEPT)).toContain(`resolvedBy: ${by}`);
+    expect(B.trashed.map((t) => [t.path, t.record])).toEqual([[copy, parked]]);
+    expect(remote.ops.slice(from).filter((op) => op.endsWith(copy))).toEqual([]);
+    const before = remote.ops.length;
+    await settle(A, B);
+    expect(remote.ops.length).toBe(before);
+  }
+});
+
+test("recorded afterwards: signed in again, a device that is the only one with the copy is answered too", async () => {
+  const { remote, A, B, copy } = await inConflict();
+  const parked = A.text(copy)!;
+  const by = await settledUnrecorded(A, copy);
+  await settle(A, B);
+  await remote.backend.remove(copy);
+  await backfill(A, copy, parked, by);
+  await settle(A);
+  B.signInAgain();
+  await settle(B, A);
+  expect([A.has(copy), B.has(copy), remote.has(copy)]).toEqual([false, false, false]);
+  expect(B.trashed.map((t) => [t.path, t.record])).toEqual([[copy, parked]]);
+});
+
+test("recorded afterwards: a peer whose kept file was edited later and still carries the mark", async () => {
+  for (const order of ["A first", "B first"]) {
+    const { remote, A, B, copy } = await inConflict();
+    const parked = A.text(copy)!;
+    const by = await settledUnrecorded(A, copy);
+    await settle(A, B);
+    expect(B.text(copy)).toBe(parked);
+    await B.store.update(ID, { body: "Both, and what B learned later." });
+    await backfill(A, copy, parked, by);
+    await settle(...(order === "A first" ? [A, B] : [B, A]));
+    await settle(A, B);
+    expect([A.has(copy), B.has(copy), remote.has(copy)]).toEqual([false, false, false]);
+    expect(A.text(KEPT)).toContain("what B learned later");
+    expect(B.text(KEPT)).toBe(A.text(KEPT)!);
+    expect(B.trashed.map((t) => [t.path, t.record])).toEqual([[copy, parked]]);
+  }
+});
+
+test("recorded afterwards: a peer holding other bytes at the same name keeps them", async () => {
+  for (const order of ["A first", "B first"]) {
+    const { remote, A, B, copy } = await inConflict();
+    const parked = A.text(copy)!;
+    const by = await settledUnrecorded(A, copy);
+    await settle(A, B);
+    const own = `${parked}\nB's own bytes.\n`;
+    B.put(copy, own);
+    await backfill(A, copy, parked, by);
+    await settle(...(order === "A first" ? [A, B] : [B, A]));
+    await settle(A, B);
+    expect(B.text(copy)).toBe(own);
+    expect(remote.text(copy)).toBe(own);
+    expect(B.trashed).toEqual([]);
+    for (const t of A.trashed) expect(t.record).toBe(parked);
+  }
+});
+
+test("recorded afterwards: a peer that never let go of the bytes the copy was named for keeps them", async () => {
+  const { remote, A, B, copy } = await inConflict();
+  const named = B.text(copy)!;
+  // The remote and A moved on to the migrated bytes; B has synced nothing since.
+  A.put(copy, named.replace("summary: A summary", "summary: A summary, rewritten"));
+  await settle(A);
+  const parked = A.text(copy)!;
+  const by = await settledUnrecorded(A, copy);
+  await settle(A);
+  await backfill(A, copy, parked, by);
+  await settle(A);
+  expect(remote.has(copy)).toBe(false);
+  await settle(B, A);
+  expect(B.text(copy)).toBe(named);
+  expect(B.trashed).toEqual([]);
+});
+
+test("recorded afterwards: a peer whose kept file has neither the mark nor the bytes keeps its copy", async () => {
+  for (const order of ["A first", "B first"]) {
+    const { remote, A, B, copy } = await inConflict();
+    const parked = A.text(copy)!;
+    const by = await settledUnrecorded(A, copy);
+    await settle(A, B);
+    B.put(KEPT, obs("Written from nothing."));
+    await backfill(A, copy, parked, by);
+    await settle(...(order === "A first" ? [A, B] : [B, A]));
+    await settle(A, B);
+    expect(B.text(copy)).toBe(parked);
+    expect(B.trashed).toEqual([]);
+    // Told by B first, the remote's kept file vouches for nothing.
+    if (order === "B first") {
+      expect(remote.text(copy)).toBe(parked);
+      expect(A.trashed).toEqual([]);
+    }
+  }
+});
+
+test("recorded afterwards: another copy of the same observation stays everywhere", async () => {
+  const { remote, A, B, copy } = await inConflict();
+  const second = await clash(remote, A, B, "A, once more.", "B, once more.");
+  const parked = A.text(copy)!;
+  const other = A.text(second)!;
+  const by = await settledUnrecorded(A, copy);
+  await settle(A, B);
+  await backfill(A, copy, parked, by);
+  await settle(A, B);
+  expect([A.has(copy), B.has(copy), remote.has(copy)]).toEqual([false, false, false]);
+  expect([A.text(second), B.text(second), remote.text(second)]).toEqual([other, other, other]);
 });
