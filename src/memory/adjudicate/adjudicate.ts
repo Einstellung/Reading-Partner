@@ -5,17 +5,27 @@
 // answers with one text — or says it cannot. Its text is written the way the
 // file is always written: an observation through its store, which also folds
 // the frontmatter and stamps `resolvedBy`; any other file whole. Then the copy
-// is removed. Both are ordinary local writes and sync carries them like any
-// edit. Nothing here touches sync-base/, sync-state.json or the holdings.
+// is removed. Nothing here touches sync-base/, sync-state.json or the holdings.
+//
+// The text is an ordinary local write and sync carries it like any edit. The
+// removal is not: a file-level delete does not travel, so it is written down in
+// the deletion log (platform/app/settled-copies.ts), first of the three. The
+// line is inert until a device holds the file it describes, so a crash after it
+// leaves nothing deleted, and one that cannot be written leaves everything as
+// it was. A file that moved while the model was thinking is not settled either:
+// what would be written was never shown the new text.
 //
 // A model that is not sure writes nothing: the run fails with its reason and
 // the copy stays on disk for a person. That is a GiveUpError, so the runner
 // does not spend two more calls asking again.
 
 import { GiveUpError } from "../../legion/stop";
+import { resolvePalace } from "../../palace";
+import { contentHash } from "../../platform/app/content-hash";
+import type { SettledCopy } from "../../platform/app/settled-copies";
 import { encode, textDigest } from "../../platform/sync/merge/text";
 import { parseObservation } from "../observations/files";
-import { resolvedByOf } from "../observations/store";
+import { resolvedByLine, resolvedByOf } from "../observations/store";
 import type { Observation } from "../observations/types";
 import { isObservationType } from "../observations/types";
 import type { ProseConflict } from "./conflicts";
@@ -35,6 +45,7 @@ export interface ObservationResolver {
     copyPath: string,
     resolved: { summary: string; body: string; type?: Observation["type"] },
     resolvedBy: string,
+    beforeWrite?: (entry: Observation) => Promise<void>,
   ): Promise<Observation | null>;
 }
 
@@ -50,6 +61,8 @@ export interface AdjudicateDeps {
   callModel(request: AdjudicateRequest): Promise<string>;
   /** Only to render the observation the store wrote back into its bytes. */
   serializeObservation(entry: Observation): string;
+  /** Write the copy's deletion down for the other devices (platform/app/settled-copies.ts). */
+  recordSettled(record: Omit<SettledCopy, "at">): Promise<void>;
 }
 
 export type AdjudicationOutcome =
@@ -156,6 +169,17 @@ export function bothObservationsAdjudicated(kept: string, parked: string): boole
   return resolvedByOf(parseObservation(kept)) !== null && resolvedByOf(parseObservation(parked)) !== null;
 }
 
+/** The hash sync knows a file with this text by. */
+export function hashOf(text: string): Promise<string> {
+  return contentHash(encode(text));
+}
+
+// The `resolvedBy:` line a text carries, as the mark a settling leaves.
+function marksOf(text: string): string[] {
+  const by = resolvedByOf(parseObservation(text));
+  return by === null ? [] : [resolvedByLine(by)];
+}
+
 /** The digest sync names a copy with, of text about to be written. */
 export function digestOf(text: string): string {
   return textDigest(encode(text));
@@ -189,16 +213,37 @@ export async function adjudicate(
   if (!verdict) throw new Error("the adjudication reply could not be read");
   if (!verdict.confident) throw new GiveUpError(`not confident: ${verdict.reason}`);
 
+  const parkedNow = await deps.fs.read(conflict.copyPath);
+  if (parkedNow === null) return { status: "gone" };
+  if (parkedNow !== parked || (await deps.fs.read(conflict.path)) !== kept) {
+    throw new Error(`${conflict.path} or its copy changed while it was being adjudicated`);
+  }
+
   const resolvedBy = resolvedByFor(runId);
+  const record = async (written: string, mark?: string): Promise<void> => {
+    // A copy outside the sync range exists on this device and nowhere else.
+    if (resolvePalace(conflict.copyPath)?.row.sync !== "data") return;
+    await deps.recordSettled({
+      copy: conflict.copyPath,
+      hash: await hashOf(parked),
+      into: { hash: await hashOf(written), ...(mark === undefined ? {} : { mark }) },
+      after: {
+        hash: await hashOf(kept),
+        marks: observation ? [...new Set([...marksOf(kept), ...marksOf(parked)])] : [],
+      },
+    });
+  };
   if ("summary" in verdict) {
     const entry = await deps.observations.resolveConflict(
       conflict.copyPath,
       { summary: verdict.summary, body: verdict.body, ...(verdict.type ? { type: verdict.type } : {}) },
       resolvedBy,
+      (written) => record(deps.serializeObservation(written), resolvedByLine(resolvedBy)),
     );
     if (!entry) return { status: "gone" };
     return { status: "resolved", path: conflict.path, digest: digestOf(deps.serializeObservation(entry)) };
   }
+  await record(verdict.text);
   await deps.fs.write(conflict.path, verdict.text);
   await deps.fs.remove(conflict.copyPath);
   return { status: "resolved", path: conflict.path, digest: digestOf(verdict.text) };

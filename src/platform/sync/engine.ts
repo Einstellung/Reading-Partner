@@ -19,7 +19,9 @@
 // A pass also drains the purge queue first (state.ts): the paths a shipped
 // build named as no longer being data at all. That is the one deletion sync
 // performs, and it is not the loop's own conclusion about two sides of a file —
-// nothing compared decides it.
+// nothing compared decides it. What a record in the deletion log names leaves
+// through purgeDead: a deleted book's files, and a conflict copy whose content
+// was settled into its file.
 //
 // A pass is per-item, not all-or-nothing (docs/pitfall/52). One file that will
 // not transfer must not cost the other fifty or the books channel: on a link
@@ -77,6 +79,7 @@ import {
   emptyDeletions,
   type Deletions,
 } from "../app/deleted-books";
+import { parseSettledCopies, type SettledCopy } from "../app/settled-copies";
 import { isAuthFailure, isRemoteGone, type RemoteState, type SyncBackend } from "./backend";
 import type { BookFs } from "./books";
 import { hashBytes } from "./content";
@@ -90,6 +93,7 @@ import { HoldingsExchange } from "./holdings-exchange";
 import { HOLDINGS_INFER_DELETIONS } from "./infer-deletions";
 import { messageOf, PassFailures, runPool } from "./pass-failures";
 import { cachedHash, reconcile, type Merge, type Snapshot, type Upload } from "./reconcile";
+import { settledCopies, type SettledHere } from "./settled-copies";
 import { inSyncRange, unseen, type LocalFile, type Scan, type SyncFs } from "./syncFs";
 
 export { MAX_CONSECUTIVE_FAILURES } from "./pass-failures";
@@ -219,6 +223,13 @@ interface PurgeResult {
   done: boolean;
 }
 
+// What the deletion log says, both halves of it: the things that are gone, and
+// the conflict copies whose content has been settled into their file.
+interface DeletionLog {
+  deletions: Deletions;
+  settled: readonly SettledCopy[];
+}
+
 export class SyncEngine {
   private readonly d: EngineDeps;
   private readonly now: () => number;
@@ -243,7 +254,7 @@ export class SyncEngine {
   // pass (syncBooks).
   private readonly booksRemoved = new Set<string>();
   // The parsed deletion log and the hash of the bytes it was parsed from.
-  private deadCache: { hash: string; deletions: Deletions } | null = null;
+  private deadCache: ({ hash: string } & DeletionLog) | null = null;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   // In-range paths the app has changed since the running pass started. Empty is
   // the whole of "there is nothing to send"; see the top of this file for why
@@ -569,18 +580,21 @@ export class SyncEngine {
   // line this pass pulls is therefore acted on by the next one — the download
   // lands after the plan is made either way, and fifteen seconds is not a
   // property anything here needs.
-  private async deletions(local: LocalFile[]): Promise<Deletions> {
+  private async deletionLog(local: LocalFile[]): Promise<DeletionLog> {
+    const none: DeletionLog = { deletions: emptyDeletions(), settled: [] };
     const f = local.find((l) => l.path === DELETED_BOOKS_FILE);
-    if (!f) return emptyDeletions();
-    if (this.deadCache?.hash === f.hash) return this.deadCache.deletions;
+    if (!f) return none;
+    if (this.deadCache?.hash === f.hash) return this.deadCache;
     try {
-      const deletions = effectiveDeletions(
-        new TextDecoder().decode(await this.d.fs.read(DELETED_BOOKS_FILE)),
-      );
-      this.deadCache = { hash: f.hash, deletions };
-      return deletions;
+      const text = new TextDecoder().decode(await this.d.fs.read(DELETED_BOOKS_FILE));
+      this.deadCache = {
+        hash: f.hash,
+        deletions: effectiveDeletions(text),
+        settled: parseSettledCopies(text),
+      };
+      return this.deadCache;
     } catch {
-      return emptyDeletions();
+      return none;
     }
   }
 
@@ -643,30 +657,70 @@ export class SyncEngine {
   // this device is still holding would leave it the only device with it, and
   // the next pass would upload it back at a higher rev. Nothing structural has
   // moved when that happens, so the retry is the same work over again.
+  //
+  // `expect` is for a path that is dead only as long as it holds certain bytes
+  // (settled-copies.ts), checked against what is actually read here. Other
+  // bytes, or bytes that will not read, leave the path alone. Nothing of such a
+  // copy goes until it is in the journal: where this device does not hold it the
+  // remote's bytes are fetched for the same check and the same journal, and a
+  // journal that will not write stops the delete.
   private async purgeDead(
     path: string,
     inRemote: boolean,
     failures: PassFailures,
+    expect?: SettledHere,
   ): Promise<PurgeResult> {
+    const untouched: PurgeResult = { changed: false, done: false };
     let bytes: Uint8Array | null = null;
     try {
       bytes = await this.d.fs.read(path);
-    } catch {
+    } catch (e) {
       // Not on this device, or unreadable. Either way there is nothing to
       // journal and nothing to delete.
+      if (expect?.here) {
+        failures.record(`remove ${path}`, e);
+        return untouched;
+      }
+    }
+    const held = bytes !== null;
+    if (expect !== undefined) {
+      if (bytes === null && inRemote) {
+        try {
+          bytes = await this.d.backend.download(path);
+        } catch (e) {
+          if (isAuthFailure(e)) throw e;
+          if (!isRemoteGone(e)) {
+            failures.record(`delete ${path}`, e);
+            return untouched;
+          }
+        }
+      }
+      if (bytes !== null && (await hashBytes(bytes)) !== expect.hash) return untouched;
+    }
+    if (bytes !== null) {
+      const entry = { at: this.now(), path, id: path, record: new TextDecoder().decode(bytes) };
+      try {
+        await this.d.trash.append([entry]);
+      } catch (e) {
+        if (expect !== undefined) {
+          failures.record(`journal ${path}`, e);
+          return untouched;
+        }
+      }
     }
     let changed = false;
-    if (bytes !== null) {
-      await this.d.trash
-        .append([
-          { at: this.now(), path, id: path, record: new TextDecoder().decode(bytes) },
-        ])
-        .catch(() => {});
+    if (held) {
       try {
         await this.d.fs.remove(path);
+        // SyncFs.remove answers a delete that did not happen the same way as one
+        // that did. Deleting the remote's copy from under a file still here would
+        // only have this device publish it again.
+        if (expect !== undefined && (await this.d.fs.stat(path)) !== null) {
+          throw new Error("the file is still there");
+        }
       } catch (e) {
         failures.record(`remove ${path}`, e);
-        return { changed: false, done: false };
+        return untouched;
       }
       changed = true;
     }
@@ -763,7 +817,7 @@ export class SyncEngine {
       // Read before the plan is made: the log is what turns "this file is only
       // on one side" from something to copy into something to take away
       // (dead-paths.ts).
-      const dead = await this.deletions(local);
+      const { deletions: dead, settled: settledRecords } = await this.deletionLog(local);
       // What the other devices' trees say has gone (docs/59 §3). It joins the
       // tombstone's paths in the one predicate reconcile already takes, so an
       // inferred deletion executes through purgeDead like every other: trash
@@ -779,11 +833,22 @@ export class SyncEngine {
         remote,
         failures,
       );
+      // The conflict copies the log says were settled, of those whose bytes and
+      // whose file this pass can vouch for (settled-copies.ts). Not from a
+      // partial scan, for the reason the inference is not.
+      const settled = await settledCopies({
+        records: unreadable.length === 0 ? settledRecords : [],
+        local,
+        remote,
+        ambiguous: new Set((this.d.backend.listedDuplicates?.() ?? []).map((d) => d.name)),
+        read: (path) => this.d.fs.read(path),
+      });
+      const gone = (path: string) => isDeadPath(path, dead) || inferred.has(path);
       const plan = reconcile(
         local,
         remote,
         this.snapshot,
-        (path) => isDeadPath(path, dead) || inferred.has(path),
+        (path) => gone(path) || settled.has(path),
       );
       // A path the scan could not see looks absent, and an absent path with a
       // newer remote is a download — over a local copy that may hold edits the
@@ -805,8 +870,13 @@ export class SyncEngine {
         };
         await this.rebase(cv.path);
       }
+      const settledPaths = new Set(settledRecords.map((r) => r.copy));
       for (const path of plan.dropBases) {
         await this.d.base.remove(path).catch(() => {});
+        // Another device took a settled copy out of the remote before this one
+        // asked. The rev this device last synced it at would otherwise hide the
+        // same copy, parked again, for as long as its rev stayed at or below it.
+        if (settledPaths.has(path)) delete this.snapshot[path];
       }
 
       // Before the transfers, like drainPurge and for the same reason: a path
@@ -816,7 +886,12 @@ export class SyncEngine {
       const purged = new Set<string>();
       for (const path of plan.purges) {
         if (failures.halted()) break;
-        const out = await this.purgeDead(path, remote[path] !== undefined, failures);
+        const out = await this.purgeDead(
+          path,
+          remote[path] !== undefined,
+          failures,
+          gone(path) ? undefined : settled.get(path),
+        );
         if (out.changed) changed.push(path);
         if (out.done) purged.add(path);
       }

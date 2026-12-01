@@ -132,6 +132,11 @@ const CONFLICT_FILE = /^(m-[0-9a-f]{16})\.conflict-[0-9a-f]+\.md$/;
 // `extra` and survives every rewrite that does not know about it.
 export const RESOLVED_BY = "resolvedBy";
 
+/** The frontmatter line an entry adjudicated by `by` carries, as it is written. */
+export function resolvedByLine(by: string): string {
+  return `${RESOLVED_BY}: ${by}`;
+}
+
 /** Who adjudicated this entry's text, or null when nobody did. */
 export function resolvedByOf(entry: Pick<Observation, "extra"> | null): string | null {
   return entry?.extra?.find(([key]) => key === RESOLVED_BY)?.[1] || null;
@@ -298,11 +303,13 @@ export class ObservationFileStore {
   // anchors of both versions, the earlier `created`, the later `updated` — and
   // `resolvedBy` is stamped so a second conflict between two adjudicated
   // versions is recognisable as one. Null when the copy or the entry is gone:
-  // somebody settled it already.
+  // somebody settled it already. `beforeWrite` is handed the entry as it is about
+  // to be written; a throw from it leaves both files as they were.
   async resolveConflict(
     copyPath: string,
     resolved: { summary: string; body: string; type?: Observation["type"] },
     resolvedBy: string,
+    beforeWrite?: (entry: Observation) => Promise<void>,
   ): Promise<Observation | null> {
     const name = copyPath.slice(copyPath.lastIndexOf("/") + 1);
     const m = CONFLICT_FILE.exec(name);
@@ -331,6 +338,7 @@ export class ObservationFileStore {
         [RESOLVED_BY, resolvedBy],
       ],
     };
+    await beforeWrite?.(entry);
     await this.fs.write(this.entryPath(entry.id), serializeObservation(entry));
     await this.fs.remove(copyPath);
     await this.rebuildIndex();

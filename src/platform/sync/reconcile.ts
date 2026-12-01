@@ -23,10 +23,11 @@
 //
 // File-level deletions are still not propagated — a file missing locally but
 // present remotely is left alone, so nothing is ever destroyed by a sync.
-// Record-level deletion inside a file is the merge module's decision. The one
-// exception is a path a tombstone names by book (dead-paths.ts): that is not
-// this loop concluding a file should go, it is a record the reader wrote saying
-// so, and it arrives here already decided.
+// Record-level deletion inside a file is the merge module's decision. The
+// exceptions are a path a tombstone names by book (dead-paths.ts) and a conflict
+// copy the log says was settled (settled-copies.ts): neither is this loop
+// concluding a file should go, each is a record saying so, and it arrives here
+// already decided.
 
 import type { RemoteEntry, RemoteState } from "./backend";
 import type { LocalFile } from "./syncFs";

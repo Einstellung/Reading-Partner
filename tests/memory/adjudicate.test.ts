@@ -23,12 +23,15 @@ import {
   duplicateRuns,
   sweepProseConflicts,
   wroteLine,
+  type FoldedRun,
   type SweepDeps,
 } from "../../src/memory/adjudicate/sweep";
 import { adjudicateWorker } from "../../src/memory/adjudicate/worker";
 import { serializeObservation } from "../../src/memory/observations/files";
 import { ObservationFileStore, resolvedByOf } from "../../src/memory/observations/store";
 import type { Observation } from "../../src/memory/observations/types";
+import { contentHash } from "../../src/platform/app/content-hash";
+import type { SettledCopy } from "../../src/platform/app/settled-copies";
 import { conflictCopyPath } from "../../src/platform/sync/merge/index";
 import { encode } from "../../src/platform/sync/merge/text";
 import { GiveUpError } from "../../src/legion/stop";
@@ -90,8 +93,12 @@ function deps(
   fs: AdjudicateDeps["fs"],
   reply: string,
   seen: AdjudicateRequest[] = [],
+  settled: Omit<SettledCopy, "at">[] = [],
 ): AdjudicateDeps {
   return {
+    async recordSettled(record) {
+      settled.push(record);
+    },
     fs,
     observations: new ObservationFileStore(fs as never, () => Date.parse("2026-09-26T12:00:00Z")),
     serializeObservation,
@@ -295,13 +302,20 @@ test("not confident: nothing is written, the copy stays, and the run fails on it
   expect(device.files.has(device.copyPath)).toBe(true);
 });
 
-function sweepDeps(files: Map<string, string>, runs: Run[] = []) {
+function sweepDeps(
+  files: Map<string, string>,
+  runs: Run[] = [],
+  settled: SettledCopy[] = [],
+  folded: FoldedRun[] = [],
+) {
   const delegated: string[] = [];
   const cancelled: string[] = [];
   const d: SweepDeps = {
     list: listingOf(files),
     read: async (path) => files.get(path) ?? null,
     runs: async () => runs,
+    settled: async () => settled,
+    folded: async () => folded,
     cancelDuplicate: async ({ id }) => {
       cancelled.push(id);
     },
@@ -379,4 +393,149 @@ test("the sweep asks once per copy, skips a key that already has a run, and canc
   const fresh = sweepDeps(device.files);
   await sweepProseConflicts(fresh.d);
   expect(fresh.delegated).toEqual([key]);
+});
+
+// --- the deletion a settling leaves behind (src/platform/app/settled-copies.ts) ---
+
+const SETTLE = JSON.stringify({ confident: true, summary: "Merged", body: "Both bodies." });
+
+test("a settled observation is recorded before anything is written, bound to the bytes the model read", async () => {
+  const kept = obs({ body: "Kept body.", extra: [["resolvedBy", "legion/r-0"]] });
+  const parked = obs({ body: "Parked body." });
+  const device = observationDevice(kept, parked);
+  const parkedText = device.files.get(device.copyPath)!;
+  const keptText = device.files.get(ENTRY)!;
+  const settled: Omit<SettledCopy, "at">[] = [];
+  const d = deps(device.fs, SETTLE, [], settled);
+  const atRecord: (string | undefined)[] = [];
+  const record = d.recordSettled;
+  d.recordSettled = async (r) => {
+    atRecord.push(device.files.get(ENTRY), device.files.get(device.copyPath));
+    await record(r);
+  };
+  await adjudicate(parseConflictPath(device.copyPath)!, "r-1", d);
+
+  expect(atRecord).toEqual([keptText, parkedText]);
+  const written = device.files.get(ENTRY)!;
+  expect(settled).toEqual([
+    {
+      copy: device.copyPath,
+      hash: await contentHash(encode(parkedText)),
+      into: { hash: await contentHash(encode(written)), mark: "resolvedBy: legion/r-1" },
+      after: { hash: await contentHash(encode(keptText)), marks: ["resolvedBy: legion/r-0"] },
+    },
+  ]);
+  expect(written.split("\n")).toContain("resolvedBy: legion/r-1");
+});
+
+test("a whole file is recorded by its bytes alone, and a copy outside the sync range not at all", async () => {
+  const note = "prep-deadbeef/paper.md";
+  const { fs, files } = makeFakeFs();
+  files.set(note, "Kept\n");
+  const copyPath = conflictCopyPath(note, encode("Parked\n"));
+  files.set(copyPath, "Parked\n");
+  const settled: Omit<SettledCopy, "at">[] = [];
+  const reply = JSON.stringify({ confident: true, text: "Kept and parked" });
+  await adjudicate(parseConflictPath(copyPath)!, "r-1", deps(fs, reply, [], settled));
+  expect(settled).toEqual([
+    {
+      copy: copyPath,
+      hash: await contentHash(encode("Parked\n")),
+      into: { hash: await contentHash(encode("Kept and parked\n")) },
+      after: { hash: await contentHash(encode("Kept\n")), marks: [] },
+    },
+  ]);
+
+  files.set("user-profile.md", "Kept\n");
+  const local = conflictCopyPath("user-profile.md", encode("Parked\n"));
+  files.set(local, "Parked\n");
+  await adjudicate(parseConflictPath(local)!, "r-2", deps(fs, reply, [], settled));
+  expect(settled).toHaveLength(1);
+  expect(files.has(local)).toBe(false);
+});
+
+test("a deletion that cannot be recorded leaves the file and the copy as they were", async () => {
+  for (const path of [ENTRY, "prep-deadbeef/paper.md"]) {
+    const { fs, files } = makeFakeFs();
+    const text = (body: string) => (path === ENTRY ? serializeObservation(obs({ body })) : `${body}\n`);
+    const copyPath = conflictCopyPath(path, encode(text("Parked.")));
+    files.set(path, text("Kept."));
+    files.set(copyPath, text("Parked."));
+    const before = new Map(files);
+    const reply = path === ENTRY ? SETTLE : JSON.stringify({ confident: true, text: "Both" });
+    const d = deps(fs, reply);
+    d.recordSettled = async () => {
+      throw new Error("the log will not read");
+    };
+    await expect(adjudicate(parseConflictPath(copyPath)!, "r-1", d)).rejects.toThrow("will not read");
+    expect(files).toEqual(before);
+  }
+});
+
+test("a file or a copy that changed under the model is not settled", async () => {
+  for (const moved of ["kept", "copy"] as const) {
+    const device = observationDevice(obs({ body: "Kept." }), obs({ body: "Parked." }));
+    const settled: Omit<SettledCopy, "at">[] = [];
+    const d = deps(device.fs, SETTLE, [], settled);
+    const path = moved === "kept" ? ENTRY : device.copyPath;
+    const now = serializeObservation(obs({ body: "Somebody wrote this meanwhile." }));
+    d.callModel = async () => {
+      device.files.set(path, now);
+      return SETTLE;
+    };
+    await expect(adjudicate(parseConflictPath(device.copyPath)!, "r-1", d)).rejects.toThrow("changed while");
+    expect(device.files.get(path)).toBe(now);
+    expect(device.files.has(device.copyPath)).toBe(true);
+    expect(settled).toEqual([]);
+  }
+  // Taken away meanwhile: somebody else settled it.
+  const device = observationDevice(obs({ body: "Kept." }), obs({ body: "Parked." }));
+  const d = deps(device.fs, SETTLE);
+  d.callModel = async () => {
+    device.files.delete(device.copyPath);
+    return SETTLE;
+  };
+  expect(await adjudicate(parseConflictPath(device.copyPath)!, "r-1", d)).toEqual({ status: "gone" });
+  expect(device.files.get(ENTRY)).toBe(serializeObservation(obs({ body: "Kept." })));
+});
+
+test("the sweep does not ask again about a copy that was settled, recorded or not", async () => {
+  const parked = obs({ body: "Parked." });
+  const bare = observationDevice(obs({ body: "Kept." }), parked);
+  const conflict = parseConflictPath(bare.copyPath)!;
+  const runId = await deriveRunId(ADJUDICATE_KIND, adjudicationKey(conflict));
+  const hash = await contentHash(encode(serializeObservation(parked)));
+  const recorded: SettledCopy = {
+    copy: bare.copyPath,
+    hash,
+    into: { hash: "0".repeat(32), mark: `resolvedBy: legion/${runId}` },
+    after: { hash: "0".repeat(32), marks: [] },
+    at: "",
+  };
+  const folded: FoldedRun = { kind: ADJUDICATE_KIND, state: "done", brief: bare.copyPath, output: ENTRY };
+  const holding = observationDevice(obs({ body: "Both.", extra: [["resolvedBy", `legion/${runId}`]] }), parked);
+
+  // Recorded, beside a file that holds it: sync takes it.
+  const told = sweepDeps(holding.files, [], [recorded]);
+  expect((await sweepProseConflicts(told.d)).settled).toEqual([bare.copyPath]);
+  expect(told.delegated).toEqual([]);
+
+  // Settled by a build that recorded nothing: by the mark, or by the ledger once
+  // a later settling replaced the mark. Left for a person.
+  for (const s of [sweepDeps(holding.files), sweepDeps(bare.files, [], [], [folded])]) {
+    expect((await sweepProseConflicts(s.d)).unrecorded).toEqual([bare.copyPath]);
+    expect(s.delegated).toEqual([]);
+  }
+
+  // Recorded once, parked again beside a file that does not hold it: a conflict.
+  const again = sweepDeps(bare.files, [], [recorded], [folded]);
+  expect((await sweepProseConflicts(again.d)).delegated).toHaveLength(1);
+
+  // A run that failed, or was about another copy, settled nothing.
+  const open = sweepDeps(bare.files, [], [], [
+    { ...folded, state: "failed" },
+    { ...folded, output: undefined },
+    { ...folded, brief: `${bare.copyPath}x` },
+  ]);
+  expect((await sweepProseConflicts(open.d)).delegated).toHaveLength(1);
 });

@@ -354,7 +354,7 @@ export const PALACE = [
     neverInferDelete: true,
     deleteWith: "never",
     retention: NEVER,
-    note: "a file-level delete does not travel, so the deletion travels as a record and is never dropped (pitfall 208)",
+    note: "a file-level delete does not travel, so the deletion travels as a record and is never dropped (pitfall 208); a conflict copy settled into its file is one of the things a line names (src/platform/app/settled-copies.ts, docs/59)",
   },
 
   // -- this machine ---------------------------------------------------------
@@ -1000,7 +1000,7 @@ export const PALACE = [
     merge: "prose",
     deleteWith: "never",
     retention: NEVER,
-    note: "the conflict copies a merge parks beside an entry, and anything else flat in the directory",
+    note: "the conflict copies a merge parks beside an entry, and anything else flat in the directory; a copy settled into its entry leaves every device through a line in deleted-books.jsonl, bound to the bytes it holds (docs/59)",
   },
   {
     kind: "statements",

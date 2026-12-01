@@ -5,10 +5,13 @@
 // everyday tier ("prep") and is accounted as the dream's is — the plan
 // budget, spent as "distill" — the same class as dream.
 
+import { appLedger } from "../../legion/ledger";
 import { registerWorker } from "../../legion/runner/worker";
 import { appRunner } from "../../legion/runner/runner";
 import { appRuns } from "../../legion/run";
 import { appData } from "../../platform/app/appdata";
+import { readDeletionLog } from "../../platform/app/deleted-books";
+import { parseSettledCopies, recordSettledCopy } from "../../platform/app/settled-copies";
 import { callModel } from "../../ai/model-call";
 import { observationFs } from "../live/fs";
 import { serializeObservation } from "../observations/files";
@@ -20,6 +23,7 @@ import {
   SWEEP_DELEGATOR,
   duplicateLine,
   sweepProseConflicts,
+  type FoldedRun,
   type SweepResult,
 } from "./sweep";
 import { adjudicateWorker, type AdjudicateDepsFor } from "./worker";
@@ -42,6 +46,7 @@ const liveDeps: AdjudicateDepsFor = (signal): AdjudicateDeps => ({
   fs: observationFs,
   observations: new ObservationFileStore(observationFs),
   serializeObservation,
+  recordSettled: (record) => recordSettledCopy(record, Date.now()),
   callModel: ({ systemPrompt, task }) =>
     callModel("prep", "plan", systemPrompt, task, { signal, onProgress: () => {} }, {
       spend: { caller: "distill" },
@@ -63,6 +68,13 @@ export function registerProseAdjudicateWorker(depsFor: AdjudicateDepsFor = liveD
   });
 }
 
+async function foldedRuns(): Promise<FoldedRun[]> {
+  const ledger = appLedger();
+  const out: FoldedRun[] = [];
+  for (const day of await ledger.days()) out.push(...(await ledger.read(day)));
+  return out;
+}
+
 /** One sweep on this device. Never throws. */
 export async function sweepProseConflictsNow(): Promise<SweepResult | null> {
   const runs = appRuns();
@@ -71,6 +83,8 @@ export async function sweepProseConflictsNow(): Promise<SweepResult | null> {
       list: liveListing,
       read: (path) => observationFs.read(path),
       runs: () => runs.list({ kind: ADJUDICATE_KIND }),
+      settled: async () => parseSettledCopies(await readDeletionLog()),
+      folded: foldedRuns,
       async cancelDuplicate({ id, winner }) {
         const run = await runs.get(id);
         if (!run) return;

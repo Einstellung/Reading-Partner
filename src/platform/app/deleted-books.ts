@@ -23,9 +23,13 @@
 // still reaches a device that has not upgraded. Everything else is
 // `{"kind","id","op","at"}`, and a client that does not know a kind skips the
 // line and keeps it: 0.21 reads `bookId` alone, 0.22 drops an unknown kind in
-// parseLine, and the lines merge carries every line whoever wrote it. `at` is the moment of the event: a full ISO time
-// on lines written now, a bare day on the old ones, and the two compare as
-// strings — a day sorts before any moment inside it.
+// parseLine, and the lines merge carries every line whoever wrote it. `at` is
+// the moment of the event: a full ISO time on lines written now, a bare day on
+// the old ones, and the two compare as strings — a day sorts before any moment
+// inside it.
+//
+// A settled conflict copy is a kind this module does not know either: its lines
+// are in this file and have their own shape and reader (settled-copies.ts).
 //
 // Never compacted. A line is under a hundred bytes and the count is bounded by
 // how many deletions the reader ever made; dropping one would let a device that
@@ -221,16 +225,30 @@ export async function readDeletedBooks(): Promise<Set<string>> {
 // other's (pitfall 338).
 let appends: Promise<unknown> = Promise.resolve();
 
-async function append(t: Tombstone): Promise<void> {
+/**
+ * Rewrite the log as what `next` makes of it, behind every append before it.
+ * Writes nothing when `next` hands the text back, and throws without writing
+ * when the log is there and will not read. `next` only ever appends.
+ */
+export async function appendToDeletionLog(next: (text: string) => string): Promise<void> {
   const run = async () => {
     const text = await readText();
-    const next = appendTombstoneLine(text, t);
-    if (next === text) return;
-    await writeTextAtomic(DELETED_BOOKS_FILE, next);
+    const wanted = next(text);
+    if (wanted === text) return;
+    await writeTextAtomic(DELETED_BOOKS_FILE, wanted);
   };
-  const next = appends.then(run, run);
-  appends = next.catch(() => {});
-  return next;
+  const queued = appends.then(run, run);
+  appends = queued.catch(() => {});
+  return queued;
+}
+
+function append(t: Tombstone): Promise<void> {
+  return appendToDeletionLog((text) => appendTombstoneLine(text, t));
+}
+
+/** The log as it reads, "" when there is none. Throws when it is there and will not read. */
+export function readDeletionLog(): Promise<string> {
+  return readText();
 }
 
 /** Record that a thing is gone. Writes nothing when it already is. */
