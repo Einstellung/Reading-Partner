@@ -362,6 +362,18 @@ test("a turn that failed before a word was spoken leaves nothing behind", async 
   expect(h.call.snapshot().phase).toBe("listening");
 });
 
+test("a disabled account shows its own message and clears it when a later reply succeeds", async () => {
+  const h = new Harness();
+  await h.open();
+  await h.fail(KICKOFF_TURN, "API key auth failed for provider anthropic-api: AI is turned off for this account.");
+  expect(h.call.snapshot().error).toEqual({ reason: "ai-disabled", message: "AI is turned off for this account." });
+  expect(h.transcript).toEqual([]);
+
+  await h.userSaid(1, "Hello");
+  await h.finish(1);
+  expect(h.call.snapshot().error).toBeNull();
+});
+
 // --- endings ----------------------------------------------------------------
 
 test("stop hangs up: the model is aborted, the player stopped, the call closed", async () => {

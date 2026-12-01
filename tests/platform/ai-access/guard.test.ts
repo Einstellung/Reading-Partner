@@ -5,6 +5,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { failedReplyText, providerFailureName } from "../../../src/ai/provider-failure";
 import { probeToolCalls } from "../../../src/ai/custom-provider";
+import { createAppModels } from "../../../src/ai/durable-models";
 import { resolveApiKey } from "../../../src/ai/providers";
 import { transcribe } from "../../../src/ai/voice/stt";
 import { setLocale } from "../../../src/i18n/locale";
@@ -87,6 +88,24 @@ test("the app's credential lookups are turned away while the switch is off", asy
     return new Response("{}");
   });
   expect(probe).toEqual({ kind: "failed", detail: sentence });
+  expect(fetched).toBe(false);
+});
+
+test("the durable model collection wraps the disabled sentence before any request", async () => {
+  await aiAccess.record({ kind: "answer", userId: "test", disabled: true });
+  const models = createAppModels();
+  const model = models.getModel("anthropic-api", "claude-sonnet-4-6")!;
+  let fetched = false;
+  const reply = await models.completeSimple(model, {
+    messages: [{ role: "user", content: "Hello", timestamp: 1 }],
+  }, {
+    fetch: Object.assign(async () => {
+      fetched = true;
+      throw new Error("unexpected request");
+    }, { preconnect: () => {} }),
+  });
+  expect(reply.stopReason).toBe("error");
+  expect(reply.errorMessage).toBe("API key auth failed for provider anthropic-api: AI is turned off for this account.");
   expect(fetched).toBe(false);
 });
 

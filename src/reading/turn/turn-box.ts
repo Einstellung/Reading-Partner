@@ -12,6 +12,7 @@
 // point at a conversation that is not there yet.
 
 import { appBox, type BoxOrigin, type BoxStore, type PutBoxItemInput } from "../../box";
+import { aiDisabledReply } from "../../platform/ai-access/state";
 import { flushThreads } from "../../platform/app/threads";
 import { coverOf } from "../../soul/bell";
 
@@ -97,11 +98,12 @@ export function turnOrigin(turn: UnseenTurn): BoxOrigin {
  * nothing was said and nothing was written down.
  */
 export function unseenTurnItem(turn: UnseenTurn): PutBoxItemInput {
-  const failed = turn.outcome.kind === "error";
+  const outcome = turn.outcome;
+  const failed = outcome.kind === "error";
   return {
     boxId: turnBoxId(turn.threadId, turn.ts),
     source: "turn",
-    cover: coverOf(turn.outcome.kind === "answer" ? turn.outcome.text : turn.outcome.message),
+    cover: failed ? aiDisabledReply(outcome.message) ?? coverOf(outcome.message) : coverOf(outcome.text),
     origin: turnOrigin(turn),
     needsDecision: failed,
     at: turn.ts,

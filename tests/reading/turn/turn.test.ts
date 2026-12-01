@@ -1063,19 +1063,24 @@ test("an error keeps its toast, its Retry and its cause", () => {
 // row to land in and no Retry to offer. The toast is the whole of it, for both
 // kinds, and it names the passage — several threads can be running at once.
 test("a failure with its conversation closed is carried by a toast that names the passage", () => {
-  expect(backgroundFailureToast("error", "神经节细胞越密越清晰")).toBe(
+  expect(backgroundFailureToast("error", "神经节细胞越密越清晰", "fetch failed")).toBe(
     "AI reply failed on “神经节细胞越密越清晰”",
   );
-  expect(backgroundFailureToast("refusal", "神经节细胞越密越清晰")).toBe(
+  expect(backgroundFailureToast("refusal", "神经节细胞越密越清晰", "too large")).toBe(
     "AI reply stopped on “神经节细胞越密越清晰”",
   );
 });
 
+test("the AI-off toast for a closed conversation gives the switch's sentence", () => {
+  const message = "API key auth failed for provider anthropic-api: AI is turned off for this account.";
+  expect(backgroundFailureToast("error", "神经节细胞越密越清晰", message)).toBe("AI is turned off for this account.");
+});
+
 test("a long passage is cut to a glance, and the book-level thread has none", () => {
-  const toast = backgroundFailureToast("error", "编译器内联缓存 ".repeat(20));
+  const toast = backgroundFailureToast("error", "编译器内联缓存 ".repeat(20), "fetch failed");
   expect(toast.length).toBeLessThan(70);
   expect(toast).toContain("…");
-  expect(backgroundFailureToast("error", "  ")).toBe("AI reply failed on a closed conversation");
+  expect(backgroundFailureToast("error", "  ", "fetch failed")).toBe("AI reply failed on a closed conversation");
 });
 
 // The refusal assembled before the call and the one the loop reaches mid-turn

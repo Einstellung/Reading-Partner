@@ -9,7 +9,7 @@
 // as it streams, the call is carried out as soon as it arrives, nothing is fed
 // back, and the turn ends. A reply that only hands off gets the filler line; one
 // that only calls a run back gets a short acknowledgement; one that fails before
-// it said or did anything gets a line asking the reader to say it again.
+// it said or did anything gets the lost cue when the reader can try again.
 
 import type { ConversationEvent } from "../conversation";
 import type { SessionEffect, SessionPhase, VoiceTurn } from "../voice-session";
@@ -17,6 +17,8 @@ import { INTERRUPTED_MARK } from "../voice-session";
 import { KICKOFF_TURN, type VoiceCallModel, type VoiceCallTranscript } from "../voice-call";
 import type { CallNote } from "../../think/contract";
 import type { AgentTool } from "../../../legion/durable/contract";
+import { aiDisabledReply } from "../../../platform/ai-access/state";
+import { errMsg } from "../../../platform/std/errors";
 import type { CallBack } from "./backend";
 import { frontRequest } from "./context";
 import type { CallLine, FrontCall, FrontContext, FrontListRow, FrontNote, HeardUpTo, VoiceFront } from "./contract";
@@ -400,10 +402,9 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     try {
       await asked;
     } catch (e) {
-      // Nothing was said and nothing went out, and the reader did not cut in:
-      // otherwise the reader hears nothing and does not know to ask again. Not
-      // for the opening line, which answers nobody.
-      if (said || calls.length > 0 || req.signal.aborted || turn === KICKOFF_TURN) throw e;
+      // Prompt the reader to ask again if the turn did nothing, the reader
+      // is still waiting, and the failure is one that can change on a retry.
+      if (said || calls.length > 0 || req.signal.aborted || turn === KICKOFF_TURN || aiDisabledReply(errMsg(e))) throw e;
       const played = await deps.filler.play("lost", deps.locale);
       trace("front:cue", { turn, kind: "lost", played });
       if (played) throw e;

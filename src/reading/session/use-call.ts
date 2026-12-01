@@ -639,7 +639,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
         });
       } else {
         const marked = annsRef.current.get(annotationId)?.text;
-        pushToast("error", backgroundFailureToast(kind, typeof marked === "string" ? marked : ""));
+        pushToast("error", backgroundFailureToast(kind, typeof marked === "string" ? marked : "", message));
       }
       if (kind === "error" && !watching(callRef.current, bookIdRef.current, { threadId, bookId })) {
         void boxUnseenTurn({ threadId, ts: placeholder.ts, bookId, annotationId, page, outcome: { kind: "error", message } });

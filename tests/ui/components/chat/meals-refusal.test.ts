@@ -1,10 +1,5 @@
-// A model turn that stops without an answer, on the meals side. The loop has two
-// exits (src/ai/agent.ts) and the companion used to wire only one, so a refusal
-// — the round cap, or a call that outgrew the window — arrived through onError
-// and was drawn as a failed reply. It goes through onRefusal now and lands in
-// the row's `notice` (src/ai/turn-view/turn-rows.ts), which keeps it out
-// of `text` and so out of the next request. The loop is driven by a scripted
-// fake stream: no provider, no network. Run: bun test.
+// A meals turn that stops without an answer. A refusal settles in the row's
+// notice, which keeps the sentence out of the next request.
 
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -14,14 +9,26 @@ import {
   refusalRow,
   replayableHistory,
 } from "../../../../src/ai/turn-view/turn-rows";
+import { createPlaceSession } from "../../../../src/reading/turn/place-session";
 import type { ThreadMessage } from "../../../../src/ui/components/chat/types";
 
-// The companion's row as a refused turn leaves it: the row blanked when the
-// tool started (which is why a refusal never has anything written under it),
-// then the refusal applied.
-async function rowAfterRefusal(start: ThreadMessage): Promise<ThreadMessage> {
-  const row = { ...start, text: "" };
-  return { ...row, ...refusalRow(row, REFUSE_ROUNDS) };
+async function rowAfterRefusal(ts: number): Promise<ThreadMessage> {
+  let rows: ThreadMessage[] = [];
+  const session = createPlaceSession({
+    key: "meals:refusal-test",
+    surface: "info",
+    assemble: async () => ({ kind: "refused", message: REFUSE_ROUNDS }),
+    durable: () => undefined,
+    lastLine: () => ts - 1,
+    now: () => ts,
+    draw: (_, next) => { rows = next; },
+    file: () => {},
+    streaming: () => {},
+  });
+  session.ask();
+  await session.idle();
+  expect(rows).toHaveLength(1);
+  return rows[0]!;
 }
 
 test("a refusal under a written answer is a quiet notice, not a failure", () => {
@@ -48,11 +55,8 @@ test("a refusal under a written answer is a quiet notice, not a failure", () => 
   expect(next.tools?.map((t) => t.name)).toEqual(["echo", "probe"]);
 });
 
-// The shape the companion actually meets. Both refusal exits fire after at least
-// one tool round, and onToolStart blanks the row, so there is never anything
-// written underneath: the sentence is the whole row. It still is not a failure.
 test("a refusal with nothing written is a notice on an empty row, not an error", async () => {
-  const row = await rowAfterRefusal({ role: "ai", text: "", ts: 1, streaming: true });
+  const row = await rowAfterRefusal(1);
 
   expect(row.notice).toBe(REFUSE_ROUNDS);
   expect(row.text).toBe("");
@@ -66,7 +70,7 @@ test("a refusal with nothing written is a notice on an empty row, not an error",
 // next request from the rows on screen, so an app sentence parked there comes
 // back to the model as something the assistant said.
 test("a notice-only row is not replayed to the model as the assistant's words", async () => {
-  const stopped = await rowAfterRefusal({ role: "ai", text: "", ts: 2, streaming: true });
+  const stopped = await rowAfterRefusal(2);
   const conversation: ThreadMessage[] = [
     { role: "user", text: "add this feed", ts: 1 },
     stopped,
@@ -109,12 +113,7 @@ test("a notice-only row is cleared by the next attempt; a card row is not", () =
   expect(rows.filter((m) => !holdsNoAnswer(m)).map((m) => m.ts)).toEqual([1, 3, 6]);
 });
 
-// The bug was a missing callback, so the guard is that the exit is there:
-// nothing else in this file can tell whether the companion wires it. The
-// companion's assembly hands a refusal to the place session
-// (reading/turn/place-session.ts), which draws it as a refusal row.
-test("the companion's agent turn wires the refusal exit", () => {
+test("the meals assembly hands a refusal to the place session", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   expect(read("../../../../src/ui/components/meals/use-meals-call.ts")).toContain('return { kind: "refused", message: prepared.text }');
-  expect(read("../../../../src/reading/turn/place-session.ts")).toContain('kind: "refusal"');
 });

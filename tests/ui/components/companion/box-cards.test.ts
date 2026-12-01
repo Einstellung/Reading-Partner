@@ -9,6 +9,7 @@ import type { BoxItem, BoxOrigin } from "../../../../src/box/types";
 import {
   badgeCount,
   bookIdsIn,
+  boxCover,
   caseLabel,
   showsCase,
   isDismissSwipe,
@@ -47,6 +48,12 @@ test("the case says how many are waiting", () => {
 test("the badge is nothing at zero", () => {
   expect(badgeCount(0)).toBeNull();
   expect(badgeCount(4)).toBe(4);
+});
+
+test("an existing failure cover shows only the AI-off sentence", () => {
+  const cover = "API key auth failed for provider anthropic-api: AI is turned off for this account.";
+  expect(boxCover(item("off", { source: "turn", needsDecision: true, cover }))).toBe("AI is turned off for this account.");
+  expect(boxCover(item("answer", { cover }))).toBe(cover);
 });
 
 test("the origin line names the book and the page", () => {

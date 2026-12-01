@@ -343,7 +343,7 @@ function bookTextResolved() {
 // A turn that fails: the lesson is sent a question, and the model call comes
 // back with an error — with the lesson on screen, or after the reader went back
 // to the page.
-async function failTurn(view: Awaited<ReturnType<typeof openLesson>>, pageFirst: boolean) {
+async function failTurn(view: Awaited<ReturnType<typeof openLesson>>, pageFirst: boolean, message = "503 overloaded") {
   const stored: ThreadMessage[] = [];
   spyOn(threads, "getThread").mockImplementation(
     () => ({ ...bookThread([]), messages: stored.slice() }) as Thread,
@@ -367,7 +367,7 @@ async function failTurn(view: Awaited<ReturnType<typeof openLesson>>, pageFirst:
   }
   toasts.length = 0;
   await act(async () => {
-    book.last().end({ kind: "failed", rows: [], message: "503 overloaded" });
+    book.last().end({ kind: "failed", rows: [], message });
     await new Promise((r) => setTimeout(r, 0));
   });
 }
@@ -382,6 +382,18 @@ test("a turn that fails with the lesson on screen says so in the lesson, with no
   expect([...(lesson?.querySelectorAll("button") ?? [])].some((b) => b.textContent === "Retry")).toBe(
     true,
   );
+});
+
+test("AI off shows its plain sentence in the lesson without Retry", async () => {
+  bookTextResolved();
+  const view = await openLesson([], null, callSettings);
+  const sentence = "AI is turned off for this account.";
+  await failTurn(view, false, `API key auth failed for provider anthropic-api: ${sentence}`);
+
+  const lesson = view.container.querySelector('[aria-label="Lesson"]');
+  expect(lesson?.querySelector(".text-destructive")?.textContent).toBe(sentence);
+  expect(view.queryByRole("button", { name: "Retry" })).toBeNull();
+  expect(toasts).toEqual([]);
 });
 
 test("a turn that fails with the reader on the page raises the toast and lights Learn", async () => {

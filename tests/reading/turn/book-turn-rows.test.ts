@@ -4,7 +4,8 @@
 // change keep their identity so only the streaming row re-renders.
 
 import { expect, test } from "bun:test";
-import { viewRows } from "../../../src/reading/turn/book-turn-rows";
+import { getLocale, setLocale } from "../../../src/i18n/locale";
+import { turnEnd, turnFailureRow, viewRows } from "../../../src/reading/turn/book-turn-rows";
 import { callReducer, type CallRow, type CallState } from "../../../src/reading/turn/call-state";
 import type { TurnView } from "../../../src/reading/turn/durable-view";
 
@@ -32,6 +33,33 @@ test("a view maps to rows: tools as statuses, the phase on the streaming row, th
     { role: "ai", ts: 5001, text: "The moon", streaming: true, phase: "writing" },
     { role: "user", ts: 6000, text: "And the sun?", queued: true },
   ]);
+});
+
+test("a saved durable failure projects the current locale's AI-off sentence into the reply", () => {
+  const locale = getLocale();
+  setLocale("zh-CN");
+  try {
+    const end = turnEnd({
+      status: "unanswered",
+      landed: false,
+      reason: "model_error",
+      detail: "API key auth failed for provider anthropic-api: AI is turned off for this account.",
+    }, [], undefined);
+    expect(end).toEqual({ kind: "failed", rows: [], message: "此账号的 AI 已关闭。" });
+    if (end.kind !== "failed") throw new Error("expected a failed turn");
+    expect(turnFailureRow("error", end.message, 1)).toMatchObject({
+      role: "ai",
+      ts: 1,
+      text: "此账号的 AI 已关闭。",
+      failed: true,
+    });
+    expect(turnFailureRow("error", "fetch failed", 1)).toMatchObject({
+      text: "⚠️ Couldn't reach the model. fetch failed",
+      failed: true,
+    });
+  } finally {
+    setLocale(locale);
+  }
 });
 
 test("turn-rows replaces the rows after the reader's line and keeps the unchanged ones", () => {
