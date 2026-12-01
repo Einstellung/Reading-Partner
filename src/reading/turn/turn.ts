@@ -109,8 +109,8 @@ export interface TurnFailureView {
   // sitting where the reply would be, and a red banner over it would say the
   // opposite of what it says.
   toast: string | null;
-  // Whether to offer Retry. False for a refusal — the same inputs are declined
-  // the same way, so the button would only promise a second identical stop.
+  // Whether to offer Retry. A refusal or a disabled account will be turned
+  // away again.
   retry: boolean;
 }
 
@@ -134,7 +134,9 @@ export function turnFailureView(kind: TurnFailure, message: string): TurnFailure
 // kept running after the bubble was closed (docs/03), so the row it writes is
 // nowhere to be seen and a toast is the only place left to say so. Named by the
 // marked passage, since several threads can be running at once.
-export function backgroundFailureToast(kind: TurnFailure, markedText: string): string {
+export function backgroundFailureToast(kind: TurnFailure, markedText: string, message: string): string {
+  const disabled = kind === "error" ? aiDisabledReply(message) : null;
+  if (disabled) return disabled;
   const trimmed = markedText.trim().replace(/\s+/g, " ");
   const where = trimmed ? `“${trimmed.length > 40 ? `${trimmed.slice(0, 40)}…` : trimmed}”` : "a closed conversation";
   return kind === "refusal" ? `AI reply stopped on ${where}` : `AI reply failed on ${where}`;

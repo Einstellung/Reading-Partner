@@ -43,6 +43,7 @@ import {
   type VoiceSessionSnapshot,
   type VoiceTurn,
 } from "./voice-session";
+import { aiDisabledReply } from "../../platform/ai-access/state";
 import { aiLanguageName } from "../../platform/app/settings";
 import { errMsg } from "../../platform/std/errors";
 
@@ -72,13 +73,11 @@ export function voiceOpeningKickoff(locale: string): string {
 }
 
 /**
- * Why a call is not up. `reason` is the native side's word for it where there
- * is one; `message` is the sentence to show, and per docs/33 it says the call
- * has to be started again rather than offering to resume — there is no progress
- * to resume from.
+ * The sentence to show when a call stopped or the account blocked a reply.
+ * The native side supplies `reason` for interruptions and disconnects.
  */
 export interface VoiceCallError {
-  reason: ConversationReason | "start-failed";
+  reason: ConversationReason | "start-failed" | "ai-disabled";
   message: string;
 }
 
@@ -316,13 +315,16 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
           if (!live()) return;
           closeTurn(turn);
           asks.delete(turn);
+          if (turn >= KICKOFF_TURN && error?.reason === "ai-disabled") setError(null);
           feed(() => session.done(turn));
         },
         (e) => {
           if (!live()) return;
           closeTurn(turn);
           asks.delete(turn);
-          console.error("voice call model turn failed", e);
+          const disabled = aiDisabledReply(describe(e));
+          if (disabled) setError({ reason: "ai-disabled", message: disabled });
+          else console.error("voice call model turn failed", e);
           feed(() => session.failed(turn));
         },
       );

@@ -16,8 +16,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "../../../../i18n";
-import { failedReplyText } from "../../../../ai/provider-failure";
-import { applyRowChange } from "../../../../ai/turn-view/turn-rows";
 import { toolLabel } from "../../../../legion/durable/tool-result";
 import {
   appendMessage,
@@ -43,6 +41,7 @@ import {
   askAgainUnseen,
   driveBookTurn,
   resumedBookTurn,
+  turnFailureRow,
   type BeginTurn,
   type BookTurnEnd,
   type DrivenBookTurn,
@@ -309,25 +308,8 @@ export function useLessonCall(book: LessonBook): LessonCall {
         }
       };
 
-      // A turn that ends without a reply leaves a row of its own under what it
-      // wrote.
-      const failureRow = (
-        kind: "refusal" | "error",
-        message: string,
-        above: readonly ThreadMessage[],
-      ): ThreadMessage => {
-        const row: ThreadMessage = {
-          role: "ai",
-          text: "",
-          ts: Math.max(placeholder.ts, ...above.map((r) => r.ts + 1)),
-        };
-        return applyRowChange(
-          row,
-          kind === "refusal"
-            ? { kind: "refusal", text: message }
-            : { kind: "error", text: failedReplyText(message) },
-        );
-      };
+      const afterRows = (rows: readonly ThreadMessage[]): number =>
+        Math.max(placeholder.ts, ...rows.map((r) => r.ts + 1));
 
       // How the turn ended, drawn and filed.
       const finish = (end: BookTurnEnd) => {
@@ -368,7 +350,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
             draw(lines);
             runTurnRef.current?.(attempt + 1);
           } else {
-            draw([...lines, failureRow("error", next.message, lines)]);
+            draw([...lines, turnFailureRow("error", next.message, afterRows(lines))]);
           }
           return;
         }
@@ -398,9 +380,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
           return;
         }
         if (end.kind === "failed") console.error("lesson turn failed", end.message);
-        // Retry and asking again are for the turn that just failed, so nothing
-        // is started on what the reader said into it.
-        draw([...kept, failureRow(end.kind === "refused" ? "refusal" : "error", end.message, kept), ...tail]);
+        draw([...kept, turnFailureRow(end.kind === "refused" ? "refusal" : "error", end.message, afterRows(kept)), ...tail]);
       };
 
       const onRows = (projected: ThreadMessage[]) => {

@@ -9,12 +9,14 @@
 
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
 import type { Receipt, ToolStatus } from "../../ai/turn-view/tool-status";
+import { applyRowChange } from "../../ai/turn-view/turn-rows";
 import type { TurnResult } from "../../legion/durable/extension";
 import type { WithdrawnSteer } from "../../legion/durable/turn";
 import { STALL_MESSAGE } from "../../legion/durable/stall";
 import type { CallRow } from "./call-state";
 import type { ReadingDurable } from "./durable-runtime";
 import type { DeviceDurable } from "../../legion/durable/device";
+import { aiDisabledReply } from "../../platform/ai-access/state";
 import type { AiSurface } from "../../platform/app/cache-telemetry";
 import type { BookOrigin } from "./durable-book";
 import {
@@ -29,6 +31,7 @@ import {
 } from "./durable-turn";
 import type { TurnView } from "./durable-view";
 import { holdDetached, holdStarting } from "./detached-turns";
+import { turnFailureView, type TurnFailure } from "./turn";
 
 export type BookTurnEnd =
   | { kind: "answered"; rows: CallRow[] }
@@ -133,7 +136,17 @@ export function turnEnd(
   if (!result) return { kind: "failed", rows, message: "the turn did not finish" };
   if (result.status === "done") return { kind: "answered", rows };
   if (result.reason === "aborted") return { kind: "stopped", rows, steers: [] };
-  return { kind: "failed", rows, message: result.detail ?? result.reason ?? "the turn ended without an answer" };
+  const message = result.detail ?? result.reason ?? "the turn ended without an answer";
+  return { kind: "failed", rows, message: aiDisabledReply(message) ?? message };
+}
+
+/** A turn that ended without a reply leaves a row of its own under what it wrote. */
+export function turnFailureRow(kind: TurnFailure, message: string, ts: number): CallRow {
+  const view = turnFailureView(kind, message);
+  return applyRowChange<CallRow>(
+    { role: "ai", text: "", ts },
+    { kind: view.as === "notice" ? "refusal" : "error", text: view.text },
+  );
 }
 
 /** Start a book turn and follow it as rows. `onRows` gets every view, mapped. */

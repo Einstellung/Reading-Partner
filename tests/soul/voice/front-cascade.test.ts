@@ -153,6 +153,19 @@ test("a reply that only hands off gets the filler line", async () => {
   expect(r.said).toBe("我去想想。");
 });
 
+test("AI off leaves the voice driver the failure instead of playing the lost cue", async () => {
+  const message = "AI is turned off for this account.";
+  const played: string[] = [];
+  const h = setup(async () => { throw new Error(message); }, {
+    play: async (cue) => {
+      played.push(cue);
+      return true;
+    },
+  });
+  await expect(ask(h.front, 1, "Hello")).rejects.toThrow(message);
+  expect(played).toEqual([]);
+});
+
 test("a hand-off with the cue ready plays the cue and writes no line", async () => {
   const played: string[] = [];
   const h = setup(

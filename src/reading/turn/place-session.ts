@@ -32,8 +32,6 @@
 // the cascade front, docs/companion/136).
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { failedReplyText } from "../../ai/provider-failure";
-import { applyRowChange } from "../../ai/turn-view/turn-rows";
 import { catalogDescribe, landUnseenFailure, type DeviceDurable } from "../../legion/durable/device";
 import { STALL_MESSAGE } from "../../legion/durable/stall";
 import type { AiSurface } from "../../platform/app/cache-telemetry";
@@ -41,6 +39,7 @@ import {
   afterStall,
   drivePlaceTurn,
   resumedPlaceRows,
+  turnFailureRow,
   type BeginTurn,
   type BookTurnEnd,
   type DrivenBookTurn,
@@ -181,14 +180,6 @@ export function withPlaceTurnRows<M extends CallRow>(
   return [...before, ...kept, ...mergeTurnRows(turn, rows)];
 }
 
-/** A turn that ended without a reply leaves a row of its own under what it wrote. */
-function failureRow(kind: "refusal" | "error", message: string, ts: number): CallRow {
-  return applyRowChange<CallRow>(
-    { role: "ai", text: "", ts },
-    kind === "refusal" ? { kind: "refusal", text: message } : { kind: "error", text: failedReplyText(message) },
-  );
-}
-
 export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
   const now = deps.now ?? Date.now;
   let live: Live | null = null;
@@ -274,7 +265,7 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
         draw(turn, lines);
         start(attempt + 1);
       } else {
-        draw(turn, [...lines, failureRow("error", next.message, turn.placeholder.ts)]);
+        draw(turn, [...lines, turnFailureRow("error", next.message, turn.placeholder.ts)]);
       }
       return;
     }
@@ -302,8 +293,7 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
       return;
     }
     const at = Math.max(turn.placeholder.ts, ...kept.map((r) => r.ts + 1));
-    // Retry and asking again are for the turn that failed: nothing is started on what was said into it.
-    draw(turn, [...kept, failureRow(end.kind === "refused" ? "refusal" : "error", end.message, at), ...tail]);
+    draw(turn, [...kept, turnFailureRow(end.kind === "refused" ? "refusal" : "error", end.message, at), ...tail]);
   };
 
   // A stall on a closed conversation: the same request again, out of sight,

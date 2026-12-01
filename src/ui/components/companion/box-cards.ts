@@ -7,6 +7,7 @@
 
 import { t } from "../../../i18n";
 import type { BoxItem, BoxOrigin } from "../../../box/types";
+import { aiDisabledReply } from "../../../platform/ai-access/state";
 import { intakeIdOfItem } from "../../../reading/ingest/intake-box";
 
 /**
@@ -22,6 +23,12 @@ export function showsCase(openCount: number): boolean {
 /** The count on the badge, or null when there is nothing to show. */
 export function badgeCount(openCount: number): number | null {
   return openCount > 0 ? openCount : null;
+}
+
+/** Saved failure covers may carry the durable runtime's auth wrapper. */
+export function boxCover(item: BoxItem): string {
+  if (!item.needsDecision || item.source === "cable") return item.cover;
+  return aiDisabledReply(item.cover) ?? item.cover;
 }
 
 /**
