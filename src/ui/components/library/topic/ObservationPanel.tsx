@@ -190,7 +190,7 @@ export default function ObservationPanel({
   const rows = statementRows(statements);
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-border-subtle px-3 py-2">
+      <div className="shrink-0 border-b border-border-subtle px-3 py-2">
         <div className="text-[13px] text-foreground">{t("library.observations.heading")}</div>
         <div className="mt-0.5 text-[11px] text-neutral-400">
           {lastDistilledAt
@@ -201,9 +201,8 @@ export default function ObservationPanel({
         </div>
       </div>
 
-      <ConflictNotice conflicts={conflicts} />
-
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <ConflictNotice conflicts={conflicts} />
         <StatementList rows={rows} />
         <ul className="m-0 list-none p-0">
           {entries === null && (
@@ -218,7 +217,7 @@ export default function ObservationPanel({
         </ul>
       </div>
 
-      <div className="border-t border-border-subtle px-3 py-2 text-[11px] text-neutral-400">
+      <div className="shrink-0 border-t border-border-subtle px-3 py-2 text-[11px] text-neutral-400">
         {t("library.observations.footer")}
       </div>
     </div>

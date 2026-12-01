@@ -7,6 +7,7 @@ import { expect, test } from "bun:test";
 import {
   ADJUDICATE_SYSTEM_PROMPT,
   adjudicate,
+  adjudicationTask,
   digestOf,
   type AdjudicateDeps,
   type AdjudicateRequest,
@@ -206,6 +207,36 @@ test("a confident answer is written through the store, the copy removed, provena
   expect(entry?.anchors.annotationIds).toEqual(["a1", "a2"]);
   expect(entry?.created).toBe("2026-08-30");
   expect(entry?.updated).toBe("2026-09-05");
+});
+
+test("reading-position adjudication distinguishes the latest state from dated history", () => {
+  const kept = obs({
+    type: "reading-position",
+    summary: "At p215",
+    updated: "2026-08-31",
+    body: "2026-08-20 stopped at p187->p197.",
+  });
+  const parked = obs({
+    type: "reading-position",
+    summary: "At p141",
+    updated: "2026-08-20",
+    body: "Furthest mark p141 on 2026-08-20.",
+  });
+  const { copyPath } = observationDevice(kept, parked);
+  const task = adjudicationTask(parseConflictPath(copyPath)!, {
+    base: null,
+    kept: serializeObservation(kept),
+    parked: serializeObservation(parked),
+  });
+
+  expect(task).toContain("updated: 2026-08-31\nsummary: At p215");
+  expect(task).toContain("2026-08-20 stopped at p187->p197.");
+  expect(task).toContain("updated: 2026-08-20\nsummary: At p141");
+  expect(task).toContain("Furthest mark p141 on 2026-08-20.");
+  expect(ADJUDICATE_SYSTEM_PROMPT).toContain("`reading-position`, use the version with the later frontmatter `updated` date");
+  expect(ADJUDICATE_SYSTEM_PROMPT).toContain("Treat an earlier report of that state as history.");
+  expect(ADJUDICATE_SYSTEM_PROMPT).toContain("If the dates do not settle a factual contradiction");
+  expect(ADJUDICATE_SYSTEM_PROMPT).toContain("Say you are not confident and why.");
 });
 
 test("a file without frontmatter is written whole and carries nothing of the run", async () => {

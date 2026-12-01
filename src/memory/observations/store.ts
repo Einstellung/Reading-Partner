@@ -265,7 +265,8 @@ export class ObservationFileStore {
   // Read-only and separate from list(): a copy is a second version of one
   // observation, not a second observation, so nothing derived — the index, a
   // prompt, recall — may take it for one.
-  async listConflicts(): Promise<ObservationConflict[]> {
+  // Copies whose topic is unknown are visible from every topic.
+  async listConflicts(topic?: string): Promise<ObservationConflict[]> {
     const names = await this.fs.listDir(this.dir);
     const out: ObservationConflict[] = [];
     for (const name of names) {
@@ -273,13 +274,18 @@ export class ObservationFileStore {
       if (!m) continue;
       const path = `${this.dir}/${name}`;
       const text = await this.fs.read(path);
-      const entry = text === null ? null : parseObservation(text);
+      const parked = text === null ? null : parseObservation(text);
+      if (topic !== undefined) {
+        const kept = await this.get(m[1]);
+        const copyTopic = kept?.topic ?? parked?.topic;
+        if (copyTopic !== undefined && copyTopic !== topic) continue;
+      }
       out.push({
         path,
         id: m[1],
-        summary: entry?.summary ?? "",
-        body: entry?.body ?? "",
-        updated: entry?.updated ?? "",
+        summary: parked?.summary ?? "",
+        body: parked?.body ?? "",
+        updated: parked?.updated ?? "",
       });
     }
     out.sort((a, b) => a.path.localeCompare(b.path));

@@ -294,6 +294,43 @@ test("conflict copies are readable, and still not observations", async () => {
   expect(files.has(path)).toBe(true);
 });
 
+test("a conflict follows the kept entry's topic even when the copy names another", async () => {
+  const { store, files } = makeStore();
+  const kept = await store.create({ type: "belief", summary: "Kept", body: "Kept body.", topic: "ai" });
+  const path = `observations/${kept.id}.conflict-deadbeef.md`;
+  files.set(path, serializeObservation({ ...kept, topic: "other" }));
+
+  expect((await store.listConflicts("ai")).map((copy) => copy.path)).toEqual([path]);
+  expect(await store.listConflicts("other")).toEqual([]);
+  expect((await store.listConflicts()).map((copy) => copy.path)).toEqual([path]);
+
+  files.set(path, serializeObservation({ ...kept, topic: undefined }));
+  expect(await store.listConflicts("other")).toEqual([]);
+});
+
+test("a conflict uses the copy's topic when the kept entry has none or is missing", async () => {
+  const { store, files } = makeStore();
+  const kept = await store.create({ type: "belief", summary: "Kept", body: "Kept body." });
+  const path = `observations/${kept.id}.conflict-deadbeef.md`;
+  files.set(path, serializeObservation({ ...kept, topic: "ai" }));
+
+  expect((await store.listConflicts("ai")).map((copy) => copy.path)).toEqual([path]);
+  expect(await store.listConflicts("other")).toEqual([]);
+  files.delete(`observations/${kept.id}.md`);
+  expect((await store.listConflicts("ai")).map((copy) => copy.path)).toEqual([path]);
+  expect(await store.listConflicts("other")).toEqual([]);
+});
+
+test("a legacy conflict with no topic on either version stays visible in every topic", async () => {
+  const { store, files } = makeStore();
+  const kept = await store.create({ type: "belief", summary: "Kept", body: "Kept body." });
+  const path = `observations/${kept.id}.conflict-deadbeef.md`;
+  files.set(path, serializeObservation({ ...kept, body: "Parked body." }));
+
+  expect((await store.listConflicts("ai")).map((copy) => copy.path)).toEqual([path]);
+  expect((await store.listConflicts("other")).map((copy) => copy.path)).toEqual([path]);
+});
+
 test("a conflict copy that will not parse is still reported", async () => {
   const { store, files } = makeStore();
   files.set("observations/m-1a2b3c4d1a2b3c4d.conflict-deadbeef.md", "not frontmatter at all");
@@ -304,6 +341,7 @@ test("a conflict copy that will not parse is still reported", async () => {
   expect(conflicts).toHaveLength(1);
   expect(conflicts[0].id).toBe("m-1a2b3c4d1a2b3c4d");
   expect(conflicts[0].summary).toBe("");
+  expect(await store.listConflicts("ai")).toEqual(conflicts);
 });
 
 test("rebuilding the index deletes the conflict copies of the index, and only those", async () => {

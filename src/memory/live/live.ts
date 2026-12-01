@@ -87,12 +87,9 @@ export async function getLastDistillation(topicId: string): Promise<number | nul
 // The conflict copies sync left in the store (store.ts). Its own entry point
 // rather than a method on the adapter: a conflict copy is an artifact of the
 // file engine and of sync, not something an observation engine would have to be
-// able to answer for. Unfiltered, because a copy is the other device's bytes and
-// this build does not rewrite it — one written before observations carried a
-// topic names none, and filtering would be the one thing that can make it
-// invisible again.
-export function listObservationConflicts(): Promise<ObservationConflict[]> {
-  return store.listConflicts();
+// able to answer for.
+export function listObservationConflicts(topicId?: string): Promise<ObservationConflict[]> {
+  return store.listConflicts(topicId);
 }
 
 // The parsed observation index for one topic (what a prompt would load), read

@@ -332,7 +332,7 @@ export default function LibraryScreen(props: {
             {/* No second width utility here: LIBRARY_PAGE owns it (docs/30). */}
             <div className={`${LIBRARY_PAGE} flex min-h-0 flex-1 flex-col`}>
               <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
-                <ObservationSection topicId={activeTopic.id} />
+                <ObservationSection key={activeTopic.id} topicId={activeTopic.id} />
               </div>
             </div>
           </div>
