@@ -86,11 +86,6 @@ export default {
   "figure.notRendered": "Не удалось отобразить этот рисунок.",
   "figure.rendering": "Отрисовка рисунка…",
 
-  "peer.desktopMac": "Mac",
-  "peer.desktopWindows": "ПК с Windows",
-  "peer.desktopLinux": "компьютер с Linux",
-  "peer.desktopFallback": "компьютер",
-  "peer.notice": "{name} всё ещё на {version}. Откройте там Reading Partner, чтобы обновить до {target}.",
 
   "sync.credentialsMissing":
     "Автосинхронизация включена, но на этом устройстве выполнен выход из Google — ничего не синхронизируется.",
@@ -168,6 +163,7 @@ export default {
 
   "license.signIn.title": "Войдите, чтобы пользоваться Lumen",
   "license.signIn.body": "Для Lumen нужен аккаунт. Ваши книги и разговоры остаются в вашем Google Диске.",
+  "license.signIn.withAppleBody": "Для Lumen нужен аккаунт. Google Диск можно подключить отдельно для синхронизации книг и разговоров.",
   "license.signIn.google": "Продолжить с Google",
   "license.signIn.apple": "Продолжить с Apple",
   "license.signIn.inBrowser": "Завершите вход в браузере…",

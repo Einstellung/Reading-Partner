@@ -81,11 +81,6 @@ export default {
   "figure.notRendered": "この図は表示できませんでした。",
   "figure.rendering": "図を描画中…",
 
-  "peer.desktopMac": "Mac",
-  "peer.desktopWindows": "Windows PC",
-  "peer.desktopLinux": "Linux コンピュータ",
-  "peer.desktopFallback": "コンピュータ",
-  "peer.notice": "{name}は {version} のままです。そちらで Reading Partner を開いて {target} に更新してください。",
 
   "sync.credentialsMissing": "自動同期は有効ですが、このデバイスは Google からサインアウトしています — 同期されていません。",
   "sync.engineStopped": "自動同期は有効ですが、同期エンジンが動作していません。",
@@ -161,6 +156,7 @@ export default {
 
   "license.signIn.title": "Lumen を使うにはサインイン",
   "license.signIn.body": "Lumen にはアカウントが必要です。本と会話はご自身の Google ドライブに残ります。",
+  "license.signIn.withAppleBody": "Lumen にはアカウントが必要です。Google ドライブを別途接続して、本と会話を同期できます。",
   "license.signIn.google": "Google で続ける",
   "license.signIn.apple": "Apple で続ける",
   "license.signIn.inBrowser": "ブラウザでサインインを完了してください…",

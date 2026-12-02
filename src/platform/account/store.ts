@@ -3,7 +3,8 @@
 // A session obtained before a sign-out is not stored after it: the token
 // requests take a while, and the sign-out may land meanwhile.
 
-import type { AccountState } from "./report";
+import { createSerialQueue } from "../app/serial-queue";
+import { usesGoogleAccount, type AccountState } from "./report";
 import type { SupabaseSession } from "./supabase";
 
 export interface AccountIo {
@@ -15,40 +16,80 @@ export interface AccountStore {
   update(change: (state: AccountState) => AccountState): Promise<void>;
   // Stores the sessions of one operation. Taken when the operation starts; once
   // the session has been cleared since, it stores nothing.
-  sessionWriter(): (session: SupabaseSession) => Promise<void>;
-  // The Supabase session belongs to the Google account being left.
-  clearSession(): Promise<void>;
+  sessionWriter(): (session: SupabaseSession, expected?: SupabaseSession) => Promise<boolean>;
+  appleSignInWriter(): (session: SupabaseSession) => Promise<boolean>;
+  selectGoogleAccount(): Promise<boolean>;
+  markDriveOnly(): Promise<void>;
+  clearSession(opts?: { googleOnly?: boolean; expected?: SupabaseSession }): Promise<boolean>;
 }
 
 export function createAccountStore(io: AccountIo): AccountStore {
-  let tail: Promise<unknown> = Promise.resolve();
-  let clears = 0;
+  const queue = createSerialQueue();
+  let identityVersion = 0;
 
-  function inTurn(work: () => Promise<void>): Promise<void> {
-    const mine = tail.then(work);
-    tail = mine.catch(() => {});
-    return mine;
+  function sameSession(current: SupabaseSession | null, expected: SupabaseSession): boolean {
+    return current?.provider === expected.provider && current?.refreshToken === expected.refreshToken;
   }
 
   return {
-    update: (change) => inTurn(async () => io.save(change(await io.load()))),
+    update: (change) => queue.run(async () => io.save(change(await io.load()))),
 
     sessionWriter() {
-      const since = clears;
-      return (session) =>
-        inTurn(async () => {
-          if (clears !== since) return;
-          await io.save({ ...(await io.load()), session });
+      const since = identityVersion;
+      return (session, expected) =>
+        queue.run(async () => {
+          if (identityVersion !== since) return false;
+          const state = await io.load();
+          if (expected && !sameSession(state.session, expected)) return false;
+          if (session.provider !== "apple" && !usesGoogleAccount(state)) return false;
+          await io.save({ ...state, session });
+          return true;
         });
     },
 
+    appleSignInWriter() {
+      const since = identityVersion;
+      return (session) =>
+        queue.run(async () => {
+          if (identityVersion !== since) return false;
+          await io.save({ ...(await io.load()), driveOnly: true, session });
+          identityVersion++;
+          return true;
+        });
+    },
+
+    selectGoogleAccount: () =>
+      queue.run(async () => {
+        const state = await io.load();
+        if (!state.driveOnly || state.session?.provider === "apple") return false;
+        const { driveOnly: _, ...next } = state;
+        await io.save(next);
+        identityVersion++;
+        return true;
+      }),
+
+    markDriveOnly: () =>
+      queue.run(async () => {
+        const state = await io.load();
+        if (!state.session && !state.driveOnly) await io.save({ ...state, driveOnly: true });
+      }),
+
     // Counted after the save, so an operation starting while it runs, which may
     // still read the old session, is refused as well.
-    clearSession: () =>
-      inTurn(async () => {
+    clearSession: (opts) =>
+      queue.run(async () => {
         const state = await io.load();
-        if (state.session) await io.save({ ...state, session: null });
-        clears++;
+        if (opts?.googleOnly && !usesGoogleAccount(state)) return false;
+        if (opts?.expected && !sameSession(state.session, opts.expected)) return false;
+        if (state.session) {
+          await io.save({
+            ...state,
+            ...(state.session.provider === "apple" ? { driveOnly: true } : {}),
+            session: null,
+          });
+        }
+        identityVersion++;
+        return true;
       }),
   };
 }

@@ -7,6 +7,8 @@ import { LIBRARY_FILE, libraryBookPath, type LibraryEntry } from "../platform/ap
 import { SETTINGS_FILE } from "../platform/app/settings";
 import { TOPICS_FILE, type Topic } from "../platform/app/topics";
 import { threadFileName, type Thread, type ThreadMessage } from "../platform/app/threads";
+import { BOX_DIR } from "../box/store";
+import type { BoxItem } from "../box/types";
 import type { Scenario, ScenarioMessage } from "./scenario";
 
 export interface SeedFile {
@@ -31,6 +33,11 @@ function messages(list: ScenarioMessage[], now: number, prefix: string): ThreadM
     text: m.text,
     ts: now - m.minutesAgo * MINUTE + i,
   }));
+}
+
+/** The id of a book's seeded book-level conversation; a box item points at it. */
+function bookThreadId(hash: string): string {
+  return `demo-book-${hash.slice(0, 8)}`;
 }
 
 /** Every file the scenario puts in AppData. Pure but for hashing. */
@@ -79,22 +86,25 @@ export async function seedFiles(
     if (!book) throw new Error(`demo threads.json names a book the library does not: ${key}`);
     const threads: Record<string, Thread> = {};
     if (entry.book?.length) {
-      const id = `demo-book-${book.hash.slice(0, 8)}`;
+      const id = bookThreadId(book.hash);
       threads[id] = {
         id,
         annotationId: "",
         book: true,
-        path: book.path,
+        // A thread names its book by id, not by file (platform/app/threads.ts).
+        path: book.hash,
         createdAt: now - Math.max(...entry.book.map((m) => m.minutesAgo)) * MINUTE,
         messages: messages(entry.book, now, id),
       };
     }
     for (const [annotationId, list] of Object.entries(entry.marks ?? {})) {
-      const id = `demo-mark-${annotationId}`;
+      // The annotation points at its thread (aiThreadId), so the thread takes that id.
+      const mark = scenario.annotations[key]?.find((a) => a.id === annotationId);
+      const id = typeof mark?.aiThreadId === "string" ? mark.aiThreadId : `demo-mark-${annotationId}`;
       threads[id] = {
         id,
         annotationId,
-        path: book.path,
+        path: book.hash,
         createdAt: now - Math.max(...list.map((m) => m.minutesAgo)) * MINUTE,
         messages: messages(list, now, id),
       };
@@ -113,14 +123,42 @@ export async function seedFiles(
     out.push({ path: SETTINGS_FILE, bytes: JSON.stringify(scenario.settings, null, 2) });
   }
 
+  for (const [i, item] of scenario.box.entries()) {
+    const at = now - item.minutesAgo * MINUTE;
+    const book = item.book === undefined ? undefined : ids.get(item.book);
+    if (item.book !== undefined && !book) throw new Error(`demo box.json names a book the library does not: ${item.book}`);
+    const id = `b-${await keyHash(`box:${i}:${item.cover}`)}`;
+    const boxItem: BoxItem = {
+      id,
+      boxId: `demo-box-${i}`,
+      source: "turn",
+      cover: item.cover,
+      origin: book
+        ? { place: "book", bookId: book.hash, threadId: bookThreadId(book.hash) }
+        : { place: "door", date: new Date(at).toISOString().slice(0, 10) },
+      needsDecision: false,
+      createdAt: at,
+      state: item.state ?? "in-box",
+      stateAt: at,
+      revision: 1,
+    };
+    if (item.body !== undefined) boxItem.body = item.body;
+    out.push({ path: `${BOX_DIR}/${id}.json`, bytes: JSON.stringify(boxItem, null, 2) });
+  }
+
   // A key with a fake value: the faux provider (demo/ai.ts) answers before
   // anything would send it.
   out.push({ path: "credentials.json", bytes: JSON.stringify({ "anthropic-api": { type: "apiKey", key: "demo" } }) });
-  // The provider and its models are the device's (docs/36), so device.json.
+  // The provider and its models are the device's (docs/36), so device.json; so
+  // is the experiment switch that puts Lumen in the corner, on for the demo.
   out.push({
     path: "device.json",
-    // Lumen is an experiment switch; the demo has him on.
-    bytes: JSON.stringify({ defaultProviderId: "anthropic-api", defaultModelId: modelId, everydayModelId: modelId, experiments: { companion: true } }),
+    bytes: JSON.stringify({
+      defaultProviderId: "anthropic-api",
+      defaultModelId: modelId,
+      everydayModelId: modelId,
+      experiments: { companion: true },
+    }),
   });
   return out;
 }

@@ -25,8 +25,10 @@ import {
 import { useT } from "../../../i18n";
 import { type Settings, type ThinkingSetting } from "../../../platform/app/settings";
 import { CARD } from "./cardStyles";
+import { useAppleSignInAvailable } from "../common/useAppleSignInAvailable";
 import { ChoiceField, FieldGrid } from "./ChoiceField";
 import KeyCard from "./KeyCard";
+import { LumenAccountCard } from "./LumenAccountCard";
 import OAuthCard from "./OAuthCard";
 import { SETTINGS_PANEL, SettingsSection } from "./SettingsSection";
 import SyncCard from "./SyncCard";
@@ -47,6 +49,7 @@ export default function AccountPanel({
   onSettingsChange: (next: Settings) => void;
 }) {
   const t = useT();
+  const appleAvailable = useAppleSignInAvailable();
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const refresh = () => {
     listProviders().then(setProviders).catch(() => {});
@@ -206,7 +209,8 @@ export default function AccountPanel({
       </SettingsSection>
 
       <SettingsSection title={t("settings.account.sync")}>
-        <SyncCard />
+        {appleAvailable && <LumenAccountCard />}
+        <SyncCard separateDrive={appleAvailable} />
       </SettingsSection>
     </div>
   );

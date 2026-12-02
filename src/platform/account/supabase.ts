@@ -18,6 +18,9 @@ export interface SupabaseSession {
   // Epoch ms.
   expiresAt: number;
   userId: string;
+  // Google and older sessions omit this. The Apple email comes from Supabase.
+  provider?: "apple";
+  email?: string;
 }
 
 export interface DeviceInfo {
@@ -76,7 +79,11 @@ export function reportDeviceBody(device: DeviceInfo): Record<string, string | nu
 
 // A token grant's answer as a session. Throws when a field the session needs is
 // missing.
-export function parseSession(raw: unknown, now: number): SupabaseSession {
+export function parseSession(
+  raw: unknown,
+  now: number,
+  identity?: Pick<SupabaseSession, "provider" | "email">,
+): SupabaseSession {
   const r = (raw ?? {}) as Record<string, unknown>;
   const user = (r.user ?? {}) as Record<string, unknown>;
   const access = r.access_token;
@@ -89,7 +96,13 @@ export function parseSession(raw: unknown, now: number): SupabaseSession {
     typeof r.expires_at === "number"
       ? r.expires_at * 1000
       : now + (typeof r.expires_in === "number" ? r.expires_in : 0) * 1000;
-  return { accessToken: access, refreshToken: refresh, expiresAt, userId };
+  const session: SupabaseSession = { accessToken: access, refreshToken: refresh, expiresAt, userId };
+  if (identity?.provider === "apple") {
+    session.provider = "apple";
+    const email = typeof user.email === "string" && user.email ? user.email : identity.email;
+    if (email) session.email = email;
+  }
+  return session;
 }
 
 export function parseStoredSession(raw: unknown): SupabaseSession | null {
@@ -108,6 +121,8 @@ export function parseStoredSession(raw: unknown): SupabaseSession | null {
     refreshToken: r.refreshToken,
     expiresAt: r.expiresAt,
     userId: r.userId,
+    ...(r.provider === "apple" ? { provider: "apple" } : {}),
+    ...(r.provider === "apple" && typeof r.email === "string" && r.email ? { email: r.email } : {}),
   };
 }
 
@@ -117,6 +132,7 @@ async function grant(
   body: Record<string, string>,
   fetch: FetchLike,
   now: number,
+  identity?: Pick<SupabaseSession, "provider" | "email">,
 ): Promise<SupabaseSession> {
   const res = await fetch(tokenUrl(backend, kind), {
     method: "POST",
@@ -124,7 +140,7 @@ async function grant(
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new SupabaseHttpError(`supabase: token ${kind} ${res.status}`, res.status);
-  return parseSession(await res.json(), now);
+  return parseSession(await res.json(), now, identity);
 }
 
 export type IdTokenProvider = "google" | "apple";
@@ -153,7 +169,14 @@ export function exchangeIdToken(
   now: number,
   options: IdTokenOptions = {},
 ): Promise<SupabaseSession> {
-  return grant(backend, "id_token", idTokenBody(idToken, options), fetch, now);
+  return grant(
+    backend,
+    "id_token",
+    idTokenBody(idToken, options),
+    fetch,
+    now,
+    options.provider === "apple" ? { provider: "apple" } : undefined,
+  );
 }
 
 export function refreshSession(
@@ -161,8 +184,9 @@ export function refreshSession(
   refreshToken: string,
   fetch: FetchLike,
   now: number,
+  identity?: Pick<SupabaseSession, "provider" | "email">,
 ): Promise<SupabaseSession> {
-  return grant(backend, "refresh_token", { refresh_token: refreshToken }, fetch, now);
+  return grant(backend, "refresh_token", { refresh_token: refreshToken }, fetch, now, identity);
 }
 
 export async function reportDevice(

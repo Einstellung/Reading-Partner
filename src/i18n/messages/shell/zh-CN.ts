@@ -81,11 +81,6 @@ export default {
   "figure.notRendered": "这张插图无法渲染。",
   "figure.rendering": "正在渲染插图…",
 
-  "peer.desktopMac": "Mac",
-  "peer.desktopWindows": "Windows 电脑",
-  "peer.desktopLinux": "Linux 电脑",
-  "peer.desktopFallback": "电脑",
-  "peer.notice": "你的{name}还在 {version}。请在那台设备上打开 Reading Partner 以更新到 {target}。",
 
   "sync.credentialsMissing": "自动同步已开启，但这台设备已退出 Google 登录——没有在同步。",
   "sync.engineStopped": "自动同步已开启，但同步引擎没有在运行。",
@@ -160,6 +155,7 @@ export default {
 
   "license.signIn.title": "登录后使用 Lumen",
   "license.signIn.body": "Lumen 需要一个账号。你的书和对话仍在你自己的 Google Drive 里。",
+  "license.signIn.withAppleBody": "Lumen 需要一个账号。你可以单独连接 Google Drive 来同步书籍和对话。",
   "license.signIn.google": "用 Google 继续",
   "license.signIn.apple": "用 Apple 继续",
   "license.signIn.inBrowser": "请在浏览器里完成登录…",

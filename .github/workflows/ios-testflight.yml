@@ -118,6 +118,16 @@ jobs:
       - name: Generate the Xcode project
         run: bun tauri ios init --ci
 
+      - name: Enable Sign in with Apple entitlements
+        if: vars.APPLE_SIGN_IN == '1'
+        run: |
+          ENTITLEMENTS=src-tauri/gen/apple/reading-partner_iOS/reading-partner_iOS.entitlements
+          test -f "$ENTITLEMENTS"
+          /usr/libexec/PlistBuddy \
+            -c 'Add :com.apple.developer.applesignin array' \
+            -c 'Add :com.apple.developer.applesignin:0 string Default' \
+            "$ENTITLEMENTS"
+
       # `tauri ios init` fills AppIcon.appiconset from a bundled DEFAULT (Tauri
       # logo) template and ignores src-tauri/icons/ios/, so a bare build ships
       # the placeholder icon. On this line that is not just cosmetic: the

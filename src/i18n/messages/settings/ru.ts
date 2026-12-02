@@ -82,6 +82,10 @@ export default {
   "custom.failed": "Проверочный запрос не удался: {detail}",
 
   "sync.drive": "Google Диск",
+  "account.lumen": "Аккаунт Lumen",
+  "sync.connectDrive": "Подключить Google Диск",
+  "sync.disconnectDrive": "Отключить Google Диск",
+  "sync.optionalDrivePitch": "Подключите Google Диск, чтобы синхронизировать прогресс чтения, отметки и книги.",
   "sync.never": "Никогда",
   "sync.justNow": "Только что",
   "sync.minutesAgo": {

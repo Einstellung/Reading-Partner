@@ -81,11 +81,6 @@ export default {
   "figure.notRendered": "Cette figure n'a pas pu être affichée.",
   "figure.rendering": "Génération de la figure…",
 
-  "peer.desktopMac": "votre Mac",
-  "peer.desktopWindows": "votre PC Windows",
-  "peer.desktopLinux": "votre ordinateur Linux",
-  "peer.desktopFallback": "votre ordinateur",
-  "peer.notice": "{name} en est encore à {version}. Ouvrez Reading Partner là-bas pour passer à {target}.",
 
   "sync.credentialsMissing":
     "La synchronisation automatique est activée, mais cet appareil est déconnecté de Google — rien ne se synchronise.",
@@ -164,6 +159,7 @@ export default {
 
   "license.signIn.title": "Connectez-vous pour utiliser Lumen",
   "license.signIn.body": "Lumen a besoin d’un compte. Vos livres et conversations restent dans votre propre Google Drive.",
+  "license.signIn.withAppleBody": "Lumen a besoin d’un compte. Vous pouvez connecter Google Drive séparément pour synchroniser vos livres et conversations.",
   "license.signIn.google": "Continuer avec Google",
   "license.signIn.apple": "Continuer avec Apple",
   "license.signIn.inBrowser": "Terminez la connexion dans votre navigateur…",

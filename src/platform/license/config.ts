@@ -13,10 +13,6 @@ export const LICENSING_ENABLED = false;
 // unconfigured check leaves the app open.
 export const LICENSE_PUBLIC_KEY: JsonWebKey | null = null;
 
-// Whether the sign-in screen offers Sign in with Apple. Off until the native
-// plugin exists.
-export const APPLE_SIGN_IN_AVAILABLE = false;
-
 // The one-time purchase as the lock screen states it.
 export const LIFETIME_PRICE = "US$9.99";
 

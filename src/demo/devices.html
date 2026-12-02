@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- The device preview page (docs/platform/726). Served at /demo-devices.html
+     by scripts/demo-devices.ts, only while the demo server runs. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Device preview</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #1d1f1c;
+        --bar: #262924;
+        --ink: #e8e6df;
+        --muted: #9a9b93;
+        --chip: #34372f;
+        --chip-on: #e8e6df;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+        font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px;
+        background: var(--bar); border-bottom: 1px solid #00000040; }
+      #bar h1 { margin: 0; font-size: 14px; font-weight: 600; }
+      #switch { display: flex; flex-wrap: wrap; gap: 6px; }
+      #switch button { border: 0; border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer;
+        background: var(--chip); color: var(--ink); }
+      #switch button[aria-pressed="true"] { background: var(--chip-on); color: var(--bg); font-weight: 600; }
+      .note { color: var(--muted); font-size: 12px; }
+      #target { font-family: ui-monospace, monospace; }
+      #stage { position: relative; }
+      .card { position: absolute; }
+      .label { height: 26px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+      .box { position: relative; overflow: visible; }
+      .device { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #0b0b0a;
+        box-shadow: 0 0 0 2px #45473f, 0 20px 50px #00000080; }
+      .device.desktop { background: #d9d7d0; box-shadow: 0 0 0 1px #00000060, 0 20px 50px #00000080; }
+      .lights { position: absolute; left: 12px; top: 9px; display: flex; gap: 7px; }
+      .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ec6a5e; }
+      .lights i:nth-child(2) { background: #f4bf4f; }
+      .lights i:nth-child(3) { background: #61c554; }
+      iframe { display: block; border: 0; background: #faf9f6; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <h1>Device preview</h1>
+      <div id="switch"></div>
+      <span class="note">from <span id="target"></span></span>
+      <span class="note">Each frame runs its own copy of the demo: what you change in one does not reach the others.</span>
+    </div>
+    <div id="stage"></div>
+    <script type="module" src="/src/demo/devices-page.ts"></script>
+  </body>
+</html>

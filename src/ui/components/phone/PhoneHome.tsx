@@ -7,7 +7,6 @@
 
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
-import PeerUpdateNotice from "../common/PeerUpdateNotice";
 import SettingsButton from "../common/SettingsButton";
 import { companionToggleTitle } from "../base/companion-toggle";
 import { useCompanionName } from "../base/use-companion-name";
@@ -116,8 +115,6 @@ export default function PhoneHome({
         </div>
         <SettingsButton alert={settingsAlert} onClick={onOpenSettings} />
       </div>
-
-      <PeerUpdateNotice className="mt-4" />
 
       {meals && (
         <section className="mt-6">

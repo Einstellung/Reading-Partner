@@ -81,11 +81,6 @@ export default {
   "figure.notRendered": "이 그림을 표시할 수 없습니다.",
   "figure.rendering": "그림 렌더링 중…",
 
-  "peer.desktopMac": "Mac",
-  "peer.desktopWindows": "Windows PC",
-  "peer.desktopLinux": "Linux 컴퓨터",
-  "peer.desktopFallback": "컴퓨터",
-  "peer.notice": "{name}이(가) 아직 {version}입니다. 그 기기에서 Reading Partner를 열어 {target}(으)로 업데이트하세요.",
 
   "sync.credentialsMissing": "자동 동기화가 켜져 있지만 이 기기는 Google에서 로그아웃되어 있습니다 — 동기화되지 않습니다.",
   "sync.engineStopped": "자동 동기화가 켜져 있지만 동기화 엔진이 실행 중이 아닙니다.",
@@ -161,6 +156,7 @@ export default {
 
   "license.signIn.title": "Lumen을 사용하려면 로그인하세요",
   "license.signIn.body": "Lumen을 쓰려면 계정이 필요합니다. 책과 대화는 내 Google Drive에 그대로 있습니다.",
+  "license.signIn.withAppleBody": "Lumen을 쓰려면 계정이 필요합니다. Google Drive를 별도로 연결해 책과 대화를 동기화할 수 있습니다.",
   "license.signIn.google": "Google로 계속",
   "license.signIn.apple": "Apple로 계속",
   "license.signIn.inBrowser": "브라우저에서 로그인을 마쳐 주세요…",

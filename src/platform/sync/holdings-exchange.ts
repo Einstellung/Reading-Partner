@@ -226,10 +226,9 @@ export class HoldingsExchange {
     const mine = this.selfHoldings(local, complete);
     pass.self = mine;
     const last = parseHoldings(await store.read(SELF_KEY));
-    // A new build republishes once even over the same tree: the app field is
-    // how a phone tells that this desktop is behind (peer-versions.ts), and an
-    // update that left the tree alone would otherwise go on reading as the old
-    // version.
+    // A new build republishes once even over the same tree: an update that
+    // left the tree alone would otherwise go on reading as the old version in
+    // the report.
     if (
       last &&
       sameFiles(last.files, mine.files) &&

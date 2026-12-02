@@ -1,11 +1,12 @@
 // The license gate over the app's lifetime (docs/platform/713): a check on
 // start, again on coming back to the foreground when the last one is old or
-// the app is not open, and again whenever the Google sign-in changes. It holds
+// the app is not open, and again whenever the app sign-in changes. It holds
 // what the screens show and runs what their buttons ask for. Disabled, it
 // never checks and stays open.
 
 import { OPEN, shouldRecheck, type GateView } from "./decide";
 import type { PurchasePath } from "./purchase-path";
+import type { IdTokenProvider } from "../account/supabase";
 
 export type PurchaseResult = { ok: true } | { ok: false; error: string };
 
@@ -29,8 +30,8 @@ export interface GateDeps {
   // Each returns its undo.
   observeForeground: (onForeground: () => void) => () => void;
   observeSignIn: (onChange: () => void) => () => void;
-  signIn: () => Promise<void>;
-  // Signs out of Google and drops this device's license answer.
+  signIn: (provider: IdTokenProvider) => Promise<void | ActionResult>;
+  // Signs out of the app account and drops this device's license answer.
   signOut: () => Promise<void>;
   // True when the server deleted the account.
   deleteAccount: () => Promise<boolean>;
@@ -51,7 +52,7 @@ export interface LicenseGate {
   recheck: () => Promise<GateView>;
   // recheck, as a button's press.
   retry: () => Promise<ActionResult>;
-  signIn: () => Promise<ActionResult>;
+  signIn: (provider?: IdTokenProvider) => Promise<ActionResult>;
   signOut: () => Promise<ActionResult>;
   deleteAccount: () => Promise<ActionResult>;
   // Store path: the purchase, then a re-check. Web path: opens the checkout
@@ -70,6 +71,7 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
   let view: GateView = OPEN;
   let lastCheckAt: number | null = null;
   let inflight: Promise<GateView> | null = null;
+  let checkAgain = false;
   const listeners = new Set<() => void>();
 
   const set = (next: GateView): void => {
@@ -84,11 +86,15 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
       .catch(() => OPEN)
       .then((next) => {
         lastCheckAt = deps.now();
-        set(next);
+        if (!checkAgain) set(next);
         return next;
       })
       .finally(() => {
         inflight = null;
+        if (checkAgain) {
+          checkAgain = false;
+          void recheck();
+        }
       });
     return inflight;
   };
@@ -123,7 +129,10 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
       const offForeground = deps.observeForeground(() => {
         if (shouldRecheck(view, lastCheckAt, deps.now())) void recheck();
       });
-      const offSignIn = deps.observeSignIn(() => void recheck());
+      const offSignIn = deps.observeSignIn(() => {
+        if (inflight) checkAgain = true;
+        else void recheck();
+      });
       return () => {
         offForeground();
         offSignIn();
@@ -135,9 +144,10 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
         await recheck();
         return { ok: true };
       }),
-    signIn: () =>
+    signIn: (provider = "google") =>
       guarded(async () => {
-        await deps.signIn();
+        const result = await deps.signIn(provider);
+        if (result && !result.ok) return result;
         await recheck();
         return { ok: true };
       }),

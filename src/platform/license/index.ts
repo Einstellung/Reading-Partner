@@ -1,18 +1,18 @@
 // The license gate bound to the host (docs/platform/713): the Supabase session
 // from account.json, the http plugin, WebCrypto, license.json in AppData, the
-// Google sign-in, and the window's foreground edge. Nothing here runs while
-// LICENSING_ENABLED is false (config.ts): the gate is created, never started.
+// app sign-in, and the window's foreground edge. The gate is never started
+// while LICENSING_ENABLED is false (config.ts).
 
 import { appData } from "../app/appdata";
 import { writeTextAtomic } from "../app/atomic-fs";
 import { observeAppLifecycle } from "../app/lifecycle";
 import { cleanTauriFetch } from "../app/tauri-fetch";
-import { ACCOUNT_BACKEND, accountSession } from "../account";
+import { ACCOUNT_BACKEND, accountSession, appAppleSignInAvailable, signInToApple } from "../account";
 import {
   isGoogleConfigured,
+  observeAppAccount,
   signInToGoogle,
-  signOutOfGoogle,
-  subscribeSyncStatus,
+  signOutOfAppAccount,
 } from "../sync";
 import { freshIdToken } from "../sync/auth";
 import { checkLicense, requestAccountDeletion, type CheckDeps } from "./check";
@@ -21,7 +21,7 @@ import { createLicenseGate } from "./gate";
 import { purchaseHandlers } from "./store-handlers";
 import { devicePurchasePath, openWebCheckout } from "./web-checkout";
 
-export { APPLE_SIGN_IN_AVAILABLE, LIFETIME_PRICE, LICENSING_ENABLED } from "./config";
+export { LIFETIME_PRICE, LICENSING_ENABLED } from "./config";
 export { lockActions, type GateView, type LockAction, type LockReason } from "./decide";
 export type { ActionError, ActionResult, LicenseGate } from "./gate";
 
@@ -30,7 +30,7 @@ const LICENSE_FILE = "license.json";
 const checkDeps: CheckDeps = {
   backend: ACCOUNT_BACKEND,
   publicKey: LICENSE_PUBLIC_KEY,
-  signInAvailable: isGoogleConfigured(),
+  signInAvailable: async () => isGoogleConfigured() || await appAppleSignInAvailable(),
   session: (opts) => accountSession(freshIdToken, opts),
   fetch: (url, init) => cleanTauriFetch(url, init),
   subtle: globalThis.crypto.subtle,
@@ -40,13 +40,15 @@ const checkDeps: CheckDeps = {
   now: Date.now,
 };
 
-// Fires when the Google sign-in flips, not on every sync status change.
-function observeSignIn(onChange: () => void): () => void {
-  let last: boolean | null = null;
-  return subscribeSyncStatus((status) => {
-    if (last !== null && status.signedIn !== last) onChange();
-    last = status.signedIn;
-  });
+export async function signOutAppAccount(): Promise<void> {
+  await signOutOfAppAccount();
+  await appData.remove(LICENSE_FILE).catch(() => {});
+}
+
+export async function deleteAppAccount(): Promise<boolean> {
+  if (!(await requestAccountDeletion(checkDeps))) return false;
+  await signOutAppAccount();
+  return true;
 }
 
 export const licenseGate = createLicenseGate({
@@ -55,12 +57,9 @@ export const licenseGate = createLicenseGate({
   now: Date.now,
   observeForeground: (onForeground) =>
     observeAppLifecycle(window, { onForeground, onBackground: () => {} }),
-  observeSignIn,
-  signIn: signInToGoogle,
-  signOut: async () => {
-    await signOutOfGoogle();
-    await appData.remove(LICENSE_FILE).catch(() => {});
-  },
+  observeSignIn: observeAppAccount,
+  signIn: (provider) => provider === "apple" ? signInToApple() : signInToGoogle(),
+  signOut: signOutAppAccount,
   deleteAccount: () => requestAccountDeletion(checkDeps),
   purchases: purchaseHandlers,
   purchasePath: devicePurchasePath,

@@ -138,10 +138,24 @@ test("the store path has no note and no Refresh", () => {
   expect(buttons()).not.toContain("Refresh");
 });
 
-test("the sign-in screen offers Google, and Apple only when available", () => {
-  render(<SignInScreen gate={fakeGate().gate} onApple={async () => {}} />);
+test("the sign-in screen offers only Google by default", () => {
+  render(<SignInScreen gate={fakeGate().gate} />);
   expect(document.body.textContent).toContain("Sign in to use Lumen");
   expect(buttons()).toEqual(["Continue with Google"]);
+});
+
+test("the native build can offer Apple without a Google client", async () => {
+  const { gate } = fakeGate();
+  const pressed: string[] = [];
+  gate.signIn = async (provider) => {
+    pressed.push(provider ?? "");
+    return { ok: false, error: "cancelled" };
+  };
+  render(<SignInScreen gate={gate} googleAvailable={false} appleAvailable />);
+  expect(buttons()).toEqual(["Continue with Apple"]);
+  fireEvent.click(document.querySelector("button")!);
+  await waitFor(() => expect(pressed).toEqual(["apple"]));
+  expect(document.body.textContent).not.toContain("That didn't work");
 });
 
 test("the Google button signs in through the gate", async () => {

@@ -82,6 +82,10 @@ export default {
   "custom.failed": "The test request failed: {detail}",
 
   "sync.drive": "Google Drive",
+  "account.lumen": "Lumen account",
+  "sync.connectDrive": "Connect Google Drive",
+  "sync.disconnectDrive": "Disconnect Google Drive",
+  "sync.optionalDrivePitch": "Connect Google Drive to sync reading progress, marks, and books.",
   "sync.never": "Never",
   "sync.justNow": "Just now",
   "sync.minutesAgo": { one: "{count} minute ago", other: "{count} minutes ago" },

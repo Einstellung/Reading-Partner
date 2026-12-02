@@ -82,6 +82,10 @@ export default {
   "custom.failed": "テストリクエストに失敗しました：{detail}",
 
   "sync.drive": "Google ドライブ",
+  "account.lumen": "Lumen アカウント",
+  "sync.connectDrive": "Google ドライブに接続",
+  "sync.disconnectDrive": "Google ドライブの接続を解除",
+  "sync.optionalDrivePitch": "Google ドライブに接続すると、読書の進捗、マーク、本を同期できます。",
   "sync.never": "なし",
   "sync.justNow": "たった今",
   "sync.minutesAgo": { other: "{count} 分前" },
