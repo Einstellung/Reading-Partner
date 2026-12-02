@@ -73,6 +73,11 @@ export async function followBoxItem(item: BoxItem, place: Place, host: FollowHos
 				break;
 		}
 	}
+	markBoxItemTold(item);
+}
+
+/** A followed card leaves the unread box unless it is pinned. */
+export function markBoxItemTold(item: BoxItem): void {
 	const next = stateAfterFollow(item);
 	if (next) void appBox().setState(item.id, next);
 }

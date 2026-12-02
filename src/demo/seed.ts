@@ -40,6 +40,10 @@ function bookThreadId(hash: string): string {
   return `demo-book-${hash.slice(0, 8)}`;
 }
 
+function markThreadId(annotationId: string, mark: Record<string, unknown> | undefined): string {
+  return typeof mark?.aiThreadId === "string" ? mark.aiThreadId : `demo-mark-${annotationId}`;
+}
+
 /** Every file the scenario puts in AppData. Pure but for hashing. */
 export async function seedFiles(
   scenario: Scenario,
@@ -100,7 +104,7 @@ export async function seedFiles(
     for (const [annotationId, list] of Object.entries(entry.marks ?? {})) {
       // The annotation points at its thread (aiThreadId), so the thread takes that id.
       const mark = scenario.annotations[key]?.find((a) => a.id === annotationId);
-      const id = typeof mark?.aiThreadId === "string" ? mark.aiThreadId : `demo-mark-${annotationId}`;
+      const id = markThreadId(annotationId, mark);
       threads[id] = {
         id,
         annotationId,
@@ -127,6 +131,11 @@ export async function seedFiles(
     const at = now - item.minutesAgo * MINUTE;
     const book = item.book === undefined ? undefined : ids.get(item.book);
     if (item.book !== undefined && !book) throw new Error(`demo box.json names a book the library does not: ${item.book}`);
+    const { annotationId, page } = item;
+    const mark = item.book !== undefined && annotationId !== undefined
+      ? scenario.annotations[item.book]?.find((a) => a.id === annotationId)
+      : undefined;
+    if (annotationId !== undefined && !mark) throw new Error(`demo box.json names a missing annotation: ${annotationId}`);
     const id = `b-${await keyHash(`box:${i}:${item.cover}`)}`;
     const boxItem: BoxItem = {
       id,
@@ -134,7 +143,13 @@ export async function seedFiles(
       source: "turn",
       cover: item.cover,
       origin: book
-        ? { place: "book", bookId: book.hash, threadId: bookThreadId(book.hash) }
+        ? {
+          place: "book",
+          bookId: book.hash,
+          threadId: annotationId === undefined ? bookThreadId(book.hash) : markThreadId(annotationId, mark),
+          ...(annotationId === undefined ? {} : { annotationId }),
+          ...(page === undefined ? {} : { page }),
+        }
         : { place: "door", date: new Date(at).toISOString().slice(0, 10) },
       needsDecision: false,
       createdAt: at,
