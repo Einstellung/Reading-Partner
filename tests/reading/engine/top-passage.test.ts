@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { init } from "@embedpdf/pdfium";
+import { PdfiumNative } from "@embedpdf/engines/pdfium";
 import type { PdfPageGeometry } from "@embedpdf/models";
 import {
   blockShown,
@@ -7,7 +10,8 @@ import {
   type Box,
   type LineBox,
 } from "../../../src/reading/engine/top-passage";
-import { pdfParagraphs } from "../../../src/reading/engine/pdf-passage";
+import { pdfParagraphs, pdfQuoteInView } from "../../../src/reading/engine/pdf-passage";
+import { foldSpace, passageOpening } from "../../../src/reading/session/reading-here";
 
 const PARA = "It was on a dreary night of November that I beheld the accomplishment of my toils.";
 const NEXT = "How can I describe my emotions at this catastrophe, or how delineate the wretch?";
@@ -141,4 +145,32 @@ describe("pdfParagraphs", () => {
     expect(paras).toEqual([3, 2, 1, 1]);
     expect(pdfParagraphs(geo)[1].from).toBe(150);
   });
+});
+
+test("Newton PDF: the viewport picks different passages on the same page and the entire opening can be highlighted", async () => {
+  const root = new URL("../../../", import.meta.url);
+  const wasmBinary = readFileSync(new URL("node_modules/@embedpdf/pdfium/dist/pdfium.wasm", root));
+  const engine = new PdfiumNative(await init({ wasmBinary }));
+  const content = await Bun.file(new URL("src/demo/books/newton.pdf", root)).arrayBuffer();
+  const doc = await engine.openDocumentBuffer({ id: "newton", content }).toPromise();
+  const page = doc.pages[1];
+  const paragraphs = pdfParagraphs(await engine.getPageGeometry(doc, page).toPromise());
+  const texts = await engine.getTextSlices(doc, paragraphs.map(({ from, to }) => ({
+    pageIndex: 1,
+    charIndex: from,
+    charCount: to - from + 1,
+  }))).toPromise();
+  const blocks = paragraphs.map((paragraph, i) => ({
+    text: texts[i],
+    lines: paragraph.lines.map((line) => ({ ...line, onSheet: true })),
+  }));
+  const paper = { left: 0, top: 0, right: 612, bottom: 792 };
+  const viewAt = (top: number) => ({ ...paper, top, bottom: top + 400 });
+  expect(foldSpace(pickTopPassage(blocks, viewAt(51))!.block.text)).toStartWith("through holes in the window");
+
+  const quote = passageOpening(pickTopPassage(blocks, viewAt(290))!.block.text).replace(/…$/, "");
+  expect(quote).toBe("I then proceeded to examin more critically, what might be effected by the difference of the incidence of Rays coming from divers parts of the Sun; and to that end, measured the");
+  const [match] = await engine.searchInPage(doc, page, quote, 0).toPromise();
+  expect(pdfQuoteInView(match.rects, paper, page.size.width, viewAt(290))).toBe(true);
+  expect(pdfQuoteInView(match.rects, paper, page.size.width, viewAt(330))).toBe(false);
 });

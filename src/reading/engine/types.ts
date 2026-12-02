@@ -11,6 +11,7 @@ import type * as React from "react";
 import type { PdfAnnotationObject, PdfDocumentObject, Rect } from "@embedpdf/models";
 import type {
   Annotation,
+  QuoteRequest,
   ReaderSelection,
   ScreenPassage,
   SelectionMarkSpec,
@@ -32,14 +33,6 @@ export type EmbedLayout = "vertical" | "paged";
 export type QuoteHighlight =
   | { pageIndex: number; kind: "rects"; rects: Rect[] }
   | { pageIndex: number; kind: "banner"; quote: string };
-
-// What highlightQuote takes: `searchText` is fed to the engine's text search
-// (ideally the exact on-page substring), `displayText` is the model's quote
-// shown in the Tier-B banner fallback.
-export interface QuoteRequest {
-  searchText: string;
-  displayText: string;
-}
 
 export interface EmbedViewState {
   pageIndex: number;

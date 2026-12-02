@@ -16,7 +16,7 @@ export default function ReadingHereQuote({ here, lg }: { here: ReadingHere; lg: 
 	const page = here.page;
 	const jump =
 		onCitation && page !== null
-			? () => onCitation({ kind: 'page', page, quote: opening.replace(/…$/, '').slice(0, 120) })
+			? () => onCitation({ kind: 'page', page, quote: opening.replace(/…$/, ''), keepPositionIfVisible: true })
 			: undefined;
 	const head = here.label ? t('chat.lesson.readingHereAt', { page: here.label }) : t('chat.lesson.readingHere');
 	return (

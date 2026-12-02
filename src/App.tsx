@@ -651,14 +651,14 @@ export default function App() {
   // page's extracted text (fulltext cache), then hand the reader the exact
   // on-page substring to highlight. When the text layer isn't available or the
   // quote isn't found, the reader still shows it as a banner (Tier B).
-  const jumpToQuote = useCallback(async (pageIndex: number, quote: string) => {
+  const jumpToQuote = useCallback(async (pageIndex: number, quote: string, keepPositionIfVisible?: boolean) => {
     let searchText = quote;
     try {
       searchText = quoteSearchText(await currentFulltextRef.current, pageIndex, quote);
     } catch {
       // Fulltext unavailable — fall through with the model's quote as-is.
     }
-    await viewRef.current?.highlightQuote(pageIndex, { searchText, displayText: quote });
+    await viewRef.current?.highlightQuote(pageIndex, { searchText, displayText: quote, keepPositionIfVisible });
   }, []);
 
 
@@ -679,7 +679,7 @@ export default function App() {
       return;
     }
     if (route.kind === "page") {
-      if (route.quote) void jumpToQuote(route.pageIndex, route.quote);
+      if (route.quote) void jumpToQuote(route.pageIndex, route.quote, c.kind === "page" && c.keepPositionIfVisible);
       else viewRef.current?.navigate({ pageIndex: route.pageIndex });
     } else if (route.kind === "supplement") {
       // The jump has to wait for the engine to have the new bytes, which is
@@ -1831,8 +1831,8 @@ export default function App() {
           </>
         )}
 
-        {/* chat-pip: reading is back; the call persists as the corner chat card. */}
-        {call?.view === "chat-pip" && (
+        {/* The lesson stays open behind Lumen while its PDF quote is highlighted. */}
+        {call?.view === "chat-pip" && !(embedDoc?.format === "pdf" && quoteHlActive && isBookLesson(call)) && (
           <div className="absolute right-3 top-3 z-50">
             <ChatPipCard
               lastMessage={chatGlance(call.messages)}
