@@ -65,15 +65,15 @@ export function capPassage(text: string, max = PASSAGE_MAX): string {
 /** The opening sentence or two of a passage, for the row. */
 export function passageOpening(text: string, max = OPENING_MAX): string {
   const folded = foldSpace(text);
-  const sentences = folded.match(/[^.!?…。！？]+[.!?…。！？]+["”’)]*\s*/g) ?? [];
+  const numberedPrefix = folded.match(/^\d+\.\s+/)?.[0] ?? "";
+  const sentences = folded.slice(numberedPrefix.length).match(/[^.!?…。！？]+[.!?…。！？]+["”’)]*\s*/g) ?? [];
   let out = "";
   for (const s of sentences.slice(0, 2)) {
-    if (out && (out + s).trim().length > max) break;
+    if (out && (numberedPrefix + out + s).trim().length > max) break;
     out += s;
   }
-  out = out.trim();
-  if (!out) out = folded;
-  return out.length <= max ? out : capPassage(out, max);
+  const opening = out ? (numberedPrefix + out).trim() : folded;
+  return opening.length <= max ? opening : capPassage(opening, max);
 }
 
 /** Where a passage is, as sameSpot compares it. */

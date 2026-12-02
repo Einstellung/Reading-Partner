@@ -118,6 +118,7 @@
 - [677-word-boundary-does-not-split-cjk](./embedpdf/677-word-boundary-does-not-split-cjk.md) — `expandToWordBoundary` 只在空格和生成换行处断词，按住一个汉字选中整行；`wordAround` 多收这页文本，用 `reading/words/unspaced.ts`（和 EPUB 共用）按单字，文本在按下时按页预读
 - [678-cjk-loose-glyph-box-is-taller-than-the-line](./embedpdf/678-cjk-loose-glyph-box-is-taller-than-the-line.md) — CJK 字体的 loose 字框约两倍行距，插件拼的行矩形盖住两行：高亮叠成块、下划线落到下一行；标点和「一」的 tight 框又薄得按不中。行框和命中都改成横向 loose、竖向本行墨迹带（`lineRects`/`glyphUnder`），笔路靠工具的 `selectionHandler` 用同一套
 - [679-selection-plugin-marquee-is-on-by-default](./embedpdf/679-selection-plugin-marquee-is-on-by-default.md) — selection 插件不传配置就开框选，拖出蓝框、松手选中框内所有标注并弹编辑器；注册时 `SELECTION_CONFIG` 关掉
+- [743-a-lesson-quote-can-already-be-on-screen](./embedpdf/743-a-lesson-quote-can-already-be-on-screen.md) — PDF 课堂引文回到原文时，通用引用跳转会挪走原有视口，并只高亮显示引文的前 120 字符。传完整引文，检查所有高亮框是否已经在视口内，再决定是否跳转。
 
 ## 触摸与手势
 

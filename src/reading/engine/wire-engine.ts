@@ -30,7 +30,7 @@ import {
 } from "./convert";
 import { selectionChanged } from "./annotation-selection";
 import { FINGER_PAGE_ATTR, createPdfSelect } from "./pdf-select";
-import { pdfParagraphs } from "./pdf-passage";
+import { pdfParagraphs, pdfQuoteInView } from "./pdf-passage";
 import { pickTopPassage, type LineBox } from "./top-passage";
 import { pageCenterAlign } from "./gesture/paged-gesture";
 import {
@@ -634,6 +634,14 @@ export async function wireEngine(
       }),
     });
 
+  const quoteInView = (pageIndex: number, rects: readonly Rect[]) => {
+    const viewport = pagedRef.current.viewport;
+    const page = viewport?.querySelector(`[${FINGER_PAGE_ATTR}="${pageIndex}"]`);
+    const width = pageSizesRef.current[pageIndex]?.width;
+    return !!(viewport && page && width && width > 0 &&
+      pdfQuoteInView(rects, page.getBoundingClientRect(), width, viewport.getBoundingClientRect()));
+  };
+
   pagedRef.current.turnToPage = (pageNumber) => turnToPage(pageNumber);
 
   // Rotating the iPad (or any viewport resize) must not leave paged mode
@@ -1003,7 +1011,9 @@ export async function wireEngine(
       const rects = await findQuoteRects(engine, d, pageIndex, req.searchText);
       if (rects && rects.length > 0) {
         setQuoteHlRef.current({ pageIndex, kind: "rects", rects });
-        jumpToMark(pageIndex + 1, rects[0].origin, 60);
+        if (!req.keepPositionIfVisible || !quoteInView(pageIndex, rects)) {
+          jumpToMark(pageIndex + 1, rects[0].origin, 60);
+        }
         return true;
       }
       // Tier B: could not locate the quote geometrically — show it as a banner.

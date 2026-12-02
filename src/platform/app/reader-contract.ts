@@ -229,6 +229,15 @@ export interface SelectionMarkSpec {
   aiThreadId?: string;
 }
 
+export interface QuoteRequest {
+  /** The on-page text the reader searches for. */
+  searchText: string;
+  /** The displayed quote, also used in the fallback banner. */
+  displayText: string;
+  /** Keep the current PDF position if the whole quote is already on screen. */
+  keepPositionIfVisible?: boolean;
+}
+
 // The view handle the shell drives.
 export interface ViewInstance {
   zoomIn: () => void;
@@ -242,7 +251,7 @@ export interface ViewInstance {
   // (not a saved annotation). searchText is located in the page's text layer;
   // displayText is shown as a fallback banner when it can't be. Resolves true
   // when the quote was highlighted (Tier A), false on the banner fallback.
-  highlightQuote: (pageIndex: number, req: { searchText: string; displayText: string }) => Promise<boolean>;
+  highlightQuote: (pageIndex: number, req: QuoteRequest) => Promise<boolean>;
   // Dismiss the transient quote overlay, if any.
   clearQuoteHighlight: () => void;
   // undefined deactivates the active tool (reverts to pointer).

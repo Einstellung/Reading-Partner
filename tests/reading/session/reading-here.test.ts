@@ -36,6 +36,12 @@ describe("passageOpening", () => {
     expect(out.length).toBeLessThanOrEqual(61);
     expect(out.endsWith("…")).toBe(true);
   });
+  test("a numbered paragraph keeps its opening words", () => {
+    const text = "13. I might add more instances of this nature, but I shall conclude with this general one.";
+    expect(passageOpening(text)).toBe(text);
+    expect(passageOpening(text, 45)).toBe("13. I might add more instances of this…");
+    expect(passageOpening(text.slice(0, -1), 45)).toBe("13. I might add more instances of this…");
+  });
 });
 
 describe("the reading-here line", () => {

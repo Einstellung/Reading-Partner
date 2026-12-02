@@ -19,7 +19,7 @@
 import { FIGURE_ID_RE, FIGURE_REF_PATTERN } from "../figures/lookup";
 
 export type Citation =
-  | { kind: "page"; page: number; quote?: string }
+  | { kind: "page"; page: number; quote?: string; keepPositionIfVisible?: boolean }
   | { kind: "paper"; slug: string; page: number; quote?: string }
   | { kind: "figure"; id: string };
 

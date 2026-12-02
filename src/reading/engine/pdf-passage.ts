@@ -5,8 +5,9 @@
 // starts its next line indented. Which paragraph is being read is
 // top-passage.ts.
 
-import type { PdfPageGeometry } from "@embedpdf/models";
+import type { PdfPageGeometry, Rect } from "@embedpdf/models";
 import { lineBands } from "./finger-select";
+import type { Box } from "./top-passage";
 
 /** A line in page space, top-left origin, and the characters it holds. */
 export interface PdfLine {
@@ -91,4 +92,15 @@ export function pdfParagraphs(geo: PdfPageGeometry): PdfParagraph[] {
   }
   flush();
   return out;
+}
+
+/** A quote click can keep the reading position when all its text is visible. */
+export function pdfQuoteInView(rects: readonly Rect[], page: Box, width: number, view: Box): boolean {
+  const scale = (page.right - page.left) / width;
+  return rects.every(({ origin, size }) => {
+    const left = page.left + origin.x * scale;
+    const top = page.top + origin.y * scale;
+    return left >= view.left && top >= view.top &&
+      left + size.width * scale <= view.right && top + size.height * scale <= view.bottom;
+  });
 }
