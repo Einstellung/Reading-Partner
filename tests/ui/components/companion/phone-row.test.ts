@@ -67,15 +67,13 @@ test("a call moves the page under the row, and only a call", () => {
 	expect(readerTopInset(true, false)).toBe(0);
 });
 
-test("head, one-line pill and call key fit the row", () => {
-	const pill = 20;
-	expect(PHONE_TOUCH_PX + 2 + pill).toBeLessThanOrEqual(PHONE_ROW_PX);
+test("the call key is centred in the avatar row", () => {
 	expect(PHONE_KEY_TOP_PX * 2 + PHONE_TOUCH_PX).toBe(PHONE_ROW_PX);
 });
 
 test("the vertical pill keeps the hang-up key in the call key's spot", () => {
-	expect(PHONE_CALL_PILL_TOP_PX + 5).toBe(PHONE_KEY_TOP_PX);
-	expect(PHONE_CALL_PILL_BOTTOM_PX).toBe(PHONE_KEY_TOP_PX + 44 + 4 + 44 + 5);
+	expect(PHONE_CALL_PILL_TOP_PX).toBe(PHONE_KEY_TOP_PX);
+	expect(PHONE_CALL_PILL_BOTTOM_PX).toBe(PHONE_KEY_TOP_PX + 2 * PHONE_TOUCH_PX);
 });
 
 test("the shared value tells its listeners only of a change", () => {

@@ -95,30 +95,24 @@ export function pillLine(live: boolean, filing: boolean, place: string): PillLin
 }
 
 /**
- * How Lumen stands on the iPad and the desktop. `free` hangs at the top of a
- * screen with no bar (the shelf, a topic, Settings): a large head and the pill
- * under it, with the screen moved down to make room (FREE_ROOM_PX). `bar` sits
- * in a 44px top bar, the reader's or a conversation page's: a small head with
- * a one-line pill beside it, both inside the bar. `full` is the whole screen.
+ * On iPad and desktop the reader bar stays up over the book's conversation.
+ * The door page, shelf and Settings have room for the name under the avatar.
  */
 export type WideForm = "free" | "bar" | "full";
 
-export function wideForm(stage: WideStage, inReader: boolean): WideForm {
+export function wideForm(stage: WideStage, readerBar: boolean): WideForm {
 	if (stage === "full") return "full";
-	return stage === "page" || inReader ? "bar" : "free";
+	return readerBar ? "bar" : "free";
 }
 
-/** The head's size and top edge in each wide form short of the whole screen, in px. */
-export const WIDE_HEAD_PX: Record<"free" | "bar", { size: number; top: number }> = {
-	free: { size: 56, top: 6 },
-	bar: { size: 30, top: 7 },
-};
+export const COMPACT_HEAD_PX = 28;
+export const BAR_HEIGHT_PX = 44;
+export const BAR_HEAD_TOP_PX = (BAR_HEIGHT_PX - COMPACT_HEAD_PX) / 2;
+export const AVATAR_PX = 36;
+export const CIRCLE_AVATAR_PX = 130;
 
-/**
- * The room a screen with no bar keeps clear at its top for Lumen standing free:
- * the head, the two-line pill under it (34px) and a margin.
- */
-export const FREE_ROOM_PX = WIDE_HEAD_PX.free.top + WIDE_HEAD_PX.free.size + 2 + 34 + 6;
+/** The avatar row and name pill, followed by the page's content. */
+export const FREE_ROOM_PX = 76;
 
 /** Whether the screen under Lumen keeps FREE_ROOM_PX clear: wide, drawn, off the book. */
 export function keepsFreeRoom(phone: boolean, drawn: boolean, inReader: boolean): boolean {

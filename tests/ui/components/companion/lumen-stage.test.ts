@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
 	escapeStep,
-	FREE_ROOM_PX,
+	BAR_HEAD_TOP_PX,
+	BAR_HEIGHT_PX,
+	COMPACT_HEAD_PX,
 	growPhone,
 	keepsFreeRoom,
 	modalityAfter,
 	phoneTap,
-	WIDE_HEAD_PX,
 	wideForm,
 	pillLine,
 	shrinkPhone,
@@ -110,19 +111,16 @@ describe("transcript reveal", () => {
 });
 
 describe("wide forms", () => {
-	test("free over a screen with no bar, in the bar over a book or a page, the whole screen at full", () => {
+	test("only the reader and its conversation have a compact bar", () => {
 		expect(wideForm("small", false)).toBe("free");
 		expect(wideForm("small", true)).toBe("bar");
-		expect(wideForm("page", false)).toBe("bar");
+		expect(wideForm("page", false)).toBe("free");
 		expect(wideForm("page", true)).toBe("bar");
 		expect(wideForm("full", true)).toBe("full");
 	});
 
-	test("the bar's head fits the 44px bar, the free head clears the room kept for it", () => {
-		const bar = WIDE_HEAD_PX.bar;
-		expect(bar.top * 2 + bar.size).toBe(44);
-		const free = WIDE_HEAD_PX.free;
-		expect(FREE_ROOM_PX).toBeGreaterThan(free.top + free.size + 34);
+	test("the compact avatar is centred inside the reader bar", () => {
+		expect(BAR_HEAD_TOP_PX * 2 + COMPACT_HEAD_PX).toBe(BAR_HEIGHT_PX);
 	});
 
 	test("only a wide screen off the book with Lumen drawn keeps the room", () => {

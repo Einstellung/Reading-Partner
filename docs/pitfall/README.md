@@ -394,6 +394,7 @@
 
 ## 浮层与 shadcn 原语
 
+- [746-a-portal-is-outside-a-dialogs-react-tree](./overlay/746-a-portal-is-outside-a-dialogs-react-tree.md) — 外壳控件 portal 到全屏模态的 DOM 内，点按钮仍会关闭模态。Radix 用 React 捕获事件判断点在里面还是外面，模态内的控件应由模态直接渲染。
 - [740-a-fixed-card-breakpoint-misses-chat-zoom](./overlay/740-a-fixed-card-breakpoint-misses-chat-zoom.md) — 1440px 下阅读卡在 1 倍对话字号时和正文并排，放到 1.8 倍后同一张卡会压正文。用按缩放后的正文剩余宽度计算的容器查询，放不下整张卡就在页头显示紧凑卡
 - [392-the-keyboard-stops-resizing-the-window-after-an-app-switch](./overlay/392-the-keyboard-stops-resizing-the-window-after-an-app-switch.md) — iPad 切走再回来之后，软键盘不再改 `window.innerHeight`，只改 visual viewport，`window` 上一个事件都不发；只听 `window` resize 的测量就停在没有键盘那会儿的盒子上（实测 Lumen 的角落差 250px）。判断「离底边多远」要用可见区域的底边，算 `fixed` 元素升多少仍用 layout viewport 的高度，而且事件当场读到的还是 React 上 padding 之前的位置，要在 `requestAnimationFrame` 里补一遍
 - [443-the-keyboard-scrolls-the-whole-document-up](./overlay/443-the-keyboard-scrolls-the-whole-document-up.md) — iPhone 上键盘弹起时 `innerHeight` 和 visual viewport 一起变矮，页面却仍按全高排版，WKWebView 把整个文档往上卷键盘那么高（实测软键盘卷 413、附件栏卷 68），顶栏卷出屏幕，`innerHeight - vv.height - vv.offsetTop` 恒为 0。手机外壳键盘在时只把 `top` 设成 `vv.offsetTop`、尺寸不变（缩外壳会带着课堂底下的阅读器重排，EPUB 课堂第二次弹键盘白屏），外面套 `overflow: clip`，被盖住的高度经 context 交给 `CallView` 自己垫

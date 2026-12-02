@@ -157,6 +157,7 @@ export interface CompanionProps extends Omit<ComponentProps<"button">, "children
 	onActivate?: () => void;
 	label?: string;
 	overlay?: ReactNode;
+	portrait?: boolean;
 }
 
 export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function Companion({
@@ -199,6 +200,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 	label,
 	// Drawn inside the button, over the body: the corner's count badge.
 	overlay,
+	portrait = false,
 	...trigger
 }, ref) {
 	const phase = useHeldPhase(handle.phase);
@@ -533,7 +535,12 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				// Named so the simulator bridge can read the properties back out of
 				// a running app (scripts/ios-sim.sh eval), as data-orb was.
 				data-companion=""
-				className="pointer-events-none absolute inset-[var(--companion-figure-inset,0px)] block [--companion-brow:0] [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]"
+				className={cn(
+					"pointer-events-none absolute block [--companion-brow:0] [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]",
+					portrait
+						? "left-1/2 top-(--companion-figure-top) size-(--companion-figure-size) -translate-x-1/2 [mask-image:linear-gradient(to_bottom,black_81%,transparent_96%)]"
+						: "inset-[var(--companion-figure-inset,0px)]",
+				)}
 			>
 				{/* The pool of light it is standing in. An ellipse under the body,
 				    not a shadow: the light comes from the companion, so the desk is brighter

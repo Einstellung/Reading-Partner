@@ -141,70 +141,67 @@ export default function ReaderTopBar(props: {
 
   return (
     <>
-      {/* LEFT: navigation */}
-      <div className="flex shrink-0 items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative flex-none text-muted-foreground"
-          title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-          aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-          aria-pressed={sidebarOpen}
-          onClick={props.onToggleSidebar}
-        >
-          <IconSidebar size={18} />
-          {/* Background-work dot: prep/notes generating while the drawer is
-              shut (docs: iPad adaptation). */}
-          {props.sidebarBusy && (
-            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
+      <div className={cn("flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2", props.companionShown && "max-w-[calc(50%-3.25rem)]")}>
+        {/* LEFT: navigation */}
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative flex-none text-muted-foreground"
+            title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+            aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+            aria-pressed={sidebarOpen}
+            onClick={props.onToggleSidebar}
+          >
+            <IconSidebar size={18} />
+            {/* Background-work dot: prep/notes generating while the drawer is
+                shut (docs: iPad adaptation). */}
+            {props.sidebarBusy && (
+              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
+            )}
+          </Button>
+          {/* Library: full label from sm up, back-chevron only on a phone,
+              where every pixel of center width counts. */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2"
+            title={t("reader.top.backToLibrary")}
+            aria-label={t("reader.top.backToLibrary")}
+            onClick={props.onCloseReader}
+          >
+            <span aria-hidden className="sm:hidden">‹</span>
+            <span className="hidden sm:inline">‹ {t("reader.top.library")}</span>
+          </Button>
+          {/* No title breadcrumb: the book is open in front of the reader, so
+              its name carries no information and the width is better spent on
+              the tool group (tight on a phone). */}
+          {props.status && (
+            <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
           )}
-        </Button>
-        {/* Library: full label from sm up, back-chevron only on a phone,
-            where every pixel of center width counts. */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2"
-          title={t("reader.top.backToLibrary")}
-          aria-label={t("reader.top.backToLibrary")}
-          onClick={props.onCloseReader}
-        >
-          <span aria-hidden className="sm:hidden">‹</span>
-          <span className="hidden sm:inline">‹ {t("reader.top.library")}</span>
-        </Button>
-        {/* No title breadcrumb: the book is open in front of the reader, so
-            its name carries no information and the width is better spent on
-            the tool group (tight on a phone). */}
-        {props.status && (
-          <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
-        )}
-      </div>
+        </div>
 
-      {/* CENTER: tool group — annotation rack + page indicator. flex-1 grows
-          to center the tools (justify-center) from iPad up; on a phone it
-          left-aligns and the min-w-0 + overflow-x-auto band scrolls the
-          tools rather than pushing the page wider. */}
-      {/* With Lumen at the top centre (companion/LumenTop.tsx) the middle of the
-          bar is hers, so the tools stay at the left. */}
-      <div className={cn("flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:gap-2", !props.companionShown && "sm:justify-center")}>
-        <PenToolbar
-          orientation="horizontal"
-          tool={props.tool}
-          onToolChange={props.onToolChange}
-          disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
-          omit={omit}
-        />
-        <Separator orientation="vertical" className="flex-none data-[orientation=vertical]:h-5" />
-        <span className="flex-none [font-variant-numeric:tabular-nums] text-[13px] text-muted-foreground whitespace-nowrap px-0.5">
-          {pageText.blocks}
-          {pageText.printed && (
-            <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
-          )}
-        </span>
+        {/* Leave the middle clear for Lumen. The tools can scroll on narrow bars. */}
+        <div className={cn("flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:gap-2", !props.companionShown && "sm:justify-center")}>
+          <PenToolbar
+            orientation="horizontal"
+            tool={props.tool}
+            onToolChange={props.onToolChange}
+            disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
+            omit={omit}
+          />
+          <Separator orientation="vertical" className="flex-none data-[orientation=vertical]:h-5" />
+          <span className="flex-none [font-variant-numeric:tabular-nums] text-[13px] text-muted-foreground whitespace-nowrap px-0.5">
+            {pageText.blocks}
+            {pageText.printed && (
+              <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
+            )}
+          </span>
+        </div>
       </div>
 
       {/* RIGHT: AI entry + overflow */}
-      <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
         <Button
             variant="ghost"
             size="icon"
@@ -219,9 +216,7 @@ export default function ReaderTopBar(props: {
         <MoreMenu items={moreItems} alert={props.settingsAlert} />
         {/* Room for the call key Lumen draws over the bar's right end, as wide
             as what it draws there (LumenTop sets the property). */}
-        {props.companionShown && (
-          <span aria-hidden className="flex-none" style={{ width: "var(--lumen-call-width, 44px)" }} />
-        )}
+        <span aria-hidden className="flex-none" style={{ width: "var(--lumen-call-width, 0px)" }} />
       </div>
     </>
   );

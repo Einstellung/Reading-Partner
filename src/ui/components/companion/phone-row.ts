@@ -12,22 +12,18 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { PhoneStage } from "./lumen-stage";
 
-/** The row's height under the safe area: the head's touch target and its name pill. */
-export const PHONE_ROW_PX = 66;
+/** The row holds the avatar and its two-line name pill. */
+export const PHONE_ROW_PX = 80;
 
 export const PHONE_TOUCH_PX = 44;
-export const PHONE_SMALL_HEAD_PX = 30;
 
 /** The call key's top: a 44px key centred in the row. */
 export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - PHONE_TOUCH_PX) / 2;
-export const PHONE_KEY_EDGE_PX = 10;
+export const PHONE_KEY_EDGE_PX = 12;
 
-// The pill's border and padding sit around the two keys, with a gap between them.
-const PILL_FRAME_PX = 5;
-const PILL_GAP_PX = 4;
-export const PHONE_CALL_PILL_TOP_PX = PHONE_KEY_TOP_PX - PILL_FRAME_PX;
-export const PHONE_CALL_PILL_BOTTOM_PX = PHONE_KEY_TOP_PX + 2 * PHONE_TOUCH_PX + PILL_GAP_PX + PILL_FRAME_PX;
-export const PHONE_CALL_PILL_CLEAR_PX = PHONE_KEY_EDGE_PX + PHONE_TOUCH_PX + 2 * PILL_FRAME_PX + 8;
+export const PHONE_CALL_PILL_TOP_PX = PHONE_KEY_TOP_PX;
+export const PHONE_CALL_PILL_BOTTOM_PX = PHONE_CALL_PILL_TOP_PX + 2 * PHONE_TOUCH_PX;
+export const PHONE_CALL_PILL_CLEAR_PX = PHONE_KEY_EDGE_PX + PHONE_TOUCH_PX + 8;
 
 /**
  * How a screen makes room for the row: "own" screens draw it as the first row
