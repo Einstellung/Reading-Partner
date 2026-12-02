@@ -520,8 +520,6 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 			size={null}
 			aria-label={label ?? ORB_LABEL[phase]}
 			onClick={onActivate ?? (() => (idle ? handle.start() : handle.stop()))}
-			// No touch-target modifier: every size this is drawn at is over 44px,
-			// and the body is the target.
 			className={cn("relative block shrink-0", className)}
 			ref={ref}
 			{...trigger}
@@ -535,7 +533,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				// Named so the simulator bridge can read the properties back out of
 				// a running app (scripts/ios-sim.sh eval), as data-orb was.
 				data-companion=""
-				className="pointer-events-none absolute inset-0 block [--companion-brow:0] [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]"
+				className="pointer-events-none absolute inset-[var(--companion-figure-inset,0px)] block [--companion-brow:0] [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]"
 			>
 				{/* The pool of light it is standing in. An ellipse under the body,
 				    not a shadow: the light comes from the companion, so the desk is brighter

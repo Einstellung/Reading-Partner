@@ -1,22 +1,25 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+	PHONE_CALL_PILL_BOTTOM_PX,
+	PHONE_CALL_PILL_TOP_PX,
 	PHONE_KEY_TOP_PX,
 	PHONE_ROW_PX,
-	PHONE_SMALL_HEAD_PX,
-	PHONE_SMALL_HEAD_TOP_PX,
+	PHONE_TOUCH_PX,
 	phoneHeadShown,
 	phoneKeyShown,
 	phoneLumen,
-	phonePillAcross,
 	phoneRowUse,
 	readerTopInset,
 } from "../../../../src/ui/components/companion/phone-row";
 
 describe("phoneRowUse", () => {
-	test("no row while Lumen is not at the top", () => {
-		expect(phoneRowUse("home", false)).toBe("none");
+	test("home keeps Settings in its row while Lumen is hidden", () => {
+		expect(phoneRowUse("home", false)).toBe("inset");
+	});
+	test("other screens keep their usual layout while Lumen is hidden", () => {
 		expect(phoneRowUse("topic", false)).toBe("none");
+		expect(phoneRowUse("meals", false)).toBe("none");
 	});
 	test("the book and the PDF lesson handle Lumen themselves", () => {
 		expect(phoneRowUse("reader", true)).toBe("none");
@@ -58,12 +61,6 @@ describe("over a book", () => {
 	});
 });
 
-test("the pill lies in the row only while he is small", () => {
-	expect(phonePillAcross("small")).toBe(true);
-	expect(phonePillAcross("mid")).toBe(false);
-	expect(phonePillAcross("half")).toBe(false);
-});
-
 test("a call moves the page under the row, and only a call", () => {
 	expect(readerTopInset(true, true)).toBe(PHONE_ROW_PX);
 	expect(readerTopInset(false, true)).toBe(0);
@@ -72,8 +69,13 @@ test("a call moves the page under the row, and only a call", () => {
 
 test("head, one-line pill and call key fit the row", () => {
 	const pill = 20;
-	expect(PHONE_SMALL_HEAD_TOP_PX + PHONE_SMALL_HEAD_PX + 2 + pill).toBeLessThanOrEqual(PHONE_ROW_PX);
-	expect(PHONE_KEY_TOP_PX * 2 + 44).toBe(PHONE_ROW_PX);
+	expect(PHONE_TOUCH_PX + 2 + pill).toBeLessThanOrEqual(PHONE_ROW_PX);
+	expect(PHONE_KEY_TOP_PX * 2 + PHONE_TOUCH_PX).toBe(PHONE_ROW_PX);
+});
+
+test("the vertical pill keeps the hang-up key in the call key's spot", () => {
+	expect(PHONE_CALL_PILL_TOP_PX + 5).toBe(PHONE_KEY_TOP_PX);
+	expect(PHONE_CALL_PILL_BOTTOM_PX).toBe(PHONE_KEY_TOP_PX + 44 + 4 + 44 + 5);
 });
 
 test("the shared value tells its listeners only of a change", () => {

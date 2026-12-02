@@ -30,8 +30,6 @@ async function draw(over: Partial<Props> = {}) {
     onContinue: () => opened.push("continue"),
     onOpenTopic: (id) => opened.push(`topic:${id}`),
     onOpenLibrary: () => opened.push("library"),
-    onOpenSettings: () => opened.push("settings"),
-    settingsAlert: false,
     meals: true,
     onOpenMeals: () => opened.push("meals"),
     companionShown: true,

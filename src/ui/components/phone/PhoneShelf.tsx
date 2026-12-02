@@ -50,7 +50,7 @@ import { Button } from "../ui/button";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
-import { PHONE_ROW_PX, useLumenRow } from "../companion/phone-row";
+import { PHONE_CALL_PILL_CLEAR_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
 import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
@@ -133,11 +133,15 @@ function Header(props: {
   action?: ReactNode;
 }) {
   const lumenRow = useLumenRow();
+  const { live } = usePhoneLumen();
   if (lumenRow) {
     // The back link shares Lumen's row (companion/phone-row.ts), and the
     // action, which would stand under the call key there, goes beside the title.
     return (
-      <div className="flex-none border-b border-border-subtle px-4 pb-3">
+      <div
+        className="flex-none border-b border-border-subtle px-4 pb-3"
+        style={live ? { paddingRight: PHONE_CALL_PILL_CLEAR_PX } : undefined}
+      >
         <div className="flex items-center" style={{ height: PHONE_ROW_PX }}>
           <Button
             variant="link"

@@ -22,7 +22,7 @@ import { useComposerSlot } from "../../chat/call/composer-slot";
 import { cn } from "../../lib/utils";
 import { readerPageText } from "../../reader/reader-page-text";
 import { Button } from "../../ui/button";
-import { PHONE_ROW_PX } from "../../companion/phone-row";
+import { PHONE_CALL_PILL_BOTTOM_PX, PHONE_ROW_PX } from "../../companion/phone-row";
 
 export default function PhoneReaderBar(props: {
   shown: boolean;
@@ -55,6 +55,7 @@ export default function PhoneReaderBar(props: {
   const position = props.status ?? pageText.blocks;
   const hidden = !props.shown;
   const cornerSlot = useComposerSlot();
+  const callPillExtension = props.topInset ? PHONE_CALL_PILL_BOTTOM_PX - PHONE_ROW_PX : 0;
 
   return (
     <>
@@ -86,11 +87,14 @@ export default function PhoneReaderBar(props: {
           "absolute inset-x-0 top-0 z-5 flex items-center gap-1 border-b border-border-subtle bg-background/95 py-1 pr-2 pl-1 backdrop-blur-md transition-transform duration-[240ms] ease-out",
           hidden && "pointer-events-none -translate-y-full",
         )}
-        style={props.lumenRow ? { height: PHONE_ROW_PX } : undefined}
+        style={props.lumenRow ? {
+          height: PHONE_ROW_PX + callPillExtension,
+          paddingBottom: 4 + callPillExtension,
+        } : undefined}
       >
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-touch"
           className="flex-none text-[26px] text-muted-foreground"
           title={t("phone.readerBar.backToShelf")}
           aria-label={t("phone.readerBar.backToShelf")}
@@ -104,7 +108,10 @@ export default function PhoneReaderBar(props: {
             {props.title}
           </span>
         )}
-        <span className="flex-none px-1 text-[12px] whitespace-nowrap text-muted-foreground [font-variant-numeric:tabular-nums]">
+        <span className={cn(
+          "px-1 text-[12px] whitespace-nowrap text-muted-foreground [font-variant-numeric:tabular-nums]",
+          props.lumenRow ? "max-w-[calc(50%-7.5rem)] truncate" : "flex-none",
+        )}>
           {position}
           {!props.status && pageText.printed && (
             <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
