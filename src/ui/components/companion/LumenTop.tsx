@@ -30,7 +30,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 
-import { appBox } from "../../../box";
 import type { BoxItem } from "../../../box/types";
 import { useT } from "../../../i18n";
 import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/haptics";
@@ -49,19 +48,26 @@ import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
 import { LumenCallScreen, Grip, type GripHandlers } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
-import { doorFocusKey, planItemJump, stateAfterFollow, staysUntilDecided, type DoorFocus, type Place } from "./box-jump";
+import { doorFocusKey, type DoorFocus, type Place } from "./box-jump";
+import { dismissBoxItem, followBoxItem, registerDoorOpener } from "./box-follow";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
 import {
 	FILED_MS,
+	FREE_ROOM_PX,
+	WIDE_HEAD_PX,
 	escapeStep,
+	keepsFreeRoom,
+	modalityAfter,
 	growPhone,
 	phoneTap,
 	pillLine,
 	shrinkPhone,
 	stageAfterDrag,
+	wideForm,
 	wideStage,
 	wideTap,
+	type Modality,
 	type PhoneStage,
 	type WideStage,
 } from "./lumen-stage";
@@ -84,9 +90,9 @@ const PHONE_HEAD: Record<PhoneStage, { size: number; top: string }> = {
 	half: { size: 168, top: `calc(25dvh - 104px)` },
 	full: { size: 260, top: `calc(42dvh - 170px)` },
 };
-const WIDE_HEAD: Record<WideStage, { size: number; top: string }> = {
-	small: { size: 24, top: `calc(${SAFE_TOP} + 1px)` },
-	page: { size: 24, top: `calc(${SAFE_TOP} + 1px)` },
+const WIDE_HEAD: Record<"free" | "bar" | "full", { size: number; top: string }> = {
+	free: { size: WIDE_HEAD_PX.free.size, top: `calc(${SAFE_TOP} + ${WIDE_HEAD_PX.free.top}px)` },
+	bar: { size: WIDE_HEAD_PX.bar.size, top: `calc(${SAFE_TOP} + ${WIDE_HEAD_PX.bar.top}px)` },
 	full: { size: 300, top: `calc(40dvh - 190px)` },
 };
 const MOVE = "320ms cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -136,12 +142,16 @@ export function LumenTop({
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
 	const stage: PhoneStage | WideStage = asPhone ? phoneStage : wideStage(full, chatPage || door !== null);
+	const form = asPhone ? null : wideForm(stage as WideStage, inReader);
 
 	const openDoor = useCallback(() => {
 		setNote(null);
 		setDoor((open) => open ?? {});
 	}, []);
 	const closeDoor = useCallback(() => setDoor(null), []);
+	const openDoorOn = useCallback((date: string, focus?: DoorFocus) => setDoor({ date, ...(focus ? { focus } : {}) }), []);
+	// The lesson's box cards (App.tsx) open this conversation through the same door.
+	useEffect(() => registerDoorOpener(openDoorOn), [openDoorOn]);
 
 	// A call that ends puts every size back.
 	useEffect(() => {
@@ -217,6 +227,32 @@ export function LumenTop({
 		return () => window.removeEventListener("keydown", onKey, true);
 	}, [asPhone, closeDoor]);
 
+	// A screen with no bar moves down to leave Lumen standing free his room
+	// (App.tsx reads the property on the column beside the sidebar).
+	const freeRoom = keepsFreeRoom(asPhone, shown || live, inReader);
+	useEffect(() => {
+		if (!freeRoom) return;
+		const root = document.documentElement;
+		root.style.setProperty("--lumen-free-room", `${FREE_ROOM_PX}px`);
+		return () => {
+			root.style.removeProperty("--lumen-free-room");
+		};
+	}, [freeRoom]);
+
+	// The head's focus ring follows the keyboard only: after a press, the focus
+	// Escape hands back to him draws no ring (lumen-stage.ts modalityAfter).
+	const [modality, setModality] = useState<Modality>("pointer");
+	useEffect(() => {
+		const onPointer = () => setModality((now) => modalityAfter(now, { type: "pointerdown" }));
+		const onKey = (event: KeyboardEvent) => setModality((now) => modalityAfter(now, { type: "keydown", key: event.key }));
+		window.addEventListener("pointerdown", onPointer, true);
+		window.addEventListener("keydown", onKey, true);
+		return () => {
+			window.removeEventListener("pointerdown", onPointer, true);
+			window.removeEventListener("keydown", onKey, true);
+		};
+	}, []);
+
 	// The grip: a drag down grows, up shrinks, a tap does nothing (lumen-stage.ts).
 	const gripFrom = useRef<number | null>(null);
 	const grip: GripHandlers = {
@@ -258,54 +294,10 @@ export function LumenTop({
 		[asPhone, inReader, openBookId],
 	);
 	const follow = useCallback(
-		async (item: BoxItem) => {
-			const jump = planItemJump(item, place_);
-			if (jump.unreachable) {
-				setNote(jump.unreachable);
-				return;
-			}
-			setNote(null);
-			if (!jump.steps.some((step) => step.step === "open-door-chat")) closeDoor();
-			for (const step of jump.steps) {
-				switch (step.step) {
-					case "open-book":
-						await targets.openBook?.(step.bookId);
-						break;
-					case "go-to-page":
-						targets.goToPage?.(step.page);
-						break;
-					case "open-thread":
-						targets.openThread?.(step.bookId, step.threadId);
-						break;
-					case "open-annotation":
-						targets.openAnnotation?.(step.annotationId);
-						break;
-					case "go-to-meals":
-						targets.goToMeals();
-						break;
-					case "open-book-conversation":
-						await targets.openBookConversation?.(step.bookId, step.threadId);
-						break;
-					case "open-coach":
-						await targets.openCoach?.(step.outlineId);
-						break;
-					case "open-retell":
-						await targets.openRetell?.(step.retellId);
-						break;
-					case "open-door-chat":
-						setDoor({ date: step.date, ...(step.focus ? { focus: step.focus } : {}) });
-						break;
-				}
-			}
-			const next = stateAfterFollow(item);
-			if (next) void appBox().setState(item.id, next);
-		},
-		[place_, targets, closeDoor],
+		(item: BoxItem) => followBoxItem(item, place_, { targets, leaveDoor: closeDoor, openDoor: openDoorOn, say: setNote }),
+		[place_, targets, closeDoor, openDoorOn],
 	);
-	const dismiss = useCallback((item: BoxItem) => {
-		if (staysUntilDecided(item)) return;
-		void appBox().setState(item.id, "dismissed");
-	}, []);
+	const dismiss = useCallback((item: BoxItem) => dismissBoxItem(item), []);
 	const doorBox = useMemo<DoorBox>(
 		() => ({ items: box.items, titles: box.titles, onFollow: (item) => void follow(item), onDismiss: dismiss, note }),
 		[box, follow, dismiss, note],
@@ -331,12 +323,36 @@ export function LumenTop({
 	);
 	if (!shown && !live) return <>{doorChat}</>;
 
-	const head = asPhone ? PHONE_HEAD[phoneStage] : WIDE_HEAD[stage as WideStage];
+	const head = asPhone ? PHONE_HEAD[phoneStage] : WIDE_HEAD[form ?? "bar"];
+	const inBar = form === "bar";
 	const big = stage === "half" || stage === "full";
 	const hidden = (sheet && !big) || stoodDown;
 	const shownCount = badgeCount(count);
 	const canGrow = asPhone ? live && phoneStage !== "full" : live && stage === "page";
 	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
+
+	// The name pill: under him on the phone, standing free and at full size;
+	// in a bar, one line beside him, inside the bar and off the page under it.
+	const pill = (
+		<div
+			className={cn(
+				"flex items-center rounded-full border border-border bg-background/95 px-2.5 py-0.5 text-center shadow-sm",
+				inBar ? "absolute left-full top-1/2 ml-1.5 max-w-56 -translate-y-1/2 flex-row gap-1" : "mt-0.5 flex-col",
+			)}
+		>
+			<span className="whitespace-nowrap text-[11px] font-semibold leading-tight text-foreground">{companionName}</span>
+			{line.kind !== "none" && inBar && (
+				<span aria-hidden className="text-[10px] leading-tight text-muted-foreground">
+					·
+				</span>
+			)}
+			{line.kind !== "none" && (
+				<span role="status" className="min-w-0 truncate whitespace-nowrap text-[10px] leading-tight text-muted-foreground">
+					{line.kind === "filed" ? t("shell.companion.filedTo", { place: line.place }) : t("shell.companion.inCallStatus")}
+				</span>
+			)}
+		</div>
+	);
 
 	return (
 		<>
@@ -378,7 +394,8 @@ export function LumenTop({
 							aria-expanded={door !== null || chatPage}
 							onActivate={tap}
 							data-lumen="head"
-							className="pointer-events-auto h-full w-full touch-none select-none [-webkit-touch-callout:none]"
+							data-modality={modality}
+							className="pointer-events-auto h-full w-full touch-none select-none rounded-full outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none"
 						/>
 					</div>
 					{/* The box, beside him while he is small. */}
@@ -390,7 +407,7 @@ export function LumenTop({
 							onClick={openDoor}
 							className="pointer-events-auto absolute right-full top-1/2 mr-0.5 flex h-11 w-9 -translate-y-1/2 items-center justify-center"
 						>
-							<span className={cn("relative block", asPhone ? "h-7 w-7" : "h-6 w-6")}>
+							<span className={cn("relative block", asPhone || form === "free" ? "h-7 w-7" : "h-6 w-6")}>
 								<CompanionCase />
 								<span className="pointer-events-none absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-line px-1 text-[10px] font-semibold leading-none text-background ring-2 ring-background">
 									{shownCount}
@@ -398,27 +415,9 @@ export function LumenTop({
 							</span>
 						</button>
 					)}
+					{inBar && pill}
 				</div>
-				{/* One line on the iPad and the desktop while he is small, so head and
-				    pill fit the 44px top bar and stay off the page under it. */}
-				<div
-					className={cn(
-						"mt-0.5 flex items-center rounded-full border border-border bg-background/95 px-2.5 py-0.5 text-center shadow-sm",
-						asPhone || big ? "flex-col" : "flex-row gap-1",
-					)}
-				>
-					<span className="text-[11px] font-semibold leading-tight text-foreground">{companionName}</span>
-					{line.kind !== "none" && !asPhone && !big && (
-						<span aria-hidden className="text-[10px] leading-tight text-muted-foreground">
-							·
-						</span>
-					)}
-					{line.kind !== "none" && (
-						<span role="status" className="whitespace-nowrap text-[10px] leading-tight text-muted-foreground">
-							{line.kind === "filed" ? t("shell.companion.filedTo", { place: line.place }) : t("shell.companion.inCallStatus")}
-						</span>
-					)}
-				</div>
+				{!inBar && pill}
 				{asPhone && live && stage === "mid" && <Grip handlers={grip} label={t("shell.companion.grip")} />}
 				{!big && call.card && (
 					<div className="pointer-events-auto mt-2">
@@ -449,8 +448,10 @@ export function LumenTop({
 				{live ? (
 					<div
 						className={cn(
-							"flex items-center gap-1 rounded-full border border-border bg-background/95 p-1 shadow-sm",
+							"flex items-center gap-1",
 							asPhone ? "flex-col" : "flex-row",
+							// In a bar the row is the bar's own; standing free it needs a ground.
+							!inBar && "rounded-full border border-border bg-background/95 p-1 shadow-sm",
 						)}
 					>
 						<Button

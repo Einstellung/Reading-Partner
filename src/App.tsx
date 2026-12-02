@@ -117,6 +117,10 @@ import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
+import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
+import { dismissBoxItem, followBoxItem } from "./ui/components/companion/box-follow";
+import { useBoxItems } from "./ui/components/companion/use-box-items";
+import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
@@ -309,6 +313,11 @@ export default function App() {
   // entries and the screens; nothing behind them is stopped.
   const gates = useExperimentGates();
   const companionShown = useCompanionShown() && gates.companion;
+  // The box's open items, drawn as cards in the book's lesson after the passage
+  // brought in (companion/box-timeline.ts withLessonBoxCards).
+  const lessonBox = useBoxItems();
+  const lessonBoxRef = useRef(lessonBox);
+  lessonBoxRef.current = lessonBox;
   const toggleCompanion = toggleCompanionShown;
 
   const toggleShellSidebar = useCallback(() => {
@@ -509,6 +518,8 @@ export default function App() {
   // written above the callback it reaches, so reading it late keeps its identity
   // stable and its declaration where it belongs.
   const openAsideThreadRef = useRef<(threadId: string) => void>(() => {});
+  // Where a box card in the lesson leads: companionTargets, written further down.
+  const boxTargetsRef = useRef<CompanionJumpTargets | null>(null);
   // Same reason, for the switch between the book and a supplement: a clicked
   // citation may name one, and onCitation is written above the door.
   const openDocumentRef = useRef<(id: string, name: string) => Promise<void>>(async () => {});
@@ -605,7 +616,16 @@ export default function App() {
   // What a card in the reading conversation raises. Two do: an aside's receipt,
   // which navigates back into the side conversation it stands for, and a write's
   // receipt pointing at a book (docs/72), which opens it.
-  const onCardAction = useCallback((_cardId: string, action: CardAction) => {
+  const onCardAction = useCallback((cardId: string, action: CardAction) => {
+    const box = boxCardGesture(cardId, action, lessonBoxRef.current.items);
+    if (box) {
+      if (box.kind === "dismiss") dismissBoxItem(box.item);
+      else if (boxTargetsRef.current) {
+        const place = { shell: "desktop" as const, inReader: true, openBookId: bookIdRef.current };
+        void followBoxItem(box.item, place, { targets: boxTargetsRef.current });
+      }
+      return;
+    }
     if (action.kind !== "navigate") return;
     if (action.to === "aside" && action.arg) openAsideThreadRef.current(action.arg);
     if (action.to === "book" && action.arg) void openBookRef.current(action.arg);
@@ -1293,6 +1313,16 @@ export default function App() {
   // The same shelf lookup a receipt's book link needs. One way in, so a card and
   // a receipt cannot open a book two different ways.
   openBookRef.current = companionTargets.openBook;
+  boxTargetsRef.current = companionTargets;
+
+  // The lesson's rows as drawn: the box's cards after the passage last brought in.
+  const lessonRows = useMemo(
+    () =>
+      call && call.isBook && !call.aside
+        ? withLessonBoxCards(call.messages, lessonBox.items, lessonBox.titles)
+        : (call?.messages ?? []),
+    [call, lessonBox],
+  );
 
   // Where the soul may take the reader (docs/71, ui/components/base/places.ts).
   // The table is registered here because the moves are this shell's state; it
@@ -1592,7 +1622,12 @@ export default function App() {
 
         {/* The column beside the sidebar. The home screens position themselves
             over it, so it is what they are inset to rather than the whole row. */}
-        <div className={inReader ? "contents" : "relative min-w-0 flex-1"}>
+        {/* Off the book Lumen stands free at the top centre; the column starts
+            under him (companion/LumenTop.tsx sets the property). */}
+        <div
+          className={inReader ? "contents" : "relative min-w-0 flex-1"}
+          style={inReader ? undefined : { marginTop: "var(--lumen-free-room, 0px)" }}
+        >
           {!inReader && homeScreen === "vestibule" && (
             <div className="absolute inset-0 overflow-y-auto bg-background">
               <Vestibule
@@ -1731,7 +1766,8 @@ export default function App() {
           <>
             <div className="absolute inset-0 z-40" data-lesson-stage>
               <CallView
-                messages={call.messages}
+                messages={lessonRows}
+                cornerCard
                 onSend={sendCallMessage}
                 onHangUp={endCall}
                 onDelete={deleteOpenThread}

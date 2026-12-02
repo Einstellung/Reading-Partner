@@ -23,9 +23,12 @@ export interface ChapterFocusBarProps extends ChapterFocus {
 	// conversation. The phone's lesson has a bar across the top (docs/77), and
 	// the floating line would sit on it.
 	row?: boolean;
+	// In the call's top band beside a reading card in the corner: narrow enough
+	// to stay clear of the card on the right and the close on the left.
+	clearOfCorner?: boolean;
 }
 
-export default function ChapterFocusBar({ onClear, prep, row, ...focus }: ChapterFocusBarProps) {
+export default function ChapterFocusBar({ onClear, prep, row, clearOfCorner, ...focus }: ChapterFocusBarProps) {
 	const t = useT();
 	const label = chapterFocusLabel(focus, t);
 	const prepLabel = prepProgressLabel(prep, t);
@@ -54,8 +57,11 @@ export default function ChapterFocusBar({ onClear, prep, row, ...focus }: Chapte
 		);
 	}
 	return (
-		// Its own ground: the transcript scrolls under it.
-		<div className="absolute left-1/2 top-4 z-10 flex max-w-[70%] -translate-x-1/2 items-center gap-1 rounded-full bg-chat-surface/95 px-3 py-0.5 shadow-[0_0_12px_6px_var(--color-chat-surface)]">
+		// In the call's top band (CallView), above the transcript: nothing
+		// scrolls under it.
+		<div
+			className={`absolute left-1/2 top-4 z-10 flex min-h-9 -translate-x-1/2 items-center gap-1 rounded-full px-3 ${clearOfCorner ? 'max-w-[calc(100%-33rem)]' : 'max-w-[70%]'}`}
+		>
 			{label && <span className="truncate text-xs text-neutral-500">{label}</span>}
 			{label && onClear && (
 				<Button

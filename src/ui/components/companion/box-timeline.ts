@@ -13,7 +13,7 @@
 // The rows made here are for drawing only. The conversation the model is sent
 // and the file the day is written to are the hook's own rows, never these.
 
-import type { BoxItemCard } from "../../../box/card";
+import { BOX_CARD_DISMISS_OP, BOX_CARD_FOLLOW_OP, type BoxItemCard } from "../../../box/card";
 import type { BoxItem } from "../../../box/types";
 import { intakeIdOfItem } from "../../../reading/ingest/intake-box";
 import { cardRow, messageToParts } from "../chat/chatParts";
@@ -102,4 +102,46 @@ export function withBoxCards(
     out.push(cardRow(boxCardId(sorted[next].id), boxCardPayload(sorted[next], titles), sorted[next].createdAt));
   }
   return out;
+}
+
+/**
+ * The book's lesson (docs/74, DESIGN.md 课堂): the box's open items, oldest
+ * first, as cards right after the passage the reader last brought in from the
+ * page — the lesson mentions them when it opens there. No passage brought in,
+ * or an empty box, hands the rows back untouched.
+ */
+export function withLessonBoxCards(
+  messages: readonly ThreadMessage[],
+  items: readonly BoxItem[],
+  titles: Readonly<Record<string, string>>,
+): ThreadMessage[] {
+  if (items.length === 0) return messages as ThreadMessage[];
+  let at = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === "user" && messages[i].readingHere) {
+      at = i;
+      break;
+    }
+  }
+  if (at < 0) return messages as ThreadMessage[];
+  const ts = messages[at].ts;
+  const cards = [...items]
+    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+    .map((item) => cardRow(boxCardId(item.id), boxCardPayload(item, titles), ts));
+  return [...messages.slice(0, at + 1), ...cards, ...messages.slice(at + 1)];
+}
+
+/** What a gesture on a box card asks for, or null for another card or an item gone from the box. */
+export function boxCardGesture(
+  cardId: string,
+  action: { kind: string; op?: string },
+  items: readonly BoxItem[],
+): { kind: "follow" | "dismiss"; item: BoxItem } | null {
+  const itemId = itemIdOfBoxCard(cardId);
+  if (itemId === null || action.kind !== "mutate") return null;
+  const item = items.find((one) => one.id === itemId);
+  if (!item) return null;
+  if (action.op === BOX_CARD_FOLLOW_OP) return { kind: "follow", item };
+  if (action.op === BOX_CARD_DISMISS_OP) return { kind: "dismiss", item };
+  return null;
 }

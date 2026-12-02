@@ -7,11 +7,13 @@ import { expect, test } from "bun:test";
 
 import type { BoxItem } from "../../../../src/box/types";
 import {
+  boxCardGesture,
   boxCardId,
   boxCardPayload,
   itemIdOfBoxCard,
   timelineItems,
   withBoxCards,
+  withLessonBoxCards,
 } from "../../../../src/ui/components/companion/box-timeline";
 import { cardRow } from "../../../../src/ui/components/chat/chatParts";
 import type { ThreadMessage } from "../../../../src/ui/components/chat/types";
@@ -90,4 +92,30 @@ test("the card carries the book's name and whether it can be pressed away", () =
 test("a box card's id names its item, and no other card's does", () => {
   expect(itemIdOfBoxCard(boxCardId("abc"))).toBe("abc");
   expect(itemIdOfBoxCard("topic-1")).toBeNull();
+});
+
+const here = { quote: "It was on a dreary night", page: 37, label: "37", key: "37:It was on" } as unknown as NonNullable<
+  ThreadMessage["readingHere"]
+>;
+
+test("the lesson puts the box's cards right after the passage last brought in, oldest first", () => {
+  const rows = [say(100, "old", { readingHere: here }), say(200), say(300, "new", { readingHere: here }), say(400)];
+  const items = [item("late", { createdAt: 50 }), item("early", { createdAt: 10 })];
+  expect(ids(withLessonBoxCards(rows, items, {}))).toEqual([100, 200, 300, boxCardId("early"), boxCardId("late"), 400]);
+});
+
+test("the lesson with no passage brought in, or an empty box, keeps its rows", () => {
+  const rows = [say(100), say(200)];
+  expect(withLessonBoxCards(rows, [item("a")], {})).toBe(rows);
+  const brought = [say(100, "p", { readingHere: here })];
+  expect(withLessonBoxCards(brought, [], {})).toBe(brought);
+});
+
+test("a gesture on a box card names its item; other cards and gone items are not the box's", () => {
+  const items = [item("a")];
+  expect(boxCardGesture(boxCardId("a"), { kind: "mutate", op: "box-follow" }, items)).toEqual({ kind: "follow", item: items[0] });
+  expect(boxCardGesture(boxCardId("a"), { kind: "mutate", op: "box-dismiss" }, items)).toEqual({ kind: "dismiss", item: items[0] });
+  expect(boxCardGesture(boxCardId("gone"), { kind: "mutate", op: "box-follow" }, items)).toBeNull();
+  expect(boxCardGesture("topic-1", { kind: "mutate", op: "box-follow" }, items)).toBeNull();
+  expect(boxCardGesture(boxCardId("a"), { kind: "navigate" }, items)).toBeNull();
 });

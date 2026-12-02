@@ -70,6 +70,7 @@ export function MealsCall({
           onCardAction={call.onCardAction}
           scalable={false}
           stickKey={call.stickKey}
+          cornerCard={pipCards}
         />
       </div>
       {pipCards && (

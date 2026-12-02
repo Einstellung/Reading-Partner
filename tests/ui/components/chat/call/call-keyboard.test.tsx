@@ -88,12 +88,15 @@ test("cramped, a call without a bar drops its corner controls, its chapter line 
   const roomy = draw({ covered: 0, cramped: false }, { chapterFocus: focus });
   expect(roomy.querySelector('[aria-label="Close"]')).not.toBeNull();
   expect(roomy.textContent).toContain("Chapter 3");
-  expect(list(roomy).className).toContain("pt-36");
+  // The room is the top band above the transcript, not padding inside it.
+  expect(roomy.querySelector(".flex-none.h-14")).not.toBeNull();
+  expect(list(roomy).className).toContain("pt-2");
   cleanup();
 
   const root = draw({ covered: 272, cramped: true }, { chapterFocus: focus });
   expect(root.querySelector('[aria-label="Close"]')).toBeNull();
   expect(root.textContent).not.toContain("Chapter 3");
   expect(list(root).className).toContain("pt-4");
+  expect(root.querySelector(".flex-none.h-14")).toBeNull();
   expect(root.querySelector("textarea")).not.toBeNull();
 });
