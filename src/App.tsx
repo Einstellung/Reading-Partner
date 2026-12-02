@@ -121,6 +121,7 @@ import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/bo
 import { dismissBoxItem, followBoxItem, markBoxItemTold } from "./ui/components/companion/box-follow";
 import { lessonBoxCitation } from "./ui/components/companion/box-jump";
 import { useBoxItems } from "./ui/components/companion/use-box-items";
+import { useChatBox } from "./ui/components/companion/use-chat-box";
 import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -706,14 +707,25 @@ export default function App() {
     swapToReading();
   }, [jumpToQuote, swapToReading, setSelectedPrepSlug, pipelineRef, pushToast]);
 
+  const lessonRows = useMemo(
+    () =>
+      call && call.isBook && !call.aside
+        ? withLessonBoxCards(call.messages, lessonBox.items, lessonBox.titles)
+        : (call?.messages ?? []),
+    [call, lessonBox],
+  );
+  const chatBox = useChatBox(call?.threadId ?? "", call?.messages ?? [], lessonRows);
+  const { items: deliveredBoxItems, dismiss: dismissDeliveredBox } = chatBox;
   const onCardAction = useCallback((cardId: string, action: CardAction) => {
-    const box = boxCardGesture(cardId, action, lessonBoxRef.current.items);
+    const delivered = boxCardGesture(cardId, action, deliveredBoxItems);
+    const box = delivered ?? boxCardGesture(cardId, action, lessonBoxRef.current.items);
     if (box) {
       if (box.kind === "dismiss") {
+        dismissDeliveredBox(box.item.id);
         dismissBoxItem(box.item);
         return;
       }
-      const citation = lessonBoxCitation(box.item.origin, docIdRef.current, annsRef.current);
+      const citation = delivered ? null : lessonBoxCitation(box.item.origin, docIdRef.current, annsRef.current);
       if (citation) {
         onCitation(citation);
         markBoxItemTold(box.item);
@@ -726,7 +738,7 @@ export default function App() {
     if (action.kind !== "navigate") return;
     if (action.to === "aside" && action.arg) openAsideThreadRef.current(action.arg);
     if (action.to === "book" && action.arg) void openBookRef.current(action.arg);
-  }, [annsRef, onCitation]);
+  }, [annsRef, onCitation, deliveredBoxItems, dismissDeliveredBox]);
 
   // AI observations are a topic-level thing and show in the topic's sidebar
   // (ui/components/library/topic/ObservationSection.tsx, docs/31); the reader has
@@ -1322,15 +1334,6 @@ export default function App() {
   openBookRef.current = companionTargets.openBook;
   boxTargetsRef.current = companionTargets;
 
-  // The lesson's rows as drawn: the box's cards after the passage last brought in.
-  const lessonRows = useMemo(
-    () =>
-      call && call.isBook && !call.aside
-        ? withLessonBoxCards(call.messages, lessonBox.items, lessonBox.titles)
-        : (call?.messages ?? []),
-    [call, lessonBox],
-  );
-
   // Where the soul may take the reader (docs/71, ui/components/base/places.ts).
   // The table is registered here because the moves are this shell's state; it
   // is registered again whenever they change, which replaces the previous set
@@ -1769,7 +1772,9 @@ export default function App() {
         {call?.view === "chat-main" && (
           <div className="absolute inset-0 z-40" data-lesson-stage>
             <CallView
-              messages={lessonRows}
+              messages={chatBox.messages}
+              focusComposerRef={chatBox.focusComposerRef}
+              revealLatest={chatBox.revealLatest}
               cornerCard={(() => {
                 // Only page marks belong in a preview of the reading position.
                 const anchoring = annsRef.current.get(call.annotationId);
@@ -1896,6 +1901,7 @@ export default function App() {
         bookTitle={title ?? null}
         readerChatPage={call?.view === "chat-main" ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
         readerCallTarget={readerCallTarget}
+        onReaderChatTap={chatBox.tap}
         openBookId={bookIdRef.current}
         targets={companionTargets}
       />

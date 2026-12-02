@@ -10,9 +10,11 @@ import {
   boxCardGesture,
   boxCardId,
   boxCardPayload,
+  boxDelivery,
   itemIdOfBoxCard,
   timelineItems,
   withBoxCards,
+  withBoxDeliveries,
   withLessonBoxCards,
 } from "../../../../src/ui/components/companion/box-timeline";
 import { cardRow } from "../../../../src/ui/components/chat/chatParts";
@@ -118,4 +120,36 @@ test("a gesture on a box card names its item; other cards and gone items are not
   expect(boxCardGesture(boxCardId("gone"), { kind: "mutate", op: "box-follow" }, items)).toBeNull();
   expect(boxCardGesture("topic-1", { kind: "mutate", op: "box-follow" }, items)).toBeNull();
   expect(boxCardGesture(boxCardId("a"), { kind: "navigate" }, items)).toBeNull();
+});
+
+test("a tap moves the unread cards to the end of the current page and preserves their order", () => {
+  const rows = [say(100, "passage", { readingHere: here }), say(200)];
+  const items = [item("late", { createdAt: 80 }), item("early", { createdAt: 50 })];
+  const delivery = boxDelivery(rows, items, { b1: "The original book" }, new Set(), 250)!;
+  const delivered = new Set(["early", "late"]);
+  for (const shown of [rows, withBoxCards(rows, items, {}), withLessonBoxCards(rows, items, {})]) {
+    const appended = withBoxDeliveries(shown, [delivery], delivered, new Set());
+    expect(ids(appended)).toEqual([100, 200, boxCardId("early"), boxCardId("late")]);
+    expect(appended[2].parts?.[0]).toMatchObject({ card: { kind: "box-item", bookTitle: "The original book" } });
+  }
+  expect(boxDelivery(rows, items, {}, delivered, 260)).toBeNull();
+  expect(boxDelivery(rows, [], {}, new Set(), 260)).toBeNull();
+});
+
+test("seen cards stay at the tap's position as the reply settles and the reader sends again", () => {
+  const working = say(200, "working", { role: "ai", streaming: true });
+  const existing = [say(100), working];
+  const delivery = boxDelivery(existing, [item("a")], {}, new Set(), 300)!;
+  const settled = { ...working, text: "Complete reply", streaming: false };
+  const rows = [existing[0], settled, say(400)];
+  const delivered = new Set(["a"]);
+  expect(ids(withBoxDeliveries(rows, [delivery], delivered, new Set()))).toEqual([100, 200, boxCardId("a"), 400]);
+  expect(withBoxDeliveries(rows, [delivery], delivered, delivered)).toEqual(rows);
+});
+
+test("a tap excludes an intake already drawn in the real conversation and its folded items", () => {
+  const intake = item("i", { kind: "link-intake", body: "intake-1", boxId: "run-1" });
+  const foldedItem = item("folded", { boxId: "run-1" });
+  const rows = [cardRow("intake-card", { kind: "link-intake", intakeId: "intake-1" }, 90)];
+  expect(boxDelivery(rows, [intake, foldedItem], {}, new Set(), 200)).toBeNull();
 });

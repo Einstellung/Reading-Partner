@@ -42,10 +42,9 @@
 // arrives here like any other line. Where a call cannot start the button is
 // grey, and a tap on it says why in one line (door-voice.ts).
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent } from "react";
 
 
-import { BOX_CARD_DISMISS_OP, BOX_CARD_FOLLOW_OP } from "../../../box/card";
 import type { BoxItem } from "../../../box/types";
 import { useT } from "../../../i18n";
 import { doorDate } from "../../../soul";
@@ -60,12 +59,13 @@ import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
 import { fullPadding, panelPadding } from "./door-panel";
 import { sheetCloses, sheetOffset } from "./door-sheet";
 import { PHONE_ROW_PX } from "./phone-row";
-import { itemIdOfBoxCard, timelineItems, withBoxCards } from "./box-timeline";
+import { boxCardGesture, timelineItems, withBoxCards } from "./box-timeline";
 import { doorFocusSelector, type DoorFocus } from "./box-jump";
 import companionIcon from "./companion-icon.webp";
 import type { IntakeOpenDocument } from "./intake-view";
 import { useCompanionName } from "../base/use-companion-name";
 import { useDoorChat } from "./use-door-chat";
+import { useChatBox, type ChatBoxTap } from "./use-chat-box";
 import { voiceOffLine, voicePhaseLine, type VoiceEntry } from "./door-voice";
 import type { SessionPhase } from "../../../soul/voice/voice-session";
 
@@ -105,6 +105,7 @@ export function DoorChat({
 	date,
 	focus,
 	box,
+	boxTapRef,
 	onOpenDocument,
 	voice,
 	lumenRow = false,
@@ -117,6 +118,7 @@ export function DoorChat({
 	full?: boolean;
 	onToggleFull?: () => void;
 	box?: DoorBox;
+	boxTapRef?: MutableRefObject<ChatBoxTap | null>;
 	/** How far the corner stands above its usual place (use-corner-drag.ts). */
 	liftPx?: number;
 	/** The corner is docked at the left edge, and the panel stands there with it. */
@@ -145,17 +147,24 @@ export function DoorChat({
 		() => (box ? withBoxCards(chat.messages, timelineItems(box.items, chat.messages, today), box.titles) : chat.messages),
 		[box, chat.messages, today],
 	);
+	const chatBox = useChatBox(chat.stickKey, chat.messages, rows);
+	useLayoutEffect(() => {
+		if (!boxTapRef) return;
+		boxTapRef.current = chatBox.tap;
+		return () => { boxTapRef.current = null; };
+	}, [boxTapRef, chatBox.tap]);
 	const chatAction = chat.onCardAction;
 	const onCardAction = (cardId: string, action: CardAction) => {
-		const itemId = itemIdOfBoxCard(cardId);
-		if (itemId === null) {
+		const gesture = boxCardGesture(cardId, action, chatBox.items) ?? boxCardGesture(cardId, action, box?.items ?? []);
+		if (!gesture || !box) {
 			chatAction(cardId, action);
 			return;
 		}
-		const item = box?.items.find((one) => one.id === itemId);
-		if (!box || !item || action.kind !== "mutate") return;
-		if (action.op === BOX_CARD_FOLLOW_OP) box.onFollow(item);
-		else if (action.op === BOX_CARD_DISMISS_OP) box.onDismiss(item);
+		if (gesture.kind === "follow") box.onFollow(gesture.item);
+		else {
+			chatBox.dismiss(gesture.item.id);
+			box.onDismiss(gesture.item);
+		}
 	};
 
 	// The sheet's pull: a finger on its top bar drags it down, and lets it go
@@ -339,7 +348,9 @@ export function DoorChat({
 
 	const view = (
 		<CallView
-			messages={rows}
+			messages={chatBox.messages}
+			focusComposerRef={chatBox.focusComposerRef}
+			revealLatest={chatBox.revealLatest}
 			onSend={(text) => void chat.send(text)}
 			footer={
 				voiceNote ? (

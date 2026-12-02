@@ -7,7 +7,8 @@
 // (reading/session/lesson-entry.ts openLessonDoor); box cards and their jumps
 // are the corner's own modules (box-jump.ts, box-cards.ts).
 //
-// Outside a call a tap is the way into a conversation: over a book its
+// A tap in an open conversation delivers unread box cards or focuses its
+// composer. A tap from elsewhere is the way into a conversation: over a book its
 // lesson (the iPad and desktop book page, the phone's lesson sheet),
 // anywhere else Lumen's own conversation at the door, a full page on the iPad
 // and the desktop and the whole screen on the phone.
@@ -18,8 +19,8 @@
 // conversation shown changes, where what is said is filed.
 //
 // Sizes in a call: on the phone small, a 130px circle, the top half over the
-// transcript, the whole screen; a tap on him grows one size and the grip drags
-// between them. On the iPad and the desktop small, the conversation's page,
+// transcript, the whole screen; outside an open conversation a tap on him
+// grows one size and the grip drags between sizes. On the iPad and the desktop small, the conversation's page,
 // the whole screen; Escape steps back one. One head moves between all of them:
 // its box is resized and moved with a transition, so a size change is one
 // continuous motion and not a swap.
@@ -89,6 +90,7 @@ import {
 	useReaderWantsLumen,
 } from "./phone-row";
 import { useBoxItems } from "./use-box-items";
+import type { ChatBoxTap } from "./use-chat-box";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 
 interface DoorOpen {
@@ -118,6 +120,7 @@ export function LumenTop({
 	bookTitle = null,
 	readerChatPage,
 	readerCallTarget,
+	onReaderChatTap,
 	targets,
 }: {
 	shell: "phone" | "desktop";
@@ -129,10 +132,11 @@ export function LumenTop({
 	openBookId?: string | null;
 	/** The open book's title: where a call over it is filed. */
 	bookTitle?: string | null;
-	/** The kind of reader conversation filling the window on iPad and desktop. */
+	/** The kind of reader conversation on screen. */
 	readerChatPage?: ReaderChatPage;
 	/** The right side of the reader bar, before Book AI and More. */
 	readerCallTarget?: HTMLDivElement | null;
+	onReaderChatTap?: ChatBoxTap;
 	targets: CompanionJumpTargets;
 }) {
 	const t = useT();
@@ -153,6 +157,7 @@ export function LumenTop({
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
 	const [door, setDoor] = useState<DoorOpen | null>(null);
+	const doorBoxTap = useRef<ChatBoxTap | null>(null);
 	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
@@ -227,12 +232,14 @@ export function LumenTop({
 	}, [call]);
 
 	const tap = () => {
-		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, wide, page);
-		if (action === "reader-tap") {
+		const action = asPhone ? phoneTap(live, inReader, phoneStage, pageUp) : wideTap(inReader, wide);
+		if (action === "chat-tap") {
+			const tapChat = door ? doorBoxTap.current : onReaderChatTap;
+			tapChat?.(box);
+		} else if (action === "reader-tap") {
 			if (!openLessonDoor()) openDoor();
 		} else if (action === "open-door") openDoor();
 		else if (action === "grow") setPhoneStage(growPhone);
-		else if (action === "enter-full") setFull(true);
 	};
 
 	// Escape on the desktop: the whole screen back to the page, the door's page
@@ -339,6 +346,7 @@ export function LumenTop({
 				{...(door.date ? { date: door.date } : {})}
 				{...(door.focus ? { focus: door.focus } : {})}
 				box={doorBox}
+				boxTapRef={doorBoxTap}
 				onOpenDocument={openDocument}
 				onClose={closeDoor}
 			/>
@@ -349,7 +357,7 @@ export function LumenTop({
 	const half = stage === "half";
 	const big = half || stage === "full";
 	const expandedStage = half ? "half" : "full";
-	const overSheet = sheet && !big && door === null;
+	const overSheet = sheet && !big && !pageUp;
 	const phoneHead = { inReader: readerBar, readerWants, live, stage: phoneStage };
 	const hidden = overSheet || stoodDown || (big && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneKeyShown(phoneHead));

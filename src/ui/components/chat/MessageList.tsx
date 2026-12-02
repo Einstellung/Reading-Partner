@@ -400,6 +400,7 @@ export function MessageList({
 	surface = 'call',
 	onCardAction,
 	stickKey,
+	revealLatest,
 	marks,
 }: {
 	messages: ThreadMessage[];
@@ -417,6 +418,7 @@ export function MessageList({
 	// remembered (common/scroll-memory.ts): leaving it and coming back lands where
 	// the reader was rather than at the newest.
 	stickKey?: string | number;
+	revealLatest?: object;
 	// The two pens on these replies (docs/09). Absent on every chat that is not
 	// the open book's — the info chat, the retell — where a reply is not the book
 	// continued and nothing is drawn on it.
@@ -461,6 +463,9 @@ export function MessageList({
 		if (row) revealSent(row);
 		else releaseOpening(list);
 	}, [messages, stickKey]);
+	useLayoutEffect(() => {
+		if (revealLatest && listRef.current) jumpToLatest(listRef.current, false);
+	}, [revealLatest]);
 
 	const host = marks ?? null;
 	usePenStrokes(listRef, host);

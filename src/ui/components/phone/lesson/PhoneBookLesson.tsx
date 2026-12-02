@@ -11,7 +11,10 @@
 // Citations are chips and quote blocks that jump (no CitationModeContext here —
 // "quote" is the PDF lesson's, where there is no page to jump to).
 
+import { useLayoutEffect } from "react";
+import type { BoxItem } from "../../../../box/types";
 import { useT } from "../../../../i18n";
+import type { CardAction } from "../../chat/chatParts";
 import CallView from "../../chat/call/CallView";
 import ChapterFocusBar from "../../chat/call/ChapterFocusBar";
 import LessonChips from "../../chat/call/LessonChips";
@@ -24,6 +27,9 @@ import {
   QuoteCheckContext,
 } from "../../markdown/Markdown";
 import { PHONE_ROW_PX } from "../../companion/phone-row";
+import { dismissBoxItem } from "../../companion/box-follow";
+import { boxCardGesture } from "../../companion/box-timeline";
+import { useChatBox, type ChatBoxTap } from "../../companion/use-chat-box";
 import { Button } from "../../ui/button";
 import type { BookLesson } from "./use-book-lesson";
 
@@ -32,11 +38,28 @@ export default function PhoneBookLesson(props: {
   lesson: BookLesson;
   // The words a passage's conversation is about; null for the book's.
   quote: string | null;
+  boxTapRef?: { current: ChatBoxTap | null };
+  onFollowBoxItem?: (item: BoxItem) => void;
 }) {
   const t = useT();
-  const { lesson } = props;
+  const { lesson, boxTapRef, onFollowBoxItem } = props;
   const call = lesson.call;
+  const chatBox = useChatBox(call?.threadId ?? "", call?.messages ?? []);
+  useLayoutEffect(() => {
+    if (!boxTapRef || !call) return;
+    boxTapRef.current = chatBox.tap;
+    return () => { boxTapRef.current = null; };
+  }, [boxTapRef, call, chatBox.tap]);
   if (!call) return null;
+  const onCardAction = (cardId: string, action: CardAction) => {
+    const gesture = boxCardGesture(cardId, action, chatBox.items);
+    if (!gesture) return;
+    if (gesture.kind === "follow") onFollowBoxItem?.(gesture.item);
+    else {
+      chatBox.dismiss(gesture.item.id);
+      dismissBoxItem(gesture.item);
+    }
+  };
 
   const quote = props.quote?.replace(/\s+/g, " ").trim() || null;
   const header = (
@@ -104,7 +127,10 @@ export default function PhoneBookLesson(props: {
         aria-label={t("phone.bookLesson.ariaLabel")}
       >
         <CallView
-          messages={call.messages}
+          messages={chatBox.messages}
+          focusComposerRef={chatBox.focusComposerRef}
+          revealLatest={chatBox.revealLatest}
+          onCardAction={onCardAction}
           onSend={lesson.send}
           // No hang-up on this sheet: Done, the page above it and the edge
           // swipe are the way out, and all three leave the call open behind

@@ -461,6 +461,8 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			held = null;
 			if (opening) stuck = true;
 			setBelow(false);
+			settleHost();
+			fitRoom();
 			if (!host) return;
 			const top = host.scrollHeight - host.clientHeight;
 			if (smooth && host instanceof Element) host.scrollTo({ top, behavior: "smooth" });

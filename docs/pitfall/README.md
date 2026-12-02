@@ -86,6 +86,7 @@
 
 ## EmbedPDF 引擎
 
+- [753-opening-a-book-does-not-make-its-reader-ready](./embedpdf/753-opening-a-book-does-not-make-its-reader-ready.md) — 跨书红盒卡片能打开划线对话，书页却仍停在开书位置。`openBook` 返回时 EPUB 引擎可能还没交出 `onView`，跳页和选中划线要等阅读器就绪，验收时回到书页核对落点。
 - [19-embedpdf-initialdocuments-hang](./embedpdf/19-embedpdf-initialdocuments-hang.md) — initialDocuments 卡 loading，改成 init 后显式 openDocumentBuffer
 - [20-embedpdf-renderlayer-eats-pointer](./embedpdf/20-embedpdf-renderlayer-eats-pointer.md) — RenderLayer 的 img 吃指针事件，划词失效，需 pointerEvents:none
 - [21-embedpdf-worker-engine-hangs](./embedpdf/21-embedpdf-worker-engine-hangs.md) — worker 引擎拿根相对 wasmUrl 会永久挂起（blob: 基址解不了根相对路径，错误 post 成主线程不认的消息类型），wasmUrl 要用 `location.href` 拼绝对地址；旧文档归因到 pthread 辅助 worker，是错的

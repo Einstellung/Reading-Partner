@@ -39,10 +39,18 @@ describe("phone stages", () => {
 	});
 
 	test("outside a call the tap is a way in, in a call it grows", () => {
-		expect(phoneTap(false, true, "small")).toBe("reader-tap");
-		expect(phoneTap(false, false, "small")).toBe("open-door");
-		expect(phoneTap(true, true, "mid")).toBe("grow");
-		expect(phoneTap(true, false, "full")).toBe("none");
+		expect(phoneTap(false, true, "small", false)).toBe("reader-tap");
+		expect(phoneTap(false, false, "small", false)).toBe("open-door");
+		expect(phoneTap(true, true, "mid", false)).toBe("grow");
+		expect(phoneTap(true, false, "full", false)).toBe("none");
+	});
+
+	test("the lesson and door sheets handle the tap even during a call", () => {
+		expect(phoneTap(false, true, "small", true)).toBe("chat-tap");
+		expect(phoneTap(false, false, "small", true)).toBe("chat-tap");
+		expect(phoneTap(true, true, "mid", true)).toBe("chat-tap");
+		expect(phoneTap(true, false, "small", true)).toBe("chat-tap");
+		expect(phoneTap(true, false, "full", true)).toBe("none");
 	});
 });
 
@@ -54,21 +62,14 @@ describe("wide stages", () => {
 	});
 
 	test("small opens the appropriate conversation and a full call stays full", () => {
-		expect(wideTap(true, true, "small", undefined)).toBe("reader-tap");
-		expect(wideTap(false, false, "small", undefined)).toBe("open-door");
-		expect(wideTap(true, false, "full", "door")).toBe("none");
+		expect(wideTap(true, "small")).toBe("reader-tap");
+		expect(wideTap(false, "small")).toBe("open-door");
+		expect(wideTap(false, "full")).toBe("none");
 	});
 
-	test("a thread over the book opens the lesson with or without a live call", () => {
-		expect(wideTap(false, true, "page", "thread")).toBe("reader-tap");
-		expect(wideTap(true, true, "page", "thread")).toBe("reader-tap");
-	});
-
-	test("the lesson and door pages open the whole screen only in a call", () => {
-		expect(wideTap(true, true, "page", "lesson")).toBe("enter-full");
-		expect(wideTap(false, true, "page", "lesson")).toBe("none");
-		expect(wideTap(true, false, "page", "door")).toBe("enter-full");
-		expect(wideTap(false, true, "page", "door")).toBe("none");
+	test("a wide chat page handles the tap over a book and off the book", () => {
+		expect(wideTap(true, "page")).toBe("chat-tap");
+		expect(wideTap(false, "page")).toBe("chat-tap");
 	});
 
 	test("Escape steps back one size and leaves the reader's page to the shell", () => {

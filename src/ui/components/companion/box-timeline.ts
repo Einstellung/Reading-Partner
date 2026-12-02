@@ -131,6 +131,71 @@ export function withLessonBoxCards(
   return [...messages.slice(0, at + 1), ...cards, ...messages.slice(at + 1)];
 }
 
+export interface BoxDelivery {
+  /** The last real message at the time of the tap, including a reply in progress. */
+  after: ThreadMessage | undefined;
+  at: number;
+  items: BoxItem[];
+  titles: Readonly<Record<string, string>>;
+}
+
+/** Take the unread items that this conversation has not already received. */
+export function boxDelivery(
+  messages: readonly ThreadMessage[],
+  items: readonly BoxItem[],
+  titles: Readonly<Record<string, string>>,
+  delivered: ReadonlySet<string>,
+  at: number,
+): BoxDelivery | null {
+  const fresh = timelineItems(items, messages, true).filter((item) => !delivered.has(item.id));
+  return fresh.length ? { after: messages[messages.length - 1], at, items: fresh, titles } : null;
+}
+
+/** Move existing box rows to their delivery position, which later messages can follow. */
+export function withBoxDeliveries(
+  rows: ThreadMessage[],
+  deliveries: readonly BoxDelivery[],
+  delivered: ReadonlySet<string>,
+  dismissed: ReadonlySet<string>,
+): ThreadMessage[] {
+  if (deliveries.length === 0) return rows;
+  const visible = rows.filter((row) => {
+    const part = row.parts?.length === 1 ? row.parts[0] : undefined;
+    return part?.type !== "card" || part.card.kind !== "box-item" || !delivered.has(part.card.item.id);
+  });
+  const insertions = new Map<number, ThreadMessage[]>();
+  for (const delivery of deliveries) {
+    let insert = delivery.after ? visible.lastIndexOf(delivery.after) + 1 : 0;
+    if (insert === 0 && delivery.after) {
+      const { role, ts } = delivery.after;
+      // Streaming replaces row objects as the text grows. Match the message again
+      // without depending on its current text or streaming status.
+      for (let i = visible.length - 1; i >= 0; i--) {
+        if (visible[i].role !== role || visible[i].ts !== ts) continue;
+        insert = i + 1;
+        break;
+      }
+    }
+    if (insert === 0) {
+      const later = visible.findIndex((row) => row.ts > delivery.at);
+      insert = later < 0 ? visible.length : later;
+    }
+    const cards = insertions.get(insert) ?? [];
+    for (const item of delivery.items) {
+      if (!dismissed.has(item.id)) {
+        cards.push(cardRow(boxCardId(item.id), boxCardPayload(item, delivery.titles), delivery.at));
+      }
+    }
+    insertions.set(insert, cards);
+  }
+  const out: ThreadMessage[] = [];
+  for (const [index, row] of visible.entries()) {
+    out.push(...(insertions.get(index) ?? []), row);
+  }
+  out.push(...(insertions.get(visible.length) ?? []));
+  return out;
+}
+
 /** What a gesture on a box card asks for, or null for another card or an item gone from the box. */
 export function boxCardGesture(
   cardId: string,
