@@ -76,8 +76,7 @@ export interface Holdings {
   device: string;
   at: number;
   // The app version, when the caller has one to hand: "0.20.1 (macos)". Shown
-  // in the report, and read by the phone to tell a desktop is behind
-  // (peer-versions.ts).
+  // in the report.
   app?: string;
   // Whether the scan behind this was complete (fs.list() returned normally). A
   // false one is shown but never reasoned from: absences in a partial scan are

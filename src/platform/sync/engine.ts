@@ -169,8 +169,7 @@ export interface EngineDeps {
   deviceId?: () => string;
   // The version and platform label to publish alongside this device's tree
   // (docs/59's holdings "app" field), read at pass time for the same reason as
-  // deviceId above. Shown in the report and read by the phone's lagging-desktop
-  // check (peer-versions.ts); a caller with nothing to hand simply
+  // deviceId above. Shown in the report; a caller with nothing to hand simply
   // publishes no app field, and buildHoldings already treats that as absent.
   appVersion?: () => string;
   // Where the published and the cached peer trees live (holdings.ts). Left out,

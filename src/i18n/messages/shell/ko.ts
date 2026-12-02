@@ -75,11 +75,6 @@ export default {
   "figure.notRendered": "이 그림을 표시할 수 없습니다.",
   "figure.rendering": "그림 렌더링 중…",
 
-  "peer.desktopMac": "Mac",
-  "peer.desktopWindows": "Windows PC",
-  "peer.desktopLinux": "Linux 컴퓨터",
-  "peer.desktopFallback": "컴퓨터",
-  "peer.notice": "{name}이(가) 아직 {version}입니다. 그 기기에서 Reading Partner를 열어 {target}(으)로 업데이트하세요.",
 
   "sync.credentialsMissing": "자동 동기화가 켜져 있지만 이 기기는 Google에서 로그아웃되어 있습니다 — 동기화되지 않습니다.",
   "sync.engineStopped": "자동 동기화가 켜져 있지만 동기화 엔진이 실행 중이 아닙니다.",

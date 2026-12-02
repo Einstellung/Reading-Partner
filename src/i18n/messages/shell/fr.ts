@@ -75,11 +75,6 @@ export default {
   "figure.notRendered": "Cette figure n'a pas pu être affichée.",
   "figure.rendering": "Génération de la figure…",
 
-  "peer.desktopMac": "votre Mac",
-  "peer.desktopWindows": "votre PC Windows",
-  "peer.desktopLinux": "votre ordinateur Linux",
-  "peer.desktopFallback": "votre ordinateur",
-  "peer.notice": "{name} en est encore à {version}. Ouvrez Reading Partner là-bas pour passer à {target}.",
 
   "sync.credentialsMissing":
     "La synchronisation automatique est activée, mais cet appareil est déconnecté de Google — rien ne se synchronise.",

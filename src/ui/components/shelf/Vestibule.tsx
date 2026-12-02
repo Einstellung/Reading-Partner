@@ -14,7 +14,6 @@ import { IconChevronRight } from "../base/icons";
 import AddCard from "./AddCard";
 import CoverBand from "./CoverBand";
 import NameDialog from "../common/NameDialog";
-import PeerUpdateNotice from "../common/PeerUpdateNotice";
 import TopicCard from "./TopicCard";
 import { LIBRARY_GRID } from "./cardStyles";
 import { readBookMeta } from "./book-meta";
@@ -62,9 +61,6 @@ export function Vestibule({
     <div className={PAGE}>
       <div className="text-[13px] text-muted-foreground">{todayDateLine(new Date())}</div>
       <h1 className="mb-5 mt-1 font-display text-[26px] font-semibold text-foreground">{t("shell.vestibule.title")}</h1>
-
-      {/* A desktop on an older build; draws only on an iPad. */}
-      <PeerUpdateNotice className="mb-3" />
 
       <ContinueCard book={continueBook} onContinue={onContinue} onOpenLibrary={onOpenLibrary} />
 

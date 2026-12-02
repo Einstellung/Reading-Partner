@@ -75,11 +75,6 @@ export default {
   "figure.notRendered": "Diese Abbildung konnte nicht dargestellt werden.",
   "figure.rendering": "Abbildung wird gerendert…",
 
-  "peer.desktopMac": "dein Mac",
-  "peer.desktopWindows": "dein Windows-PC",
-  "peer.desktopLinux": "dein Linux-Rechner",
-  "peer.desktopFallback": "dein Rechner",
-  "peer.notice": "{name} ist noch auf {version}. Öffne Reading Partner dort, um auf {target} zu aktualisieren.",
 
   "sync.credentialsMissing":
     "Die automatische Synchronisierung ist an, aber dieses Gerät ist bei Google abgemeldet — es wird nichts synchronisiert.",

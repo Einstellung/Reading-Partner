@@ -92,13 +92,6 @@ export default {
   "figure.notRendered": "This figure could not be rendered.",
   "figure.rendering": "Rendering the figure…",
 
-  // A desktop on an older build than this phone or iPad (peer-update.ts).
-  "peer.desktopMac": "Mac",
-  "peer.desktopWindows": "Windows PC",
-  "peer.desktopLinux": "Linux computer",
-  "peer.desktopFallback": "computer",
-  "peer.notice": "Your {name} is on {version}. Open Reading Partner there to update to {target}.",
-
   // What the app says about sync (platform/sync/health.ts), shown as a dot
   // and, for an alert, one toast per app start.
   "sync.credentialsMissing":

@@ -1,7 +1,7 @@
 // The small note at the top of the meals page when a plan was written although
 // the draft rules still find something in it (meals/screen/plan-note.ts).
 // The reader wipes it away; nothing else reacts to it. Renders nothing when
-// there is nothing to say. Drawn the way PeerUpdateNotice is.
+// there is nothing to say.
 
 import { useSyncExternalStore } from "react";
 import { useT } from "../../../i18n";
