@@ -1,7 +1,6 @@
 // CallView: the main-screen call state (docs/03) — the conversation takes over
 // the whole window, ChatGPT-style: a centered reading column and a big bottom
-// composer. The parent overlays it on the reader and adds the reading pip card
-// in the top-right, so this leaves that corner clear (close sits top-left).
+// composer. The host can supply a reading card for the top-right corner.
 // Tailwind-only.
 //
 // The conversation is a ChatScaleScope and its column width follows the zoom;
@@ -93,16 +92,8 @@ interface CallViewProps {
 	// Drawn in the composer's place while it stands: the door's voice bar during
 	// a call, when there is no typing.
 	replaceComposer?: ReactNode;
-	// The host hangs a reading card (ReadingPipCard, 240x120 at right-3 top-3)
-	// over the top-right corner. Where the conversation's column would reach
-	// under it — narrower than 84rem — the top band grows to the card's height,
-	// so nothing in the conversation ever scrolls under it.
-	cornerCard?: boolean;
-}
-
-// The scope's box without the zoom, so the tree is the same shape either way.
-function PlainScope({ children, className = '' }: { children: ReactNode; className?: string }) {
-	return <div className={className}>{children}</div>;
+	// A ReadingPipCard for the top-right corner of the built-in header.
+	cornerCard?: ReactNode;
 }
 
 export default function CallView({
@@ -131,7 +122,7 @@ export default function CallView({
 	footer,
 	beside,
 	replaceComposer,
-	cornerCard = false,
+	cornerCard,
 }: CallViewProps) {
 	const empty = messages.length === 0;
 	// The shell's claim on the bottom edge, where this view was not handed one.
@@ -145,7 +136,7 @@ export default function CallView({
 	// does not fire on a box that only changed position. So the first reply moved
 	// the composer to the bottom edge and the companion went on standing on it.
 	const composerKey = empty ? "composer-centred" : "composer-edge";
-	const Scope = scalable ? ChatScaleScope : PlainScope;
+	const Scope = scalable ? ChatScaleScope : 'div';
 	const t = useT();
 	// Held in a variable because two of the three headers below use it. It only
 	// closes the view: a turn still running carries on, and only Stop ends it.
@@ -185,19 +176,15 @@ export default function CallView({
 	const cramped = keyboard.cramped;
 
 	return (
-		<div
-			className="@container relative flex h-full w-full flex-col bg-chat-surface [--chat-bubble-bg:var(--chat-bubble)] [--chat-code-bg:var(--chat-code)]"
+		<Scope
+			className="relative flex h-full w-full flex-col bg-chat-surface [--chat-bubble-bg:var(--chat-bubble)] [--chat-code-bg:var(--chat-code)]"
 			style={{ paddingBottom: keyboard.padding }}
 		>
 			{!cramped && header}
 
-			{/* The top band, for a call that was not given a bar of its own: the
-			    corner controls and the chapter line, above the transcript and never
-			    over it. 56px, or the reading card's height where the column would
-			    run under the card (84rem: a 48rem column and the card's 15rem plus
-			    its margin each side). */}
+			{/* The built-in header holds the controls and chapter line above the transcript. */}
 			{!header && !cramped && (
-			<div className={`relative flex-none ${cornerCard ? 'h-36 @min-[84rem]:h-14' : 'h-14'}`}>
+			<div className="relative h-14 flex-none">
 			<div className="absolute left-4 top-4 z-10 flex items-center gap-1">
 				{/* An aside's one control is the way back to the lesson it came out
 				    of. What it was opened on is not quoted beside it: a reader can
@@ -229,12 +216,20 @@ export default function CallView({
 			</div>
 			{/* An aside never carries a chapter focus of its own — it reads its
 			    parent's — so this slot is the non-aside's alone. */}
-			{!aside && chapterFocus && <ChapterFocusBar {...chapterFocus} clearOfCorner={cornerCard} />}
+			{!aside && chapterFocus && <ChapterFocusBar {...chapterFocus} clearOfCorner={!!cornerCard} />}
+			{/* The card can expand into the space to the right of the scaled
+			    conversation, with a 0.75rem gap on each side. Otherwise it fits
+			    inside this header as a compact return control. */}
+			{cornerCard && (
+				<div className="pointer-events-none absolute inset-y-0 right-3 z-10 @container/reading-pip w-[max(0px,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem))]">
+					{cornerCard}
+				</div>
+			)}
 			</div>
 			)}
 
 			{empty ? (
-				<Scope className="flex min-h-0 flex-1 flex-col items-center justify-center px-4">
+				<div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4">
 					<h1 className="mb-8 max-w-[calc(48rem*var(--chat-scale,1))] text-center text-[calc(1.5rem*var(--chat-scale,1))] font-medium text-neutral-700">
 						{emptyTitle}
 					</h1>
@@ -252,11 +247,9 @@ export default function CallView({
 							<p className="m-0 mt-3 text-center text-xs text-neutral-400">{emptyNote}</p>
 						)}
 					</div>
-				</Scope>
+				</div>
 			) : (
-				<Scope className="flex min-h-0 flex-1 flex-col">
-					{/* The top band above holds the corner's room; the transcript starts
-					    under it. */}
+				<div className="flex min-h-0 flex-1 flex-col">
 					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
 						<MessageList
 							messages={messages}
@@ -276,8 +269,8 @@ export default function CallView({
 							{composerRow(t('chat.call.reply'))}
 						</div>
 					</div>
-				</Scope>
+				</div>
 			)}
-		</div>
+		</Scope>
 	);
 }
