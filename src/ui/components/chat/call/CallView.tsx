@@ -6,7 +6,7 @@
 // The conversation is a ChatScaleScope and its column width follows the zoom;
 // the hang-up button and the chapter-focus line stay outside it.
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { ReadingIntent } from '../../../../reading/intents';
 import ChatScaleScope from '../../base/ChatScaleScope';
 import { useComposerSlot } from './composer-slot';
@@ -40,6 +40,7 @@ interface CallViewProps {
 	// Absent = whatever the shell hung over this screen (composer-slot.ts), which
 	// is how the phone reaches every conversation it draws without a prop.
 	composerRef?: (el: HTMLElement | null) => void;
+	focusComposerRef?: Ref<() => void>;
 	hint?: string;
 	streaming?: boolean;
 	onStop?(): void;
@@ -78,6 +79,8 @@ interface CallViewProps {
 	// Identifies the conversation for the transcript's scroll memory. Absent =
 	// the list is not remembered and opens at the newest message.
 	stickKey?: string;
+	// Change this token to reveal the newest content after the rows render.
+	revealLatest?: object;
 	// A bar of the host's own across the top, in place of the floating controls
 	// in the corner. The phone's lesson passes one (docs/70): the screen is the
 	// conversation, so its top bar has to be the conversation's — a corner
@@ -104,6 +107,7 @@ export default function CallView({
 	pendingImages,
 	onRemoveImage,
 	composerRef,
+	focusComposerRef,
 	hint,
 	streaming,
 	onStop,
@@ -118,6 +122,7 @@ export default function CallView({
 	aside,
 	scalable = true,
 	stickKey,
+	revealLatest,
 	header,
 	footer,
 	beside,
@@ -128,14 +133,6 @@ export default function CallView({
 	// The shell's claim on the bottom edge, where this view was not handed one.
 	const slot = useComposerSlot();
 	const composerSlot = composerRef ?? slot;
-	// The two states put the composer in two places — the middle of an empty
-	// screen, the bottom edge of a full one — and whoever keeps out of its way is
-	// told where it is by a callback ref. Keyed, because the two boxes are both a
-	// <div> in the same slot of the same parent: React would reuse the one node,
-	// leave the stable ref alone and never say it had moved, and a ResizeObserver
-	// does not fire on a box that only changed position. So the first reply moved
-	// the composer to the bottom edge and the companion went on standing on it.
-	const composerKey = empty ? "composer-centred" : "composer-edge";
 	const Scope = scalable ? ChatScaleScope : 'div';
 	const t = useT();
 	// Held in a variable because two of the three headers below use it. It only
@@ -153,7 +150,7 @@ export default function CallView({
 			<IconClose size={18} />
 		</Button>
 	);
-	const composerProps = { pendingImages, onRemoveImage, hint, streaming, onStop, voice };
+	const composerProps = { pendingImages, onRemoveImage, hint, streaming, onStop, voice, focusRef: focusComposerRef };
 	// The composer, or what stands in its place, with whatever goes beside it.
 	const composerRow = (field: string) => {
 		const composer = replaceComposer ?? <Composer onSend={onSend} placeholder={field} pill conversation {...composerProps} />;
@@ -235,28 +232,12 @@ export default function CallView({
 			</div>
 			)}
 
-			{empty ? (
-				<div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4">
+			<div className={`flex min-h-0 flex-1 flex-col ${empty ? 'items-center justify-center px-4' : ''}`}>
+				{empty ? (
 					<h1 className="mb-8 max-w-[calc(48rem*var(--chat-scale,1))] text-center text-[calc(1.5rem*var(--chat-scale,1))] font-medium text-neutral-700">
 						{emptyTitle}
 					</h1>
-					<div
-						key={composerKey}
-						className="w-full max-w-[calc(48rem*var(--chat-scale,1))]"
-						ref={composerSlot}
-					>
-						{footer}
-						{composerRow(placeholder)}
-						{intents && intents.length > 0 && (
-							<IntentChips intents={intents} onPick={onSend} className="mt-3 justify-center" />
-						)}
-						{emptyNote && (
-							<p className="m-0 mt-3 text-center text-xs text-neutral-400">{emptyNote}</p>
-						)}
-					</div>
-				</div>
-			) : (
-				<div className="flex min-h-0 flex-1 flex-col">
+				) : (
 					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
 						<MessageList
 							messages={messages}
@@ -266,19 +247,30 @@ export default function CallView({
 							onCardAction={onCardAction}
 							marks={marks}
 							stickKey={stickKey}
+							revealLatest={revealLatest}
 						/>
 					</div>
-					{/* On the keyboard the composer sits just above it: the room under it
-					    at rest is for the thumb and the home indicator, which the
-					    keyboard covers. */}
-					<div key={composerKey} className={`px-4 ${keyboard.up ? 'pb-2' : 'pb-6'}`} ref={composerSlot}>
-						<div className="mx-auto w-full max-w-[calc(48rem*var(--chat-scale,1))]">
-							{footer}
-							{composerRow(t('chat.call.reply'))}
-						</div>
+				)}
+				{/* The keyboard covers the space kept for the thumb and home indicator. */}
+				<div
+					className={empty ? 'relative w-full max-w-[calc(48rem*var(--chat-scale,1))]' : `relative px-4 ${keyboard.up ? 'pb-2' : 'pb-6'}`}
+				>
+					{/* Remount the measured slot when it moves (pitfall 386), keeping the composer's draft. */}
+					{composerSlot && (
+						<span key={empty ? 'centre' : 'edge'} aria-hidden className="pointer-events-none absolute inset-0" ref={composerSlot} />
+					)}
+					<div className={empty ? undefined : 'mx-auto w-full max-w-[calc(48rem*var(--chat-scale,1))]'}>
+						{footer}
+						{composerRow(empty ? placeholder : t('chat.call.reply'))}
+						{empty && intents && intents.length > 0 && (
+							<IntentChips intents={intents} onPick={onSend} className="mt-3 justify-center" />
+						)}
+						{empty && emptyNote && (
+							<p className="m-0 mt-3 text-center text-xs text-neutral-400">{emptyNote}</p>
+						)}
 					</div>
 				</div>
-			)}
+			</div>
 		</Scope>
 	);
 }

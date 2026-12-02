@@ -62,6 +62,8 @@ import PhoneSelection from "./PhoneSelection";
 import { takeReaderHint, type ContentsTab } from "./reader-chrome";
 import { useBookLesson, type LessonTopic } from "../lesson/use-book-lesson";
 import { registerLessonDoor } from "../../../../reading/session/lesson-entry";
+import type { BoxItem } from "../../../../box/types";
+import type { ChatBoxTap } from "../../companion/use-chat-box";
 import { deleteThreadTree, loadThreads } from "../../../../platform/app/threads";
 import { logEvent } from "../../../../platform/app/events";
 import { deleteThreadImages } from "../../../../platform/app/thread-images";
@@ -99,6 +101,8 @@ export default function PhoneReader(props: {
   // shell's back has to be told to close it first (nav-stack.ts).
   onOverlayChange?(dismiss: (() => void) | null): void;
   onBack: () => void;
+  boxTapRef?: { current: ChatBoxTap | null };
+  onFollowBoxItem?: (item: BoxItem) => void;
   io?: PhoneBookIo;
   // A conversation to open over the page once the book is up (a box card followed).
   threadId?: string;
@@ -481,7 +485,15 @@ export default function PhoneReader(props: {
       />
     </div>
 
-    {lesson.onScreen && <PhoneBookLesson title={name} lesson={lesson} quote={quote} />}
+    {lesson.onScreen && (
+      <PhoneBookLesson
+        title={name}
+        lesson={lesson}
+        quote={quote}
+        boxTapRef={props.boxTapRef}
+        onFollowBoxItem={props.onFollowBoxItem}
+      />
+    )}
     </div>
   );
 }

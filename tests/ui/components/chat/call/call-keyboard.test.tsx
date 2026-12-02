@@ -9,10 +9,10 @@
 // Run: bun test.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { createElement } from "react";
+import { createElement, createRef } from "react";
 import { useDom } from "../../../../support/dom";
 
-const { cleanup, render } = await useDom();
+const { cleanup, fireEvent, render } = await useDom();
 const { default: CallView } = await import("../../../../../src/ui/components/chat/call/CallView");
 const { ShellKeyboardContext } = await import("../../../../../src/ui/components/common/useKeyboardInset");
 
@@ -99,4 +99,22 @@ test("cramped, a call without a bar drops its corner controls, its chapter line 
   expect(list(root).className).toContain("pt-4");
   expect(root.querySelector("[data-call-header]")).toBeNull();
   expect(root.querySelector("textarea")).not.toBeNull();
+});
+
+test("the supplied focus opens this composer and the first card keeps its draft", () => {
+  const focusComposerRef = createRef<() => void>();
+  const onSend = () => { throw new Error("focusing or revealing a card sent a message"); };
+  const props = { onSend, onHangUp: () => {}, focusComposerRef };
+  const { container, rerender } = render(createElement(CallView, { ...props, messages: [] }));
+  const field = container.querySelector("textarea")!;
+  focusComposerRef.current?.();
+  expect(document.activeElement === field).toBe(true);
+  fireEvent.change(field, { target: { value: "My draft" } });
+  rerender(createElement(CallView, {
+    ...props,
+    messages: [{ role: "ai", ts: 1, text: "First row" }],
+    revealLatest: {},
+  }));
+  expect(container.querySelector("textarea") === field).toBe(true);
+  expect(field.value).toBe("My draft");
 });

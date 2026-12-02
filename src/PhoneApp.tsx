@@ -27,6 +27,10 @@ import { useMealsHost } from "./ui/components/meals/use-meals-host";
 import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
+import { followBoxItem } from "./ui/components/companion/box-follow";
+import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
+import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
+import type { BoxItem } from "./box/types";
 import { LumenRowContext, PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
@@ -128,6 +132,7 @@ export default function PhoneApp({
   // entry carries what back and the title need; the topic and the path are what
   // leaving the book writes to, and only the shelf knew them.
   const [openedBook, setOpenedBook] = useState<PhoneBookOpen | null>(null);
+  const readerBoxTap = useRef<ChatBoxTap | null>(null);
   const refreshShelf = useCallback(async () => {
     const [list, registry] = await Promise.all([
       listTopics().catch((): Topic[] => []),
@@ -283,6 +288,28 @@ export default function PhoneApp({
     },
     [device?.lessonIntroSeen, enterLesson],
   );
+  const companionTargets = useMemo<CompanionJumpTargets>(() => ({
+    goToMeals: () => onNavigate("meals"),
+    openBookConversation: (bookId, threadId) => {
+      for (const topic of topics ?? []) {
+        const file = topic.files.find((one) => one.hash === bookId);
+        if (!file) continue;
+        const entry = entries[bookId];
+        const book = { bookId, name: entry?.title || file.name, topicId: topic.id, path: file.path };
+        if (conversationDoor(entry?.format) === "lesson") openLesson(book);
+        else openReader({ ...book, threadId });
+        return;
+      }
+    },
+    openDocument: (doc) =>
+      openReader({ bookId: doc.hash, name: doc.title, topicId: doc.topicId, path: doc.path }),
+  }), [onNavigate, topics, entries, openLesson, openReader]);
+  const followReaderBoxItem = useCallback((item: BoxItem) => {
+    void followBoxItem(item, { shell: "phone", inReader: true, openBookId: openedBook?.bookId ?? null }, {
+      targets: companionTargets,
+      say: (line) => { if (line) pushToast("info", line); },
+    });
+  }, [openedBook?.bookId, companionTargets, pushToast]);
   const startLesson = useCallback(() => {
     const book = lessonIntro;
     setLessonIntro(null);
@@ -466,6 +493,8 @@ export default function PhoneApp({
               pushToast={pushToast}
               onOverlayChange={onOverlayChange}
               onBack={goBack}
+              boxTapRef={readerBoxTap}
+              onFollowBoxItem={followReaderBoxItem}
               {...(openedBook.threadId ? { threadId: openedBook.threadId } : {})}
               onSwitchBook={(bookId, name) => {
                 setOpenedBook({ bookId, name, topicId: openedBook.topicId, path: "" });
@@ -524,27 +553,12 @@ export default function PhoneApp({
         shown={companion.shown}
         inReader={base.kind === "reader"}
         bookTitle={base.kind === "reader" ? (openedBook?.name ?? null) : null}
+        readerChatPage={base.kind === "reader" && overlayOpen ? "lesson" : undefined}
+        onReaderChatTap={(box) => readerBoxTap.current?.(box)}
         // The lesson's replies are read and held where the lifted corner
         // would stand, so the companion stands down for that screen (docs/74).
         stoodDown={base.kind === "lesson"}
-        targets={{
-          goToMeals: () => onNavigate("meals"),
-          // A book's conversation: a paper's lesson, or an EPUB's thread over its page.
-          openBookConversation: (bookId, threadId) => {
-            for (const topic of topics ?? []) {
-              const file = topic.files.find((one) => one.hash === bookId);
-              if (!file) continue;
-              const entry = entries[bookId];
-              const book = { bookId, name: entry?.title || file.name, topicId: topic.id, path: file.path };
-              if (conversationDoor(entry?.format) === "lesson") openLesson(book);
-              else openReader({ ...book, threadId });
-              return;
-            }
-          },
-          // An intake card's 「打开阅读」 (companion/IntakeCard.tsx).
-          openDocument: (doc) =>
-            openReader({ bookId: doc.hash, name: doc.title, topicId: doc.topicId, path: doc.path }),
-        }}
+        targets={companionTargets}
       />
       </CardRegistryProvider>
       )}

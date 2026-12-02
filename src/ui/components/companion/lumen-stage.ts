@@ -49,26 +49,23 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
 
 /**
  * What a tap on Lumen does.
+ * - `chat-tap`: show unread box cards or focus the open conversation's composer.
  * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
- * - `grow` / `enter-full`: the call gets bigger.
+ * - `grow`: the phone call gets bigger.
  */
-export type LumenTap = "reader-tap" | "open-door" | "grow" | "enter-full" | "none";
+export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "grow" | "none";
 
-export function phoneTap(live: boolean, inReader: boolean, stage: PhoneStage): LumenTap {
+export function phoneTap(live: boolean, inReader: boolean, stage: PhoneStage, chatOpen: boolean): LumenTap {
+	if (stage === "full") return "none";
+	if (chatOpen) return "chat-tap";
 	if (!live) return inReader ? "reader-tap" : "open-door";
-	return stage === "full" ? "none" : "grow";
+	return "grow";
 }
 
-export function wideTap(
-	live: boolean,
-	inReader: boolean,
-	stage: WideStage,
-	page: ReaderChatPage | "door" | undefined,
-): LumenTap {
+export function wideTap(inReader: boolean, stage: WideStage): LumenTap {
 	if (stage === "full") return "none";
-	// A mark's chat page still leads to the book's lesson.
-	if (stage === "page" && page !== "thread") return live ? "enter-full" : "none";
+	if (stage === "page") return "chat-tap";
 	return inReader ? "reader-tap" : "open-door";
 }
 

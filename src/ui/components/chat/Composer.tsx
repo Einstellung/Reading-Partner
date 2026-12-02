@@ -4,7 +4,8 @@
 // default so nothing here imports the zoom; the small form is the corner bubble
 // and does not zoom.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { flushSync } from 'react-dom';
 import { cn } from '../lib/utils';
 import { Button } from '../ui/button';
 import { IconClose, IconKeyboard, IconMic, IconSend, IconStop } from '../base/icons';
@@ -99,6 +100,7 @@ export function Composer({
 	streaming = false,
 	onStop,
 	voice,
+	focusRef,
 }: {
 	onSend(text: string): void;
 	placeholder: string;
@@ -112,6 +114,7 @@ export function Composer({
 	// Voice input is on by default. Pass an enrichment object to add a glossary,
 	// or `voice={false}` to explicitly opt a surface out of the mic.
 	voice?: ComposerVoice | false;
+	focusRef?: Ref<() => void>;
 }) {
 	const t = useT();
 	const [value, setValue] = useState('');
@@ -123,6 +126,11 @@ export function Composer({
 	// first: the mode is a place the user goes, not one they land in.
 	const [voiceMode, setVoiceMode] = useState(false);
 	const { cleanupModel, dictationLocale } = useVoiceSettings();
+	useImperativeHandle(focusRef, () => () => {
+		// iOS needs the focus to happen during the tap to open its keyboard.
+		if (voiceMode) flushSync(() => setVoiceMode(false));
+		taRef.current?.focus({ preventScroll: true });
+	}, [voiceMode]);
 
 	// Drop a cleaned voice transcript into the composer for review (never
 	// auto-sent), appended after any text the user already typed.
