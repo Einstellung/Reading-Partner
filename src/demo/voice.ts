@@ -7,10 +7,12 @@
 import { setVoiceAnswer } from "./ai";
 import { handleCommand } from "./host";
 import type { ScenarioVoice } from "./scenario";
+import { allowDemoVoiceCall } from "../platform/app/voice-capability";
 
 type Event = Record<string, unknown> & { kind: string; turn: number };
 
 export function installDemoVoice(voice: ScenarioVoice): void {
+  allowDemoVoiceCall();
   let channel: number | null = null;
   let index = 0;
   let running = false;

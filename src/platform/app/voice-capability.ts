@@ -22,6 +22,9 @@ export const VOICE_CAPABILITY_COMMAND = "plugin:voice|voice_capability";
 type Invoke = <T>(command: string) => Promise<T>;
 
 let androidCall = false;
+// The demo build's fake voice plugin (src/demo/voice.ts) answers on any host,
+// so the call's screens can be looked at on a desktop too (docs/platform/726).
+let demoCall = false;
 let started = false;
 const listeners = new Set<() => void>();
 
@@ -49,7 +52,7 @@ export function voiceCallCapable(): boolean {
 		case "android":
 			return androidCall;
 		default:
-			return false;
+			return demoCall;
 	}
 }
 
@@ -67,6 +70,12 @@ export async function loadVoiceCapability(call: Invoke = invoke): Promise<void> 
 	const ok = typeof answer === "object" && answer !== null && (answer as { call?: unknown }).call === true;
 	if (ok === androidCall) return;
 	androidCall = ok;
+	for (const fn of [...listeners]) fn();
+}
+
+/** The demo build only: its fake voice plugin can hold a call on a desktop host. */
+export function allowDemoVoiceCall(): void {
+	demoCall = true;
 	for (const fn of [...listeners]) fn();
 }
 

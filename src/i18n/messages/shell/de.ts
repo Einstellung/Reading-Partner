@@ -38,6 +38,12 @@ export default {
   "companion.tapToChat": "{name}: tippen zum Schreiben",
   "companion.inCall": "{name}: Unterhaltung öffnen (der Sprachchat läuft weiter)",
   "companion.hangUp": "Sprachchat beenden",
+  "companion.call": "{name} anrufen",
+  "companion.inCallStatus": "Im Gespräch",
+  "companion.filedTo": "Abgelegt bei {place}",
+  "companion.mute": "Stumm",
+  "companion.unmute": "Ton an",
+  "companion.grip": "Ziehen zum Ändern der Größe",
 
   // Typing to the companion: the day's conversation at the door (companion/DoorChat.tsx).
   "door.title": "{name}",

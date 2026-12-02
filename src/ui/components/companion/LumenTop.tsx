@@ -1,0 +1,531 @@
+// Lumen at the top centre of every screen (2026-12 redesign, replacing the
+// draggable corner): a small head and a name pill under it, the box's red case
+// and its count beside him, and the call key at the top right.
+//
+// Rendering and event binding only. What a tap, a drag, Escape and the pill
+// mean is lumen-stage.ts; what a tap opens over a book is whatever the reader
+// registered (lumen-tap.ts); box cards and their jumps are the corner's own
+// modules (box-jump.ts, box-cards.ts).
+//
+// Outside a call a tap is the way into a conversation: over a book the
+// reader's (the iPad and desktop book page, the phone's lesson sheet),
+// anywhere else Lumen's own conversation at the door, a full page on the iPad
+// and the desktop and the whole screen on the phone.
+//
+// The call key starts a call and becomes the call's pill: hang up and the
+// microphone, stacked on the phone and in a row in the wide top bar, plus the
+// grow or shrink key where there is a bigger or smaller size. During a call the
+// pill under his head says so, and for a moment after it starts or the
+// conversation shown changes, where what is said is filed.
+//
+// Sizes in a call: on the phone small, a 130px circle, the top half over the
+// transcript, the whole screen; a tap on him grows one size and the grip drags
+// between them. On the iPad and the desktop small, the conversation's page,
+// the whole screen; Escape steps back one. One head moves between all of them:
+// its box is resized and moved with a transition, so a size change is one
+// continuous motion and not a swap.
+//
+// The call is built here and held for the life of the shell (use-voice-call.ts),
+// so it outlives every screen it is carried across.
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+
+import { appBox } from "../../../box";
+import type { BoxItem } from "../../../box/types";
+import { useT } from "../../../i18n";
+import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/haptics";
+import { hasNativeSpeech } from "../../../platform/app/platform";
+import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
+import { IconEnd, IconExpand, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
+import { useCompanionName } from "../base/use-companion-name";
+import { cn } from "../lib/utils";
+import { orbErrorLine } from "../orb/orb";
+import { Button } from "../ui/button";
+import { OVERLAY_Z, useBottomSheetOpen } from "../ui/overlay";
+import { CallResultCard } from "./CallResultCard";
+import { Companion, CompanionCase } from "./Companion";
+import type { CompanionJumpTargets } from "./CompanionCorner";
+import { DoorChat, type DoorBox } from "./DoorChat";
+import { ErrorLine } from "./ErrorLine";
+import { LumenCallScreen, Grip, type GripHandlers } from "./LumenCallScreen";
+import { badgeCount, caseLabel } from "./box-cards";
+import { doorFocusKey, planItemJump, stateAfterFollow, staysUntilDecided, type DoorFocus, type Place } from "./box-jump";
+import { voiceOffLine } from "./door-voice";
+import type { IntakeOpenDocument } from "./intake-view";
+import {
+	FILED_MS,
+	escapeStep,
+	growPhone,
+	phoneTap,
+	pillLine,
+	shrinkPhone,
+	stageAfterDrag,
+	wideStage,
+	wideTap,
+	type PhoneStage,
+	type WideStage,
+} from "./lumen-stage";
+import { lumenTapInReader } from "./lumen-tap";
+import { useBoxItems } from "./use-box-items";
+import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
+
+interface DoorOpen {
+	date?: string;
+	focus?: DoorFocus;
+}
+
+// Where the head stands and how big it is at each size: its outer box, the
+// 130px circle included. `top` is a CSS length so the safe area and the
+// viewport go in as they are.
+const SAFE_TOP = "env(safe-area-inset-top)";
+const PHONE_HEAD: Record<PhoneStage, { size: number; top: string }> = {
+	small: { size: 40, top: `calc(${SAFE_TOP} + 6px)` },
+	mid: { size: 130, top: `calc(${SAFE_TOP} + 10px)` },
+	half: { size: 168, top: `calc(25dvh - 104px)` },
+	full: { size: 260, top: `calc(42dvh - 170px)` },
+};
+const WIDE_HEAD: Record<WideStage, { size: number; top: string }> = {
+	small: { size: 24, top: `calc(${SAFE_TOP} + 1px)` },
+	page: { size: 24, top: `calc(${SAFE_TOP} + 1px)` },
+	full: { size: 300, top: `calc(40dvh - 190px)` },
+};
+const MOVE = "320ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+const VOICE_NOTE_MS = 4000;
+
+export function LumenTop({
+	shell,
+	shown,
+	inReader = false,
+	stoodDown = false,
+	openBookId = null,
+	bookTitle = null,
+	chatPage = false,
+	targets,
+}: {
+	shell: "phone" | "desktop";
+	/** The logo's switch, per device (corner-pref.ts). Hidden draws nothing but a call already up. */
+	shown: boolean;
+	inReader?: boolean;
+	/** A screen that wants Lumen out of the way while it is up (the phone's PDF lesson, docs/74). */
+	stoodDown?: boolean;
+	openBookId?: string | null;
+	/** The open book's title: where a call over it is filed. */
+	bookTitle?: string | null;
+	/** iPad and desktop: the reader's conversation has the whole window (chat-main). */
+	chatPage?: boolean;
+	targets: CompanionJumpTargets;
+}) {
+	const t = useT();
+	const companionName = useCompanionName();
+	const asPhone = shell === "phone";
+	const sheet = useBottomSheetOpen();
+
+	const box = useBoxItems();
+	const count = box.items.length;
+	const [note, setNote] = useState<string | null>(null);
+
+	const call = useVoiceCall({ inReader });
+	const live = call.phase !== "idle";
+	const speaks = useSyncExternalStore(subscribeVoiceCapability, hasNativeSpeech);
+	const handle = voiceCallHandle(call);
+	const [voiceNote, setVoiceNote] = useState<string | null>(null);
+	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
+
+	const [door, setDoor] = useState<DoorOpen | null>(null);
+	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
+	const [full, setFull] = useState(false);
+	const [muted, setMuted] = useState(false);
+	const stage: PhoneStage | WideStage = asPhone ? phoneStage : wideStage(full, chatPage || door !== null);
+
+	const openDoor = useCallback(() => {
+		setNote(null);
+		setDoor((open) => open ?? {});
+	}, []);
+	const closeDoor = useCallback(() => setDoor(null), []);
+
+	// A call that ends puts every size back.
+	useEffect(() => {
+		if (live) return;
+		setPhoneStage("small");
+		setFull(false);
+		setMuted(false);
+	}, [live]);
+
+	useEffect(() => {
+		if (!voiceNote) return;
+		const timer = window.setTimeout(() => setVoiceNote(null), VOICE_NOTE_MS);
+		return () => window.clearTimeout(timer);
+	}, [voiceNote]);
+
+	// Where what is said is filed: the book over a book, his own conversation
+	// anywhere else. Said for a moment when the call starts and whenever that changes.
+	const place = door === null && inReader && bookTitle ? bookTitle : companionName;
+	const [filing, setFiling] = useState(false);
+	useEffect(() => {
+		if (!live) {
+			setFiling(false);
+			return;
+		}
+		setFiling(true);
+		const timer = window.setTimeout(() => setFiling(false), FILED_MS);
+		return () => window.clearTimeout(timer);
+	}, [live, place, chatPage]);
+	const line = pillLine(live, filing, place);
+
+	const startCall = useCallback(() => {
+		if (!speaks) {
+			setVoiceNote(t(voiceOffLine("no-device")));
+			return;
+		}
+		setVoiceNote(null);
+		call.start();
+		void voiceStartFeedback();
+	}, [speaks, call, t]);
+	const endCall = useCallback(() => {
+		call.stop();
+		void voiceStopFeedback();
+	}, [call]);
+
+	const tap = () => {
+		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, stage as WideStage);
+		if (action === "reader-tap") {
+			if (!lumenTapInReader()) openDoor();
+		} else if (action === "open-door") openDoor();
+		else if (action === "grow") setPhoneStage(growPhone);
+		else if (action === "enter-full") setFull(true);
+	};
+
+	// Escape on the desktop: the whole screen back to the page, the door's page
+	// closed. Captured ahead of the shell's own Escape (reader/escape.ts), which
+	// takes the reader's page down, so one press is one step.
+	const fullRef = useRef(full);
+	fullRef.current = full;
+	const doorRef = useRef(door);
+	doorRef.current = door;
+	useEffect(() => {
+		if (asPhone) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.repeat) return;
+			const step = escapeStep(fullRef.current, doorRef.current !== null);
+			if (!step) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			if (step === "exit-full") setFull(false);
+			else closeDoor();
+		};
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
+	}, [asPhone, closeDoor]);
+
+	// The grip: a drag down grows, up shrinks, a tap does nothing (lumen-stage.ts).
+	const gripFrom = useRef<number | null>(null);
+	const grip: GripHandlers = {
+		onPointerDown: (event: PointerEvent<HTMLElement>) => {
+			try {
+				event.currentTarget.setPointerCapture(event.pointerId);
+			} catch {
+				// Without capture the release still lands while over the grip.
+			}
+			gripFrom.current = event.clientY;
+		},
+		onPointerUp: (event: PointerEvent<HTMLElement>) => {
+			const from = gripFrom.current;
+			gripFrom.current = null;
+			if (from !== null) setPhoneStage((now) => stageAfterDrag(now, event.clientY - from));
+		},
+		onPointerCancel: () => {
+			gripFrom.current = null;
+		},
+	};
+
+	// The wide top bar leaves the room the call key takes at its right end
+	// (ReaderTopBar reads the property).
+	const keyObserver = useRef<ResizeObserver | null>(null);
+	const keyRef = useCallback((el: HTMLDivElement | null) => {
+		keyObserver.current?.disconnect();
+		const root = document.documentElement;
+		if (!el) {
+			root.style.removeProperty("--lumen-call-width");
+			return;
+		}
+		const observer = new ResizeObserver(() => root.style.setProperty("--lumen-call-width", `${el.offsetWidth + 8}px`));
+		observer.observe(el);
+		keyObserver.current = observer;
+	}, []);
+
+	const place_ = useMemo<Place>(
+		() => ({ shell: asPhone ? "phone" : "desktop", inReader, openBookId }),
+		[asPhone, inReader, openBookId],
+	);
+	const follow = useCallback(
+		async (item: BoxItem) => {
+			const jump = planItemJump(item, place_);
+			if (jump.unreachable) {
+				setNote(jump.unreachable);
+				return;
+			}
+			setNote(null);
+			if (!jump.steps.some((step) => step.step === "open-door-chat")) closeDoor();
+			for (const step of jump.steps) {
+				switch (step.step) {
+					case "open-book":
+						await targets.openBook?.(step.bookId);
+						break;
+					case "go-to-page":
+						targets.goToPage?.(step.page);
+						break;
+					case "open-thread":
+						targets.openThread?.(step.bookId, step.threadId);
+						break;
+					case "open-annotation":
+						targets.openAnnotation?.(step.annotationId);
+						break;
+					case "go-to-meals":
+						targets.goToMeals();
+						break;
+					case "open-book-conversation":
+						await targets.openBookConversation?.(step.bookId, step.threadId);
+						break;
+					case "open-coach":
+						await targets.openCoach?.(step.outlineId);
+						break;
+					case "open-retell":
+						await targets.openRetell?.(step.retellId);
+						break;
+					case "open-door-chat":
+						setDoor({ date: step.date, ...(step.focus ? { focus: step.focus } : {}) });
+						break;
+				}
+			}
+			const next = stateAfterFollow(item);
+			if (next) void appBox().setState(item.id, next);
+		},
+		[place_, targets, closeDoor],
+	);
+	const dismiss = useCallback((item: BoxItem) => {
+		if (staysUntilDecided(item)) return;
+		void appBox().setState(item.id, "dismissed");
+	}, []);
+	const doorBox = useMemo<DoorBox>(
+		() => ({ items: box.items, titles: box.titles, onFollow: (item) => void follow(item), onDismiss: dismiss, note }),
+		[box, follow, dismiss, note],
+	);
+	const openDocument = useCallback(
+		(doc: IntakeOpenDocument) => {
+			closeDoor();
+			void targets.openDocument?.(doc);
+		},
+		[targets, closeDoor],
+	);
+
+	const doorChat = door && (
+		<DoorChat
+			key={`${door.date ?? "today"}:${doorFocusKey(door.focus)}`}
+			form={asPhone ? "sheet" : "page"}
+			{...(door.date ? { date: door.date } : {})}
+			{...(door.focus ? { focus: door.focus } : {})}
+			box={doorBox}
+			onOpenDocument={openDocument}
+			onClose={closeDoor}
+		/>
+	);
+	if (!shown && !live) return <>{doorChat}</>;
+
+	const head = asPhone ? PHONE_HEAD[phoneStage] : WIDE_HEAD[stage as WideStage];
+	const big = stage === "half" || stage === "full";
+	const hidden = (sheet && !big) || stoodDown;
+	const shownCount = badgeCount(count);
+	const canGrow = asPhone ? live && phoneStage !== "full" : live && stage === "page";
+	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
+
+	return (
+		<>
+			{doorChat}
+			{live && asPhone && big && (
+				<LumenCallScreen
+					stage={phoneStage as "half" | "full"}
+					grip={grip}
+					placeholder={t("shell.door.placeholder", { name: companionName })}
+				/>
+			)}
+			{live && !asPhone && stage === "full" && (
+				<LumenCallScreen stage="full" grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
+			)}
+
+			{/* Lumen: one head for every size, moved and resized in place. */}
+			<div
+				className={cn(
+					"pointer-events-none fixed left-1/2 flex -translate-x-1/2 flex-col items-center",
+					hidden && "invisible",
+					OVERLAY_Z.floatingTop,
+				)}
+				style={{ top: head.top, transition: `top ${MOVE}` }}
+			>
+				<div className="relative">
+					<div
+						className={cn(
+							"rounded-full transition-[background-color,box-shadow,padding,transform] duration-300 can-hover:hover:scale-[1.06]",
+							stage === "mid" ? "bg-background p-2.5 shadow-lg ring-1 ring-black/5" : "p-0",
+						)}
+						style={{ width: head.size, height: head.size, transition: `width ${MOVE}, height ${MOVE}, padding ${MOVE}, background-color ${MOVE}, transform 150ms ease-out` }}
+					>
+						<Companion
+							handle={handle}
+							attention={call.attention}
+							still={inReader && !live}
+							label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
+							aria-haspopup="dialog"
+							aria-expanded={door !== null || chatPage}
+							onActivate={tap}
+							data-lumen="head"
+							className="pointer-events-auto h-full w-full touch-none select-none [-webkit-touch-callout:none]"
+						/>
+					</div>
+					{/* The box, beside him while he is small. */}
+					{shownCount !== null && (stage === "small" || stage === "page") && (
+						<button
+							type="button"
+							aria-label={caseLabel(count)}
+							aria-haspopup="dialog"
+							onClick={openDoor}
+							className="pointer-events-auto absolute right-full top-1/2 mr-0.5 flex h-11 w-9 -translate-y-1/2 items-center justify-center"
+						>
+							<span className={cn("relative block", asPhone ? "h-7 w-7" : "h-6 w-6")}>
+								<CompanionCase />
+								<span className="pointer-events-none absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-line px-1 text-[10px] font-semibold leading-none text-background ring-2 ring-background">
+									{shownCount}
+								</span>
+							</span>
+						</button>
+					)}
+				</div>
+				{/* One line on the iPad and the desktop while he is small, so head and
+				    pill fit the 44px top bar and stay off the page under it. */}
+				<div
+					className={cn(
+						"mt-0.5 flex items-center rounded-full border border-border bg-background/95 px-2.5 py-0.5 text-center shadow-sm",
+						asPhone || big ? "flex-col" : "flex-row gap-1",
+					)}
+				>
+					<span className="text-[11px] font-semibold leading-tight text-foreground">{companionName}</span>
+					{line.kind !== "none" && !asPhone && !big && (
+						<span aria-hidden className="text-[10px] leading-tight text-muted-foreground">
+							·
+						</span>
+					)}
+					{line.kind !== "none" && (
+						<span role="status" className="whitespace-nowrap text-[10px] leading-tight text-muted-foreground">
+							{line.kind === "filed" ? t("shell.companion.filedTo", { place: line.place }) : t("shell.companion.inCallStatus")}
+						</span>
+					)}
+				</div>
+				{asPhone && live && stage === "mid" && <Grip handlers={grip} label={t("shell.companion.grip")} />}
+				{!big && call.card && (
+					<div className="pointer-events-auto mt-2">
+						<CallResultCard card={call.card} onClose={call.dismissCard} />
+					</div>
+				)}
+				{!big && errorLine && (
+					<div className="mt-2">
+						<ErrorLine line={errorLine} />
+					</div>
+				)}
+			</div>
+
+			{/* The call key, and in a call its pill. */}
+			<div
+				ref={keyRef}
+				className={cn(
+					"fixed flex items-center",
+					asPhone ? "" : "h-11",
+					hidden && "invisible",
+					OVERLAY_Z.floatingTop,
+				)}
+				style={{
+					top: asPhone ? `calc(${SAFE_TOP} + 6px)` : SAFE_TOP,
+					right: `calc(env(safe-area-inset-right) + ${asPhone ? 10 : 8}px)`,
+				}}
+			>
+				{live ? (
+					<div
+						className={cn(
+							"flex items-center gap-1 rounded-full border border-border bg-background/95 p-1 shadow-sm",
+							asPhone ? "flex-col" : "flex-row",
+						)}
+					>
+						<Button
+							type="button"
+							variant="end"
+							size="icon"
+							aria-label={t("shell.companion.hangUp")}
+							title={t("shell.companion.hangUp")}
+							onClick={endCall}
+							data-lumen="end"
+							className="rounded-full"
+						>
+							<IconEnd size={16} />
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							aria-pressed={muted}
+							aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
+							title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
+							onClick={() => setMuted((m) => !m)}
+							className={cn("rounded-full", muted ? "text-destructive" : "text-muted-foreground")}
+						>
+							{muted ? <IconMicOff size={16} /> : <IconMic size={16} />}
+						</Button>
+						{canGrow && !asPhone && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label={t("shell.door.expand")}
+								title={t("shell.door.expand")}
+								onClick={() => setFull(true)}
+								data-lumen="expand"
+								className="rounded-full text-muted-foreground"
+							>
+								<IconExpand size={15} />
+							</Button>
+						)}
+						{canShrink && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label={t("shell.door.shrink")}
+								title={t("shell.door.shrink")}
+								onClick={() => (asPhone ? setPhoneStage(shrinkPhone) : setFull(false))}
+								data-lumen="shrink"
+								className="rounded-full text-muted-foreground"
+							>
+								<IconShrink size={15} />
+							</Button>
+						)}
+					</div>
+				) : (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label={t("shell.companion.call", { name: companionName })}
+						title={t("shell.companion.call", { name: companionName })}
+						aria-disabled={speaks ? undefined : true}
+						onClick={startCall}
+						data-lumen="call"
+						className={cn(
+							"rounded-full text-muted-foreground",
+							asPhone && "border border-border bg-background/90 shadow-sm",
+							!speaks && "opacity-50",
+						)}
+					>
+						<IconPhone size={18} />
+					</Button>
+				)}
+			</div>
+		</>
+	);
+}

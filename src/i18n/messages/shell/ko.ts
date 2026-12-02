@@ -38,6 +38,12 @@ export default {
   "companion.tapToChat": "{name}: 탭하면 채팅",
   "companion.inCall": "{name}: 대화 열기 (음성 채팅은 계속됩니다)",
   "companion.hangUp": "음성 채팅 종료",
+  "companion.call": "{name}와 통화",
+  "companion.inCallStatus": "통화 중",
+  "companion.filedTo": "{place}에 기록",
+  "companion.mute": "음소거",
+  "companion.unmute": "음소거 해제",
+  "companion.grip": "끌어서 크기 변경",
 
   // Typing to the companion: the day's conversation at the door (companion/DoorChat.tsx).
   "door.title": "{name}",

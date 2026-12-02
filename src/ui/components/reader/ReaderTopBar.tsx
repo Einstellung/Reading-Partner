@@ -3,6 +3,7 @@
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
+import { cn } from "../lib/utils";
 import { useMemo, type RefObject } from "react";
 import type { ViewInstance, ViewStats } from "../../../platform/app/reader-contract";
 import type { LevelGate } from "../../../reading/turn/call-state";
@@ -183,7 +184,9 @@ export default function ReaderTopBar(props: {
           to center the tools (justify-center) from iPad up; on a phone it
           left-aligns and the min-w-0 + overflow-x-auto band scrolls the
           tools rather than pushing the page wider. */}
-      <div className="flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:justify-center sm:gap-2">
+      {/* With Lumen at the top centre (companion/LumenTop.tsx) the middle of the
+          bar is hers, so the tools stay at the left. */}
+      <div className={cn("flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:gap-2", !props.companionShown && "sm:justify-center")}>
         <PenToolbar
           orientation="horizontal"
           tool={props.tool}
@@ -214,6 +217,11 @@ export default function ReaderTopBar(props: {
             <IconBookSparkle size={20} />
           </Button>
         <MoreMenu items={moreItems} alert={props.settingsAlert} />
+        {/* Room for the call key Lumen draws over the bar's right end, as wide
+            as what it draws there (LumenTop sets the property). */}
+        {props.companionShown && (
+          <span aria-hidden className="flex-none" style={{ width: "var(--lumen-call-width, 44px)" }} />
+        )}
       </div>
     </>
   );

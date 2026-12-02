@@ -26,7 +26,7 @@ import type { HomeScreen } from "./ui/components/base/shell-nav";
 import { useMealsHost } from "./ui/components/meals/use-meals-host";
 import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
-import { CompanionCorner } from "./ui/components/companion/CompanionCorner";
+import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
@@ -338,7 +338,8 @@ export default function PhoneApp({
         {/* No shell header: every screen carries its own top bar, and a second
             one above them would cost a phone a line of reading height for
             nothing. */}
-        <main className="relative min-h-0 flex-1">
+        {/* Lumen has the top row of every screen but the book and the lesson (companion/LumenTop.tsx). */}
+        <main className="relative min-h-0 flex-1" style={companion.shown && base.kind !== "reader" && base.kind !== "lesson" ? { paddingTop: 52 } : undefined}>
           {/* The chat card table.
               chat/ reads it from a context, so it never imports the domains that
               fill it, and a shell that leaves this out renders no card at all. */}
@@ -499,10 +500,11 @@ export default function PhoneApp({
           too. */}
       {gates.companion && (
       <CardRegistryProvider>
-      <CompanionCorner
+      <LumenTop
         shell="phone"
         shown={companion.shown}
-        liftPx={companion.liftPx}
+        inReader={base.kind === "reader"}
+        bookTitle={base.kind === "reader" ? (openedBook?.name ?? null) : null}
         // The lesson's replies are read and held where the lifted corner
         // would stand, so the companion stands down for that screen (docs/74).
         stoodDown={base.kind === "lesson"}

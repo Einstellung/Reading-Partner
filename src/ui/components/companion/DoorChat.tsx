@@ -26,6 +26,12 @@
 // shell with it and the same button brings it back; the page under it never
 // moves.
 //
+// A third form, the page (2026-12): on the iPad and the desktop, with Lumen at
+// the top of the screen (LumenTop.tsx), his conversation is the same full page
+// the reader's book conversation is (CallView over the whole shell, closed by
+// its own X at the top left) instead of the panel. No header: Lumen above it
+// says whose it is.
+//
 // Voice chat is entered here (2026-10-20): the round waveform button beside the
 // composer starts a hands-free call and puts the conversation away, and the
 // reader talks to the companion in the corner. The call is the corner's, not this
@@ -102,7 +108,7 @@ export function DoorChat({
 	voice,
 	onClose,
 }: {
-	form: "sheet" | "panel";
+	form: "sheet" | "panel" | "page";
 	/** The panel fills the shell (its expand button). */
 	full?: boolean;
 	onToggleFull?: () => void;
@@ -336,9 +342,27 @@ export function DoorChat({
 			onCardAction={onCardAction}
 			scalable={false}
 			stickKey={chat.stickKey}
-			header={header}
+			{...(form === "page" ? {} : { header })}
 		/>
 	);
+
+	if (form === "page") {
+		return (
+			<OverlaySurface layer="floating">
+				<div
+					role="dialog"
+					aria-label={t("shell.door.title", { name: companionName })}
+					className={cn(
+						"absolute inset-0 flex flex-col bg-chat-surface p-safe motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						OVERLAY_Z.floating,
+					)}
+				>
+					{box?.note && <p className="m-0 px-14 pt-3 text-[12px] text-muted-foreground">{box.note}</p>}
+					{view}
+				</div>
+			</OverlaySurface>
+		);
+	}
 
 	if (form === "sheet") {
 		return (

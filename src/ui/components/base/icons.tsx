@@ -831,3 +831,33 @@ export function IconMarginsWide({ size = 20 }: IconProps) {
 		</svg>
 	);
 }
+
+// A handset: the call key at the top right (LumenTop).
+export function IconPhone({ size = 18 }: IconProps) {
+	return (
+		<svg {...svgProps(size)}>
+			<path
+				d="M6.2 3.2 4.6 3.6c-.8.2-1.3 1-1.1 1.8 1.2 5.4 5.5 9.7 10.9 10.9.8.2 1.6-.3 1.8-1.1l.4-1.6c.2-.6-.1-1.2-.7-1.5l-2-.9c-.5-.2-1.1-.1-1.4.3l-.8 1c-1.9-.9-3.4-2.4-4.3-4.3l1-.8c.4-.3.5-.9.3-1.4l-.9-2c-.3-.6-.9-.9-1.5-.7Z"
+				stroke="currentColor"
+				strokeWidth="1.5"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	);
+}
+
+// The microphone struck through: muted (LumenTop's call pill).
+export function IconMicOff({ size = 16 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<rect x="6" y="1.75" width="4" height="7.5" rx="2" fill="currentColor" />
+			<path
+				d="M3.75 7.25V8C3.75 10.35 5.65 12.25 8 12.25C10.35 12.25 12.25 10.35 12.25 8V7.25"
+				stroke="currentColor"
+				strokeWidth="1.4"
+				strokeLinecap="round"
+			/>
+			<path d="M8 12.5V14.25M6 14.25H10M2.5 2.5L13.5 13.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+		</svg>
+	);
+}

@@ -113,7 +113,8 @@ export async function seedFiles(
   // The provider and its models are the device's (docs/36), so device.json.
   out.push({
     path: "device.json",
-    bytes: JSON.stringify({ defaultProviderId: "anthropic-api", defaultModelId: modelId, everydayModelId: modelId }),
+    // Lumen is an experiment switch; the demo has him on.
+    bytes: JSON.stringify({ defaultProviderId: "anthropic-api", defaultModelId: modelId, everydayModelId: modelId, experiments: { companion: true } }),
   });
   return out;
 }

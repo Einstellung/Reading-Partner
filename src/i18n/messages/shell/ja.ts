@@ -38,6 +38,12 @@ export default {
   "companion.tapToChat": "{name}：タップでチャット",
   "companion.inCall": "{name}：会話を開く（音声チャットは続きます）",
   "companion.hangUp": "音声チャットを終了",
+  "companion.call": "{name}と通話",
+  "companion.inCallStatus": "通話中",
+  "companion.filedTo": "{place}に記録",
+  "companion.mute": "ミュート",
+  "companion.unmute": "ミュート解除",
+  "companion.grip": "ドラッグでサイズ変更",
 
   // Typing to the companion: the day's conversation at the door (companion/DoorChat.tsx).
   "door.title": "{name}",

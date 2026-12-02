@@ -112,7 +112,8 @@ import Toast, { useToasts } from "./ui/components/common/Toast";
 import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar from "./ui/components/common/AppSidebar";
-import { CompanionCorner } from "./ui/components/companion/CompanionCorner";
+import { LumenTop } from "./ui/components/companion/LumenTop";
+import { onLumenTapInReader } from "./ui/components/companion/lumen-tap";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
@@ -1202,6 +1203,9 @@ export default function App() {
       : null;
 
   const inReader = !!title;
+  // A tap on Lumen over the open book opens its conversation as a full page
+  // (companion/lumen-tap.ts). The lesson replaces what is registered here.
+  useEffect(() => (inReader ? onLumenTapInReader(openBookThread) : undefined), [inReader, openBookThread]);
   // The meals line's state, held by the shell rather than by its screens so the
   // prep run, its call and the conversation outlive the screen being shown.
   const mealsHost = useMealsHost({ enabled: mealsOn, screen: inReader ? null : homeScreen, onNavigate: setHomeScreen });
@@ -1824,11 +1828,12 @@ export default function App() {
           edge, so there the corner stands above it, measured
           (companion/corner-placement.ts). */}
       {gates.companion && (
-      <CompanionCorner
+      <LumenTop
         shell="desktop"
         shown={companionPlacement.shown}
-        liftPx={companionPlacement.liftPx}
         inReader={inReader}
+        bookTitle={title ?? null}
+        chatPage={call?.view === "chat-main"}
         openBookId={bookIdRef.current}
         targets={companionTargets}
       />

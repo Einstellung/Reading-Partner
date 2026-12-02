@@ -38,6 +38,12 @@ export default {
   "companion.tapToChat": "{name}：点一下聊天",
   "companion.inCall": "{name}：打开对话（语音聊天继续）",
   "companion.hangUp": "结束语音聊天",
+  "companion.call": "和{name}通话",
+  "companion.inCallStatus": "通话中",
+  "companion.filedTo": "记到 {place}",
+  "companion.mute": "静音",
+  "companion.unmute": "取消静音",
+  "companion.grip": "拖动切换大小",
 
   // Typing to the companion: the day's conversation at the door (companion/DoorChat.tsx).
   "door.title": "{name}",
