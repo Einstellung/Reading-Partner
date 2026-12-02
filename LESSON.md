@@ -42,18 +42,9 @@ page 37 with the sentence highlighted. Transition frames ~40ms apart recorded. N
 
 ## Not done / broken
 
-- `scripts/t.sh` is red (typecheck is green):
-  - `tests/layering.test.ts`: 3 cycles. Likely `ui/components/chat/call/LessonChips.tsx` importing
-    `phone/lesson/lesson-view` while phone imports chat. Move `lessonChips()` into chat/call (or
-    the component into phone) and recheck the others the test prints.
-  - `tests/app-wiring.test.ts` "every door back into a conversation hands over its record": it reads
-    `openBookThread`'s body for `reopenThreadCall(`; the call now sits inside the io object. Update
-    the test's expectation or keep a literal call.
-  - `tests/ui/components/ui/overlay-z.test.tsx`: the flight copy uses `z-[70]`; take its layer from
-    `ui/overlay.tsx`'s scale.
-  - `tests/ui/components/phone/reader/phone-reader-render.test.tsx` (5 tests): Learn no longer opens
-    synchronously enough; `captureReadingHere` awaits the fulltext promise before the thread opens.
-    Open the thread first, or race the fulltext with a short timeout.
+- The red tests listed here were fixed in the merge into `proto/lumen-voice`; the entry now opens
+  the conversation first and brings the passage once it is read (`enterLessonFromReading` takes a
+  promise). The scenario is `lumen-voice`; `lumen-lesson` is gone.
 - Passage capture on the desktop/iPad paged EPUB reader does not reach the page DOM (no iframes and
   no open shadow roots were found in the document), so it falls back to page text from the top of
   the page: it brought "It was on a dreary night…" while "How can I describe…" was at the top of the

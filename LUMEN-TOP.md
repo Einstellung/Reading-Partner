@@ -27,9 +27,9 @@ Open `http://127.0.0.1:5191/?scenario=lumen-voice`. The file watcher in this wor
 - Half/full screens: `LumenCallScreen.tsx`, transcript `CallTranscript.tsx` + `transcript-reveal.ts`
   (character reveal, newest character grey), composer kept at half.
 - `DoorChat` has a `page` form (full-page CallView, no header) used on iPad/desktop off the book.
-- Reader hook: `companion/lumen-tap.ts` (`onLumenTapInReader(handler)` / `lumenTapInReader()`).
-  App.tsx registers `openBookThread` (chat-main) while a book is open; PhoneReader registers
-  `lesson.learn` (the Learn sheet). The lesson branch should replace these registrations.
+- Reader hook (after the merge into `proto/lumen-voice`): a tap over a book calls `openLessonDoor()`
+  (`reading/session/lesson-entry.ts`); App.tsx registers `openBookThread`, PhoneReader `lesson.learn`.
+  `companion/lumen-tap.ts` is gone.
 - ReaderTopBar: tools left-aligned when Lumen is shown, spacer at the right sized by
   `--lumen-call-width` (LumenTop measures its key).
 - Demo: `allowDemoVoiceCall()` in `platform/app/voice-capability.ts` lets the fake voice plugin hold

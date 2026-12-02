@@ -18,3 +18,5 @@ Aborted(CompileError: ...)
 ## 解法
 
 要看阅读器就先在 worktree 里 `bun run wasm`；只截设置页、首页时这两条 error 可以忽略，记控制台错误时单独标出来。
+
+先起了 vite 再 `bun run wasm` 不够：已经在跑的 vite 照样回 `index.html`（curl 看 `content-type` 还是 `text/html`），重启它才认新拷进 `public/` 的文件。
