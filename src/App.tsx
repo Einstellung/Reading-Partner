@@ -118,7 +118,8 @@ import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
-import { dismissBoxItem, followBoxItem } from "./ui/components/companion/box-follow";
+import { dismissBoxItem, followBoxItem, markBoxItemTold } from "./ui/components/companion/box-follow";
+import { lessonBoxCitation } from "./ui/components/companion/box-jump";
 import { useBoxItems } from "./ui/components/companion/use-box-items";
 import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
@@ -613,24 +614,6 @@ export default function App() {
     viewRef.current?.setTool(readerTool(toolType));
   }, [toolType, viewReady]);
 
-  // What a card in the reading conversation raises. Two do: an aside's receipt,
-  // which navigates back into the side conversation it stands for, and a write's
-  // receipt pointing at a book (docs/72), which opens it.
-  const onCardAction = useCallback((cardId: string, action: CardAction) => {
-    const box = boxCardGesture(cardId, action, lessonBoxRef.current.items);
-    if (box) {
-      if (box.kind === "dismiss") dismissBoxItem(box.item);
-      else if (boxTargetsRef.current) {
-        const place = { shell: "desktop" as const, inReader: true, openBookId: bookIdRef.current };
-        void followBoxItem(box.item, place, { targets: boxTargetsRef.current });
-      }
-      return;
-    }
-    if (action.kind !== "navigate") return;
-    if (action.to === "aside" && action.arg) openAsideThreadRef.current(action.arg);
-    if (action.to === "book" && action.arg) void openBookRef.current(action.arg);
-  }, []);
-
   // Pay down whatever the observations still owe, on a timer and whenever the
   // app comes back (src/memory/observations/arrears.ts). Silent throughout: a sweep that
   // finds nothing owed does nothing, and one that runs a pass shows no UI. The
@@ -721,6 +704,28 @@ export default function App() {
     // jumped to. A citation tapped in the bubble covers nothing, so it stays.
     swapToReading();
   }, [jumpToQuote, swapToReading, setSelectedPrepSlug, pipelineRef, pushToast]);
+
+  const onCardAction = useCallback((cardId: string, action: CardAction) => {
+    const box = boxCardGesture(cardId, action, lessonBoxRef.current.items);
+    if (box) {
+      if (box.kind === "dismiss") {
+        dismissBoxItem(box.item);
+        return;
+      }
+      const citation = lessonBoxCitation(box.item.origin, docIdRef.current, annsRef.current);
+      if (citation) {
+        onCitation(citation);
+        markBoxItemTold(box.item);
+      } else if (boxTargetsRef.current) {
+        const place = { shell: "desktop" as const, inReader: true, openBookId: bookIdRef.current };
+        void followBoxItem(box.item, place, { targets: boxTargetsRef.current });
+      }
+      return;
+    }
+    if (action.kind !== "navigate") return;
+    if (action.to === "aside" && action.arg) openAsideThreadRef.current(action.arg);
+    if (action.to === "book" && action.arg) void openBookRef.current(action.arg);
+  }, [annsRef, onCitation]);
 
   // AI observations are a topic-level thing and show in the topic's sidebar
   // (ui/components/library/topic/ObservationSection.tsx, docs/31); the reader has

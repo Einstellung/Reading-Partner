@@ -95,6 +95,19 @@ describe("demo scenarios", () => {
       const items = await box.list();
       expect(items.map((i) => i.cover).sort()).toEqual(scenario.box.map((b) => b.cover).sort());
       expect(await box.openCount(UNSEEN)).toBe(scenario.box.filter((b) => (b.state ?? "in-box") === "in-box").length);
+      for (const card of scenario.box) {
+        if (card.book === undefined || card.annotationId === undefined) continue;
+        const bookId = ids.get(card.book)!;
+        const markThread = Object.values(await threads.load(bookId)).find((thread) => thread.annotationId === card.annotationId);
+        expect(markThread).toBeDefined();
+        expect(items.find((item) => item.cover === card.cover)?.origin).toEqual({
+          place: "book",
+          bookId,
+          threadId: markThread!.id,
+          annotationId: card.annotationId,
+          ...(card.page === undefined ? {} : { page: card.page }),
+        });
+      }
     });
   }
 });

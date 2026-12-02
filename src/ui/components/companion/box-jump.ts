@@ -7,7 +7,9 @@
 
 import { t } from "../../../i18n";
 import type { BoxItem, BoxItemState, BoxOrigin } from "../../../box/types";
+import { annotationPage, isPageMark, type Annotation } from "../../../platform/app/reader-contract";
 import { intakeIdOfItem } from "../../../reading/ingest/intake-box";
+import type { Citation } from "../../../reading/prep/anchors";
 import type { ExperimentGates } from "../base/experiment-gates";
 
 export type Shell = "desktop" | "phone";
@@ -137,6 +139,27 @@ export function planItemJump(item: ItemFacts, place: Place): Jump {
     };
   }
   return planJump(item.origin, place);
+}
+
+/** A card in the wide lesson can uncover the current document at a page or a marked passage. */
+export function lessonBoxCitation(
+  origin: BoxOrigin,
+  docId: string | null,
+  annotations: ReadonlyMap<string, Annotation>,
+): Extract<Citation, { kind: "page" }> | null {
+  if (origin.place !== "book" || origin.bookId !== docId) return null;
+  const mark = origin.annotationId ? annotations.get(origin.annotationId) : undefined;
+  if (mark && isPageMark(mark)) {
+    const page = annotationPage(mark as { position?: { pageIndex?: number } });
+    if (page !== null && Number.isInteger(page) && page > 0) {
+      const exact = (mark.quote as { exact?: unknown } | undefined)?.exact;
+      const quote = (typeof exact === "string" && exact.trim()) ||
+        (typeof mark.text === "string" && mark.text.trim());
+      return { kind: "page", page, ...(quote ? { quote } : {}) };
+    }
+  }
+  const page = origin.page;
+  return page !== undefined && Number.isInteger(page) && page > 0 ? { kind: "page", page } : null;
 }
 
 /**

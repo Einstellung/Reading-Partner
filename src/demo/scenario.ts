@@ -48,6 +48,9 @@ export interface ScenarioBoxItem {
   body?: string;
   /** The book the item is about. */
   book?: string;
+  /** A page (1-based) or a mark on that book, as recorded in annotations.json. */
+  page?: number;
+  annotationId?: string;
   state?: "in-box" | "told" | "asked";
   minutesAgo: number;
 }
