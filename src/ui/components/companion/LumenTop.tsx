@@ -1,7 +1,6 @@
 // Lumen at the top centre of every screen (2026-12 redesign, replacing the
 // draggable corner): a small head and a name pill under it, the box's red case
-// and its count beside him. The call key is next to him on the wide shell
-// and at the top right on the phone.
+// and its count beside him, and the call key at the top right.
 //
 // Rendering and event binding only. What a tap, a drag, Escape and the pill
 // mean is lumen-stage.ts; what a tap opens over a book is the book's lesson
@@ -304,6 +303,21 @@ export function LumenTop({
 		},
 	};
 
+	// The wide top bar leaves the room the call key takes at its right end
+	// (ReaderTopBar reads the property).
+	const keyObserver = useRef<ResizeObserver | null>(null);
+	const keyRef = useCallback((el: HTMLDivElement | null) => {
+		keyObserver.current?.disconnect();
+		const root = document.documentElement;
+		if (!el) {
+			root.style.removeProperty("--lumen-call-width");
+			return;
+		}
+		const observer = new ResizeObserver(() => root.style.setProperty("--lumen-call-width", `${el.offsetWidth + 8}px`));
+		observer.observe(el);
+		keyObserver.current = observer;
+	}, []);
+
 	const place_ = useMemo<Place>(
 		() => ({ shell: asPhone ? "phone" : "desktop", inReader, openBookId }),
 		[asPhone, inReader, openBookId],
@@ -352,7 +366,7 @@ export function LumenTop({
 	const pillAcross = asPhone ? phoneStage === "small" : inBar;
 	const callKeySize = asPhone ? "icon-touch" : "icon";
 	const shownCount = badgeCount(count);
-	const canExpand = !asPhone && live && stage === "page";
+	const canGrow = asPhone ? live && phoneStage !== "full" : live && stage === "page";
 	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
 
 	// The name pill: under him on the phone, standing free and at full size;
@@ -363,21 +377,12 @@ export function LumenTop({
 				"flex items-center rounded-full border border-border bg-background/95 px-2.5 py-0.5 text-center shadow-sm",
 				inBar
 					? "absolute left-full top-1/2 ml-1.5 max-w-56 -translate-y-1/2 flex-row gap-1"
-					: undefined,
-				// Leave room for the compact reader's 6rem page label and the right actions.
-				inBar && inReader && "sm:max-lg:max-w-[max(2.25rem,calc(50dvw-var(--reader-actions-width)-8.3125rem-env(safe-area-inset-right)))]",
-				!inBar && (pillAcross
-					? "mt-0.5 max-w-[min(60vw,15rem)] flex-row gap-1"
-					: "mt-0.5 flex-col"),
+					: pillAcross
+						? "mt-0.5 max-w-[min(60vw,15rem)] flex-row gap-1"
+						: "mt-0.5 flex-col",
 			)}
 		>
-			<span
-				className={cn(
-					"shrink-0 whitespace-nowrap text-[11px] font-semibold leading-tight text-foreground",
-					inBar && inReader && "sm:max-lg:truncate",
-					inBar && inReader && (live ? "sm:max-lg:max-w-[60%]" : "sm:max-lg:max-w-full"),
-				)}
-			>{companionName}</span>
+			<span className="shrink-0 whitespace-nowrap text-[11px] font-semibold leading-tight text-foreground">{companionName}</span>
 			{line.kind !== "none" && pillAcross && (
 				<span aria-hidden className="text-[10px] leading-tight text-muted-foreground">
 					·
@@ -389,98 +394,6 @@ export function LumenTop({
 				</span>
 			)}
 		</div>
-	);
-
-	const boxButton = shownCount !== null && (stage === "small" || stage === "page") && (
-		<button
-			type="button"
-			aria-label={caseLabel(count)}
-			aria-haspopup="dialog"
-			data-lumen={asPhone ? undefined : "box"}
-			onClick={openDoor}
-			className={cn(
-				"pointer-events-auto flex h-11 items-center justify-center",
-				asPhone ? "absolute right-full top-1/2 mr-0.5 w-11 -translate-y-1/2" : "w-9",
-			)}
-		>
-			<span className={cn("relative block", asPhone || form === "free" ? "h-7 w-7" : "h-6 w-6")}>
-				<CompanionCase />
-				<span className="pointer-events-none absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-line px-1 text-[10px] font-semibold leading-none text-background ring-2 ring-background">
-					{shownCount}
-				</span>
-			</span>
-		</button>
-	);
-
-	const callKeys = live ? (
-		<div
-			className={cn(
-				"flex items-center gap-1",
-				asPhone
-					? "flex-col rounded-full border border-border bg-background/95 p-1 shadow-sm"
-					: "flex-row-reverse [&_button]:pointer-events-auto",
-				// The wide pill's background extends outside the targets without shifting the hang-up key.
-				!asPhone && !inBar && "relative before:pointer-events-none before:absolute before:-inset-1 before:rounded-full before:border before:border-border before:bg-background/95 before:shadow-sm [&_button]:relative",
-			)}
-		>
-			<Button
-				type="button"
-				variant="end"
-				size={callKeySize}
-				aria-label={t("shell.companion.hangUp")}
-				title={t("shell.companion.hangUp")}
-				onClick={endCall}
-				data-lumen="end"
-				className="rounded-full"
-			>
-				<IconEnd size={16} />
-			</Button>
-			<Button
-				type="button"
-				variant="ghost"
-				size={callKeySize}
-				aria-pressed={muted}
-				aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
-				title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
-				onClick={() => setMuted((m) => !m)}
-				data-lumen="mic"
-				className={cn("rounded-full", muted ? "text-destructive" : "text-muted-foreground")}
-			>
-				{muted ? <IconMicOff size={16} /> : <IconMic size={16} />}
-			</Button>
-			{canShrink && (
-				<Button
-					type="button"
-					variant="ghost"
-					size={callKeySize}
-					aria-label={t("shell.door.shrink")}
-					title={t("shell.door.shrink")}
-					onClick={() => (asPhone ? setPhoneStage(shrinkPhone) : setFull(false))}
-					data-lumen="shrink"
-					className="rounded-full text-muted-foreground"
-				>
-					<IconShrink size={15} />
-				</Button>
-			)}
-		</div>
-	) : (
-		<Button
-			type="button"
-			variant="ghost"
-			size={callKeySize}
-			aria-label={t("shell.companion.call", { name: companionName })}
-			title={t("shell.companion.call", { name: companionName })}
-			aria-disabled={speaks ? undefined : true}
-			onClick={startCall}
-			data-lumen="call"
-			className={cn(
-				"pointer-events-auto rounded-full text-muted-foreground",
-				asPhone && "border border-border bg-background/90 shadow-sm",
-				!speaks && "opacity-50",
-			)}
-		>
-			<IconPhone size={18} />
-		</Button>
 	);
 
 	return (
@@ -528,14 +441,25 @@ export function LumenTop({
 							className="pointer-events-auto h-full w-full touch-none select-none rounded-full outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none"
 						/>
 					</div>
-					{asPhone ? boxButton : (
-						<div
-							data-lumen-bar={inReader && !keyHidden ? "" : undefined}
-							className="absolute right-full top-1/2 mr-1 flex -translate-y-1/2 flex-row-reverse items-center gap-1"
+					{/* The box, beside him while he is small. */}
+					{shownCount !== null && (stage === "small" || stage === "page") && (
+						<button
+							type="button"
+							aria-label={caseLabel(count)}
+							aria-haspopup="dialog"
+							onClick={openDoor}
+							className={cn(
+								"pointer-events-auto absolute right-full top-1/2 mr-0.5 flex h-11 -translate-y-1/2 items-center justify-center",
+								asPhone ? "w-11" : "w-9",
+							)}
 						>
-							{callKeys}
-							{boxButton}
-						</div>
+							<span className={cn("relative block", asPhone || form === "free" ? "h-7 w-7" : "h-6 w-6")}>
+								<CompanionCase />
+								<span className="pointer-events-none absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-line px-1 text-[10px] font-semibold leading-none text-background ring-2 ring-background">
+									{shownCount}
+								</span>
+							</span>
+						</button>
 					)}
 					{inBar && pill}
 				</div>
@@ -553,30 +477,103 @@ export function LumenTop({
 				)}
 			</div>
 
-			{(asPhone || canExpand) && (
-				<div
-					className={cn("fixed flex items-center", !asPhone && "h-11", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
-					style={{
-						top: asPhone ? `calc(${SAFE_TOP} + ${live ? PHONE_CALL_PILL_TOP_PX : PHONE_KEY_TOP_PX}px)` : SAFE_TOP,
-						right: `calc(env(safe-area-inset-right) + ${asPhone ? PHONE_KEY_EDGE_PX : 8}px)`,
-					}}
-				>
-					{asPhone ? callKeys : (
+			{/* The call key, and in a call its pill. */}
+			<div
+				ref={keyRef}
+				className={cn(
+					"fixed flex items-center",
+					asPhone ? "" : "h-11",
+					keyHidden && "invisible",
+					OVERLAY_Z.floatingTop,
+				)}
+				style={{
+					top: asPhone ? `calc(${SAFE_TOP} + ${live ? PHONE_CALL_PILL_TOP_PX : PHONE_KEY_TOP_PX}px)` : SAFE_TOP,
+					right: `calc(env(safe-area-inset-right) + ${asPhone ? PHONE_KEY_EDGE_PX : 8}px)`,
+				}}
+			>
+				{live ? (
+					<div
+						className={cn(
+							"flex items-center gap-1",
+							asPhone ? "flex-col" : "flex-row",
+							// In a bar the row is the bar's own; standing free it needs a ground.
+							!inBar && "rounded-full border border-border bg-background/95 p-1 shadow-sm",
+						)}
+					>
+						<Button
+							type="button"
+							variant="end"
+							size={callKeySize}
+							aria-label={t("shell.companion.hangUp")}
+							title={t("shell.companion.hangUp")}
+							onClick={endCall}
+							data-lumen="end"
+							className="rounded-full"
+						>
+							<IconEnd size={16} />
+						</Button>
 						<Button
 							type="button"
 							variant="ghost"
 							size={callKeySize}
-							aria-label={t("shell.door.expand")}
-							title={t("shell.door.expand")}
-							onClick={() => setFull(true)}
-							data-lumen="expand"
-							className="rounded-full text-muted-foreground"
+							aria-pressed={muted}
+							aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
+							title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
+							onClick={() => setMuted((m) => !m)}
+							data-lumen="mic"
+							className={cn("rounded-full", muted ? "text-destructive" : "text-muted-foreground")}
 						>
-							<IconExpand size={15} />
+							{muted ? <IconMicOff size={16} /> : <IconMic size={16} />}
 						</Button>
-					)}
-				</div>
-			)}
+						{canGrow && !asPhone && (
+							<Button
+								type="button"
+								variant="ghost"
+								size={callKeySize}
+								aria-label={t("shell.door.expand")}
+								title={t("shell.door.expand")}
+								onClick={() => setFull(true)}
+								data-lumen="expand"
+								className="rounded-full text-muted-foreground"
+							>
+								<IconExpand size={15} />
+							</Button>
+						)}
+						{canShrink && (
+							<Button
+								type="button"
+								variant="ghost"
+								size={callKeySize}
+								aria-label={t("shell.door.shrink")}
+								title={t("shell.door.shrink")}
+								onClick={() => (asPhone ? setPhoneStage(shrinkPhone) : setFull(false))}
+								data-lumen="shrink"
+								className="rounded-full text-muted-foreground"
+							>
+								<IconShrink size={15} />
+							</Button>
+						)}
+					</div>
+				) : (
+					<Button
+						type="button"
+						variant="ghost"
+						size={callKeySize}
+						aria-label={t("shell.companion.call", { name: companionName })}
+						title={t("shell.companion.call", { name: companionName })}
+						aria-disabled={speaks ? undefined : true}
+						onClick={startCall}
+						data-lumen="call"
+						className={cn(
+							"rounded-full text-muted-foreground",
+							asPhone && "border border-border bg-background/90 shadow-sm",
+							!speaks && "opacity-50",
+						)}
+					>
+						<IconPhone size={18} />
+					</Button>
+				)}
+			</div>
 		</>
 	);
 }

@@ -3,6 +3,7 @@
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
+import { cn } from "../lib/utils";
 import { useMemo, type RefObject } from "react";
 import type { ViewInstance, ViewStats } from "../../../platform/app/reader-contract";
 import type { LevelGate } from "../../../reading/turn/call-state";
@@ -25,7 +26,6 @@ import PenToolbar from "./PenToolbar";
 import { hasTouchInput, rackOmits } from "./reader-tool";
 import { Button } from "../ui/button";
 import companionIcon from "../companion/companion-icon.webp";
-import { cn } from "../lib/utils";
 import { Separator } from "../ui/separator";
 
 // The companion's row in the overflow menu wears the companion's own face: the hand-drawn
@@ -141,103 +141,87 @@ export default function ReaderTopBar(props: {
 
   return (
     <>
-      {/* The left lane ends before the widest Lumen group: half the head,
-          two call buttons, the box and their gaps. Its rack can scroll in
-          smaller windows. With Lumen hidden, the tools use the full bar. */}
-      <div className={cn(
-        "contents group-has-data-[lumen-bar]/wide:flex group-has-data-[lumen-bar]/wide:min-w-0",
-        "group-has-data-[lumen-bar]/wide:flex-1 group-has-data-[lumen-bar]/wide:items-center",
-        "group-has-data-[lumen-bar]/wide:gap-1.5 sm:group-has-data-[lumen-bar]/wide:gap-2",
-        "sm:group-has-data-[lumen-bar]/wide:max-w-[calc(50dvw-2*var(--lumen-key-size)-4.8125rem-env(safe-area-inset-left))]",
-      )}>
-        {/* LEFT: navigation */}
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative flex-none text-muted-foreground"
-            title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-            aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-            aria-pressed={sidebarOpen}
-            onClick={props.onToggleSidebar}
-          >
-            <IconSidebar size={18} />
-            {/* Background-work dot: prep/notes generating while the drawer is
-                shut (docs: iPad adaptation). */}
-            {props.sidebarBusy && (
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
-            )}
-          </Button>
-          {/* In a compact bar, limit the label so every pen has room. */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2",
-              "sm:max-lg:group-has-data-[lumen-bar]/wide:max-w-13",
-            )}
-            title={t("reader.top.backToLibrary")}
-            aria-label={t("reader.top.backToLibrary")}
-            onClick={props.onCloseReader}
-          >
-            <span aria-hidden className="sm:hidden">‹</span>
-            <span className="hidden min-w-0 truncate sm:inline">‹ {t("reader.top.library")}</span>
-          </Button>
-          {props.status && (
-            <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
-          )}
-        </div>
-
-        {/* The compact page label sits beyond Lumen's name, next to the AI entry.
-            Its containing block is the header, outside the rack's scroll band. */}
-        <div className={cn(
-          "flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:justify-center sm:gap-2",
-          "sm:group-has-data-[lumen-bar]/wide:justify-start",
-          "sm:max-lg:group-has-data-[lumen-bar]/wide:[&>[role=toolbar]]:p-0",
-        )}>
-          <PenToolbar
-            orientation="horizontal"
-            tool={props.tool}
-            onToolChange={props.onToolChange}
-            disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
-            omit={omit}
-          />
-          <Separator orientation="vertical" className="flex-none data-[orientation=vertical]:h-5 sm:max-lg:group-has-data-[lumen-bar]/wide:hidden" />
-          <span
-            className={cn(
-              "flex-none whitespace-nowrap px-0.5 text-[13px] text-muted-foreground tabular-nums",
-              "sm:max-lg:group-has-data-[lumen-bar]/wide:absolute",
-              "sm:max-lg:group-has-data-[lumen-bar]/wide:right-[calc(var(--reader-actions-width)+0.5rem)]",
-              "sm:max-lg:group-has-data-[lumen-bar]/wide:max-w-24 sm:max-lg:group-has-data-[lumen-bar]/wide:truncate",
-              "max-[700px]:group-has-data-[lumen-bar]/wide:max-w-20",
-            )}
-            title={pageText.printed ? `${pageText.blocks} · ${pageText.printed}` : pageText.blocks}
-          >
-            {pageText.blocks}
-            {pageText.printed && (
-              <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
-            )}
-          </span>
-        </div>
-      </div>
-
-      {/* RIGHT: AI entry + overflow */}
-      <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
+      {/* LEFT: navigation */}
+      <div className="flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"
           size="icon"
-          className="flex-none text-muted-foreground"
-          disabled={gate.bookThread !== null}
-          title={gate.bookThread ?? BOOK_THREAD}
-          aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
-          onClick={props.onOpenBookThread}
+          className="relative flex-none text-muted-foreground"
+          title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+          aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+          aria-pressed={sidebarOpen}
+          onClick={props.onToggleSidebar}
         >
-          <IconBookSparkle size={20} />
+          <IconSidebar size={18} />
+          {/* Background-work dot: prep/notes generating while the drawer is
+              shut (docs: iPad adaptation). */}
+          {props.sidebarBusy && (
+            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
+          )}
         </Button>
+        {/* Library: full label from sm up, back-chevron only on a phone,
+            where every pixel of center width counts. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2"
+          title={t("reader.top.backToLibrary")}
+          aria-label={t("reader.top.backToLibrary")}
+          onClick={props.onCloseReader}
+        >
+          <span aria-hidden className="sm:hidden">‹</span>
+          <span className="hidden sm:inline">‹ {t("reader.top.library")}</span>
+        </Button>
+        {/* No title breadcrumb: the book is open in front of the reader, so
+            its name carries no information and the width is better spent on
+            the tool group (tight on a phone). */}
+        {props.status && (
+          <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
+        )}
+      </div>
+
+      {/* CENTER: tool group — annotation rack + page indicator. flex-1 grows
+          to center the tools (justify-center) from iPad up; on a phone it
+          left-aligns and the min-w-0 + overflow-x-auto band scrolls the
+          tools rather than pushing the page wider. */}
+      {/* With Lumen at the top centre (companion/LumenTop.tsx) the middle of the
+          bar is hers, so the tools stay at the left. */}
+      <div className={cn("flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:gap-2", !props.companionShown && "sm:justify-center")}>
+        <PenToolbar
+          orientation="horizontal"
+          tool={props.tool}
+          onToolChange={props.onToolChange}
+          disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
+          omit={omit}
+        />
+        <Separator orientation="vertical" className="flex-none data-[orientation=vertical]:h-5" />
+        <span className="flex-none [font-variant-numeric:tabular-nums] text-[13px] text-muted-foreground whitespace-nowrap px-0.5">
+          {pageText.blocks}
+          {pageText.printed && (
+            <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
+          )}
+        </span>
+      </div>
+
+      {/* RIGHT: AI entry + overflow */}
+      <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
+        <Button
+            variant="ghost"
+            size="icon"
+            className="flex-none text-muted-foreground"
+            disabled={gate.bookThread !== null}
+            title={gate.bookThread ?? BOOK_THREAD}
+            aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
+            onClick={props.onOpenBookThread}
+          >
+            <IconBookSparkle size={20} />
+          </Button>
         <MoreMenu items={moreItems} alert={props.settingsAlert} />
-        {/* Keep both actions at their usual idle positions through a call,
-            with the conversation's expand key at the end. */}
-        <span aria-hidden className="hidden w-[calc(var(--lumen-key-size)+0.5rem)] flex-none group-has-data-[lumen-bar]/wide:block" />
+        {/* Room for the call key Lumen draws over the bar's right end, as wide
+            as what it draws there (LumenTop sets the property). */}
+        {props.companionShown && (
+          <span aria-hidden className="flex-none" style={{ width: "var(--lumen-call-width, 44px)" }} />
+        )}
       </div>
     </>
   );
