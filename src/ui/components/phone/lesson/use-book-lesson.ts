@@ -28,6 +28,7 @@ import type { Annotation, ViewStats } from "../../../../platform/app/reader-cont
 import type { Settings } from "../../../../platform/app/settings";
 import type { Topic } from "../../../../platform/app/topics";
 import type { FlowReaderView } from "../../../../reading/epub/flow/flow-contract";
+import type { TopPassage } from "../../../../platform/app/reader-contract";
 import { findFigureById, renderFigure, type Figure, type FiguresIndex } from "../../../../reading/figures";
 import { bookTextNotice, bookTextState } from "../../../../reading/intents";
 import type { Citation } from "../../../../reading/prep";
@@ -85,6 +86,8 @@ export interface BookLessonArgs {
   marksRef: { readonly current: readonly Annotation[] };
   removeMark(id: string): void;
   gate: ViewGate<FlowReaderView>;
+  // The column's reading of the top of the screen, while it is up.
+  topPassage(): TopPassage | null;
   // A conversation to open over the page once the book is up: a box card followed.
   openThreadId?: string;
 }
@@ -232,6 +235,7 @@ export function useBookLesson(args: BookLessonArgs) {
         pageLabel: stats?.pageLabel ?? null,
         fulltext: fulltextRef.current,
         topInset: 0,
+        topPassage: args.topPassage(),
         pane: null,
         stage: () => document.querySelector("[data-lesson-stage]"),
         cancelled: () => bookIdRef.current !== id,

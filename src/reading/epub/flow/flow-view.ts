@@ -14,6 +14,7 @@
 // element; everything that happens to the book happens here.
 
 import type { Annotation, ViewState, ViewStats } from "../../../platform/app/reader-contract";
+import { passageInTrees } from "../top-passage-dom";
 import { openExternal } from "../../../platform/app/external-link";
 import { acquireEpub, ensurePagination, releaseEpub } from "../book-cache";
 import { caretAtPoint } from "../caret";
@@ -664,6 +665,16 @@ export async function createFlowReader(opts: FlowReaderOptions): Promise<FlowRea
       return mark;
     },
     clearSelection: dropSelection,
+    topPassage: async (opts) => {
+      if (destroyed) return null;
+      const box = viewportBox();
+      const view = { left: box.left, top: Math.max(box.top, opts?.topInset ?? 0), right: box.right, bottom: box.bottom };
+      const onScreen = docs.filter((d) => {
+        const r = d.host.getBoundingClientRect();
+        return r.bottom > view.top && r.top < view.bottom;
+      });
+      return passageInTrees(onScreen, null, view, (c) => pageIndexOfCfi(pagination, c), pageIndex);
+    },
     selectMark: (id) => marks.selectMark(id),
     setDisplay: (next) => {
       if (destroyed) return;

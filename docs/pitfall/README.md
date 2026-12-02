@@ -389,6 +389,7 @@
 - [644-a-quote-landing-leaves-the-page-count-on-the-top-edge-page](./webview/644-a-quote-landing-leaves-the-page-count-on-the-top-edge-page.md) — 手机滚动视图点页码引文跳转后底部计数不变：当前页读顶边下的位置，引文落点在顶边下方一截，顶边上还是前一页。`highlightQuote` 落定后像 `settle` 那样设 `pinned`（引文起点 CFI + 引文所在页）
 - [670-a-table-row-splits-across-columns-whatever-break-inside-says](./webview/670-a-table-row-splits-across-columns-whatever-break-inside-says.md) — EPUB 长表格翻页时最后一行被切成两半（行首编号格掉到下一页），`tr/td/th` 上写 `break-inside` 三种写法在 WebKit 列碎片化里都无效；只能分页时自己把整行推到下一列，未做
 - [675-range-client-rects-give-a-wholly-contained-block-its-whole-box](./webview/675-range-client-rects-give-a-wholly-contained-block-its-whole-box.md) — 选区完整包住一个段落时，`Range.getClientRects()` 连那个 `<p>` 的整块盒一起给，`lineBands` 把每行都并进去，高亮画成实心方块、下划线只剩一条（WebKitGTK 实测 7 行画出 4 条，一块 400x112）。量 range 一律走 `mark-draw.ts` 的 `textRectsOf`，只量相交的文本节点；坑 444 的重复随之消失
+- [732-the-page-dom-does-not-say-which-column-a-sheet-shows](./webview/732-the-page-dom-does-not-say-which-column-a-sheet-shows.md) — EPUB 页卡片的 shadow root 里整篇文档多栏排开、只露一栏，外层按 `getBoundingClientRect` 找屏幕顶上的段落会拿到被裁掉的相邻栏（上一页那段）；改由视图自己答 `ViewInstance.topPassage`，按卡片正文框判每行在不在卡片上，PDF 用 PDFium 文本几何
 
 ## 浮层与 shadcn 原语
 

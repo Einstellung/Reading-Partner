@@ -12,7 +12,9 @@ import type { PdfAnnotationObject, PdfDocumentObject, Rect } from "@embedpdf/mod
 import type {
   Annotation,
   ReaderSelection,
+  ScreenPassage,
   SelectionMarkSpec,
+  TopPassageOptions,
 } from "../../platform/app/reader-contract";
 import type { ZoteroAnnotation } from "./convert";
 import type { EmbedTool } from "./gesture/context";
@@ -104,6 +106,8 @@ export interface EmbedPdfHandle {
   moveSelectionEnd(end: "start" | "end", clientX: number, clientY: number): void;
   saveSelection(spec: SelectionMarkSpec): Annotation[];
   clearSelection(): void;
+  // The paragraph at the top of the viewport (pdf-passage.ts, top-passage.ts).
+  topPassage(opts?: TopPassageOptions): Promise<ScreenPassage | null>;
   getState(): EmbedViewState;
   // Spike/introspection surface: closes items 3 (coords) and 7 (custom) live.
   _debug: {

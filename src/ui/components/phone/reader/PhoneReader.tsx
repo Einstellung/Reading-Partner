@@ -171,6 +171,7 @@ export default function PhoneReader(props: {
     marksRef,
     removeMark,
     gate,
+    topPassage: () => viewRef.current?.topPassage ?? null,
   });
   // Lumen pressed over the page is Learn (reading/session/lesson-entry.ts).
   const { learn } = lesson;

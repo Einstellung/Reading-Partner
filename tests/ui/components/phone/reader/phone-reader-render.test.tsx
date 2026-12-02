@@ -117,6 +117,7 @@ function StubPane(props: FlowReaderPaneProps) {
       selectMark: () => true,
       setTool() {},
       setDisplay() {},
+      topPassage: async () => null,
       destroy() {},
     });
     props.onInitialized();
