@@ -163,6 +163,16 @@ jobs:
       - name: Generate the Xcode project
         run: bun tauri ios init --ci --config "$DEV_CONFIG"
 
+      - name: Enable Sign in with Apple entitlements
+        if: vars.APPLE_SIGN_IN == '1'
+        run: |
+          ENTITLEMENTS=src-tauri/gen/apple/reading-partner_iOS/reading-partner_iOS.entitlements
+          test -f "$ENTITLEMENTS"
+          /usr/libexec/PlistBuddy \
+            -c 'Add :com.apple.developer.applesignin array' \
+            -c 'Add :com.apple.developer.applesignin:0 string Default' \
+            "$ENTITLEMENTS"
+
       # `tauri ios build` always compiles with tauri/custom-protocol, i.e. the
       # bundled frontend; only `tauri ios dev` compiles without it (cfg(dev),
       # devUrl). With no device attached, `ios dev --open` publishes its build

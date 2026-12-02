@@ -1,6 +1,6 @@
 // When the AI switch is read (docs/platform/713, "AI 开关"): once on start, on
 // coming back to the foreground when the last look is at least five minutes
-// old, and whenever the Google sign-in flips. One look at a time; a trigger
+// old, and whenever the app sign-in changes. One look at a time; a trigger
 // that lands while one is running waits for it instead of starting a second.
 
 export const AI_ACCESS_FOREGROUND_GAP_MS = 5 * 60_000;

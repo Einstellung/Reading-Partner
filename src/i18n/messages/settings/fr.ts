@@ -82,6 +82,10 @@ export default {
   "custom.failed": "La requête de test a échoué : {detail}",
 
   "sync.drive": "Google Drive",
+  "account.lumen": "Compte Lumen",
+  "sync.connectDrive": "Connecter Google Drive",
+  "sync.disconnectDrive": "Déconnecter Google Drive",
+  "sync.optionalDrivePitch": "Connectez Google Drive pour synchroniser votre progression, vos annotations et vos livres.",
   "sync.never": "Jamais",
   "sync.justNow": "À l'instant",
   "sync.minutesAgo": { one: "Il y a {count} minute", other: "Il y a {count} minutes" },

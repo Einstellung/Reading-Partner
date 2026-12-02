@@ -6,7 +6,7 @@
 import { platform as osPlatform } from "@tauri-apps/plugin-os";
 import { openExternal } from "../app/external-link";
 import { purchasesAvailable } from "../app/purchases";
-import { currentEmail } from "../sync/auth";
+import { currentAppAccount } from "../sync";
 import { ANDROID_DISTRIBUTION, WEB_CHECKOUT_URL } from "./config";
 import { checkoutUrl, choosePurchasePath, type PurchasePath } from "./purchase-path";
 
@@ -28,10 +28,9 @@ export function devicePurchasePath(): PurchasePath {
   });
 }
 
-// The Google account's email is the Lumen account's (the Supabase session is
-// exchanged from its id_token), so it pre-fills Stripe's email field.
+// The Lumen account's email pre-fills Stripe's email field.
 export async function openWebCheckout(userId: string): Promise<boolean> {
-  const email = await currentEmail().catch(() => null);
+  const email = (await currentAppAccount().catch(() => null))?.email ?? null;
   const url = checkoutUrl(WEB_CHECKOUT_URL, userId, email);
   if (!url) return false;
   openExternal(url);

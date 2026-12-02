@@ -81,6 +81,10 @@ export default {
   "custom.failed": "테스트 요청 실패: {detail}",
 
   "sync.drive": "Google 드라이브",
+  "account.lumen": "Lumen 계정",
+  "sync.connectDrive": "Google Drive 연결",
+  "sync.disconnectDrive": "Google Drive 연결 해제",
+  "sync.optionalDrivePitch": "Google Drive를 연결해 읽기 진행 상황, 표시, 책을 동기화하세요.",
   "sync.never": "없음",
   "sync.justNow": "방금",
   "sync.minutesAgo": { other: "{count}분 전" },

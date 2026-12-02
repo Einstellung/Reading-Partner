@@ -149,6 +149,7 @@ export default {
 
   "license.signIn.title": "登录后使用 Lumen",
   "license.signIn.body": "Lumen 需要一个账号。你的书和对话仍在你自己的 Google Drive 里。",
+  "license.signIn.withAppleBody": "Lumen 需要一个账号。你可以单独连接 Google Drive 来同步书籍和对话。",
   "license.signIn.google": "用 Google 继续",
   "license.signIn.apple": "用 Apple 继续",
   "license.signIn.inBrowser": "请在浏览器里完成登录…",

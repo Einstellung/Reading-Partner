@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  connectGoogleDrive,
   setAutoSyncEnabled,
   signInToGoogle,
   signOutOfGoogle,
@@ -24,7 +25,7 @@ function formatSyncTime(ts: number | null, t: Translate): string {
 
 // Google Drive sync (docs/13). Data and books live in the user's own Drive; no
 // backend. Disabled with a hint until the Google client is configured via env.
-export default function SyncCard() {
+export default function SyncCard({ separateDrive = false }: { separateDrive?: boolean }) {
   const t = useT();
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,6 +48,7 @@ export default function SyncCard() {
   };
 
   if (!status) return <div className={CARD} />;
+  const signInLabel = t(separateDrive ? "settings.sync.connectDrive" : "settings.sync.signIn");
 
   // The one place that explains a stopped sync in full. The header dot and the
   // startup toast only point here.
@@ -58,7 +60,7 @@ export default function SyncCard() {
         <span className="font-medium">{t("settings.sync.drive")}</span>
         <p className="m-0 text-sm text-faint-foreground">{t("settings.sync.notConfigured")}</p>
         <Button type="button" disabled>
-          {t("settings.sync.signIn")}
+          {signInLabel}
         </Button>
       </div>
     );
@@ -75,11 +77,11 @@ export default function SyncCard() {
           </p>
         ) : (
           <p className="m-0 text-sm text-faint-foreground">
-            {t("settings.sync.pitch")}
+            {t(separateDrive ? "settings.sync.optionalDrivePitch" : "settings.sync.pitch")}
           </p>
         )}
-        <Button type="button" disabled={busy} onClick={() => run(signInToGoogle)}>
-          {busy ? t("settings.sync.completeInBrowser") : t("settings.sync.signIn")}
+        <Button type="button" disabled={busy} onClick={() => run(separateDrive ? connectGoogleDrive : signInToGoogle)}>
+          {busy ? t("settings.sync.completeInBrowser") : signInLabel}
         </Button>
         {broken && (
           <span className="text-xs text-faint-foreground">
@@ -117,7 +119,7 @@ export default function SyncCard() {
         {/* Quieter than Sync now beside it, the way sign-out is quieter than
             sign-in on a provider card. */}
         <Button type="button" variant="subtle" disabled={busy} onClick={() => run(signOutOfGoogle)}>
-          {t("settings.signOut")}
+          {t(separateDrive ? "settings.sync.disconnectDrive" : "settings.signOut")}
         </Button>
         <span className="text-xs text-faint-foreground">
           {t("settings.sync.lastSync", { time: formatSyncTime(status.lastSyncAt, t) })}

@@ -37,7 +37,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
-import { clearAccountSession } from "../account";
+import { clearGoogleAccountSession } from "../account";
 import { appData } from "../app/appdata";
 import { writeTextAtomic } from "../app/atomic-fs";
 import { base64Url, generatePKCE } from "../app/oauth";
@@ -90,11 +90,11 @@ async function saveAuth(auth: GoogleAuth): Promise<void> {
   await writeTextAtomic(AUTH_FILE, JSON.stringify(auth, null, 2));
 }
 
-// The Supabase session was obtained with these credentials and goes with them,
-// whether the user signed out or the refresh token turned out to be dead.
+// Shared Google app credentials go with Drive's credentials when they are
+// cleared. An Apple app session can have Drive credentials of its own.
 async function clearAuth(): Promise<void> {
   await saveAuth({ access: "", refresh: "", expires: 0, email: null }).catch(() => {});
-  await clearAccountSession();
+  await clearGoogleAccountSession();
 }
 
 export async function isSignedIn(): Promise<boolean> {

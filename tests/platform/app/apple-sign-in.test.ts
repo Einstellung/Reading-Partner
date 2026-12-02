@@ -16,6 +16,7 @@ function deps(answer: unknown, overrides: Partial<AppleSignInDeps> = {}) {
   const d: AppleSignInDeps = {
     enabled: true,
     isTauri: () => true,
+    platform: () => "ios",
     invoke: async (cmd, args) => {
       calls.push({ cmd, args });
       if (answer instanceof Error) throw answer;
@@ -28,7 +29,7 @@ function deps(answer: unknown, overrides: Partial<AppleSignInDeps> = {}) {
 }
 
 test("ships turned off", () => {
-  expect(APPLE_SIGN_IN_ENABLED).toBe(false);
+  expect(APPLE_SIGN_IN_ENABLED).toBe(process.env.APPLE_SIGN_IN === "1");
 });
 
 test("turned off, nothing is invoked and the answer is unavailable", async () => {
@@ -47,6 +48,15 @@ test("without a Tauri host, nothing is invoked", async () => {
   const { d, calls } = deps({ ok: true, idToken: "t" }, { isTauri: () => false });
   expect(await signInWithApple(d)).toEqual({ ok: false, error: "unavailable" });
   expect(calls.length).toBe(0);
+});
+
+test("other Tauri platforms never invoke the Apple plugin", async () => {
+  for (const platform of ["android", "macos", "windows", "linux", "unknown"]) {
+    const { d, calls } = deps({ ok: true, idToken: "t" }, { platform: () => platform });
+    expect(await appleSignInAvailable(d)).toBe(false);
+    expect(await signInWithApple(d)).toEqual({ ok: false, error: "unavailable" });
+    expect(calls).toEqual([]);
+  }
 });
 
 test("the plugin gets the SHA-256 of the raw nonce, and the caller gets the raw nonce", async () => {

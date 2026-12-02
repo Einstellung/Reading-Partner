@@ -150,6 +150,7 @@ export default {
 
   "license.signIn.title": "Lumen을 사용하려면 로그인하세요",
   "license.signIn.body": "Lumen을 쓰려면 계정이 필요합니다. 책과 대화는 내 Google Drive에 그대로 있습니다.",
+  "license.signIn.withAppleBody": "Lumen을 쓰려면 계정이 필요합니다. Google Drive를 별도로 연결해 책과 대화를 동기화할 수 있습니다.",
   "license.signIn.google": "Google로 계속",
   "license.signIn.apple": "Apple로 계속",
   "license.signIn.inBrowser": "브라우저에서 로그인을 마쳐 주세요…",

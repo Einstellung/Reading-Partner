@@ -27,7 +27,7 @@ export interface CheckDeps {
   publicKey: JsonWebKey | null;
   // Whether this build can sign anyone in at all. A sign-in screen with no way
   // to sign in would be a lock nobody can open.
-  signInAvailable: boolean;
+  signInAvailable: boolean | (() => Promise<boolean>);
   session: (opts?: { forceRefresh?: boolean }) => Promise<SessionOutcome>;
   fetch: FetchLike;
   subtle: SubtleCrypto;
@@ -131,8 +131,10 @@ export async function checkLicense(
 ): Promise<GateView> {
   if (!enabled) return OPEN;
   const key = deps.publicKey;
-  if (!deps.backend.url || !key || !deps.signInAvailable) return OPEN;
+  if (!deps.backend.url || !key) return OPEN;
   try {
+    const available = typeof deps.signInAvailable === "function" ? await deps.signInAvailable() : deps.signInAvailable;
+    if (!available) return OPEN;
     const outcome = await fetchOutcome(deps, key);
     const cached = outcome.kind === "unreachable" ? await readCached(deps, key) : null;
     return decideGate(outcome, cached, deps.now());
@@ -146,19 +148,24 @@ export async function checkLicense(
 export async function requestAccountDeletion(
   deps: Pick<CheckDeps, "backend" | "session" | "fetch">,
 ): Promise<boolean> {
+  const remove = (session: SupabaseSession) => deps.fetch(functionUrl(deps.backend, "delete-account"), {
+    method: "POST",
+    headers: {
+      apikey: deps.backend.key,
+      Authorization: `Bearer ${session.accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
   try {
     const got = await deps.session();
     if (got.kind !== "session") return false;
-    const res = await deps.fetch(functionUrl(deps.backend, "delete-account"), {
-      method: "POST",
-      headers: {
-        apikey: deps.backend.key,
-        Authorization: `Bearer ${got.session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: "{}",
-    });
-    return res.ok;
+    const res = await remove(got.session);
+    if (res.status !== 401 || got.session.provider !== "apple") return res.ok;
+    const refreshed = await deps.session({ forceRefresh: true });
+    return refreshed.kind === "session" &&
+      refreshed.session.userId === got.session.userId &&
+      (await remove(refreshed.session)).ok;
   } catch {
     return false;
   }

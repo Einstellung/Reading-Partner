@@ -12,6 +12,7 @@
 // background edges, both kept out of the pass itself.
 
 import { appData, onPathChanged } from "../app/appdata";
+import { APPLE_SIGN_IN_ENABLED } from "../app/apple-sign-in";
 import { isDeleted, readDeletions } from "../app/deleted-books";
 import { onFileWritten } from "../app/atomic-fs";
 import { observeAppLifecycle } from "../app/lifecycle";
@@ -32,12 +33,24 @@ import { currentDeviceId } from "../app/device";
 import { currentPlatform } from "../app/platform";
 import { currentAppVersion } from "../app/version";
 import { isGoogleConfigured } from "./googleConfig";
-import { reportAfterSignIn, reportOnStartup } from "../account";
+import {
+  appAccountIdentity,
+  appAccountUsesGoogle,
+  clearAccountSession,
+  markGoogleDriveOnly,
+  observeAccountIdentity,
+  reportAppleOnStartup,
+  reportAfterSignIn,
+  reportOnStartup,
+  selectGoogleAccount,
+  type AppAccountIdentity,
+} from "../account";
 import {
   currentEmail,
   freshIdToken,
   getAccessToken,
   isSignedIn,
+  loadAuth,
   signIn,
   signOut,
 } from "./auth";
@@ -281,6 +294,7 @@ export async function initSync(mounted: Shell): Promise<void> {
   // The day's account registration (docs/platform/665). Not awaited, and it
   // swallows its own failures: sync never waits on it.
   if (signedIn && isGoogleConfigured()) void reportOnStartup(freshIdToken);
+  else if (APPLE_SIGN_IN_ENABLED && currentPlatform() === "ios") void reportAppleOnStartup();
   // Covers the paths that start no engine; startEngine sets its own anchor.
   graceSince = Date.now();
   const action = syncStartAction({
@@ -305,10 +319,14 @@ export function subscribeSyncStatus(cb: (s: SyncStatus) => void): () => void {
   return () => statusListeners.delete(cb);
 }
 
-export async function signInToGoogle(): Promise<void> {
+async function connectGoogle(forAccount: boolean): Promise<void> {
+  if (!forAccount && !signedIn && !(await isSignedIn())) await markGoogleDriveOnly();
   const idToken = await signIn();
-  // Not awaited; failures are swallowed (docs/platform/665).
-  void reportAfterSignIn(idToken);
+  if (forAccount) {
+    if (APPLE_SIGN_IN_ENABLED) await selectGoogleAccount();
+    // Not awaited; failures are swallowed (docs/platform/665).
+    void reportAfterSignIn(idToken);
+  }
   signedIn = true;
   email = await currentEmail();
   signedInState(state, email);
@@ -319,6 +337,14 @@ export async function signInToGoogle(): Promise<void> {
   await saveState(state);
   startEngine();
   notify();
+}
+
+export function signInToGoogle(): Promise<void> {
+  return connectGoogle(true);
+}
+
+export function connectGoogleDrive(): Promise<void> {
+  return connectGoogle(false);
 }
 
 export async function signOutOfGoogle(): Promise<void> {
@@ -335,6 +361,39 @@ export async function signOutOfGoogle(): Promise<void> {
   await appData.removeDir(BASE_DIR).catch(() => {});
   await appData.removeDir(HOLDINGS_DIR).catch(() => {});
   notify();
+}
+
+export async function signOutOfAppAccount(): Promise<void> {
+  if (await appAccountUsesGoogle()) await signOutOfGoogle();
+  else await clearAccountSession();
+}
+
+export async function currentAppAccount(): Promise<AppAccountIdentity | null> {
+  return appAccountIdentity(async () => {
+    const profile = await loadAuth();
+    return { signedIn: !!profile?.refresh, email: profile?.email ?? null };
+  });
+}
+
+export function observeAppAccount(onChange: () => void): () => void {
+  const offAccount = observeAccountIdentity(onChange);
+  let active = true;
+  let last: Pick<SyncStatus, "signedIn" | "email"> | null = null;
+  const offGoogle = subscribeSyncStatus((status) => {
+    const changed = last !== null && (last.signedIn !== status.signedIn ||
+      (APPLE_SIGN_IN_ENABLED && last.email !== status.email));
+    last = status;
+    if (!changed) return;
+    if (!APPLE_SIGN_IN_ENABLED) onChange();
+    else void appAccountUsesGoogle().then((usesGoogle) => {
+      if (active && usesGoogle) onChange();
+    });
+  });
+  return () => {
+    active = false;
+    offAccount();
+    offGoogle();
+  };
 }
 
 export async function setAutoSyncEnabled(on: boolean): Promise<void> {

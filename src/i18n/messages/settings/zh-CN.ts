@@ -80,6 +80,10 @@ export default {
   "custom.failed": "测试请求失败：{detail}",
 
   "sync.drive": "Google 云端硬盘",
+  "account.lumen": "Lumen 账号",
+  "sync.connectDrive": "连接 Google Drive",
+  "sync.disconnectDrive": "断开 Google Drive",
+  "sync.optionalDrivePitch": "连接 Google Drive 后，可以同步阅读进度、标注和书籍。",
   "sync.never": "从未",
   "sync.justNow": "刚刚",
   "sync.minutesAgo": { other: "{count} 分钟前" },

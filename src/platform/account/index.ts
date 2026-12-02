@@ -1,36 +1,40 @@
 // The account registration bound to the host (docs/platform/665): account.json
 // in AppData, this device's identity and description, and the http plugin.
-// platform/sync calls the two report functions and clears the session along
-// with the Google credentials; a consent screen would call setAccountConsent; the license check
-// (platform/license, docs/platform/713) asks for a session through
-// accountSession; memory's background jobs send their failures through
+// The license check (platform/license, docs/platform/713) asks for the Google
+// or Apple app session. Memory's background jobs send their failures through
 // reportFailure (docs/platform/723).
 
 import { invoke } from "@tauri-apps/api/core";
 import { version as osVersion } from "@tauri-apps/plugin-os";
 import { appData } from "../app/appdata";
+import { appleSignInAvailable, signInWithApple } from "../app/apple-sign-in";
 import { writeTextAtomic } from "../app/atomic-fs";
 import { currentDeviceId } from "../app/device";
 import { currentPlatform } from "../app/platform";
 import { cleanTauriFetch } from "../app/tauri-fetch";
 import { readAppVersion } from "../app/version";
+import { signInAppleAccount, type AppleAccountSignInResult } from "./apple";
 import { ACCOUNT_BACKEND } from "./endpoint";
 import { sendFailureReport, type FailureReport } from "./failures";
 import {
   parseAccountState,
   reportAfterSignIn as reportAfterSignInWith,
   reportOnStartup as reportOnStartupWith,
+  reportSignedInSession,
+  usesGoogleAccount,
   type AccountState,
   type DeviceInfo,
   type ReportDeps,
 } from "./report";
-import { ensureSession, type SessionOutcome } from "./session";
+import { appleSessionRefused, ensureSession, type SessionOutcome } from "./session";
 import { createAccountStore } from "./store";
+import { refreshSession, type SupabaseSession } from "./supabase";
 
 export { ACCOUNT_BACKEND } from "./endpoint";
 export { functionUrl, type FetchLike, type SupabaseBackend, type SupabaseSession } from "./supabase";
 export type { SessionOutcome } from "./session";
 export type { FailureJob, FailureReport } from "./failures";
+export type { AppleAccountSignInResult } from "./apple";
 
 const ACCOUNT_FILE = "account.json";
 
@@ -80,13 +84,58 @@ async function deviceInfo(): Promise<DeviceInfo | null> {
 
 const tauriFetch: ReportDeps["fetch"] = (url, init) => cleanTauriFetch(url, init);
 
+const identityListeners = new Set<() => void>();
+
+export function observeAccountIdentity(onChange: () => void): () => void {
+  identityListeners.add(onChange);
+  return () => identityListeners.delete(onChange);
+}
+
+function accountIdentityChanged(): void {
+  for (const listener of identityListeners) listener();
+}
+
+// Refresh tokens rotate. Startup registration, AI and the license check can
+// all encounter the same expiring session, so they share its refresh and save.
+const refreshing = new Map<string, Promise<SupabaseSession>>();
+
+function refreshStoredSession(stored: SupabaseSession): Promise<SupabaseSession> {
+  const pending = refreshing.get(stored.refreshToken);
+  if (pending) return pending;
+  const write = store.sessionWriter();
+  const next = (async () => {
+    const current = (await loadState()).session;
+    if (!current || current.provider !== stored.provider || current.userId !== stored.userId) {
+      throw new Error("The account changed.");
+    }
+    if (current.refreshToken !== stored.refreshToken) return current;
+    try {
+      const session = await refreshSession(ACCOUNT_BACKEND, stored.refreshToken, tauriFetch, Date.now(), stored);
+      const saved = await write(session, stored).catch(() => undefined);
+      if (saved === false) throw new Error("The account changed.");
+      return session;
+    } catch (error) {
+      if (stored.provider === "apple" && appleSessionRefused(error)) {
+        if (await store.clearSession({ expected: stored }).catch(() => false)) accountIdentityChanged();
+      }
+      throw error;
+    }
+  })().finally(() => refreshing.delete(stored.refreshToken));
+  refreshing.set(stored.refreshToken, next);
+  return next;
+}
+
 // One report's dependencies, built when it starts (store.ts sessionWriter).
 function reportDeps(): ReportDeps {
+  const write = store.sessionWriter();
   return {
     backend: ACCOUNT_BACKEND,
     loadState,
     update: store.update,
-    storeSession: store.sessionWriter(),
+    storeSession: async (session) => {
+      if (!(await write(session))) throw new Error("The account changed.");
+    },
+    refreshStoredSession,
     deviceInfo,
     fetch: tauriFetch,
     now: Date.now,
@@ -107,7 +156,68 @@ export function reportAfterSignIn(idToken: string | null): Promise<boolean> {
 }
 
 export function reportOnStartup(idToken: () => Promise<string | null>): Promise<boolean> {
-  return reportOnStartupWith(idToken, reportDeps());
+  return reportOnStartupWith(() => googleAccountToken(idToken), reportDeps());
+}
+
+export async function reportAppleOnStartup(): Promise<boolean> {
+  if ((await loadState()).session?.provider !== "apple") return false;
+  return reportOnStartup(async () => null);
+}
+
+async function googleAccountToken(idToken: () => Promise<string | null>): Promise<string | null> {
+  return (await appAccountUsesGoogle()) ? idToken() : null;
+}
+
+export async function appAccountUsesGoogle(): Promise<boolean> {
+  return usesGoogleAccount(await loadState());
+}
+
+export async function selectGoogleAccount(): Promise<void> {
+  if (await store.selectGoogleAccount()) accountIdentityChanged();
+}
+
+export async function markGoogleDriveOnly(): Promise<void> {
+  await store.markDriveOnly();
+}
+
+export type AppAccountIdentity = { provider: "apple" | "google"; email: string | null };
+
+export async function appAccountIdentity(
+  google: () => Promise<{ signedIn: boolean; email: string | null }>,
+): Promise<AppAccountIdentity | null> {
+  const state = await loadState();
+  if (state.session?.provider === "apple") return { provider: "apple", email: state.session.email ?? null };
+  if (!usesGoogleAccount(state)) return null;
+  const profile = await google();
+  return profile.signedIn ? { provider: "google", email: profile.email } : null;
+}
+
+export function appAppleSignInAvailable(): Promise<boolean> {
+  return ACCOUNT_BACKEND.url ? appleSignInAvailable() : Promise.resolve(false);
+}
+
+let appleSignIn: Promise<AppleAccountSignInResult> | null = null;
+
+export function signInToApple(): Promise<AppleAccountSignInResult> {
+  if (appleSignIn) return appleSignIn;
+  const activate = store.appleSignInWriter();
+  appleSignIn = signInAppleAccount({
+    backend: ACCOUNT_BACKEND,
+    signIn: signInWithApple,
+    activateSession: async (session) => {
+      const saved = await activate(session);
+      if (saved) {
+        accountIdentityChanged();
+        void reportSignedInSession(session, reportDeps());
+      }
+      return saved;
+    },
+    fetch: tauriFetch,
+    now: Date.now,
+  }).finally(() => {
+    appleSignIn = null;
+  });
+  return appleSignIn;
 }
 
 // A usable Supabase session regardless of consent (session.ts). `idToken` is
@@ -117,12 +227,16 @@ export function accountSession(
   idToken: () => Promise<string | null>,
   opts: { forceRefresh?: boolean } = {},
 ): Promise<SessionOutcome> {
+  const write = store.sessionWriter();
   return ensureSession(
     {
       backend: ACCOUNT_BACKEND,
       loadSession: async () => (await loadState()).session,
-      storeSession: store.sessionWriter(),
-      idToken,
+      storeSession: async (session) => {
+        await write(session);
+      },
+      refreshStoredSession,
+      idToken: () => googleAccountToken(idToken),
       fetch: tauriFetch,
       now: Date.now,
     },
@@ -130,9 +244,13 @@ export function accountSession(
   );
 }
 
-// Drops the stored Supabase session. Never throws.
+// Drops the stored app session regardless of the Google Drive connection.
 export async function clearAccountSession(): Promise<void> {
-  await store.clearSession().catch(() => {});
+  if (await store.clearSession()) accountIdentityChanged();
+}
+
+export async function clearGoogleAccountSession(): Promise<void> {
+  await store.clearSession({ googleOnly: true }).catch(() => {});
 }
 
 // One failed background job, as a row in failure_reports (failures.ts). Same

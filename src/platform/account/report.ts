@@ -1,6 +1,6 @@
-// Account registration (docs/platform/665): after a Google sign-in, and on the
+// Account registration (docs/platform/665): after sign-in, and on the
 // first start of each day while signed in, the app gets a Supabase session for
-// the Google account and reports this device through it. Only with consent
+// the app account and reports this device through it. Only with consent
 // (on unless turned off) and only when the backend is set; a failure is dropped
 // silently and never retried that day. Everything outside this file and
 // supabase.ts is injected, so the rules are tested without a host.
@@ -27,6 +27,8 @@ export interface AccountState {
   // The local day ("YYYY-MM-DD") a report last went out, attempted or not.
   lastReportDay: string | null;
   session: SupabaseSession | null;
+  // Google Drive credentials can exist without a Google app account.
+  driveOnly?: true;
 }
 
 export const DEFAULT_ACCOUNT_STATE: AccountState = {
@@ -43,7 +45,12 @@ export function parseAccountState(raw: unknown): AccountState {
     consent: r.consent !== false,
     lastReportDay: typeof r.lastReportDay === "string" ? r.lastReportDay : null,
     session: parseStoredSession(r.session),
+    ...(r.driveOnly === true ? { driveOnly: true } : {}),
   };
+}
+
+export function usesGoogleAccount(state: AccountState): boolean {
+  return !state.driveOnly && state.session?.provider !== "apple";
 }
 
 export interface ReportDeps {
@@ -53,6 +60,7 @@ export interface ReportDeps {
   // Stores nothing once this device has signed out since the report began
   // (store.ts).
   storeSession: (session: SupabaseSession) => Promise<void>;
+  refreshStoredSession?: (session: SupabaseSession) => Promise<SupabaseSession>;
   // Null when the device has no identity yet.
   deviceInfo: () => Promise<DeviceInfo | null>;
   fetch: FetchLike;
@@ -78,9 +86,20 @@ export async function reportAfterSignIn(idToken: string | null, deps: ReportDeps
   try {
     if (!deps.backend.url || !idToken) return false;
     const state = await deps.loadState();
-    if (!state.consent) return false;
+    if (!state.consent || !usesGoogleAccount(state)) return false;
     await deps.update((s) => ({ ...s, lastReportDay: localDate(deps.now()) }));
     return await send(await sessionFromIdToken(idToken, deps), deps);
+  } catch {
+    return false;
+  }
+}
+
+// The Apple session is already active, even when registration is off.
+export async function reportSignedInSession(session: SupabaseSession, deps: ReportDeps): Promise<boolean> {
+  try {
+    if (!deps.backend.url || !(await deps.loadState()).consent) return false;
+    await deps.update((s) => ({ ...s, lastReportDay: localDate(deps.now()) }));
+    return await send(session, deps);
   } catch {
     return false;
   }
@@ -101,19 +120,24 @@ export async function reportOnStartup(
     if (!deps.backend.url) return false;
     const state = await deps.loadState();
     const today = localDate(deps.now());
-    if (!state.consent || state.lastReportDay === today) return false;
+    if (!state.consent || state.lastReportDay === today || (!state.session && !usesGoogleAccount(state))) return false;
     await deps.update((s) => ({ ...s, lastReportDay: today }));
 
     let session: SupabaseSession | null = null;
     if (state.session) {
       try {
-        session = await refreshSession(deps.backend, state.session.refreshToken, deps.fetch, deps.now());
-        await deps.storeSession(session);
+        if (deps.refreshStoredSession) {
+          session = await deps.refreshStoredSession(state.session);
+        } else {
+          session = await refreshSession(deps.backend, state.session.refreshToken, deps.fetch, deps.now(), state.session);
+          await deps.storeSession(session);
+        }
       } catch {
         session = null;
       }
     }
     if (!session) {
+      if (!usesGoogleAccount(state)) return false;
       const token = await idToken();
       if (!token) return false;
       session = await sessionFromIdToken(token, deps);

@@ -11,18 +11,8 @@ import { useT } from "../../../i18n";
 import { LIFETIME_PRICE } from "../../../platform/license/config";
 import { lockActions, type LockReason } from "../../../platform/license/decide";
 import type { ActionResult, LicenseGate } from "../../../platform/license/gate";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { DeleteAccountButton } from "./DeleteAccountButton";
 import { LicensePage } from "./LicensePage";
 import {
   actionErrorKey,
@@ -95,25 +85,7 @@ export function LockScreen({ reason, gate }: { reason: LockReason; gate: License
             );
           case "delete-account":
             return (
-              <AlertDialog key={action}>
-                <AlertDialogTrigger asChild>
-                  <Button size="lg" variant="destructive-outline" disabled={busy}>
-                    {t(actionLabelKey(action))}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("shell.license.delete.title")}</AlertDialogTitle>
-                    <AlertDialogDescription>{t("shell.license.delete.body")}</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("shell.action.cancel")}</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" onClick={() => run(gate.deleteAccount)}>
-                      {t("shell.license.deleteAccount")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <DeleteAccountButton key={action} size="lg" busy={busy} onDelete={() => void run(gate.deleteAccount)} />
             );
         }
       })}

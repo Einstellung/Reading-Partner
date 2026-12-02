@@ -4,8 +4,9 @@
 //
 // The stored session is used while its access token has a minute left; then it
 // is refreshed (the refresh token rotates, so the new one is stored at once);
-// without one, or when the refresh is refused, a fresh Google id_token is
-// exchanged. The outcome tells "signed out" apart from "the backend could not be
+// without one, or when a Google refresh is refused, a fresh Google id_token is
+// exchanged. A refused Apple refresh requires a new sign-in. The outcome tells
+// "signed out" apart from "the backend could not be
 // reached", because the license check treats the two differently.
 
 import {
@@ -28,6 +29,7 @@ export interface SessionDeps {
   backend: SupabaseBackend;
   loadSession: () => Promise<SupabaseSession | null>;
   storeSession: (session: SupabaseSession) => Promise<void>;
+  refreshStoredSession?: (session: SupabaseSession) => Promise<SupabaseSession>;
   // A current Google id_token, null when signed out of Google. Throws when
   // Google could not be reached.
   idToken: () => Promise<string | null>;
@@ -37,6 +39,10 @@ export interface SessionDeps {
 
 // How long before its stated expiry an access token stops being used.
 export const SESSION_EXPIRY_MARGIN_MS = 60_000;
+
+export function appleSessionRefused(error: unknown): boolean {
+  return error instanceof SupabaseHttpError && [400, 401, 403].includes(error.status);
+}
 
 // Never throws.
 export async function ensureSession(
@@ -56,10 +62,15 @@ export async function ensureSession(
 
   if (stored) {
     try {
-      const session = await refreshSession(deps.backend, stored.refreshToken, deps.fetch, deps.now());
-      await deps.storeSession(session).catch(() => {});
+      const session = deps.refreshStoredSession
+        ? await deps.refreshStoredSession(stored)
+        : await refreshSession(deps.backend, stored.refreshToken, deps.fetch, deps.now(), stored);
+      if (!deps.refreshStoredSession) await deps.storeSession(session).catch(() => {});
       return { kind: "session", session };
     } catch (e) {
+      if (stored.provider === "apple") {
+        return appleSessionRefused(e) ? { kind: "signed-out" } : { kind: "unreachable", userId };
+      }
       // A refusal (a spent or revoked refresh token) falls through to a new
       // exchange; a server error or no network is not a sign-out.
       if (!(e instanceof SupabaseHttpError) || e.status >= 500) return { kind: "unreachable", userId };

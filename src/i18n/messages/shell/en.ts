@@ -176,6 +176,7 @@ export default {
   // sign-in screen, the lock screen and its delete confirmation.
   "license.signIn.title": "Sign in to use Lumen",
   "license.signIn.body": "Lumen needs an account. Your books and conversations stay in your own Google Drive.",
+  "license.signIn.withAppleBody": "Lumen needs an account. You can connect Google Drive separately to sync books and conversations.",
   "license.signIn.google": "Continue with Google",
   "license.signIn.apple": "Continue with Apple",
   "license.signIn.inBrowser": "Finish signing in in your browser…",

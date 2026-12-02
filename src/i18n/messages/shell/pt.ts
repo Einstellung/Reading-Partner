@@ -154,6 +154,7 @@ export default {
 
   "license.signIn.title": "Entre para usar o Lumen",
   "license.signIn.body": "O Lumen precisa de uma conta. Seus livros e conversas continuam no seu próprio Google Drive.",
+  "license.signIn.withAppleBody": "O Lumen precisa de uma conta. Você pode conectar o Google Drive separadamente para sincronizar livros e conversas.",
   "license.signIn.google": "Continuar com o Google",
   "license.signIn.apple": "Continuar com a Apple",
   "license.signIn.inBrowser": "Conclua o login no navegador…",
