@@ -10,4 +10,6 @@
 
 ## 解法
 
-worktree 里改完源码，杀掉自己记下 PID 的那个 vite 再重起，然后重拍。不要为此改 `vite.config.ts` 的忽略规则，那条是保护主 checkout 的。
+忽略规则只认本 checkout 自己的 `.claude/`：`vite.config.ts` 里写成 `fileURLToPath(new URL("./.claude/**", import.meta.url))`，不用 `**/.claude/**`。主 checkout 起的服务器照样不盯 worktree；worktree 里起的服务器忽略的是 `<worktree>/.claude/**`，自己的源码有改动事件，热更新正常（2026-12-01 起）。
+
+在这之前从 main 拉出的分支还是旧规则，那里只能改完杀掉自己记下 PID 的那个 vite 再重起。判断是不是这回事：`curl http://127.0.0.1:<端口>/src/.../X.ts` 看服务器给的是不是新代码（esbuild 会去掉注释，拿字符串常量对比）。

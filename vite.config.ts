@@ -60,8 +60,14 @@ export default defineConfig({
     warmup: { clientFiles: ["./src/main.tsx", "./src/App.tsx", "./src/PhoneApp.tsx"] },
     watch: {
       // src-tauri is the Rust side; .claude holds agent worktrees whose file
-      // churn must not trigger reloads in the user's dev session.
-      ignored: ["**/src-tauri/**", "**/.claude/**", "**/.playwright-mcp/**"],
+      // churn must not trigger reloads in the user's dev session. Only this
+      // checkout's own .claude: "**/.claude/**" also matches a server started
+      // inside a worktree, which then never sees an edit (pitfall 628).
+      ignored: [
+        "**/src-tauri/**",
+        fileURLToPath(new URL("./.claude/**", import.meta.url)),
+        "**/.playwright-mcp/**",
+      ],
     },
   },
   preview: { port: 1421, strictPort: true, headers: isolationHeaders },

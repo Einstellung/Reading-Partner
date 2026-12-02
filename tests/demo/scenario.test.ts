@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createThreadStore } from "../../src/platform/app/threads";
 import { createTopicStore } from "../../src/platform/app/topics";
+import { UNSEEN, createBoxStore } from "../../src/box/store";
 import type { GuardedRead } from "../../src/platform/app/atomic-fs";
 import { SCENARIO_PARTS, assembleScenario, pickScenarioName, replyStep } from "../../src/demo/scenario";
 import { bookIds, seedFiles } from "../../src/demo/seed";
@@ -85,6 +86,15 @@ describe("demo scenarios", () => {
       // Settings the app knows, so a misspelt key cannot fall silently back to a default.
       const settings = JSON.parse(text("settings.json") ?? "{}") as Record<string, unknown>;
       for (const key of Object.keys(settings)) expect(Object.keys(DEFAULT_SETTINGS)).toContain(key);
+
+      const box = createBoxStore({
+        list: async () => [...files.keys()].filter((p) => p.startsWith("box/")).map((p) => p.slice(4)),
+        read: async (name) => text(`box/${name}`),
+        write: async () => {},
+      });
+      const items = await box.list();
+      expect(items.map((i) => i.cover).sort()).toEqual(scenario.box.map((b) => b.cover).sort());
+      expect(await box.openCount(UNSEEN)).toBe(scenario.box.filter((b) => (b.state ?? "in-box") === "in-box").length);
     });
   }
 });
