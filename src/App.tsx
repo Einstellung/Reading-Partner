@@ -1903,7 +1903,7 @@ export default function App() {
         shown={companionPlacement.shown}
         inReader={inReader}
         bookTitle={title ?? null}
-        chatPage={call?.view === "chat-main"}
+        readerChatPage={call?.view === "chat-main" ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
         openBookId={bookIdRef.current}
         targets={companionTargets}
       />

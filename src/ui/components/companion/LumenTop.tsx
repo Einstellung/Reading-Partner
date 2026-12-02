@@ -69,6 +69,7 @@ import {
 	wideTap,
 	type Modality,
 	type PhoneStage,
+	type ReaderChatPage,
 	type WideStage,
 } from "./lumen-stage";
 import { openLessonDoor } from "../../../reading/session/lesson-entry";
@@ -105,7 +106,7 @@ export function LumenTop({
 	stoodDown = false,
 	openBookId = null,
 	bookTitle = null,
-	chatPage = false,
+	readerChatPage,
 	targets,
 }: {
 	shell: "phone" | "desktop";
@@ -117,8 +118,8 @@ export function LumenTop({
 	openBookId?: string | null;
 	/** The open book's title: where a call over it is filed. */
 	bookTitle?: string | null;
-	/** iPad and desktop: the reader's conversation has the whole window (chat-main). */
-	chatPage?: boolean;
+	/** The kind of reader conversation filling the window on iPad and desktop. */
+	readerChatPage?: ReaderChatPage;
 	targets: CompanionJumpTargets;
 }) {
 	const t = useT();
@@ -141,7 +142,9 @@ export function LumenTop({
 	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
-	const stage: PhoneStage | WideStage = asPhone ? phoneStage : wideStage(full, chatPage || door !== null);
+	const page = door === null ? readerChatPage : "door";
+	const pageUp = page !== undefined;
+	const stage: PhoneStage | WideStage = asPhone ? phoneStage : wideStage(full, pageUp);
 	const form = asPhone ? null : wideForm(stage as WideStage, inReader);
 
 	const openDoor = useCallback(() => {
@@ -179,7 +182,7 @@ export function LumenTop({
 		setFiling(true);
 		const timer = window.setTimeout(() => setFiling(false), FILED_MS);
 		return () => window.clearTimeout(timer);
-	}, [live, place, chatPage]);
+	}, [live, place, readerChatPage]);
 	const line = pillLine(live, filing, place);
 
 	const startCall = useCallback(() => {
@@ -197,7 +200,7 @@ export function LumenTop({
 	}, [call]);
 
 	const tap = () => {
-		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, stage as WideStage);
+		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, stage as WideStage, page);
 		if (action === "reader-tap") {
 			if (!openLessonDoor()) openDoor();
 		} else if (action === "open-door") openDoor();
@@ -391,7 +394,7 @@ export function LumenTop({
 							still={inReader && !live}
 							label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
 							aria-haspopup="dialog"
-							aria-expanded={door !== null || chatPage}
+							aria-expanded={pageUp}
 							onActivate={tap}
 							data-lumen="head"
 							data-modality={modality}

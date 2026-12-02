@@ -11,6 +11,7 @@
 
 export type PhoneStage = "small" | "mid" | "half" | "full";
 export type WideStage = "small" | "page" | "full";
+export type ReaderChatPage = "lesson" | "thread";
 
 export const PHONE_STAGES: readonly PhoneStage[] = ["small", "mid", "half", "full"];
 
@@ -59,9 +60,15 @@ export function phoneTap(live: boolean, inReader: boolean, stage: PhoneStage): L
 	return stage === "full" ? "none" : "grow";
 }
 
-export function wideTap(live: boolean, inReader: boolean, stage: WideStage): LumenTap {
+export function wideTap(
+	live: boolean,
+	inReader: boolean,
+	stage: WideStage,
+	page: ReaderChatPage | "door" | undefined,
+): LumenTap {
 	if (stage === "full") return "none";
-	if (stage === "page") return live ? "enter-full" : "none";
+	// A mark's chat page still leads to the book's lesson.
+	if (stage === "page" && page !== "thread") return live ? "enter-full" : "none";
 	return inReader ? "reader-tap" : "open-door";
 }
 

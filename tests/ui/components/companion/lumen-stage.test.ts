@@ -51,12 +51,22 @@ describe("wide stages", () => {
 		expect(wideStage(true, true)).toBe("full");
 	});
 
-	test("small opens the page, the page opens the whole screen only in a call", () => {
-		expect(wideTap(true, true, "small")).toBe("reader-tap");
-		expect(wideTap(false, false, "small")).toBe("open-door");
-		expect(wideTap(true, true, "page")).toBe("enter-full");
-		expect(wideTap(false, true, "page")).toBe("none");
-		expect(wideTap(true, false, "full")).toBe("none");
+	test("small opens the appropriate conversation and a full call stays full", () => {
+		expect(wideTap(true, true, "small", undefined)).toBe("reader-tap");
+		expect(wideTap(false, false, "small", undefined)).toBe("open-door");
+		expect(wideTap(true, false, "full", "door")).toBe("none");
+	});
+
+	test("a thread over the book opens the lesson with or without a live call", () => {
+		expect(wideTap(false, true, "page", "thread")).toBe("reader-tap");
+		expect(wideTap(true, true, "page", "thread")).toBe("reader-tap");
+	});
+
+	test("the lesson and door pages open the whole screen only in a call", () => {
+		expect(wideTap(true, true, "page", "lesson")).toBe("enter-full");
+		expect(wideTap(false, true, "page", "lesson")).toBe("none");
+		expect(wideTap(true, false, "page", "door")).toBe("enter-full");
+		expect(wideTap(false, true, "page", "door")).toBe("none");
 	});
 
 	test("Escape steps back one size and leaves the reader's page to the shell", () => {
