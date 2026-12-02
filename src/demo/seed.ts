@@ -1,0 +1,131 @@
+// Write a scenario into the demo AppData in the formats the app reads
+// (docs/platform/726). Runs before the host answers its first call, so the app
+// finds a library, topics, conversations and a key the way a device would.
+
+import { contentHash } from "../platform/app/content-hash";
+import { LIBRARY_FILE, libraryBookPath, type LibraryEntry } from "../platform/app/library";
+import { TOPICS_FILE, type Topic } from "../platform/app/topics";
+import { threadFileName, type Thread, type ThreadMessage } from "../platform/app/threads";
+import type { Scenario, ScenarioMessage } from "./scenario";
+
+export interface SeedFile {
+  path: string;
+  bytes: Uint8Array | string;
+}
+
+/** A book key's bytes, or null for a cover-only book. */
+export type BookBytes = (key: string) => Promise<Uint8Array | null>;
+
+const MINUTE = 60_000;
+
+/** A stable fake id for a cover-only book: the hash of its key. */
+async function keyHash(key: string): Promise<string> {
+  return contentHash(new TextEncoder().encode(`demo:${key}`));
+}
+
+function messages(list: ScenarioMessage[], now: number, prefix: string): ThreadMessage[] {
+  return list.map((m, i) => ({
+    id: `${prefix}-${i}`,
+    role: m.role,
+    text: m.text,
+    ts: now - m.minutesAgo * MINUTE + i,
+  }));
+}
+
+/** Every file the scenario puts in AppData. Pure but for hashing. */
+export async function seedFiles(
+  scenario: Scenario,
+  bytesOf: BookBytes,
+  now: number,
+  modelId: string,
+): Promise<SeedFile[]> {
+  const out: SeedFile[] = [];
+  const books: Record<string, LibraryEntry> = {};
+  const ids = new Map<string, { hash: string; path: string }>();
+  const topics: Topic[] = [];
+
+  for (const [t, topic] of scenario.library.topics.entries()) {
+    const files: Topic["files"] = [];
+    for (const book of topic.books) {
+      const bytes = await bytesOf(book.key);
+      const hash = bytes ? await contentHash(bytes) : await keyHash(book.key);
+      const path = libraryBookPath(hash, book.format);
+      ids.set(book.key, { hash, path });
+      if (bytes) out.push({ path, bytes });
+      const addedAt = now - (book.addedMinutesAgo ?? 60 * 24 * 7) * MINUTE;
+      books[hash] = {
+        hash,
+        title: book.title,
+        originalFilename: `${book.title}.${book.format}`,
+        addedAt,
+        format: book.format,
+      };
+      files.push({
+        path,
+        name: book.title,
+        addedAt,
+        hash,
+        ...(book.openedMinutesAgo !== undefined ? { lastOpenedAt: now - book.openedMinutesAgo * MINUTE } : {}),
+      });
+    }
+    topics.push({ id: `demo-topic-${t}`, name: topic.name, createdAt: now - 30 * 24 * 60 * MINUTE, files });
+  }
+  out.push({ path: LIBRARY_FILE, bytes: JSON.stringify({ books }, null, 2) });
+  out.push({ path: TOPICS_FILE, bytes: JSON.stringify({ topics }, null, 2) });
+
+  for (const [key, entry] of Object.entries(scenario.threads)) {
+    const book = ids.get(key);
+    if (!book) throw new Error(`demo threads.json names a book the library does not: ${key}`);
+    const threads: Record<string, Thread> = {};
+    if (entry.book?.length) {
+      const id = `demo-book-${book.hash.slice(0, 8)}`;
+      threads[id] = {
+        id,
+        annotationId: "",
+        book: true,
+        path: book.path,
+        createdAt: now - Math.max(...entry.book.map((m) => m.minutesAgo)) * MINUTE,
+        messages: messages(entry.book, now, id),
+      };
+    }
+    for (const [annotationId, list] of Object.entries(entry.marks ?? {})) {
+      const id = `demo-mark-${annotationId}`;
+      threads[id] = {
+        id,
+        annotationId,
+        path: book.path,
+        createdAt: now - Math.max(...list.map((m) => m.minutesAgo)) * MINUTE,
+        messages: messages(list, now, id),
+      };
+    }
+    out.push({ path: threadFileName(book.hash), bytes: JSON.stringify({ threads }, null, 2) });
+  }
+
+  for (const [key, annotations] of Object.entries(scenario.annotations)) {
+    const book = ids.get(key);
+    if (!book) throw new Error(`demo annotations.json names a book the library does not: ${key}`);
+    out.push({ path: `annotations-${book.hash}.json`, bytes: JSON.stringify(annotations, null, 2) });
+  }
+
+  // A key with a fake value: the faux provider (demo/ai.ts) answers before
+  // anything would send it.
+  out.push({ path: "credentials.json", bytes: JSON.stringify({ "anthropic-api": { type: "apiKey", key: "demo" } }) });
+  // The provider and its models are the device's (docs/36), so device.json.
+  out.push({
+    path: "device.json",
+    bytes: JSON.stringify({ defaultProviderId: "anthropic-api", defaultModelId: modelId, everydayModelId: modelId }),
+  });
+  return out;
+}
+
+/** The book ids the scenario's keys came out as, for the box and the voice. */
+export async function bookIds(scenario: Scenario, bytesOf: BookBytes): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const topic of scenario.library.topics) {
+    for (const book of topic.books) {
+      const bytes = await bytesOf(book.key);
+      out.set(book.key, bytes ? await contentHash(bytes) : await keyHash(book.key));
+    }
+  }
+  return out;
+}

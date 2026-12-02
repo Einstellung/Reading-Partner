@@ -1,0 +1,118 @@
+// The demo scenarios (docs/platform/726) are data files the app has to read: a
+// scenario that no longer parses, or seeds a file the store rejects, would only
+// show up as an empty shelf in a browser. Every scenario folder is checked here.
+import { describe, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createThreadStore } from "../../src/platform/app/threads";
+import { createTopicStore } from "../../src/platform/app/topics";
+import type { GuardedRead } from "../../src/platform/app/atomic-fs";
+import { SCENARIO_PARTS, assembleScenario, pickScenarioName, replyStep } from "../../src/demo/scenario";
+import { bookIds, seedFiles } from "../../src/demo/seed";
+import { turnPosition } from "../../src/demo/ai";
+
+const ROOT = join(import.meta.dir, "../../src/demo");
+const scenarios = readdirSync(join(ROOT, "scenarios"));
+
+function partsOf(name: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const part of SCENARIO_PARTS) {
+    const file = join(ROOT, "scenarios", name, `${part}.json`);
+    if (existsSync(file)) out[part] = JSON.parse(readFileSync(file, "utf8"));
+  }
+  return out;
+}
+
+const bytesOf = async (key: string) => {
+  const file = join(ROOT, "books", key);
+  return existsSync(file) ? new Uint8Array(readFileSync(file)) : null;
+};
+
+describe("demo scenarios", () => {
+  test("the default carries every part, so any other scenario can leave parts out", () => {
+    expect(Object.keys(partsOf("default")).sort()).toEqual([...SCENARIO_PARTS].sort());
+  });
+
+  for (const name of scenarios) {
+    test(`${name}: seeds files the app's stores read back`, async () => {
+      const scenario = assembleScenario(name, partsOf(name), partsOf("default"));
+      const files = new Map(
+        (await seedFiles(scenario, bytesOf, 1_700_000_000_000, "demo-model")).map((f) => [f.path, f.bytes]),
+      );
+      const text = (path: string) => {
+        const v = files.get(path);
+        return v === undefined ? null : typeof v === "string" ? v : new TextDecoder().decode(v);
+      };
+
+      const topics = await createTopicStore({
+        read: async () => {
+          const raw = text("topics.json");
+          return (raw ? { status: "ok", value: JSON.parse(raw) } : { status: "missing" }) as GuardedRead<never>;
+        },
+        write: async () => {},
+        newId: () => "x",
+        now: () => 1_700_000_000_000,
+      }).list();
+      expect(topics.map((t) => t.name)).toEqual(scenario.library.topics.map((t) => t.name));
+
+      const library = JSON.parse(text("library.json") ?? "{}") as { books: Record<string, { title: string }> };
+      for (const topic of topics) {
+        for (const file of topic.files) {
+          expect(library.books[file.hash ?? ""]).toBeDefined();
+          // A book with bytes is where the topic says it is.
+          if (files.has(file.path)) expect((files.get(file.path) as Uint8Array).length).toBeGreaterThan(0);
+        }
+      }
+
+      const threads = createThreadStore({
+        read: async (file) => text(file),
+        write: async () => {},
+        quarantine: async () => null,
+        onCorrupt: (report) => {
+          throw new Error(`corrupt ${JSON.stringify(report)}`);
+        },
+      });
+      const ids = await bookIds(scenario, bytesOf);
+      for (const [key, entry] of Object.entries(scenario.threads)) {
+        const hash = ids.get(key) as string;
+        expect(files.has(`threads-${hash}.json`)).toBe(true);
+        const loaded = Object.values(await threads.load(hash));
+        const book = loaded.find((t) => t.book);
+        expect(book?.messages.length ?? 0).toBe(entry.book?.length ?? 0);
+      }
+      expect(JSON.parse(text("device.json") ?? "{}").defaultProviderId).toBe("anthropic-api");
+    });
+  }
+});
+
+describe("demo replies", () => {
+  const replies = {
+    tokensPerSecond: 40,
+    rules: [{ match: "章", steps: [{ tool: "read_pages", args: { from: 1, to: 2 } }, "answer"] }],
+    fallback: ["fallback"],
+  };
+
+  test("a rule's steps are spent one per model call, and a call past them closes with its text", () => {
+    expect(replyStep(replies, "第 4 章", 0)).toEqual({ tool: "read_pages", args: { from: 1, to: 2 } });
+    expect(replyStep(replies, "第 4 章", 1)).toBe("answer");
+    expect(replyStep(replies, "第 4 章", 5)).toBe("answer");
+    expect(replyStep(replies, "hello", 0)).toBe("fallback");
+  });
+
+  test("the step is the number of model messages since the reader's last one", () => {
+    const at = turnPosition([
+      { role: "user", content: "old" },
+      { role: "assistant", content: [] },
+      { role: "user", content: [{ type: "text", text: "第 5 章" }] },
+      { role: "assistant", content: [] },
+      { role: "toolResult", content: [] },
+    ]);
+    expect(at).toEqual({ userText: "第 5 章", step: 1 });
+  });
+
+  test("the URL names the scenario before the remembered one", () => {
+    expect(pickScenarioName("?scenario=voice", "default")).toBe("voice");
+    expect(pickScenarioName("", "voice")).toBe("voice");
+    expect(pickScenarioName("", null)).toBe("default");
+  });
+});

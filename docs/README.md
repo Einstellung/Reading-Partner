@@ -110,6 +110,7 @@
 - [718 书库按引用回收](./platform/718-书库按引用回收.md) — 没有主题、复述、收藏、待归档 intake 或活书 supplement 指着的书，在使用中走 deleteBook（留下观察）；只在有干净 pass、持有字节超过 7 天的设备上收
 - [723 后台失败上报](./platform/723-后台失败上报.md) — dream 和蒸馏每次失败往 Supabase 插一行代码、名字和数字，不带消息原文和用户内容
 - [725 免费起步](./platform/725-免费起步.md) — 没有 API key 的人也能开始用：18 岁及以上、连 OpenRouter 账号、每账号一次性 Gemini 欢迎额度（未排期）
+- [726 演示模式](./platform/726-演示模式.md) — `bun run demo` 在浏览器里用假宿主和场景数据跑真 app：假 AI 按脚本流式回答、假语音通话，正式构建折叠掉
 
 ## pitfall
 

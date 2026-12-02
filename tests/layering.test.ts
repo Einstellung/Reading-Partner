@@ -397,6 +397,9 @@ const LAYER: Record<string, Layer> = {
   "dev-faux.ts": "entry",
   "dev-reload.ts": "entry",
   smoke: "entry",
+  // The demo mode (docs/platform/726): a fake host and scenario data booted in
+  // place of the device, from main.tsx.
+  demo: "entry",
 };
 
 // What each layer may import. Same-layer imports are always allowed; a directory

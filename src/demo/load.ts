@@ -1,0 +1,77 @@
+// Load the scenario this page asked for and put it into the demo AppData
+// (docs/platform/726). Only ever reached through boot.ts's dynamic import.
+
+import { emitHostEvent, putFile, readFile } from "./host";
+import { SCENARIO_PARTS, assembleScenario, pickScenarioName, type Scenario } from "./scenario";
+import { seedFiles } from "./seed";
+
+const SCENARIO_KEY = "demo.scenario";
+
+// Every scenario's data files, and every book, found at build time.
+const parts = import.meta.glob<unknown>("./scenarios/*/*.json", { import: "default" });
+const books = import.meta.glob<string>("./books/*", { query: "?url", import: "default" });
+
+async function partsOf(name: string): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  for (const part of SCENARIO_PARTS) {
+    const load = parts[`./scenarios/${name}/${part}.json`];
+    if (load) out[part] = await load();
+  }
+  return out;
+}
+
+function remembered(): string | null {
+  try {
+    return localStorage.getItem(SCENARIO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
+  const name = pickScenarioName(location.search, remembered());
+  const known = new Set(Object.keys(parts).map((p) => p.split("/")[2]));
+  const chosen = known.has(name) ? name : "default";
+  if (chosen !== name) console.warn(`[demo] no scenario "${name}", showing default`);
+  try {
+    localStorage.setItem(SCENARIO_KEY, chosen);
+  } catch {
+    // A page without storage keeps showing whatever the URL names.
+  }
+  const scenario = assembleScenario(chosen, await partsOf(chosen), await partsOf("default"));
+
+  const bytesOf = async (key: string): Promise<Uint8Array | null> => {
+    const url = books[`./books/${key}`];
+    if (!url) return null;
+    const res = await fetchLocal(await url());
+    return new Uint8Array(await res.arrayBuffer());
+  };
+  const { defaultModelFor } = await import("../ai/providers");
+  const model = defaultModelFor("anthropic-api") ?? "demo-model";
+  for (const file of await seedFiles(scenario, bytesOf, Date.now(), model)) putFile(file.path, file.bytes);
+
+  // pi-durable's SQLite lives in Rust; the demo's runtime keeps its turns in
+  // memory instead, gone on reload like the rest of the demo AppData.
+  const { SqliteStorage } = await import("@earendil-works/pi-durable/storage/sqlite");
+  const { MemoryStorage } = await import("@earendil-works/pi-durable/storage/memory");
+  (SqliteStorage as unknown as { open: () => Promise<unknown> }).open = async () => new MemoryStorage();
+
+  const { installDemoAi } = await import("./ai");
+  installDemoAi(scenario.replies);
+  const { installDemoVoice } = await import("./voice");
+  installDemoVoice(scenario.voice);
+
+  // For a person or an agent at the console: which scenario this is, and the
+  // files the app has written, so a state made by hand (a mark, a box item) can
+  // be copied back into a scenario file.
+  (window as unknown as { __demo: unknown }).__demo = {
+    scenario: chosen,
+    read: (path: string) => {
+      const bytes = readFile(path);
+      return bytes ? new TextDecoder().decode(bytes) : null;
+    },
+    emit: emitHostEvent,
+  };
+  console.info(`[demo] scenario "${chosen}" loaded`);
+  return scenario;
+}

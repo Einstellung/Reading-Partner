@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "dev:capped": "bash scripts/dev.sh",
+    "demo": "VITE_DEMO=1 vite --port 5190 --strictPort --host 127.0.0.1",
     "wasm": "bash scripts/copy-pdfium-wasm.sh && bash scripts/copy-quickjs-wasm.sh",
     "voice-models": "bash scripts/fetch-voice-models.sh",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
