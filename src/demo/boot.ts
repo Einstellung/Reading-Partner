@@ -3,8 +3,11 @@
 // Tauri. Every other build folds the guard to false, and the host, the
 // scenarios and the books go with it (tests/demo/fold.test.ts).
 import { installDemoHost } from "./host";
+import { installTouchEmulation, wantsTouch } from "./touch";
 
 if (import.meta.env.VITE_DEMO === "1") {
+  // Before the host: it picks iOS or macOS from the pointer it reads.
+  if (wantsTouch(window.location.search)) installTouchEmulation(window);
   // Taken before the fetch bridge replaces the global: the books come from the
   // dev server, never through the fake host.
   const fetchLocal = window.fetch.bind(window);

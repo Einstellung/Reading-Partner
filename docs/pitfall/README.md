@@ -501,6 +501,7 @@
 
 ## 开发环境
 
+- [738-iframes-of-the-dev-server-starve-on-the-sim-bridge-polls](./dev-env/738-iframes-of-the-dev-server-starve-on-the-sim-bridge-polls.md) — 演示的设备预览页五个 iframe 全白、`readyState` 停在 interactive、无报错：sim bridge 给每页一个长轮询，6 个页面占满浏览器对同一 host:port 的 6 条连接。演示服务器不装 sim bridge；预览页不带 COEP，否则别的端口的 iframe 被拦
 - [365-a-local-run-outlives-the-test-file-that-started-it](./dev-env/365-a-local-run-outlives-the-test-file-that-started-it.md) — `tier: "local"` 的 run 在 `runner.ts` 的模块级 Map 里跨文件活着，永不 settle 的假 worker 就是「这条线程还有活在跑」永远为真，soul 的提示词快照在别的文件里红；`cancel()` 只写下请停，worker 的 `done` 不 settle 状态就不动，假 worker 的 `cancel` 要解掉自己那个 promise
 - [359-a-streaming-turn-outlives-its-test-file](./dev-env/359-a-streaming-turn-outlives-its-test-file.md) — `readingTurns()` 是模块单例，一个 mock 成永不 resolve 的回合会留在 `"t1"` 上，下个测试文件的 `send` 就走 steer 不起新回合；会调 `send` 的文件都要 `afterEach(resetReadingTurns)`
 - [389-cargo-fmt-rewrites-the-whole-crate](./dev-env/389-cargo-fmt-rewrites-the-whole-crate.md) — `cargo fmt` 按 crate 走一遍所有 `mod`，而 `src-tauri` 从来没在 rustfmt 下跑过：改三个文件跑一次，十个文件进了 diff，五个是没打开过的。别在这个仓库跑它，要格式化就 `rustfmt <file>`

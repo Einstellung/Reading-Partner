@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, type Rollup } from "vite";
+import { build, resolveConfig, type Rollup } from "vite";
 
 const ROOT = join(import.meta.dir, "../..");
 
@@ -40,11 +40,40 @@ describe("demo fold", () => {
     expect(code).not.toContain("load");
     expect(out.output.filter((o) => o.type === "asset")).toEqual([]);
     expect(code.trim().length).toBeLessThan(200);
+    // The touch emulation behind ?touch=1 goes with it.
+    expect(code).not.toContain("maxTouchPoints");
+    expect(code).not.toContain("matchMedia");
   }, 60_000);
 
   test("with VITE_DEMO=1 the same build installs the host", async () => {
     const out = await bundle({ VITE_DEMO: "1" });
     const code = out.output.map((o) => (o.type === "chunk" ? o.code : "")).join("\n");
     expect(code).toContain("__TAURI_INTERNALS__");
+    expect(code).toContain("maxTouchPoints");
+  }, 60_000);
+});
+
+// The device preview page (/demo-devices.html) is a route the demo dev server
+// adds, never a build entry: even a build run with VITE_DEMO=1 has no plugin
+// that serves it and no input besides index.html.
+describe("device preview fold", () => {
+  async function plugins(command: "build" | "serve", demo: string): Promise<{ names: string[]; input: unknown }> {
+    const before = process.env.VITE_DEMO;
+    process.env.VITE_DEMO = demo;
+    try {
+      const config = await resolveConfig({ root: ROOT, logLevel: "silent" }, command);
+      return { names: config.plugins.map((p) => p.name), input: config.build.rollupOptions.input };
+    } finally {
+      if (before === undefined) delete process.env.VITE_DEMO;
+      else process.env.VITE_DEMO = before;
+    }
+  }
+
+  test("only a VITE_DEMO=1 dev server serves the page", async () => {
+    expect((await plugins("serve", "1")).names).toContain("demo-devices");
+    expect((await plugins("serve", "")).names).not.toContain("demo-devices");
+    const release = await plugins("build", "1");
+    expect(release.names).not.toContain("demo-devices");
+    expect(release.input).toBeUndefined();
   }, 60_000);
 });

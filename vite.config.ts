@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { simBridge } from "./scripts/sim-bridge";
+import { demoDevices } from "./scripts/demo-devices";
 
 // Cross-origin isolation, kept but not for the reason it was added. The wasm was
 // believed to be a pthread build needing SharedArrayBuffer; it is not, and the
@@ -24,13 +25,21 @@ const isolationHeaders = {
 // exact opposite and put the checkout root on every interface over plain HTTP.
 const devHost = process.env.TAURI_DEV_HOST || undefined;
 
+// `bun run demo` (docs/platform/726).
+const demo = process.env.VITE_DEMO === "1";
+
 // Tauri expects a fixed port and no clearing of the terminal.
 export default defineConfig({
   // simBridge is dev-only (apply: "serve") and loopback-only: it injects the
   // eval channel the iOS simulator loop drives the webview through
   // (scripts/ios-sim.sh), and installs nothing once `server.host` puts this
   // server on an address other machines can reach.
-  plugins: [react(), tailwindcss(), simBridge()],
+  // The demo server (docs/platform/726) runs in a plain browser, not the
+  // simulator, and leaves the bridge out: every page it injects into holds a
+  // long poll open, and the device preview's six pages took all six of the
+  // browser's connections to this host, so no frame ever loaded (pitfall 738).
+  // demoDevices serves that preview page, on a VITE_DEMO=1 dev server only.
+  plugins: [react(), tailwindcss(), ...(demo ? [] : [simBridge()]), demoDevices(demo)],
   clearScreen: false,
   // Matches the `paths` entry in tsconfig.json; the shadcn CLI writes `@/`
   // imports into every component it generates.
