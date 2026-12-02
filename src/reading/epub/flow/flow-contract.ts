@@ -8,6 +8,7 @@ import type {
   ReaderSelection,
   ScreenRect,
   SelectionMarkSpec,
+  TopPassage,
   ViewState,
   ViewStats,
 } from "../../../platform/app/reader-contract";
@@ -88,6 +89,8 @@ export interface FlowReaderView {
    * the same way a change of width is handled.
    */
   setDisplay(display: FlowDisplay): void;
+  /** The paragraph at the top of the screen, as the iPad's view reports it. */
+  topPassage: TopPassage;
   destroy(): void;
 }
 

@@ -20,6 +20,7 @@ import {
 	type LessonEntryResult,
 } from '../../../../reading/session/lesson-entry';
 import type { Thread } from '../../../../platform/app/threads';
+import type { TopPassage } from '../../../../platform/app/reader-contract';
 import type { Bring } from '../../../../reading/session/use-call';
 import { flyPassage } from './passage-flight';
 
@@ -31,7 +32,10 @@ export interface LessonDoorHost {
 	fulltext: Promise<Fulltext | null> | null;
 	// What covers the top of the page (the reader's top bar), in px.
 	topInset: number;
-	// The reading pane, where a passage with no box of its own (a PDF's) starts.
+	// The reader view's own reading of the top of the page
+	// (ViewInstance.topPassage), when a view is up.
+	topPassage: TopPassage | null;
+	// The reading pane, where a passage the view could not place starts.
 	pane: Element | null;
 	// The conversation's box once it is up, faded in under the flight.
 	stage(): Element | null;
@@ -60,14 +64,19 @@ export async function captureReadingHere(
 	host: LessonDoorHost,
 ): Promise<{ here: ReadingHere; from: Rect } | null> {
 	// The box first, while the page is exactly as the reader left it.
-	const captured = capturePassage(document, host.topInset);
+	const captured = await capturePassage(host.topPassage, host.topInset);
 	const fulltext = (await host.fulltext) ?? null;
-	const page = host.pageIndex === null ? null : host.pageIndex + 1;
+	// The paragraph can sit on the sheet below the one the top bar names (the
+	// foot of one page is still above it on screen): its own page wins.
+	const onShown = captured !== null && captured.pageIndex !== host.pageIndex;
+	const index = captured ? captured.pageIndex : host.pageIndex;
+	const page = index === null ? null : index + 1;
+	const label = onShown && page !== null ? String(page) : host.pageLabel;
 	const chapter = fulltext ? chapterAtPage(fulltext.outline, page) : null;
 	const text =
 		captured?.text ?? (fulltext && page !== null ? pageTextPassage(fulltext.pages[page - 1] ?? '') : null);
 	if (!text) return null;
-	const here = readingHere({ quote: text, page, label: host.pageLabel, chapter });
+	const here = readingHere({ quote: text, page, label, chapter });
 	if (!here) return null;
 	return { here, from: captured?.rect ?? paneTopRect(host.pane, host.topInset) };
 }

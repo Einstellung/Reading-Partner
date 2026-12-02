@@ -4,27 +4,19 @@
 // screen, and it lands in the conversation as the reader's own line — the
 // passage's opening and its page — which the lesson then teaches from.
 //
-// The pure half lives here: which block on screen is the one being read, how
-// a PDF page's text yields one, what the row shows, what the model is told,
-// and whether a press brings a new passage at all. The DOM half is
+// The pure half lives here: how a page's extracted text stands in when the
+// view cannot say which paragraph is on screen (reading/engine/top-passage.ts
+// decides that when it can), what the row shows, what the model is told, and
+// whether a press brings a new passage at all. The on-screen half is
 // reading-here-dom.ts.
 
 import type { ReadingHere } from "../../platform/app/threads";
+import { MIN_PASSAGE_CHARS } from "../engine/top-passage";
 
 export type { ReadingHere };
 
-/** A block of text on screen, with its vertical extent in window coordinates. */
-export interface PassageBlock {
-  text: string;
-  top: number;
-  bottom: number;
-}
+export { MIN_PASSAGE_CHARS };
 
-// Shorter than this, a block is a heading, a dateline or a running head, not
-// the paragraph being read: the first longer one under it is.
-export const MIN_PASSAGE_CHARS = 40;
-// How much of a block has to be on screen for it to be the one being read.
-export const MIN_VISIBLE_PX = 36;
 // What the model gets of a long paragraph. Enough for a stop's worth of
 // teaching; the book's text is a tool call away for the rest.
 export const PASSAGE_MAX = 900;
@@ -36,29 +28,8 @@ export function foldSpace(text: string): string {
 }
 
 /**
- * The block being read: the first in reading order whose bottom is below the
- * top of the view (with a few pixels' grace, so a paragraph whose last line has
- * scrolled almost out is not the one), and that is long enough to be prose.
- * When nothing on screen is long enough, the first visible block of any length.
- */
-export function pickTopBlock(
-  blocks: readonly PassageBlock[],
-  viewTop: number,
-  viewBottom: number,
-  minChars = MIN_PASSAGE_CHARS,
-): PassageBlock | null {
-  // On screen by more than a sliver: a line and a half of it, or most of a
-  // short block. The paragraph whose last line peeks out under the top bar has
-  // been read; the one below it is being read.
-  const shown = (b: PassageBlock) =>
-    Math.min(b.bottom, viewBottom) - Math.max(b.top, viewTop) >= Math.min(MIN_VISIBLE_PX, (b.bottom - b.top) * 0.6);
-  const visible = blocks.filter((b) => shown(b) && foldSpace(b.text) !== "");
-  return visible.find((b) => foldSpace(b.text).length >= minChars) ?? visible[0] ?? null;
-}
-
-/**
- * A passage out of a page's plain text, for a reader whose page has no text in
- * the DOM (the PDF engine paints it). `fraction` is how far down the page the
+ * A passage out of a page's plain text, for when the view could not read the
+ * top of the page itself. `fraction` is how far down the page the
  * top of the view is, 0 at the page's top: the paragraph that far into the
  * text stands in for the one at the top of the screen.
  */

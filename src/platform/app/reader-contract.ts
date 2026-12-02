@@ -200,6 +200,27 @@ export interface ReaderSelection {
   text: string;
 }
 
+// The paragraph at the top of what the reader has on screen, as the lesson
+// takes it in (reading/session/reading-here.ts): its words, the 0-based page
+// it is on, and the box it shows on screen in viewport coordinates.
+export interface ScreenPassage {
+  text: string;
+  pageIndex: number;
+  rect: ScreenRect;
+}
+
+export interface TopPassageOptions {
+  // How much of the window's top something else covers (a top bar laid over
+  // the page), in px from the window's top edge.
+  topInset?: number;
+}
+
+// The view's way to it. Read off the engine's own page model — the EPUB
+// sheets' trees, PDFium's text geometry — because the page DOM a shell can
+// query does not say which column a sheet shows (docs/pitfall/732). Null
+// when no text is on screen.
+export type TopPassage = (opts?: TopPassageOptions) => Promise<ScreenPassage | null>;
+
 // What a selection is saved as: a highlight, or the underline an Ask leaves,
 // which carries the id of the conversation it opens.
 export interface SelectionMarkSpec {
@@ -241,4 +262,7 @@ export interface ViewInstance {
   // words.
   saveSelection: (spec: SelectionMarkSpec) => Annotation[];
   clearSelection: () => void;
+  // The paragraph at the top of the view (reading/engine/top-passage.ts
+  // decides which one that is).
+  topPassage: TopPassage;
 }

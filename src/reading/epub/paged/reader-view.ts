@@ -18,7 +18,9 @@ import type {
   Annotation,
   AnnotationPopupParams,
   ReaderSelection,
+  ScreenPassage,
   Tool,
+  TopPassageOptions,
   ViewInstance,
   ViewState,
   ViewStats,
@@ -51,7 +53,9 @@ import {
   type DeskView,
   type Zoom,
 } from "../page-geometry";
-import { showsThroughBody, visibleRects } from "../mark-geometry";
+import { BODY_BOX, showsThroughBody, visibleRects } from "../mark-geometry";
+import { pickTopPassage, type LineBox } from "../../engine/top-passage";
+import { treeBlocks } from "../top-passage-dom";
 import { createMarkPainter } from "../mark-draw";
 import { createMarkLayer, type MarkLayer } from "./mark-layer";
 import { createSpineTexts } from "../mark-write";
@@ -497,6 +501,59 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     return true;
   }
 
+  // --- the passage at the top ---------------------------------------------------------
+  // ViewInstance.topPassage. Each sheet on screen holds its whole spine
+  // document and shows one column of it, so the blocks are read off the
+  // sheets' own trees and a line counts only where it shows through the
+  // sheet's text block. Two sheets of one document (the foot of one page and
+  // the head of the next) hold the same blocks: a block keeps its place from
+  // the first sheet, and each of its lines is taken from whichever sheet shows it.
+  async function topPassage(opts?: TopPassageOptions): Promise<ScreenPassage | null> {
+    const { first, last } = visibleRange();
+    for (let i = first; i <= last; i++) await slots[i]?.shown;
+    if (destroyed) return null;
+    const box = scroller.getBoundingClientRect();
+    const view = { left: box.left, top: Math.max(box.top, opts?.topInset ?? 0), right: box.right, bottom: box.bottom };
+    interface Gathered {
+      text: string;
+      lines: LineBox[];
+      pages: number[];
+    }
+    const order: Gathered[] = [];
+    const byKey = new Map<string, Gathered>();
+    for (let i = first; i <= last; i++) {
+      const card = slots[i]?.card;
+      if (!card?.mounted) continue;
+      const a = card.toViewport({ x: BODY_BOX.left, y: BODY_BOX.top });
+      const b = card.toViewport({ x: BODY_BOX.right, y: BODY_BOX.bottom });
+      treeBlocks(card.mounted.root, { left: a.x, top: a.y, right: b.x, bottom: b.y }).forEach((block, k) => {
+        const key = `${card.spine}:${k}`;
+        const had = byKey.get(key);
+        if (!had) {
+          const g = { text: block.text, lines: [...block.lines], pages: block.lines.map((l) => (l.onSheet ? i : -1)) };
+          byKey.set(key, g);
+          order.push(g);
+          return;
+        }
+        block.lines.forEach((line, j) => {
+          if (line.onSheet && had.lines[j] && !had.lines[j].onSheet) {
+            had.lines[j] = line;
+            had.pages[j] = i;
+          }
+        });
+      });
+    }
+    const picked = pickTopPassage(order, view);
+    if (!picked) return null;
+    const r = picked.rect;
+    const page = picked.block.pages[picked.firstShown];
+    return {
+      text: picked.block.text,
+      pageIndex: page >= 0 ? page : pageIndex,
+      rect: { left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top },
+    };
+  }
+
   // --- links --------------------------------------------------------------------------
   function cardAt(clientX: number, clientY: number): PageCard | null {
     const hit = owner.elementFromPoint(clientX, clientY);
@@ -662,6 +719,7 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     moveSelectionEnd: (end, clientX, clientY) => marks.moveSelectionEnd(end, clientX, clientY),
     saveSelection: (spec) => marks.saveSelection(spec),
     clearSelection: () => marks.clearSelection(),
+    topPassage,
 
     // A pointer the pens take is captured to the desk, not to the pane above
     // it: the touch router listens on the desk in the capture phase, and a

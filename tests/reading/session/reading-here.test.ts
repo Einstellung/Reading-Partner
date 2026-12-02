@@ -5,7 +5,6 @@ import {
   latestReadingHere,
   pageTextPassage,
   passageOpening,
-  pickTopBlock,
   readingHere,
   readingHereText,
 } from "../../../src/reading/session/reading-here";
@@ -14,37 +13,6 @@ import type { Thread } from "../../../src/platform/app/threads";
 
 const PARA = "It was on a dreary night of November that I beheld the accomplishment of my toils.";
 const NEXT = "How can I describe my emotions at this catastrophe, or how delineate the wretch?";
-
-describe("pickTopBlock", () => {
-  test("skips a paragraph whose last line only peeks out under the top", () => {
-    const blocks = [
-      { text: PARA, top: -200, bottom: 50 },
-      { text: NEXT, top: 50, bottom: 300 },
-    ];
-    expect(pickTopBlock(blocks, 44, 900)?.text).toBe(NEXT);
-  });
-
-  test("takes a paragraph cut by the top when enough of it shows", () => {
-    const blocks = [
-      { text: PARA, top: -100, bottom: 200 },
-      { text: NEXT, top: 200, bottom: 400 },
-    ];
-    expect(pickTopBlock(blocks, 44, 900)?.text).toBe(PARA);
-  });
-
-  test("passes over a heading to the prose under it", () => {
-    const blocks = [
-      { text: "Chapter 5", top: 100, bottom: 140 },
-      { text: PARA, top: 160, bottom: 300 },
-    ];
-    expect(pickTopBlock(blocks, 44, 900)?.text).toBe(PARA);
-  });
-
-  test("falls back to a short block when nothing longer is on screen, and to null when nothing is", () => {
-    expect(pickTopBlock([{ text: "Chapter 5", top: 100, bottom: 140 }], 44, 900)?.text).toBe("Chapter 5");
-    expect(pickTopBlock([{ text: PARA, top: 1000, bottom: 1200 }], 44, 900)).toBeNull();
-  });
-});
 
 describe("pageTextPassage", () => {
   const page = `${PARA}\n\n${NEXT} His limbs were in proportion, and I had selected his features as beautiful.`;

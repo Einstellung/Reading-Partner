@@ -154,6 +154,7 @@ function EmbedReaderPaneImpl(props: EmbedReaderPaneProps) {
         else if (typeof target.pageIndex === "number") h.navigateToPage(target.pageIndex);
       },
       highlightQuote: (pageIndex, req) => h.highlightQuote(pageIndex, req),
+      topPassage: (opts) => h.topPassage(opts),
       clearQuoteHighlight: () => h.clearQuoteHighlight(),
       setTool: (tool?: Tool) => {
         toolChanging.current = true;

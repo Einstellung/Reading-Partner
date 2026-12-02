@@ -29,7 +29,9 @@ import {
   type ZoteroAnnotation,
 } from "./convert";
 import { selectionChanged } from "./annotation-selection";
-import { createPdfSelect } from "./pdf-select";
+import { FINGER_PAGE_ATTR, createPdfSelect } from "./pdf-select";
+import { pdfParagraphs } from "./pdf-passage";
+import { pickTopPassage, type LineBox } from "./top-passage";
 import { pageCenterAlign } from "./gesture/paged-gesture";
 import {
   atResetZoom,
@@ -1069,6 +1071,57 @@ export async function wireEngine(
     moveSelectionEnd: (end, clientX, clientY) => fingerSelect.moveEnd(end, clientX, clientY),
     saveSelection: (spec) => fingerSelect.save(spec),
     clearSelection: () => fingerSelect.clear(),
+    // The paragraph at the top of the viewport: the pages on screen (their
+    // finger-selection layers are their boxes), each page's text geometry cut
+    // into paragraphs, and the words of those from the engine in one call.
+    async topPassage(opts) {
+      const d = doc();
+      const root = pagedRef.current.viewport;
+      if (!d || !root) return null;
+      const vb = root.getBoundingClientRect();
+      const view = { left: vb.left, top: Math.max(vb.top, opts?.topInset ?? 0), right: vb.right, bottom: vb.bottom };
+      const pages = Array.from(root.querySelectorAll<HTMLElement>(`[${FINGER_PAGE_ATTR}]`))
+        .map((el) => ({ page: Number(el.getAttribute(FINGER_PAGE_ATTR)), box: el.getBoundingClientRect() }))
+        .filter(({ page, box }) => Number.isInteger(page) && box.bottom > view.top && box.top < view.bottom && box.right > view.left && box.left < view.right)
+        .sort((a, b) => a.page - b.page);
+      const blocks: { text: string; lines: LineBox[]; page: number }[] = [];
+      for (const { page, box } of pages) {
+        const size = pageSizesRef.current[page];
+        const pdfPage = d.pages[page];
+        if (!size || size.width <= 0 || !pdfPage) continue;
+        const s = box.width / size.width;
+        const geo = selScope.getState().geometry[page] ?? (await engine.getPageGeometry(d, pdfPage).toPromise());
+        const paragraphs = pdfParagraphs(geo);
+        if (paragraphs.length === 0) continue;
+        const texts = await engine
+          .getTextSlices(
+            d,
+            paragraphs.map((p) => ({ pageIndex: page, charIndex: p.from, charCount: p.to - p.from + 1 })),
+          )
+          .toPromise();
+        paragraphs.forEach((p, k) => {
+          blocks.push({
+            text: texts[k] ?? "",
+            page,
+            lines: p.lines.map((l) => ({
+              left: box.left + l.left * s,
+              top: box.top + l.top * s,
+              right: box.left + l.right * s,
+              bottom: box.top + l.bottom * s,
+              onSheet: true,
+            })),
+          });
+        });
+      }
+      const picked = pickTopPassage(blocks, view);
+      if (!picked) return null;
+      const r = picked.rect;
+      return {
+        text: picked.block.text,
+        pageIndex: picked.block.page,
+        rect: { left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top },
+      };
+    },
     selectAnnotation(id) {
       const pageIndex = pageOf.get(id);
       if (pageIndex !== undefined) annScope.selectAnnotation(pageIndex, id);

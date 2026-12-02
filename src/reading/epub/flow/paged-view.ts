@@ -20,6 +20,7 @@
 // changes land on the page holding the same character.
 
 import { openExternal } from "../../../platform/app/external-link";
+import { passageInTrees } from "../top-passage-dom";
 import { attachTouchRouter } from "../../engine/gesture/attach-touch";
 import type { PagedGestureCtx } from "../../engine/gesture/context";
 import { acquireEpub, ensurePagination, releaseEpub } from "../book-cache";
@@ -865,6 +866,16 @@ export async function createPagedReader(opts: PagedReaderOptions): Promise<FlowR
       return mark;
     },
     clearSelection: dropSelection,
+    // The screen is one column of the document being read; the columns
+    // beside it are laid out but off the sheet.
+    topPassage: async (opts) => {
+      const leaf = leaves.get(cur);
+      if (destroyed || !leaf) return null;
+      const box = scroller.getBoundingClientRect();
+      const sheet = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      const view = { ...sheet, top: Math.max(box.top, opts?.topInset ?? 0) };
+      return passageInTrees([leaf], sheet, view, (c) => pageIndexOfCfi(pagination, c), pageIndex);
+    },
     selectMark: (id) => marks.selectMark(id),
     setDisplay: (next) => {
       if (destroyed) return;

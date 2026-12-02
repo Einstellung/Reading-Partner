@@ -1091,6 +1091,7 @@ export default function App() {
         pageLabel: stats?.pageLabel ?? null,
         fulltext: currentFulltextRef.current,
         topInset: 44,
+        topPassage: viewRef.current ? viewRef.current.topPassage : null,
         pane: document.querySelector("[data-reader-pane]"),
         stage: () => document.querySelector("[data-lesson-stage]"),
         cancelled: () => bookIdRef.current !== bookId,
