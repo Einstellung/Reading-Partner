@@ -23,9 +23,12 @@ import { useT } from '../../../../i18n';
 import type { PendingImage, ThreadMessage } from '../types';
 import type { CardActionHandler } from '../chatParts';
 import { Button } from '../../ui/button';
+import { useVoiceRows } from '../voice-rows';
+import type { CallThread } from '../../../../soul/voice/live/call-transcript';
 
 interface CallViewProps {
 	messages: ThreadMessage[];
+	voiceThread?: CallThread;
 	onSend(text: string): void;
 	onHangUp(): void;
 	// Delete this conversation (and, for a mark-anchored thread, its mark). Absent
@@ -97,7 +100,8 @@ interface CallViewProps {
 }
 
 export default function CallView({
-	messages,
+	messages: storedRows,
+	voiceThread,
 	onSend,
 	onHangUp,
 	onDelete,
@@ -124,6 +128,7 @@ export default function CallView({
 	replaceComposer,
 	cornerCard,
 }: CallViewProps) {
+	const messages = useVoiceRows(storedRows, voiceThread);
 	const empty = messages.length === 0;
 	// The shell's claim on the bottom edge, where this view was not handed one.
 	const slot = useComposerSlot();

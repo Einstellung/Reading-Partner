@@ -16,6 +16,7 @@
 // in it. What is here is the binding: the state that sequence produces, the
 // handle the pane hands back, and what a tap can reach.
 
+import { registerPhoneVoiceThread } from "../../companion/voice-destination";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useT } from "../../../../i18n";
 import { HIGHLIGHT_COLOR, deleteAnnotations, saveAnnotations } from "../../../../platform/app/annotations";
@@ -292,6 +293,8 @@ export default function PhoneReader(props: {
 
   // The passage a conversation in the slot is about, for the quote over it.
   const call = lesson.call;
+  const sendInBook = lesson.sendInBook;
+  useEffect(() => registerPhoneVoiceThread(bookId, sendInBook), [bookId, sendInBook]);
   const quote =
     call && !call.isBook && call.annotationId
       ? (marksRef.current.find((a) => a.id === call.annotationId)?.text as string | undefined) ?? null
@@ -481,7 +484,7 @@ export default function PhoneReader(props: {
       />
     </div>
 
-    {lesson.onScreen && <PhoneBookLesson title={name} lesson={lesson} quote={quote} />}
+    {lesson.onScreen && <PhoneBookLesson bookId={bookId} title={name} lesson={lesson} quote={quote} />}
     </div>
   );
 }

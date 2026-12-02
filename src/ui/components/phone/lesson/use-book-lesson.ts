@@ -19,6 +19,7 @@
 // so the underline is a door into it from the start; closing it with nothing
 // asked takes both away again.
 
+import { resolveBookThread } from "../../../../reading/session/book-thread";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../../i18n";
 import type { Fulltext } from "../../../../fulltext";
@@ -304,6 +305,20 @@ export function useBookLesson(args: BookLessonArgs) {
     };
   }, [book, bookId, openThreadId, reopenThread]);
 
+  const sendInBook = useCallback((text: string) => {
+    const id = bookIdRef.current;
+    if (!id) return;
+    const session = sessionRef.current;
+    if (isBookLesson(session.current())) {
+      session.send(text);
+      return;
+    }
+    void resolveBookThread(id, () => bookIdRef.current !== id).then((found) => {
+      if (found.status !== "ok") return;
+      session.reopenThread(found.thread, { view: "chat-pip", anchor: { x: 0, y: 0 } }, { text });
+    });
+  }, []);
+
   const onScreen = lessonOnScreen(call);
   useEffect(() => {
     if (!onOverlayChange) return;
@@ -365,6 +380,7 @@ export function useBookLesson(args: BookLessonArgs) {
     openMark,
     back,
     send: lesson.send,
+    sendInBook,
     stop: lesson.stop,
     retry: lesson.retry,
     streaming: call ? replyStreaming(call.messages) : false,

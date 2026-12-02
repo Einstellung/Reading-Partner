@@ -1082,3 +1082,15 @@ test("adopting nothing writes nothing", async () => {
   await settle();
   expect(files.has("threads-book2.json")).toBe(false);
 });
+
+test("a settled voice line lands at its original time and a correction uses its id", async () => {
+  store.createBook("book1", "t1");
+  store.append("book1", "t1", { role: "user", text: "typed earlier", ts: 10 });
+  store.append("book1", "t1", { role: "user", text: "typed later", ts: 20 });
+  store.append("book1", "t1", { role: "user", id: "voice", text: "spoken", ts: 10, voice: true });
+  store.patch("book1", "t1", "voice", { text: "spoken correction" });
+
+  expect(store.get("book1", "t1")?.messages.map(({ text }) => text)).toEqual([
+    "typed earlier", "spoken correction", "typed later",
+  ]);
+});

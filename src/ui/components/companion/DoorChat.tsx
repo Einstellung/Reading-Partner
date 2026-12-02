@@ -340,6 +340,7 @@ export function DoorChat({
 	const view = (
 		<CallView
 			messages={rows}
+			voiceThread={chat.thread}
 			onSend={(text) => void chat.send(text)}
 			footer={
 				voiceNote ? (

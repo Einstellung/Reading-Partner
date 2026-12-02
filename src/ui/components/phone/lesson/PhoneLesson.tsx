@@ -203,6 +203,7 @@ export default function PhoneLesson(props: LessonViewProps) {
     >
       <CallView
         messages={props.messages}
+        voiceThread={props.threadId ? { key: props.bookId, threadId: props.threadId } : undefined}
         onSend={props.onSend}
         // Text only: no dictation control in the lesson (docs/74).
         voice={false}

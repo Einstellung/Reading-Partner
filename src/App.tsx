@@ -1,3 +1,4 @@
+import { threadHome } from "./reading/session/documents";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   isPageMark,
@@ -1322,6 +1323,12 @@ export default function App() {
   boxTargetsRef.current = companionTargets;
 
   // The lesson's rows as drawn: the box's cards after the passage last brought in.
+  const voiceThreadKey = threadHome(call, { bookId: bookIdRef.current, docId: docIdRef.current });
+  const voiceThreadId = call?.threadId;
+  const readerVoiceThread = useMemo(
+    () => voiceThreadKey && voiceThreadId ? { key: voiceThreadKey, threadId: voiceThreadId } : undefined,
+    [voiceThreadKey, voiceThreadId],
+  );
   const lessonRows = useMemo(
     () =>
       call && call.isBook && !call.aside
@@ -1772,6 +1779,7 @@ export default function App() {
           <div className="absolute inset-0 z-40" data-lesson-stage>
             <CallView
               messages={lessonRows}
+              voiceThread={readerVoiceThread}
               cornerCard={(() => {
                 // Only page marks belong in a preview of the reading position.
                 const anchoring = annsRef.current.get(call.annotationId);

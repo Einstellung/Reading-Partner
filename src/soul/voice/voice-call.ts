@@ -26,8 +26,9 @@
 //    transcript (the note is not something the reader said), and the reply it
 //    produces is recorded and spoken like any other.
 
+import { joinSpeech } from "../../ai/voice/dictation";
 import type { TurnActivity } from "../../ai/turn-view/activity";
-import { speechEnvelope } from "./conversation";
+import { speechEnvelope, speechText } from "./conversation";
 import type {
   ConversationEvent,
   ConversationReason,
@@ -113,6 +114,9 @@ export interface VoiceCallTranscript {
    * sent as, and a barge-in shortens the reply it cut.
    */
   record(entry: VoiceTurn): void;
+  preview?(turn: number, role: VoiceTurn["role"], text: string): void;
+  clear?(turn: number, role: VoiceTurn["role"]): void;
+  end?(): Promise<void>;
 }
 
 export interface VoiceCallDeps {
@@ -330,6 +334,10 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       );
   }
 
+  const speakingText = new Map<number, string>();
+  const userHypotheses = new Map<number, string>();
+  let lastSpeechEnd = KICKOFF_TURN;
+
   // One effect. Everything that can reject is a native command; what to do when
   // one does is decided by the loop below.
   async function performOne(e: SessionEffect): Promise<void> {
@@ -348,9 +356,15 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       case "speak-begin":
         utterance = await deps.bridge.speakBegin();
         break;
-      case "speak-push":
+      case "speak-push": {
+        if (deps.transcript.preview) {
+          const text = joinSpeech(speakingText.get(e.turn) ?? "", e.text);
+          speakingText.set(e.turn, text);
+          deps.transcript.preview(e.turn, "ai", text);
+        }
         await deps.bridge.speakPush(e.text);
         break;
+      }
       case "speak-close":
         await deps.bridge.speakClose();
         break;
@@ -368,6 +382,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
         setPhase(e.phase);
         break;
       case "record":
+        if (e.entry.role === "ai") speakingText.delete(e.entry.turn);
         // Everything but the note the greeting was asked with. It is the
         // driver's sentence, not the reader's, and it is never rendered.
         if (!(e.entry.role === "user" && e.entry.turn === KICKOFF_TURN)) {
@@ -426,12 +441,16 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     asks.clear();
     const said = typeof reason === "string" ? ENDED[reason] : undefined;
     if (said) setError({ reason: reason as ConversationReason, message: said });
+    speakingText.clear();
+    userHypotheses.clear();
     // The native call is down but the listener is not: another start would then
     // get every event twice.
     try {
       await deps.bridge.stop();
     } catch (e) {
       console.error("voice call teardown failed", e);
+    } finally {
+      await deps.transcript.end?.();
     }
   }
 
@@ -441,6 +460,16 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     // Taken as this call's end, it stopped the call that was just opening.
     if (e?.kind === "state" && e.running === false && !opened) return;
     if (e?.kind === "state" && e.running === true) opened = true;
+    if (e?.kind === "speech-partial") {
+      const text = speechText(e.text)?.trim();
+      if (running && opened && Number.isInteger(e.turn) && e.turn > lastSpeechEnd && text && deps.transcript.preview) {
+        userHypotheses.set(e.turn, text);
+        deps.transcript.preview(e.turn, "user", text);
+      }
+      return;
+    }
+    const userEnded = e?.kind === "speech-end" && Number.isInteger(e.turn) && speechText(e.text) !== null;
+    if (userEnded) lastSpeechEnd = Math.max(lastSpeechEnd, e.turn);
     // Straight through, off the queue: the orb reads levels on an animation
     // frame and a level that waited behind a speak_push is a level too late.
     if (e?.kind === "level") {
@@ -461,6 +490,10 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     if (e?.kind === "state" && e.running === false) emitEnvelope(null);
     enqueue(async () => {
       await perform(session.event(e));
+      if (userEnded) {
+        userHypotheses.delete(e.turn);
+        deps.transcript.clear?.(e.turn, "user");
+      }
       if (e?.kind !== "state" || typeof e.running !== "boolean") return;
       if (e.running) await greet();
       else await ended(e.reason);
@@ -496,6 +529,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       session = createVoiceSession(deps.session);
       greeted = false;
       opened = false;
+      lastSpeechEnd = KICKOFF_TURN;
       utterance = null;
       setPhase("idle");
       setError(null);
@@ -519,6 +553,12 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       const at = session.snapshot().turn;
       feed(() => session.event({ kind: "state", turn: at, running: false, reason: "closed" }));
       await settled();
+      // The source may be stopped before it can send the last recognition
+      // result. Keep the words it already showed the reader.
+      for (const [turn, text] of userHypotheses) {
+        deps.transcript.record({ role: "user", turn, text, interrupted: false });
+      }
+      userHypotheses.clear();
       for (const [t, c] of asks) {
         c.abort();
         closeTurn(t);
@@ -526,7 +566,12 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       asks.clear();
       emitLevel(0);
       emitEnvelope(null);
-      await deps.bridge.stop();
+      try {
+        await deps.bridge.stop();
+      } finally {
+        speakingText.clear();
+        await deps.transcript.end?.();
+      }
     },
 
     subscribePhase(cb) {

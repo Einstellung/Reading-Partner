@@ -522,8 +522,9 @@ export default function PhoneApp({
       <LumenTop
         shell="phone"
         shown={companion.shown}
-        inReader={base.kind === "reader"}
-        bookTitle={base.kind === "reader" ? (openedBook?.name ?? null) : null}
+        inReader={base.kind === "reader" || base.kind === "lesson"}
+        openBookId={base.kind === "reader" || base.kind === "lesson" ? base.bookId : null}
+        bookTitle={base.kind === "reader" || base.kind === "lesson" ? base.name : null}
         // The lesson's replies are read and held where the lifted corner
         // would stand, so the companion stands down for that screen (docs/74).
         stoodDown={base.kind === "lesson"}

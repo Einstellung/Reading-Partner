@@ -46,6 +46,12 @@ export function installDemoVoice(voice: ScenarioVoice): void {
       for (let at = 0; at < total; at += 120) {
         later(at, () => send({ kind: "level", turn: t, value: 0.25 + Math.random() * 0.55 }));
       }
+      const characters = Array.from(line.text);
+      for (let i = 1; i <= characters.length; i++) {
+        later((i - 1) * total / characters.length, () => {
+          send({ kind: "speech-partial", turn: t, text: characters.slice(0, i).join("") });
+        });
+      }
       later(total, () => send({ kind: "level", turn: t, value: 0 }));
       later(total + 300, () => send({ kind: "speech-end", turn: t, text: line.text, silentMs: 700 }));
     });

@@ -28,6 +28,7 @@ import { Button } from "../../ui/button";
 import type { BookLesson } from "./use-book-lesson";
 
 export default function PhoneBookLesson(props: {
+  bookId: string;
   title: string;
   lesson: BookLesson;
   // The words a passage's conversation is about; null for the book's.
@@ -105,6 +106,7 @@ export default function PhoneBookLesson(props: {
       >
         <CallView
           messages={call.messages}
+          voiceThread={{ key: props.bookId, threadId: call.threadId }}
           onSend={lesson.send}
           // No hang-up on this sheet: Done, the page above it and the edge
           // swipe are the way out, and all three leave the call open behind

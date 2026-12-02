@@ -5,8 +5,7 @@
 //   composer kept under it; the grip on the boundary drags between sizes.
 // - full (phone, iPad, desktop): the whole screen with the latest bubbles low.
 //
-// The words are today's conversation at the door, where the call writes what
-// is said as it settles (soul/voice/live/call-transcript.ts).
+// The words and the composer belong to the conversation where the call is filed.
 
 import { useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useT } from "../../../i18n";
@@ -17,7 +16,11 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { OVERLAY_Z } from "../ui/overlay";
 import { CallTranscript } from "./CallTranscript";
-import { transcriptLines } from "./transcript-reveal";
+import { transcriptLines } from "../chat/transcript-reveal";
+import { useVoiceRows } from "../chat/voice-rows";
+import type { ThreadMessage } from "../chat/types";
+import { useVoiceBookThread } from "./use-voice-thread";
+import { phoneVoiceThread, type CallDestination } from "./voice-destination";
 import { useDoorChat } from "./use-door-chat";
 
 export interface GripHandlers {
@@ -42,22 +45,40 @@ export function Grip({ handlers, label, className }: { handlers: GripHandlers; l
 
 const GLOW = "bg-[radial-gradient(ellipse_58%_72%_at_50%_34%,rgb(96_140_255/0.14),transparent_82%)]";
 
-export function LumenCallScreen({
-	stage,
-	phone,
-	grip,
-	placeholder,
-}: {
+interface CallScreenProps {
 	stage: "half" | "full";
 	phone: boolean;
 	grip: GripHandlers;
 	placeholder: string;
-}) {
+}
+
+export function LumenCallScreen({ destination, ...props }: CallScreenProps & { destination: CallDestination }) {
+	return destination.place === "book"
+		? <BookCallScreen bookId={destination.bookId} {...props} />
+		: <DoorCallScreen key={destination.date ?? "today"} date={destination.date} {...props} />;
+}
+
+function BookCallScreen({ bookId, ...props }: CallScreenProps & { bookId: string }) {
+	const messages = useVoiceBookThread(bookId);
+	return <CallScreen {...props} messages={messages} onSend={(text) => {
+		const writer = phoneVoiceThread();
+		if (writer?.bookId === bookId) writer.send(text);
+	}} />;
+}
+
+function DoorCallScreen({ date, ...props }: CallScreenProps & { date?: string }) {
+	const chat = useDoorChat({ date });
+	const messages = useVoiceRows(chat.messages, chat.thread);
+	return <CallScreen {...props} messages={messages} onSend={(text) => void chat.send(text)} />;
+}
+
+function CallScreen({
+	stage, phone, grip, placeholder, messages, onSend,
+}: CallScreenProps & { messages: ThreadMessage[]; onSend(text: string): void }) {
 	const t = useT();
 	const keyboard = useKeyboardRoom();
 	const half = stage === "half";
-	const chat = useDoorChat({});
-	const lines = useMemo(() => transcriptLines(chat.messages), [chat.messages]);
+	const lines = useMemo(() => transcriptLines(messages), [messages]);
 	const field = useRef<HTMLInputElement>(null);
 	const [draft, setDraft] = useState("");
 	const text = draft.trim();
@@ -65,7 +86,7 @@ export function LumenCallScreen({
 		event.preventDefault();
 		if (!text) return;
 		setDraft("");
-		void chat.send(text);
+		onSend(text);
 	};
 
 	return (

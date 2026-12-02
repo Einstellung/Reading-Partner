@@ -65,6 +65,7 @@ export interface LessonViewProps {
 
   // The conversation, as CallView takes it.
   messages: ThreadMessage[];
+  threadId?: string;
   streaming: boolean;
   onSend: (text: string) => void;
   onStop?: () => void;

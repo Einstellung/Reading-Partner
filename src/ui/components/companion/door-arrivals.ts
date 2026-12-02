@@ -5,11 +5,20 @@
 // file has been read, which on a fast disk is before that render, and an append
 // nobody was listening to never reaches the screen.
 
+import { insertSpokenRow, type CallRow } from "../../../reading/turn/call-state";
 import { onThreadMessage, type ThreadMessage } from "../../../platform/app/threads";
 
 /** The rows on screen with one that arrived added, unless a row with its role and timestamp is there already. */
-export function withArrivedRow<T extends { ts: number; role: string }>(rows: T[], row: T): T[] {
-  return rows.some((m) => m.ts === row.ts && m.role === row.role) ? rows : [...rows, row];
+type Row = Pick<CallRow, "ts" | "id" | "voice"> & { role: string };
+
+function matches(row: Row, existing: Row): boolean {
+  if (row.voice || existing.voice) return row.id !== undefined && row.id === existing.id;
+  return row.ts === existing.ts && row.role === existing.role;
+}
+
+export function withArrivedRow<T extends Row>(rows: T[], row: T): T[] {
+  if (rows.some((m) => matches(row, m))) return rows;
+  return row.voice ? insertSpokenRow(rows, row) : [...rows, row];
 }
 
 /**
@@ -18,8 +27,8 @@ export function withArrivedRow<T extends { ts: number; role: string }>(rows: T[]
  * device. Every other row is kept as the object it was, and a row that is not
  * on screen stays off it.
  */
-export function withUpdatedRow<T extends { ts: number; role: string }>(rows: T[], row: T): T[] {
-  const i = rows.findIndex((m) => m.ts === row.ts && m.role === row.role);
+export function withUpdatedRow<T extends Row>(rows: T[], row: T): T[] {
+  const i = rows.findIndex((m) => matches(row, m));
   if (i < 0) return rows;
   const next = rows.slice();
   next[i] = row;

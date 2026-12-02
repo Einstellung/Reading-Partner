@@ -87,6 +87,7 @@ import {
 	useReaderWantsLumen,
 } from "./phone-row";
 import { useBoxItems } from "./use-box-items";
+import { voiceDestination } from "./voice-destination";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 
 interface DoorOpen {
@@ -140,14 +141,18 @@ export function LumenTop({
 	const count = box.items.length;
 	const [note, setNote] = useState<string | null>(null);
 
-	const call = useVoiceCall({ inReader });
+	const [door, setDoor] = useState<DoorOpen | null>(null);
+	const destination = useMemo(
+		() => voiceDestination(inReader ? openBookId : null, door),
+		[door, inReader, openBookId],
+	);
+	const call = useVoiceCall({ inReader, destination: () => destination });
 	const live = call.phase !== "idle";
 	const speaks = useSyncExternalStore(subscribeVoiceCapability, hasNativeSpeech);
 	const handle = voiceCallHandle(call);
 	const [voiceNote, setVoiceNote] = useState<string | null>(null);
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
-	const [door, setDoor] = useState<DoorOpen | null>(null);
 	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
@@ -193,7 +198,7 @@ export function LumenTop({
 
 	// Where what is said is filed: the book over a book, his own conversation
 	// anywhere else. Said for a moment when the call starts and whenever that changes.
-	const place = door === null && inReader && bookTitle ? bookTitle : companionName;
+	const place = destination.place === "book" && bookTitle ? bookTitle : companionName;
 	const [filing, setFiling] = useState(false);
 	useEffect(() => {
 		if (!live) {
@@ -203,7 +208,7 @@ export function LumenTop({
 		setFiling(true);
 		const timer = window.setTimeout(() => setFiling(false), FILED_MS);
 		return () => window.clearTimeout(timer);
-	}, [live, place, readerChatPage]);
+	}, [live, place, destination]);
 	const line = pillLine(live, filing, place);
 
 	const startCall = useCallback(() => {
@@ -426,7 +431,7 @@ export function LumenTop({
 		>
 			{doorChat}
 			{live && big && (
-				<LumenCallScreen stage={expandedStage} phone={asPhone} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
+				<LumenCallScreen destination={destination} stage={expandedStage} phone={asPhone} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
 			)}
 
 			{/* Keep one avatar mounted as it moves between the row, circle and portrait. */}

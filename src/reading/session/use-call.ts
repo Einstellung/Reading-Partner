@@ -201,7 +201,7 @@ export interface CallController<M extends CallRow, I extends StagedImage> {
   // up: the passage a lesson entry brought (reading/session/lesson-entry.ts),
   // which may still be being read off the page when the door opens. Null sends
   // nothing.
-  reopenThread(thread: Thread, at: ReopenAt, bring?: Bring | Promise<Bring | null>): void;
+  reopenThread(thread: Thread, at: ReopenAt, bring?: { text: string; readingHere?: ReadingHere } | Promise<Bring | null>): void;
   // Step out of the book-level conversation into a side one on a span of one of
   // its replies (docs/03). The aside replaces it in this one slot. No-op unless
   // the open call is the book-level one, which is what keeps asides one level
@@ -326,7 +326,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // A passage on its way into a conversation being opened (reopenThread's
   // `bring`): whichever of the two arrives second sends it. `opened` is the call
   // having been drawn; a call that was drawn and then left drops the passage.
-  const bringRef = useRef<{ threadId: string; bring: Bring | null; opened: boolean } | null>(null);
+  const bringRef = useRef<{ threadId: string; bring: { text: string; readingHere?: ReadingHere } | null; opened: boolean } | null>(null);
   useEffect(() => {
     callViewRef.current = call?.view ?? "none";
     callRef.current = call;
@@ -1032,11 +1032,11 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // a mark on a reply, a trace row, a receipt chip, the top bar's blackboard.
   // None of them decides what the conversation is — the record does.
   const reopenThread = useCallback(
-    (thread: Thread, at: ReopenAt, bring?: Bring | Promise<Bring | null>) => {
+    (thread: Thread, at: ReopenAt, bring?: { text: string; readingHere?: ReadingHere } | Promise<Bring | null>) => {
       const opening = reopenCall(thread, markExcerpt(annsRef.current.get(thread.annotationId)), at.parentView);
       // Sent once the call is up (the effect that settles callRef): send reads
       // the open call, and this one is not open until React has drawn it.
-      const entry = bring ? { threadId: thread.id, bring: null as Bring | null, opened: false } : null;
+      const entry = bring ? { threadId: thread.id, bring: null as { text: string; readingHere?: ReadingHere } | null, opened: false } : null;
       bringRef.current = entry;
       if (entry) {
         void Promise.resolve(bring).then(

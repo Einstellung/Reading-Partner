@@ -16,7 +16,7 @@ import {
 	wideTap,
 } from "../../../../src/ui/components/companion/lumen-stage";
 import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
-import { revealSplit, transcriptLines } from "../../../../src/ui/components/companion/transcript-reveal";
+import { revealSplit, transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
 describe("phone stages", () => {
 	test("a tap grows one size and stops at the whole screen", () => {

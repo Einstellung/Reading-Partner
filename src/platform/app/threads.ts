@@ -117,6 +117,8 @@ export interface ThreadMessage {
   role: "user" | "ai";
   text: string;
   ts: number;
+  // A settled spoken line can land after a typed line that began later.
+  voice?: true;
   // Filenames of attached images under images/threads/<threadId>/, e.g.
   // "1720000000000-0.png". Kept out of the thread JSON body so the file stays
   // small (same reasoning as image annotations: base64 inline bloats the JSON); the base64 is read
@@ -385,7 +387,7 @@ export interface ThreadStore {
   remove: (bookId: string, threadId: string) => boolean;
   removeTree: (bookId: string, threadId: string) => string[];
   append: (bookId: string, threadId: string, message: ThreadMessage) => Thread | undefined;
-  patch: (bookId: string, threadId: string, ts: number, patch: Partial<ThreadMessage>) => void;
+  patch: (bookId: string, threadId: string, stamp: number | string, patch: Partial<ThreadMessage>) => void;
   removeMessage: (bookId: string, threadId: string, ts: number) => void;
   setFocusChapter: (bookId: string, threadId: string, chapter: number | null) => void;
   setTopic: (bookId: string, threadId: string, topicId: string | null) => void;
@@ -984,7 +986,9 @@ export function createThreadStore(io: ThreadIo): ThreadStore {
       // id keeps it (a resend, a test); the stored object is a copy, so nothing
       // the caller still holds is mutated behind its back.
       const stored = message.id ? message : { id: newThreadMessageId(), ...message };
-      thread.messages.push(stored);
+      const next = stored.voice ? thread.messages.findIndex((row) => row.ts > stored.ts) : -1;
+      if (next < 0) thread.messages.push(stored);
+      else thread.messages.splice(next, 0, stored);
       entry.gen++;
       schedule(bookId);
       // After the message is in the thread, so a listener that reads the store
@@ -1001,16 +1005,18 @@ export function createThreadStore(io: ThreadIo): ThreadStore {
     // Merge a patch into the stored message identified by `ts` (used to record a
     // card's later state, e.g. a confirm card flipping to "added"). No-op when
     // the thread or message is gone.
-    patch: (bookId, threadId, ts, patch) => {
+    patch: (bookId, threadId, stamp, patch) => {
       const entry = cache.get(bookId);
       const thread = entry?.threads[threadId];
       if (!entry || !thread) return;
-      const i = thread.messages.findIndex((m) => m.ts === ts);
+      const i = thread.messages.findIndex((m) => typeof stamp === "string" ? m.id === stamp : m.ts === stamp);
       if (i < 0) return;
-      thread.messages[i] = { ...thread.messages[i], ...patch };
+      const message = { ...thread.messages[i], ...patch };
+      thread.messages[i] = message;
       entry.gen++;
-      owe(entry, threadId, thread.messages[i]);
+      owe(entry, threadId, message);
       schedule(bookId);
+      if (message.voice) io.onAppend?.({ key: bookId, threadId, message, update: true });
     },
     // Take one message out of a conversation, found by its stamp as patch finds
     // it. Only for a row that stands for something now gone — an aside's
@@ -1149,9 +1155,9 @@ export const appendMessage = (
 export const patchThreadMessage = (
   bookId: string,
   threadId: string,
-  ts: number,
+  stamp: number | string,
   patch: Partial<ThreadMessage>,
-): void => store.patch(bookId, threadId, ts, patch);
+): void => store.patch(bookId, threadId, stamp, patch);
 export const removeThreadMessage = (bookId: string, threadId: string, ts: number): void =>
   store.removeMessage(bookId, threadId, ts);
 export const setThreadFocusChapter = (

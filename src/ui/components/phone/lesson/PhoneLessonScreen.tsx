@@ -16,6 +16,7 @@
 // on screen and in the file, as a card raised during a turn does
 // (use-lesson-call.ts reload). Coming back re-reads the lesson.
 
+import { registerPhoneVoiceThread } from "../../companion/voice-destination";
 import { useCallback, useEffect, useRef } from "react";
 
 import PhoneLesson from "./PhoneLesson";
@@ -49,6 +50,8 @@ export default function PhoneLessonScreen(props: {
   });
   const aside = useLessonAside(props.bookId, call.threadId);
   coveredRef.current = aside.open !== null;
+  const send = call.send;
+  useEffect(() => registerPhoneVoiceThread(props.bookId, send), [props.bookId, send]);
 
   const { ask: enter } = aside;
   const { reload } = call;
@@ -94,6 +97,7 @@ export default function PhoneLessonScreen(props: {
       onBack={props.onBack}
       {...(props.onOpenIn ? { onOpenIn: props.onOpenIn } : {})}
       messages={call.messages}
+      threadId={call.threadId}
       streaming={call.streaming}
       onSend={call.send}
       onStop={call.stop}
@@ -131,6 +135,7 @@ function PhoneLessonAside(props: { book: LessonBook; span: string; onBack: () =>
       title={props.book.title}
       onBack={props.onBack}
       messages={call.messages}
+      threadId={call.threadId}
       streaming={call.streaming}
       onSend={call.send}
       onStop={call.stop}

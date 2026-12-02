@@ -108,6 +108,8 @@ export type ConversationEvent =
   | { kind: "speech-stop"; turn: number; cut: SpeechCut }
   // The duck was a false alarm and nothing was ever stopped. Put the volume back.
   | { kind: "speech-resume"; turn: number }
+  // A recognizer's current hypothesis, when the source supports live text.
+  | { kind: "speech-partial"; turn: number; text: string }
   // The user stopped talking: this is their turn, as the recognizer had it at
   // the moment the hangover expired. `silentMs` is the measured gap.
   | { kind: "speech-end"; turn: number; text: string; silentMs: number }

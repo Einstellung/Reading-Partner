@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { INTERRUPTED_MARK } from "../../../../src/soul/voice/voice-session";
-import { transcriptLines } from "../../../../src/ui/components/companion/transcript-reveal";
+import { transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
 test("captions leave the interruption note out of the spoken reply", () => {
 	const lines = transcriptLines([

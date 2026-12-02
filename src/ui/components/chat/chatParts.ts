@@ -348,6 +348,7 @@ export function rehydrateMessage(m: StoredMessage): ThreadMessage {
   // further up the thread points at when its run comes back (docs/72).
   const stamp = {
     ...(m.id ? { id: m.id } : {}),
+    ...(m.voice ? { voice: m.voice } : {}),
     ...(m.origin ? { origin: m.origin } : {}),
     ...(m.readingHere ? { readingHere: m.readingHere } : {}),
     role: m.role,

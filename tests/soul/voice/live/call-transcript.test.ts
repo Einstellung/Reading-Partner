@@ -1,50 +1,73 @@
-// A voice call's lines, written to the day's info thread and copied into the
-// door conversation (src/soul/voice/live/call-transcript.ts).
-// Run: scripts/t.sh tests/soul/voice/live/call-transcript.test.ts
-
 import { expect, test } from "bun:test";
+import { callTranscriptWriter, type CallTranscriptDeps } from "../../../../src/soul/voice/live/call-transcript";
 
-import { callTranscriptWriter } from "../../../../src/soul/voice/live/call-transcript";
+const book = { key: "book", threadId: "lesson" };
+const door = { key: "door-2026-10-20", threadId: "d1" };
 
-function harness(now: () => number) {
-  const ops: string[] = [];
-  const write = callTranscriptWriter(
-    [
-      { key: "info-2026-10-20", threadId: "briefing" },
-      { key: "door-2026-10-20", threadId: "d1" },
-    ],
-    {
-      append: (key, threadId, m) => ops.push(`append ${key}/${threadId} ${m.role} ${m.ts} ${m.text}`),
-      patch: (key, threadId, ts, p) => ops.push(`patch ${key}/${threadId} ${ts} ${p.text}`),
-      now,
+function harness(target: Parameters<typeof callTranscriptWriter>[0]) {
+  const operations: unknown[][] = [];
+  const rows: Parameters<CallTranscriptDeps["append"]>[2][] = [];
+  const write = callTranscriptWriter(target, {
+    append(key, threadId, message) {
+      rows.push(message);
+      operations.push(["append", key, threadId, message.id, message.text]);
     },
-  );
-  return { ops, write };
+    patch(key, threadId, id, { text }) {
+      operations.push(["patch", key, threadId, id, text]);
+    },
+    preview(thread, message) {
+      operations.push(["preview", thread.key, thread.threadId, message.id, message.text]);
+    },
+    clear(thread, id) {
+      operations.push(["clear", thread.key, thread.threadId, id]);
+    },
+    now: () => 100,
+  });
+  return { operations, rows, write };
 }
 
-test("a new line is appended to every thread under one stamp", () => {
-  const { ops, write } = harness(() => 100);
+test("named calls keep their configured threads and share one identity across them", () => {
+  const { operations, rows, write } = harness([book, door]);
   write({ key: "1:user", role: "user", text: "hello" });
-  expect(ops).toEqual([
-    "append info-2026-10-20/briefing user 100 hello",
-    "append door-2026-10-20/d1 user 100 hello",
+  expect(rows[0]).toMatchObject({ ts: 100, voice: true });
+  expect(rows[1]).toEqual(rows[0]);
+  expect(operations.filter(([kind]) => kind === "append")).toEqual([
+    ["append", book.key, book.threadId, rows[0].id, "hello"],
+    ["append", door.key, door.threadId, rows[0].id, "hello"],
   ]);
 });
 
-test("the same line settling again is patched in place in every thread", () => {
-  const { ops, write } = harness(() => 100);
-  write({ key: "1:ai", role: "ai", text: "Hi" });
-  write({ key: "1:ai", role: "ai", text: "Hi there" });
-  expect(ops.slice(2)).toEqual([
-    "patch info-2026-10-20/briefing 100 Hi there",
-    "patch door-2026-10-20/d1 100 Hi there",
+test("each line is filed where it began, even if the visible conversation changes before the thread loads", async () => {
+  let active = book;
+  const { operations, rows, write } = harness(async () => {
+    const begunAt = active;
+    await Promise.resolve();
+    return [begunAt];
+  });
+  write.preview({ key: "1:user", role: "user", text: "hel" });
+  active = door;
+  write({ key: "1:user", role: "user", text: "hello" });
+  write({ key: "1:user", role: "user", text: "hello again" });
+  write({ key: "1:ai", role: "ai", text: "hi" });
+  await write.end();
+
+  const [first, next] = rows;
+  expect([first.ts, next.ts]).toEqual([100, 101]);
+  expect(operations).toEqual([
+    ["preview", book.key, book.threadId, first.id, "hel"],
+    ["append", book.key, book.threadId, first.id, "hello"],
+    ["clear", book.key, book.threadId, first.id],
+    ["patch", book.key, book.threadId, first.id, "hello again"],
+    ["clear", book.key, book.threadId, first.id],
+    ["append", door.key, door.threadId, next.id, "hi"],
+    ["clear", door.key, door.threadId, next.id],
   ]);
 });
 
-test("two lines in one millisecond keep distinct, increasing stamps", () => {
-  const { ops, write } = harness(() => 100);
-  write({ key: "1:user", role: "user", text: "a" });
-  write({ key: "1:ai", role: "ai", text: "b" });
-  expect(ops[2]).toBe("append info-2026-10-20/briefing ai 101 b");
-  expect(ops[3]).toBe("append door-2026-10-20/d1 ai 101 b");
+test("unsettled speech is visible but never filed when the call ends", async () => {
+  const { operations, rows, write } = harness(async () => [book]);
+  write.preview({ key: "1:user", role: "user", text: "hel" });
+  await write.end();
+  expect(rows).toEqual([]);
+  expect(operations.map(([kind]) => kind)).toEqual(["preview", "clear"]);
 });

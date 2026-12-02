@@ -83,6 +83,8 @@ export interface CascadeFrontDeps {
   name?: string;
   /** The conversation file. Read-outs are not written: the result is in it already. */
   write: FrontWriter;
+  preview?: FrontWriter;
+  clear?: (key: string) => void;
   filler: FillerPort;
   /** The recogniser's locale, which the filler line is said in. */
   locale: string;
@@ -486,6 +488,14 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       lineAt = new Map();
     },
     record: keep,
+    ...(deps.preview ? {
+      preview(turn: number, role: VoiceTurn["role"], text: string) {
+        if (programs.get(turn)?.kind !== "read") deps.preview?.({ key: `${turn}:${role}`, role, text });
+      },
+      clear(turn: number, role: VoiceTurn["role"]) {
+        deps.clear?.(`${turn}:${role}`);
+      },
+    } : {}),
   };
 
   function onNote(note: CallNote): void {
