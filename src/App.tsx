@@ -1472,13 +1472,17 @@ export default function App() {
         KeyboardShell: the iPad's first keyboard scrolls the whole document up
         by its height (docs/pitfall/443); the shell moves back into view without
         changing size, so neither reader beside the chat is laid out again. */}
-    <KeyboardShell className="relative flex flex-col h-full p-safe">
+    <KeyboardShell className={
+      "group/wide relative flex h-full flex-col p-safe " +
+      "[--lumen-key-size:2rem] coarse:[--lumen-key-size:2.75rem] " +
+      "[--reader-actions-width:calc(3*var(--lumen-key-size)+1.75rem)]"
+    }>
       {/* z-10: <main> is positioned, so without this it would paint over
           anything the header drops into the reader area.
           Three sections: left = navigation, center = tool group, right = AI +
           overflow. The side sections are shrink-0 so they always hold their
           content; the center is the flex-1 that grows to center its tools and,
-          when the phone is too narrow for the full rack, scrolls within its own
+          when the window is too narrow for the full rack, scrolls within its own
           band (overflow-x-auto) so the page itself never scrolls. */}
       {/* Only the reader has a header. Everywhere else the sidebar carries the
           navigation and Settings, and the topic's name is on the topic's own
@@ -1889,13 +1893,7 @@ export default function App() {
         onReopen={reopenReplacement}
       />
 
-      {/* The companion, bottom right, on every screen this shell draws — the shelf, the
-          briefing, the open book and the full-window chat alike (docs/68).
-          Nothing else lives in that corner here: the reader's controls are all
-          in the top bar, the translation's count is centred, and the call's
-          corner card is top right. The chat's composer does own the bottom
-          edge, so there the corner stands above it, measured
-          (companion/corner-placement.ts). */}
+      {/* One companion and voice call across the shelf, reader and conversation pages. */}
       {gates.companion && (
       <LumenTop
         shell="desktop"
