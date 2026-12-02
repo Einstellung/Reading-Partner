@@ -9,7 +9,7 @@ import {
 	wideStage,
 	wideTap,
 } from "../../../../src/ui/components/companion/lumen-stage";
-import { lumenTapInReader, onLumenTapInReader } from "../../../../src/ui/components/companion/lumen-tap";
+import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
 import { revealSplit, transcriptLines } from "../../../../src/ui/components/companion/transcript-reveal";
 
 describe("phone stages", () => {
@@ -94,14 +94,14 @@ describe("transcript reveal", () => {
 	});
 });
 
-test("the reader's tap runs the last handler registered and falls back without one", () => {
-	expect(lumenTapInReader()).toBe(false);
+test("the lesson door runs the last door registered and falls back without one", () => {
+	expect(openLessonDoor()).toBe(false);
 	let hits = 0;
-	const off = onLumenTapInReader(() => hits++);
-	const stale = onLumenTapInReader(() => (hits += 10));
+	const off = registerLessonDoor(() => hits++);
+	const stale = registerLessonDoor(() => (hits += 10));
 	off();
-	expect(lumenTapInReader()).toBe(true);
+	expect(openLessonDoor()).toBe(true);
 	expect(hits).toBe(10);
 	stale();
-	expect(lumenTapInReader()).toBe(false);
+	expect(openLessonDoor()).toBe(false);
 });

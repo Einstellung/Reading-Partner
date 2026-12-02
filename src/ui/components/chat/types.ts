@@ -3,7 +3,7 @@
 import type { CompressedImage } from "../../../ai/image-utils";
 import type { ToolStatus } from "../../../ai/turn-view/tool-status";
 import type { TurnPhase } from "../../../ai/turn-view/turn-rows";
-import type { MessageOrigin } from "../../../platform/app/threads";
+import type { MessageOrigin, ReadingHere } from "../../../platform/app/threads";
 import type { ChatPart } from "./chatParts";
 
 // A staged (pre-send) image. It appears instantly as a placeholder while the
@@ -24,6 +24,8 @@ export interface ThreadMessage {
 	// The run this line of the soul's answers, when it answers one rather than
 	// the reader (platform/app/threads.ts). Carried through rehydration.
 	origin?: MessageOrigin;
+	// The passage this reader's line brought in from the page (reading/session/reading-here.ts).
+	readingHere?: ReadingHere;
 	// Image bytes in display form: bare base64 + MIME type, ready for a data:
 	// URL, the same shape the compressor hands back. (Persistence keeps filename
 	// references instead; see threads.ts.)

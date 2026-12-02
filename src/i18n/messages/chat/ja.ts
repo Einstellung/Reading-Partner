@@ -128,4 +128,8 @@ export default {
   "topicCard.onYourShelf": "本棚に追加しました。",
   "topicCard.createAndFile": "作成して整理",
   "topicCard.fileIt": "整理する",
+  "lesson.readingHere": "ここを読んでいます",
+  "lesson.readingHereAt": "ここを読んでいます · p.{page}",
+  "lesson.readingHereLine": "今 p.{page} のここを読んでいます。この段落から教えてください。",
+  "lesson.readingHereLineNoPage": "今ここを読んでいます。この段落から教えてください。",
 } satisfies Translation<typeof en>;

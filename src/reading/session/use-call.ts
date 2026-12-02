@@ -29,6 +29,7 @@ import {
   setThreadFocusChapter,
   type AsideAnchor,
   type PersistedCardPayload,
+  type ReadingHere,
   type Thread,
   type ThreadMessage,
 } from "../../platform/app/threads";
@@ -149,6 +150,21 @@ export interface CallHost<M extends CallRow, I extends StagedImage> extends Call
   // Deleting a conversation takes its anchoring AI-pen mark with it, through the
   // shell's one deletion path so the file, the map and sync stay in agreement.
   removeMark(annotationId: string): void;
+  // The teaching discipline of this surface's turns (platform/app/context.ts).
+  // "lesson": the book's thread is the lesson entered from the page, which
+  // quizzes. Absent = the desk's.
+  form?: "lesson";
+}
+
+// What a reader's line can carry besides its text.
+export interface SendExtra {
+  readingHere?: ReadingHere;
+}
+
+// A passage to send into a conversation once it is open (reopenThread).
+export interface Bring {
+  text: string;
+  readingHere: ReadingHere;
 }
 
 // A conversation about to be opened: everything but the rows, which come from
@@ -181,7 +197,9 @@ export interface CallController<M extends CallRow, I extends StagedImage> {
   // Open a conversation that already exists, as itself. The record says which
   // of the three kinds it is and what it is anchored on (reading/reopen.ts);
   // the door only says where on screen it opens.
-  reopenThread(thread: Thread, at: ReopenAt): void;
+  // `bring` is a reader's line sent into it as soon as it is up: the passage a
+  // lesson entry brought (reading/session/lesson-entry.ts).
+  reopenThread(thread: Thread, at: ReopenAt, bring?: Bring): void;
   // Step out of the book-level conversation into a side one on a span of one of
   // its replies (docs/03). The aside replaces it in this one slot. No-op unless
   // the open call is the book-level one, which is what keeps asides one level
@@ -193,8 +211,9 @@ export interface CallController<M extends CallRow, I extends StagedImage> {
   // Whether a reply is still being written on that thread. The observation
   // sweeps ask before they read a transcript.
   isAnswering(threadId: string): boolean;
-  // Send what the composer holds, then answer it.
-  send(text: string): void;
+  // Send what the composer holds, then answer it. `extra` rides on the stored
+  // line: the passage a lesson entry brought (reading-here.ts).
+  send(text: string, extra?: SendExtra): void;
   // Ask again after a turn that failed.
   retry(): void;
   stop(): void;
@@ -302,9 +321,16 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // dropped with the thread.
   const firstAskRef = useRef(new Map<string, string>());
 
+  // A passage waiting for its conversation to open (reopenThread's `bring`).
+  const bringRef = useRef<(Bring & { threadId: string }) | null>(null);
   useEffect(() => {
     callViewRef.current = call?.view ?? "none";
     callRef.current = call;
+    const bring = bringRef.current;
+    if (bring && call?.threadId === bring.threadId) {
+      bringRef.current = null;
+      sendRef.current(bring.text, { readingHere: bring.readingHere });
+    }
     // The composer shows the open conversation's own staging, and nothing when
     // no call is open. This runs on every call change, so switching threads and
     // hanging up both land here; the store hands back the same list identity
@@ -773,6 +799,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
         distillAnnotations,
         onSupplement: () => shapes.current.onSupplement?.(),
         onSupplementGone: (hash) => shapes.current.onSupplementGone?.(hash),
+        ...(shapes.current.form ? { form: shapes.current.form } : {}),
         signal: controller.signal,
       });
       if (!turn || controller.signal.aborted) {
@@ -999,8 +1026,11 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // a mark on a reply, a trace row, a receipt chip, the top bar's blackboard.
   // None of them decides what the conversation is — the record does.
   const reopenThread = useCallback(
-    (thread: Thread, at: ReopenAt) => {
+    (thread: Thread, at: ReopenAt, bring?: Bring) => {
       const opening = reopenCall(thread, markExcerpt(annsRef.current.get(thread.annotationId)), at.parentView);
+      // Sent once the call is up (the effect that settles callRef): send reads
+      // the open call, and this one is not open until React has drawn it.
+      bringRef.current = bring ? { threadId: thread.id, ...bring } : null;
       openThread({ ...opening, view: at.view, anchor: at.anchor }, thread.messages);
     },
     [annsRef, openThread],
@@ -1073,12 +1103,12 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   );
 
   // Sending again once the thread's turn in flight is known (joinInFlight).
-  const sendRef = useRef<(text: string) => void>(() => {});
+  const sendRef = useRef<(text: string, extra?: SendExtra) => void>(() => {});
   // Sending appends the user line (with any ready staged images, persisted to
   // disk) then streams the reply. Empty text with images is allowed; images
   // still compressing block the send (the composer disables it too).
   const send = useCallback(
-    (text: string) => {
+    (text: string, extra?: SendExtra) => {
       const c = callRef.current;
       const home = homeOf(c);
       if (!c || !home) return;
@@ -1086,7 +1116,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
       // to steer it, or to start the next one once it has landed.
       const looking = lookingRef.current.get(c.threadId);
       if (looking) {
-        void looking.then(() => sendRef.current(text));
+        void looking.then(() => sendRef.current(text, extra));
         return;
       }
       const pending = pendingRef.current;
@@ -1109,7 +1139,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
         if (!trimmed) return;
         const at = Math.max(Date.now(), steerTsRef.current + 1);
         steerTsRef.current = at;
-        const row = shapes.current.newRow({ role: "user", text: trimmed, ts: at, queued: true });
+        const row = shapes.current.newRow({ role: "user", text: trimmed, ts: at, queued: true, ...extra });
         live.unsent = [...(live.unsent ?? []), row];
         dispatch({ type: "row-appended", threadId: c.threadId, row });
         steerIn(live, row);
@@ -1147,6 +1177,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
           text: trimmed,
           ts,
           ...(imageNames.length ? { images: imageNames } : {}),
+          ...(extra?.readingHere ? { readingHere: extra.readingHere } : {}),
         };
         appendOwn(home, c.threadId, persistMsg);
         const row = shapes.current.newRow({
@@ -1154,6 +1185,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
           text: trimmed,
           ts,
           ...(images.length ? { images } : {}),
+          ...(extra?.readingHere ? { readingHere: extra.readingHere } : {}),
         });
         dispatch({ type: "row-appended", threadId: c.threadId, row });
         runTurn(c.threadId, c.annotationId, home);

@@ -9,7 +9,7 @@
 // pinned here is only what the session itself reads and writes.
 
 import type { CompressedImage } from "../../ai/image-utils";
-import type { AsideAnchor, MessageOrigin } from "../../platform/app/threads";
+import type { AsideAnchor, MessageOrigin, ReadingHere } from "../../platform/app/threads";
 import type { ToolStatus } from "../../ai/turn-view/tool-status";
 import { applyRowChange, holdsNoAnswer, type RowChange, type TurnPhase } from "../../ai/turn-view/turn-rows";
 import { t } from "../../i18n";
@@ -34,6 +34,8 @@ export interface CallRow {
   // the reader: a delegated run delivered back into the turn (docs/72). Stored
   // with the message, unlike every display-only flag below it.
   origin?: MessageOrigin;
+  // The passage a reader's line brought in from the page (platform/app/threads.ts).
+  readingHere?: ReadingHere;
   // Display-form image bytes on a user row (persistence keeps filenames).
   images?: CompressedImage[];
   // The AI row currently being written, and the one whose turn failed.

@@ -30,6 +30,7 @@ import { DeliveredRunsContext, deliveredRunIds, type DeliveredRuns } from './del
 import { useCardRegistry } from './cardRegistryContext';
 import { useT } from '../../../i18n';
 import { splitQuotedQuestion } from './quoted-question';
+import ReadingHereQuote from './ReadingHereQuote';
 
 // Copy the reply's Markdown source. Hidden until the row is hovered or the
 // button itself is focused; confirms for a moment, then returns.
@@ -224,6 +225,14 @@ const MessageBubble = memo(function MessageBubble({
 		const hasImages = !!images && images.length > 0;
 		// A question about a passage draws the passage above it (quoted-question.ts).
 		const { quote, question } = splitQuotedQuestion(message.text);
+		// A passage brought in from the page draws as itself; its text is the model's.
+		if (message.readingHere) {
+			return (
+				<div data-sent-row={index} className="flex flex-col items-end gap-1.5">
+					<ReadingHereQuote here={message.readingHere} lg={lg} />
+				</div>
+			);
+		}
 		return (
 			<div data-sent-row={index} className="flex flex-col items-end gap-1.5">
 				{hasImages && <MessageImages images={images!} />}

@@ -50,7 +50,6 @@ import { AI_PEN_COLOR } from "../../../../reading/session/use-marks";
 import type { Settings } from "../../../../platform/app/settings";
 import { createViewGate } from "../lesson/epub-lesson";
 import PhoneBookLesson from "../lesson/PhoneBookLesson";
-import { onLumenTapInReader } from "../../companion/lumen-tap";
 import { deletePhoneMark, markThreadId, type MarkDeleteIo } from "./delete-mark";
 import ConfirmDestructiveDialog from "../../common/ConfirmDestructiveDialog";
 import PhoneContentsSheet from "./PhoneContentsSheet";
@@ -61,6 +60,7 @@ import PhoneReaderBar from "./PhoneReaderBar";
 import PhoneSelection from "./PhoneSelection";
 import { takeReaderHint, type ContentsTab } from "./reader-chrome";
 import { useBookLesson, type LessonTopic } from "../lesson/use-book-lesson";
+import { registerLessonDoor } from "../../../../reading/session/lesson-entry";
 import { deleteThreadTree, loadThreads } from "../../../../platform/app/threads";
 import { logEvent } from "../../../../platform/app/events";
 import { deleteThreadImages } from "../../../../platform/app/thread-images";
@@ -172,8 +172,9 @@ export default function PhoneReader(props: {
     removeMark,
     gate,
   });
-  // A tap on Lumen over the page opens this book's lesson sheet (companion/lumen-tap.ts).
-  useEffect(() => (book ? onLumenTapInReader(lesson.learn) : undefined), [book, lesson.learn]);
+  // Lumen pressed over the page is Learn (reading/session/lesson-entry.ts).
+  const { learn } = lesson;
+  useEffect(() => (book ? registerLessonDoor(learn) : undefined), [book, learn]);
 
   // Open on arrival, and settle the book on the way out. One effect: the two
   // halves are the same book, and the cleanup has to release exactly what this

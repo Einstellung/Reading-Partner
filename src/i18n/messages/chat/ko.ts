@@ -128,4 +128,8 @@ export default {
   "topicCard.onYourShelf": "책장에 담았습니다.",
   "topicCard.createAndFile": "만들어서 정리",
   "topicCard.fileIt": "정리하기",
+  "lesson.readingHere": "여기 읽는 중",
+  "lesson.readingHereAt": "여기 읽는 중 · p.{page}",
+  "lesson.readingHereLine": "지금 p.{page} 여기를 읽고 있어요. 이 단락부터 설명해 주세요.",
+  "lesson.readingHereLineNoPage": "지금 여기를 읽고 있어요. 이 단락부터 설명해 주세요.",
 } satisfies Translation<typeof en>;

@@ -60,9 +60,12 @@ export interface ReadingContext {
   aside?: { from: "chat" | "mark" };
   // Which shell the turn was taken in. Absent is the desk and the iPad, where
   // the reader has the pages in front of them; "phone" is the lesson (docs/74),
-  // where there is no page on screen at all. It changes the teaching discipline
-  // and nothing else about the assembly.
-  form?: "phone";
+  // where there is no page on screen at all. "lesson" is the same lesson on a
+  // reader that does draw the page — the book's thread on the iPad, the desk
+  // and the phone's EPUB, entered from the page (reading/session/lesson-entry.ts):
+  // it quizzes the way the phone does and keeps the page. It changes the
+  // teaching discipline and nothing else about the assembly.
+  form?: "phone" | "lesson";
   aiLanguage?: AiLanguage;
 
   // --- the stable half, in cache order (docs/09) ---
@@ -152,10 +155,11 @@ function booklistLine(m: BooklistItem): string {
 // "what is an attention head" deserves the long answer inside a marked passage,
 // and "how many pages is chapter 3" deserves one line at book level.
 //
-// `phone` is the lesson on a phone (docs/74): the reader opened a PDF that the
-// phone will not render, so there is no page beside the answer — the words are
-// the whole of it. Two things follow, and they follow only here.
-function teachingRules(bookLevel: boolean, phone: boolean): string[] {
+// `quiz` is the lesson (docs/74), on the phone or entered from the page: every
+// stop ends on a question. `phone` is the lesson on a phone: the reader opened
+// a PDF that the phone will not render, so there is no page beside the answer —
+// the words are the whole of it, which is the figure rule below.
+function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): string[] {
   const lines = [
     "How to answer:",
     bookLevel
@@ -188,7 +192,7 @@ function teachingRules(bookLevel: boolean, phone: boolean): string[] {
     // which is what was dropped in 2026-08-19 and is still dropped everywhere
     // the reader has the book in front of them.
     lines.push(
-      ...(phone
+      ...(quiz
         ? [
             "- End each stop with one real question about what you just taught — one that",
             "  they can only answer if they followed it. Ask it and stop; wait for the",
@@ -263,6 +267,7 @@ function citationRules(citePaperSlugs: boolean): string[] {
 export function buildSystemPrompt(ctx: ReadingContext): string {
   const bookLevel = ctx.bookLevel === true;
   const phone = ctx.form === "phone";
+  const quiz = phone || ctx.form === "lesson";
   const blocks: string[] = [];
   const push = (text: string | null | undefined): void => {
     const t = (text ?? "").trim();
@@ -302,7 +307,7 @@ export function buildSystemPrompt(ctx: ReadingContext): string {
     ).join("\n"),
   );
   push(
-    [...teachingRules(bookLevel, phone), ...citationRules(ctx.citePaperSlugs === true)].join("\n"),
+    [...teachingRules(bookLevel, quiz, phone), ...citationRules(ctx.citePaperSlugs === true)].join("\n"),
   );
 
   const toolList = toolLines(ctx.toolNames ?? []);

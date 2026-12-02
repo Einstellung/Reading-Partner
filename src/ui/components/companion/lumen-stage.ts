@@ -48,7 +48,7 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
 
 /**
  * What a tap on Lumen does.
- * - `reader-tap`: the book's own way in (lumen-tap.ts), the reader's conversation.
+ * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
  * - `grow` / `enter-full`: the call gets bigger.
  */

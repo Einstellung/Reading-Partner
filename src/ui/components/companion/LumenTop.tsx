@@ -3,12 +3,12 @@
 // and its count beside him, and the call key at the top right.
 //
 // Rendering and event binding only. What a tap, a drag, Escape and the pill
-// mean is lumen-stage.ts; what a tap opens over a book is whatever the reader
-// registered (lumen-tap.ts); box cards and their jumps are the corner's own
-// modules (box-jump.ts, box-cards.ts).
+// mean is lumen-stage.ts; what a tap opens over a book is the book's lesson
+// (reading/session/lesson-entry.ts openLessonDoor); box cards and their jumps
+// are the corner's own modules (box-jump.ts, box-cards.ts).
 //
-// Outside a call a tap is the way into a conversation: over a book the
-// reader's (the iPad and desktop book page, the phone's lesson sheet),
+// Outside a call a tap is the way into a conversation: over a book its
+// lesson (the iPad and desktop book page, the phone's lesson sheet),
 // anywhere else Lumen's own conversation at the door, a full page on the iPad
 // and the desktop and the whole screen on the phone.
 //
@@ -65,7 +65,7 @@ import {
 	type PhoneStage,
 	type WideStage,
 } from "./lumen-stage";
-import { lumenTapInReader } from "./lumen-tap";
+import { openLessonDoor } from "../../../reading/session/lesson-entry";
 import { useBoxItems } from "./use-box-items";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 
@@ -189,7 +189,7 @@ export function LumenTop({
 	const tap = () => {
 		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, stage as WideStage);
 		if (action === "reader-tap") {
-			if (!lumenTapInReader()) openDoor();
+			if (!openLessonDoor()) openDoor();
 		} else if (action === "open-door") openDoor();
 		else if (action === "grow") setPhoneStage(growPhone);
 		else if (action === "enter-full") setFull(true);

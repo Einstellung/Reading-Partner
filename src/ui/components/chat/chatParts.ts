@@ -349,6 +349,7 @@ export function rehydrateMessage(m: StoredMessage): ThreadMessage {
   const stamp = {
     ...(m.id ? { id: m.id } : {}),
     ...(m.origin ? { origin: m.origin } : {}),
+    ...(m.readingHere ? { readingHere: m.readingHere } : {}),
     role: m.role,
     text: m.text,
     ts: m.ts,

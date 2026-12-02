@@ -14,6 +14,8 @@
 import { useT } from "../../../../i18n";
 import CallView from "../../chat/call/CallView";
 import ChapterFocusBar from "../../chat/call/ChapterFocusBar";
+import LessonChips from "../../chat/call/LessonChips";
+import { readingHereFocus } from "../../chat/call/lesson-focus";
 import {
   CitationContext,
   FigureContext,
@@ -60,7 +62,11 @@ export default function PhoneBookLesson(props: {
           <span className="line-clamp-3">{quote}</span>
         </blockquote>
       )}
-      {lesson.focus && <ChapterFocusBar {...lesson.focus} row />}
+      {lesson.here ? (
+        <ChapterFocusBar chapter={readingHereFocus(lesson.here)} row />
+      ) : (
+        lesson.focus && <ChapterFocusBar {...lesson.focus} row />
+      )}
     </>
   );
 
@@ -72,6 +78,15 @@ export default function PhoneBookLesson(props: {
       </Button>
     </div>
   ) : undefined;
+  // The lesson's two standing chips; a passage's conversation has none.
+  const chips = call.isBook ? <LessonChips onSend={lesson.send} size="sm" /> : undefined;
+  const footer =
+    retry || chips ? (
+      <>
+        {retry}
+        {chips}
+      </>
+    ) : undefined;
 
   return (
     <CitationContext.Provider value={lesson.onCitation}>
@@ -80,6 +95,7 @@ export default function PhoneBookLesson(props: {
     <QuoteCheckContext.Provider value={lesson.quoteCheck}>
       <div className="absolute inset-0 z-10 bg-black/25" data-testid="lesson-scrim" onClick={lesson.back} />
       <div
+        data-lesson-stage
         className="absolute inset-x-0 bottom-0 z-10 flex h-[85%] flex-col overflow-hidden rounded-t-2xl bg-chat-surface shadow-[0_-8px_30px_rgba(0,0,0,0.14)]"
         aria-label={t("phone.bookLesson.ariaLabel")}
       >
@@ -99,7 +115,7 @@ export default function PhoneBookLesson(props: {
           emptyNote={lesson.note}
           stickKey={call.threadId}
           header={header}
-          {...(retry ? { footer: retry } : {})}
+          {...(footer ? { footer } : {})}
         />
       </div>
     </QuoteCheckContext.Provider>
