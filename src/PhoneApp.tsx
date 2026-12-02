@@ -27,7 +27,7 @@ import { useMealsHost } from "./ui/components/meals/use-meals-host";
 import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
-import { LumenRowContext, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import { LumenRowContext, PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -348,7 +348,13 @@ export default function PhoneApp({
             left; the shelf draws it as its header's first row. Lumen and the
             call key stand in it from LumenTop, which is fixed. */}
         {rowUse === "inset" && (
-          <div className="flex flex-none items-center px-2.5" style={{ height: PHONE_ROW_PX }}>
+          <div
+            className="flex flex-none items-center"
+            style={{
+              height: base.kind === "home" || !lumen.live ? PHONE_ROW_PX : PHONE_CALL_PILL_BOTTOM_PX,
+              paddingInline: PHONE_KEY_EDGE_PX,
+            }}
+          >
             {base.kind === "home" && <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />}
           </div>
         )}
@@ -362,8 +368,6 @@ export default function PhoneApp({
           {base.kind === "home" && (
             <div className="absolute inset-0 overflow-y-auto bg-background">
               <PhoneHome
-                onOpenSettings={openSettings}
-                settingsInRow={rowUse === "inset"}
                 topics={topics}
                 continueBook={topics === null ? undefined : continueReading(topics, entries)}
                 onContinue={(book) => openReader({ ...book, name: book.title })}
@@ -372,7 +376,6 @@ export default function PhoneApp({
                   setStack((s) => push(push(s, screen("library")), { kind: "topic", topicId }))
                 }
                 onOpenLibrary={() => setStack((s) => push(s, screen("library")))}
-                settingsAlert={syncReport.alert !== "none"}
                 meals={mealsOn}
                 onOpenMeals={() => onNavigate("meals")}
                 mealsTile={mealsHost.tile}

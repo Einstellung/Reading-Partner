@@ -28,7 +28,7 @@
 // The call is built here and held for the life of the shell (use-voice-call.ts),
 // so it outlives every screen it is carried across.
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
 
 import type { BoxItem } from "../../../box/types";
 import { useT } from "../../../i18n";
@@ -74,13 +74,14 @@ import {
 } from "./lumen-stage";
 import { openLessonDoor } from "../../../reading/session/lesson-entry";
 import {
+	PHONE_CALL_PILL_TOP_PX,
+	PHONE_KEY_EDGE_PX,
 	PHONE_KEY_TOP_PX,
 	PHONE_SMALL_HEAD_PX,
-	PHONE_SMALL_HEAD_TOP_PX,
+	PHONE_TOUCH_PX,
 	phoneHeadShown,
 	phoneKeyShown,
 	phoneLumen,
-	phonePillAcross,
 	useReaderWantsLumen,
 } from "./phone-row";
 import { useBoxItems } from "./use-box-items";
@@ -96,7 +97,7 @@ interface DoorOpen {
 // viewport go in as they are.
 const SAFE_TOP = "env(safe-area-inset-top)";
 const PHONE_HEAD: Record<PhoneStage, { size: number | string; top: string }> = {
-	small: { size: PHONE_SMALL_HEAD_PX, top: `calc(${SAFE_TOP} + ${PHONE_SMALL_HEAD_TOP_PX}px)` },
+	small: { size: PHONE_TOUCH_PX, top: SAFE_TOP },
 	mid: { size: 130, top: `calc(${SAFE_TOP} + 10px)` },
 	half: { size: 168, top: `calc(25dvh - 104px)` },
 	// A landscape phone is short: he shrinks with the height so the last line under him stays clear.
@@ -109,6 +110,9 @@ const WIDE_HEAD: Record<"free" | "bar" | "full", { size: number; top: string }> 
 };
 const MOVE = "320ms cubic-bezier(0.2, 0.8, 0.2, 1)";
 const VOICE_NOTE_MS = 4000;
+const PHONE_SMALL_FIGURE = {
+	"--companion-figure-inset": `${(PHONE_TOUCH_PX - PHONE_SMALL_HEAD_PX) / 2}px`,
+} as CSSProperties;
 
 export function LumenTop({
 	shell,
@@ -359,7 +363,8 @@ export function LumenTop({
 	const hidden = overSheet || stoodDown || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneKeyShown(phoneHead));
 	// One line while he is small, so head and pill fit the wide 44px top bar and the phone's row.
-	const pillAcross = asPhone ? phonePillAcross(phoneStage) : inBar;
+	const pillAcross = asPhone ? phoneStage === "small" : inBar;
+	const callKeySize = asPhone ? "icon-touch" : "icon";
 	const shownCount = badgeCount(count);
 	const canGrow = asPhone ? live && phoneStage !== "full" : live && stage === "page";
 	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
@@ -432,6 +437,7 @@ export function LumenTop({
 							onActivate={tap}
 							data-lumen="head"
 							data-modality={modality}
+							style={asPhone && phoneStage === "small" ? PHONE_SMALL_FIGURE : undefined}
 							className="pointer-events-auto h-full w-full touch-none select-none rounded-full outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none"
 						/>
 					</div>
@@ -442,7 +448,10 @@ export function LumenTop({
 							aria-label={caseLabel(count)}
 							aria-haspopup="dialog"
 							onClick={openDoor}
-							className="pointer-events-auto absolute right-full top-1/2 mr-0.5 flex h-11 w-9 -translate-y-1/2 items-center justify-center"
+							className={cn(
+								"pointer-events-auto absolute right-full top-1/2 mr-0.5 flex h-11 -translate-y-1/2 items-center justify-center",
+								asPhone ? "w-11" : "w-9",
+							)}
 						>
 							<span className={cn("relative block", asPhone || form === "free" ? "h-7 w-7" : "h-6 w-6")}>
 								<CompanionCase />
@@ -478,15 +487,15 @@ export function LumenTop({
 					OVERLAY_Z.floatingTop,
 				)}
 				style={{
-					top: asPhone ? `calc(${SAFE_TOP} + ${live && phoneStage === "small" ? 2 : PHONE_KEY_TOP_PX}px)` : SAFE_TOP,
-					right: `calc(env(safe-area-inset-right) + ${asPhone ? 10 : 8}px)`,
+					top: asPhone ? `calc(${SAFE_TOP} + ${live ? PHONE_CALL_PILL_TOP_PX : PHONE_KEY_TOP_PX}px)` : SAFE_TOP,
+					right: `calc(env(safe-area-inset-right) + ${asPhone ? PHONE_KEY_EDGE_PX : 8}px)`,
 				}}
 			>
 				{live ? (
 					<div
 						className={cn(
 							"flex items-center gap-1",
-							asPhone && !pillAcross ? "flex-col" : "flex-row",
+							asPhone ? "flex-col" : "flex-row",
 							// In a bar the row is the bar's own; standing free it needs a ground.
 							!inBar && "rounded-full border border-border bg-background/95 p-1 shadow-sm",
 						)}
@@ -494,7 +503,7 @@ export function LumenTop({
 						<Button
 							type="button"
 							variant="end"
-							size="icon"
+							size={callKeySize}
 							aria-label={t("shell.companion.hangUp")}
 							title={t("shell.companion.hangUp")}
 							onClick={endCall}
@@ -506,11 +515,12 @@ export function LumenTop({
 						<Button
 							type="button"
 							variant="ghost"
-							size="icon"
+							size={callKeySize}
 							aria-pressed={muted}
 							aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
 							title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
 							onClick={() => setMuted((m) => !m)}
+							data-lumen="mic"
 							className={cn("rounded-full", muted ? "text-destructive" : "text-muted-foreground")}
 						>
 							{muted ? <IconMicOff size={16} /> : <IconMic size={16} />}
@@ -519,7 +529,7 @@ export function LumenTop({
 							<Button
 								type="button"
 								variant="ghost"
-								size="icon"
+								size={callKeySize}
 								aria-label={t("shell.door.expand")}
 								title={t("shell.door.expand")}
 								onClick={() => setFull(true)}
@@ -533,7 +543,7 @@ export function LumenTop({
 							<Button
 								type="button"
 								variant="ghost"
-								size="icon"
+								size={callKeySize}
 								aria-label={t("shell.door.shrink")}
 								title={t("shell.door.shrink")}
 								onClick={() => (asPhone ? setPhoneStage(shrinkPhone) : setFull(false))}
@@ -548,7 +558,7 @@ export function LumenTop({
 					<Button
 						type="button"
 						variant="ghost"
-						size="icon"
+						size={callKeySize}
 						aria-label={t("shell.companion.call", { name: companionName })}
 						title={t("shell.companion.call", { name: companionName })}
 						aria-disabled={speaks ? undefined : true}

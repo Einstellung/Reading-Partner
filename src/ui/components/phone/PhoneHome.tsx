@@ -7,7 +7,6 @@
 
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
-import SettingsButton from "../common/SettingsButton";
 import { companionToggleTitle } from "../base/companion-toggle";
 import { useCompanionName } from "../base/use-companion-name";
 import type { EntryTileView } from "../../../meals/screen/batch-cook";
@@ -48,9 +47,6 @@ export default function PhoneHome({
   onContinue,
   onOpenTopic,
   onOpenLibrary,
-  onOpenSettings,
-  settingsInRow = false,
-  settingsAlert,
   meals,
   onOpenMeals,
   mealsTile,
@@ -67,10 +63,6 @@ export default function PhoneHome({
   onContinue: (book: ContinueBook) => void;
   onOpenTopic: (topicId: string) => void;
   onOpenLibrary: () => void;
-  onOpenSettings: () => void;
-  // Lumen's row is up and the shell draws the settings key at its left.
-  settingsInRow?: boolean;
-  settingsAlert: boolean;
   // Whether the meals line is shown (the Meals experiment, docs/73). Off, and
   // the tile is not here at all.
   meals: boolean;
@@ -96,28 +88,23 @@ export default function PhoneHome({
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col px-4 py-6">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="m-0 font-display text-[24px] font-semibold text-foreground">
-            {companionAvailable ? (
-            <button
-              type="button"
-              className="bg-transparent p-0 text-left font-display text-[24px] font-semibold text-foreground"
-              title={companionToggleTitle(companionShown, companionName)}
-              aria-label={companionToggleTitle(companionShown, companionName)}
-              aria-pressed={companionShown}
-              onClick={onToggleCompanion}
-            >
-              Reading Partner
-            </button>
-            ) : (
-              "Reading Partner"
-            )}
-          </h1>
-          <p className="m-0 mt-1 text-[14px] text-faint-foreground">{t("phone.home.today")}</p>
-        </div>
-        {!settingsInRow && <SettingsButton alert={settingsAlert} onClick={onOpenSettings} />}
-      </div>
+      <h1 className="m-0 font-display text-[24px] font-semibold text-foreground">
+        {companionAvailable ? (
+          <button
+            type="button"
+            className="bg-transparent p-0 text-left font-display text-[24px] font-semibold text-foreground"
+            title={companionToggleTitle(companionShown, companionName)}
+            aria-label={companionToggleTitle(companionShown, companionName)}
+            aria-pressed={companionShown}
+            onClick={onToggleCompanion}
+          >
+            Reading Partner
+          </button>
+        ) : (
+          "Reading Partner"
+        )}
+      </h1>
+      <p className="m-0 mt-1 text-[14px] text-faint-foreground">{t("phone.home.today")}</p>
 
       {meals && (
         <section className="mt-6">

@@ -82,6 +82,8 @@ const buttonVariants = cva(
         footnote:
           "rounded-md px-1 py-[calc(0.1875rem*var(--chat-scale,1))] text-[calc(0.8125rem*var(--chat-scale,1))] leading-snug coarse:min-h-[44px]",
         icon: "h-8 w-8 rounded-md coarse:h-11 coarse:w-11",
+        // Phone-shell icon controls keep their geometry when forced with ?shell=phone.
+        "icon-touch": "h-11 w-11 rounded-md",
         // The chat composer's round Send and Stop, at the big pill's size and
         // at the corner bubble's. Here rather than at the call site so the two
         // of them cannot drift apart or lose the touch target.

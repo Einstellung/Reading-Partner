@@ -423,6 +423,7 @@
 - [387-a-cold-website-data-store-reports-no-cookies](./overlay/387-a-cold-website-data-store-reports-no-cookies.md) — 这个进程里还没人用过的 `WKWebsiteDataStore`，`getAllCookies:` 回答空：盘上 41 条，退出登录那个只停在 `about:blank` 的窗口 2.6 秒里问了六次都是 0，而 `identifier` 和 `isPersistent` 都对。建窗后发一次 `fetchDataRecordsOfTypes:` 唤醒它（`jar::wake_store`）
 - [388-a-bloomberg-article-never-completes-on-wkwebview](./overlay/388-a-bloomberg-article-never-completes-on-wkwebview.md) — 同一篇文章同一小时：WebKitGTK 18.9s 到 `complete`，WKWebView 45s 还停在 `interactive`，`didFinishNavigation` 不来所以取正文超时；页面其实是全的（679 KB、有 `<article>`、2252 字预览）。文章和 page 改成每 500ms 问一次文档自己，`readyState` 到 `interactive` 且已渲染正文够 200 字就进 settle 循环；Linux 照旧只等事件
 - [736-padding-on-the-phone-main-does-not-move-its-screens](./overlay/736-padding-on-the-phone-main-does-not-move-its-screens.md) — 手机壳 `<main>` 里每一屏都是 `absolute inset-0`，父元素的 `padding` 推不动绝对定位的孩子，`paddingTop: 52` 毫无效果；给 Lumen 让行要在 `<main>` 前放一个真实的 `flex-none` 行，或由那一屏的顶栏自己画这一行（`companion/phone-row.ts`）
+- [742-a-vertical-call-pill-reaches-the-next-header-row](./overlay/742-a-vertical-call-pill-reaches-the-next-header-row.md) — 手机通话药丸的麦克风伸出首行，压住标题旁的「导入 EPUB」；只在通话时给书架和主题页的顶栏右侧留出药丸宽度
 
 ## 排版基线与 Tailwind
 

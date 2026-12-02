@@ -17,7 +17,8 @@ export default function SettingsButton({
   return (
     <Button
       variant="outline"
-      className="relative coarse:min-w-[44px]"
+      size="icon-touch"
+      className="relative text-sm"
       title={alert ? t("shell.nav.settingsNeedsAttention") : t("shell.nav.settings")}
       aria-label={alert ? t("shell.nav.settingsNeedsAttention") : t("shell.nav.settings")}
       onClick={onClick}

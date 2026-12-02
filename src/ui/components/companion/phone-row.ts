@@ -12,15 +12,22 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { PhoneStage } from "./lumen-stage";
 
-/** The row's height under the safe area: the 30px head and its one-line pill. */
-export const PHONE_ROW_PX = 58;
+/** The row's height under the safe area: the head's touch target and its name pill. */
+export const PHONE_ROW_PX = 66;
 
-/** The small head's size and how far under the safe area it stands. */
+export const PHONE_TOUCH_PX = 44;
 export const PHONE_SMALL_HEAD_PX = 30;
-export const PHONE_SMALL_HEAD_TOP_PX = 4;
 
 /** The call key's top: a 44px key centred in the row. */
-export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - 44) / 2;
+export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - PHONE_TOUCH_PX) / 2;
+export const PHONE_KEY_EDGE_PX = 10;
+
+// The pill's border and padding sit around the two keys, with a gap between them.
+const PILL_FRAME_PX = 5;
+const PILL_GAP_PX = 4;
+export const PHONE_CALL_PILL_TOP_PX = PHONE_KEY_TOP_PX - PILL_FRAME_PX;
+export const PHONE_CALL_PILL_BOTTOM_PX = PHONE_KEY_TOP_PX + 2 * PHONE_TOUCH_PX + PILL_GAP_PX + PILL_FRAME_PX;
+export const PHONE_CALL_PILL_CLEAR_PX = PHONE_KEY_EDGE_PX + PHONE_TOUCH_PX + 2 * PILL_FRAME_PX + 8;
 
 /**
  * How a screen makes room for the row: "own" screens draw it as the first row
@@ -31,6 +38,8 @@ export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - 44) / 2;
 export type RowUse = "own" | "inset" | "none";
 
 export function phoneRowUse(kind: string, lumenAtTop: boolean): RowUse {
+	// Home always holds the Settings entry in the same spot.
+	if (kind === "home") return "inset";
 	if (!lumenAtTop) return "none";
 	if (kind === "reader" || kind === "lesson") return "none";
 	if (kind === "library" || kind === "topic") return "own";
@@ -59,11 +68,6 @@ export function phoneKeyShown({ inReader, readerWants, live, stage }: PhoneHeadI
 	if (!inReader) return true;
 	if (readerWants) return true;
 	return live && stage !== "small";
-}
-
-/** The pill lies in the row while he is small, and stands at his side once he is grown. */
-export function phonePillAcross(stage: PhoneStage): boolean {
-	return stage === "small";
 }
 
 /** The page moves under the row for a call, so the row covers no line of it. */
