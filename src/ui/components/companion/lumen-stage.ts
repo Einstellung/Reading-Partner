@@ -105,6 +105,11 @@ export function wideForm(stage: WideStage, readerBar: boolean): WideForm {
 	return readerBar ? "bar" : "free";
 }
 
+/** A book opens its conversation first. A conversation can fill the screen. */
+export function canExpandWideCall(live: boolean, stage: WideStage, form: WideForm): boolean {
+	return live && (stage === "page" || (stage === "small" && form === "bar"));
+}
+
 export const COMPACT_HEAD_PX = 28;
 export const BAR_HEIGHT_PX = 44;
 export const BAR_HEAD_TOP_PX = (BAR_HEIGHT_PX - COMPACT_HEAD_PX) / 2;

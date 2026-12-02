@@ -4,6 +4,7 @@ import {
 	BAR_HEAD_TOP_PX,
 	BAR_HEIGHT_PX,
 	COMPACT_HEAD_PX,
+	canExpandWideCall,
 	growPhone,
 	keepsFreeRoom,
 	modalityAfter,
@@ -117,6 +118,16 @@ describe("wide forms", () => {
 		expect(wideForm("page", false)).toBe("free");
 		expect(wideForm("page", true)).toBe("bar");
 		expect(wideForm("full", true)).toBe("full");
+	});
+
+	test("a live call can expand from the book or any conversation page", () => {
+		expect(canExpandWideCall(false, "small", "bar")).toBe(false);
+		expect(canExpandWideCall(false, "page", "bar")).toBe(false);
+		expect(canExpandWideCall(true, "small", "bar")).toBe(true);
+		expect(canExpandWideCall(true, "page", "bar")).toBe(true);
+		expect(canExpandWideCall(true, "small", "free")).toBe(false);
+		expect(canExpandWideCall(true, "page", "free")).toBe(true);
+		expect(canExpandWideCall(true, "full", "full")).toBe(false);
 	});
 
 	test("the compact avatar is centred inside the reader bar", () => {

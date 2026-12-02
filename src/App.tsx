@@ -283,6 +283,7 @@ export default function App() {
   const [status, setStatus] = useState("");
   const [pickedTool, setPickedTool] = useState<ToolType>("none");
   const [viewReady, setViewReady] = useState(false);
+  const [readerCallTarget, setReaderCallTarget] = useState<HTMLDivElement | null>(null);
   // The reader's left panel: a drawer below `lg`, a column beside the page at
   // and above it (docs/54). Which form is on screen is CSS; App holds the open
   // state, and the two rules that depend on the form come from
@@ -1475,16 +1476,12 @@ export default function App() {
     <KeyboardShell className="relative flex flex-col h-full p-safe">
       {/* z-10: <main> is positioned, so without this it would paint over
           anything the header drops into the reader area.
-          Three sections: left = navigation, center = tool group, right = AI +
-          overflow. The side sections are shrink-0 so they always hold their
-          content; the center is the flex-1 that grows to center its tools and,
-          when the phone is too narrow for the full rack, scrolls within its own
-          band (overflow-x-auto) so the page itself never scrolls. */}
+          The tool group scrolls within its own band when the bar is too narrow. */}
       {/* Only the reader has a header. Everywhere else the sidebar carries the
           navigation and Settings, and the topic's name is on the topic's own
           page (docs/51). */}
       {inReader && (
-        <header className="relative z-10 flex h-11 flex-none items-center gap-1.5 border-b border-border bg-muted-faint px-2 sm:gap-2 sm:px-3">
+        <header className="relative z-10 flex h-11 flex-none items-center gap-1.5 bg-muted-faint px-2 shadow-[inset_0_-1px_var(--border)] sm:gap-2 sm:px-3">
           <ReaderTopBar
             view={viewRef}
             stats={stats}
@@ -1500,6 +1497,7 @@ export default function App() {
             companionShown={companionShown}
             onToggleCompanion={toggleCompanion}
             companionAvailable={gates.companion}
+            callControlsRef={setReaderCallTarget}
             onOpenBookThread={openBookThread}
             onOpenSettings={openSettings}
             settingsAlert={syncReport.alert !== "none"}
@@ -1889,13 +1887,7 @@ export default function App() {
         onReopen={reopenReplacement}
       />
 
-      {/* The companion, bottom right, on every screen this shell draws — the shelf, the
-          briefing, the open book and the full-window chat alike (docs/68).
-          Nothing else lives in that corner here: the reader's controls are all
-          in the top bar, the translation's count is centred, and the call's
-          corner card is top right. The chat's composer does own the bottom
-          edge, so there the corner stands above it, measured
-          (companion/corner-placement.ts). */}
+      {/* The shell keeps Lumen and the voice session mounted across screens. */}
       {gates.companion && (
       <LumenTop
         shell="desktop"
@@ -1903,6 +1895,7 @@ export default function App() {
         inReader={inReader}
         bookTitle={title ?? null}
         readerChatPage={call?.view === "chat-main" ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
+        readerCallTarget={readerCallTarget}
         openBookId={bookIdRef.current}
         targets={companionTargets}
       />

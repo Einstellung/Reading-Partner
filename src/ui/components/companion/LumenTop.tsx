@@ -28,6 +28,7 @@
 // so it outlives every screen it is carried across.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 
 import type { BoxItem } from "../../../box/types";
 import { useT } from "../../../i18n";
@@ -60,6 +61,7 @@ import {
 	COMPACT_HEAD_PX,
 	FILED_MS,
 	FREE_ROOM_PX,
+	canExpandWideCall,
 	escapeStep,
 	keepsFreeRoom,
 	modalityAfter,
@@ -115,6 +117,7 @@ export function LumenTop({
 	openBookId = null,
 	bookTitle = null,
 	readerChatPage,
+	readerCallTarget,
 	targets,
 }: {
 	shell: "phone" | "desktop";
@@ -128,6 +131,8 @@ export function LumenTop({
 	bookTitle?: string | null;
 	/** The kind of reader conversation filling the window on iPad and desktop. */
 	readerChatPage?: ReaderChatPage;
+	/** The right side of the reader bar, before Book AI and More. */
+	readerCallTarget?: HTMLDivElement | null;
 	targets: CompanionJumpTargets;
 }) {
 	const t = useT();
@@ -153,9 +158,10 @@ export function LumenTop({
 	const [muted, setMuted] = useState(false);
 	const page = door === null ? readerChatPage : "door";
 	const pageUp = page !== undefined;
-	const stage: PhoneStage | WideStage = asPhone ? phoneStage : wideStage(full, pageUp);
+	const wide: WideStage = wideStage(full, pageUp);
+	const stage = asPhone ? phoneStage : wide;
 	const readerBar = inReader && door === null;
-	const form = asPhone ? null : wideForm(stage as WideStage, readerBar);
+	const form = asPhone ? null : wideForm(wide, readerBar);
 	const readerWants = useReaderWantsLumen();
 
 	// The phone shell and its reader make room for Lumen's row (phone-row.ts).
@@ -221,7 +227,7 @@ export function LumenTop({
 	}, [call]);
 
 	const tap = () => {
-		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, stage as WideStage, page);
+		const action = asPhone ? phoneTap(live, inReader, phoneStage) : wideTap(live, inReader, wide, page);
 		if (action === "reader-tap") {
 			if (!openLessonDoor()) openDoor();
 		} else if (action === "open-door") openDoor();
@@ -298,21 +304,6 @@ export function LumenTop({
 		},
 	};
 
-	// The wide top bar leaves the room the call key takes at its right end
-	// (ReaderTopBar reads the property).
-	const keyObserver = useRef<ResizeObserver | null>(null);
-	const keyRef = useCallback((el: HTMLDivElement | null) => {
-		keyObserver.current?.disconnect();
-		const root = document.documentElement;
-		if (!el) {
-			root.style.removeProperty("--lumen-call-width");
-			return;
-		}
-		const observer = new ResizeObserver(() => root.style.setProperty("--lumen-call-width", `${el.offsetWidth + 8}px`));
-		observer.observe(el);
-		keyObserver.current = observer;
-	}, []);
-
 	const place_ = useMemo<Place>(
 		() => ({ shell: asPhone ? "phone" : "desktop", inReader, openBookId }),
 		[asPhone, inReader, openBookId],
@@ -370,7 +361,7 @@ export function LumenTop({
 	const headHeight = big ? "var(--call-portrait-height)" : headSize;
 	const figureStyle = mid ? FIGURE_CIRCLE : inBar ? FIGURE_COMPACT : FIGURE_SMALL;
 	const shownCount = badgeCount(count);
-	const canExpand = !asPhone && live && stage === "page";
+	const canExpand = form !== null && canExpandWideCall(live, wide, form);
 	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
 
 	const pill = (
@@ -407,6 +398,7 @@ export function LumenTop({
 			title={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 			onClick={() => {
 				if (asPhone) setPhoneStage(shrinkPhone);
+				else if (!expanded && wide === "small") tap();
 				else setFull(!expanded);
 			}}
 			data-lumen={expanded ? "shrink" : "expand"}
@@ -417,6 +409,55 @@ export function LumenTop({
 	);
 
 	if (!shown && !live) return doorChat;
+
+	const callControls = (
+		<div
+			className={cn(
+				"flex items-center",
+				inBar ? "gap-0.5 min-[900px]:gap-1" : cn("fixed gap-1", OVERLAY_Z.floatingTop),
+				keyHidden && "invisible",
+			)}
+			style={inBar ? undefined : { top: `calc(${SAFE_TOP} + ${rowTop}px)`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px)` }}
+		>
+			{inBar && canExpand && sizeKey(false)}
+			<div data-lumen="capsule" className={cn(CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
+				{live ? (
+					<>
+						<Button type="button" variant="ghost" size="float" aria-label={t("shell.companion.hangUp")} title={t("shell.companion.hangUp")} onClick={endCall} data-lumen="end" className={cn(CALL_BUTTON, "text-destructive")}>
+							<span aria-hidden className="rotate-[135deg]"><IconPhone size={18} /></span>
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="float"
+							aria-pressed={muted}
+							aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
+							title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
+							onClick={() => setMuted((m) => !m)}
+							data-lumen="mic"
+							className={cn(CALL_BUTTON, MIC_STROKE)}
+						>
+							{muted ? <IconMicOff size={18} /> : <IconMic size={18} />}
+						</Button>
+					</>
+				) : (
+					<Button
+						type="button"
+						variant="ghost"
+						size="float"
+						aria-label={t("shell.companion.call", { name: companionName })}
+						title={t("shell.companion.call", { name: companionName })}
+						aria-disabled={speaks ? undefined : true}
+						onClick={startCall}
+						data-lumen="call"
+						className={cn(CALL_BUTTON, !speaks && "opacity-50")}
+					>
+						<IconPhone size={18} />
+					</Button>
+				)}
+			</div>
+		</div>
+	);
 
 	// A fullscreen dialog owns its focus scope (docs/pitfall/746).
 	return (
@@ -508,49 +549,7 @@ export function LumenTop({
 				</div>
 			)}
 
-			<div
-				ref={inBar ? keyRef : undefined}
-				className={cn("fixed flex items-center gap-1", inBar && "h-11", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
-				style={{ top: inBar ? SAFE_TOP : `calc(${SAFE_TOP} + ${rowTop}px)`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px)` }}
-			>
-				{inBar && canExpand && sizeKey(false)}
-				<div data-lumen="capsule" className={cn(CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
-					{live ? (
-						<>
-							<Button type="button" variant="ghost" size="float" aria-label={t("shell.companion.hangUp")} title={t("shell.companion.hangUp")} onClick={endCall} data-lumen="end" className={cn(CALL_BUTTON, "text-destructive")}>
-								<span aria-hidden className="rotate-[135deg]"><IconPhone size={18} /></span>
-							</Button>
-							<Button
-								type="button"
-								variant="ghost"
-								size="float"
-								aria-pressed={muted}
-								aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
-								title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
-								onClick={() => setMuted((m) => !m)}
-								data-lumen="mic"
-								className={cn(CALL_BUTTON, MIC_STROKE)}
-							>
-								{muted ? <IconMicOff size={18} /> : <IconMic size={18} />}
-							</Button>
-						</>
-					) : (
-						<Button
-							type="button"
-							variant="ghost"
-							size="float"
-							aria-label={t("shell.companion.call", { name: companionName })}
-							title={t("shell.companion.call", { name: companionName })}
-							aria-disabled={speaks ? undefined : true}
-							onClick={startCall}
-							data-lumen="call"
-							className={cn(CALL_BUTTON, !speaks && "opacity-50")}
-						>
-							<IconPhone size={18} />
-						</Button>
-					)}
-				</div>
-			</div>
+			{inBar ? readerCallTarget && createPortal(callControls, readerCallTarget) : callControls}
 		</div>
 	);
 }

@@ -1,0 +1,116 @@
+import { afterEach, expect, test } from "bun:test";
+import { useState } from "react";
+import { registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
+import { requestCall } from "../../../../src/soul/voice/live/call-host";
+import type { VoiceCall } from "../../../../src/soul/voice/voice-call";
+import type { ReaderChatPage } from "../../../../src/ui/components/companion/lumen-stage";
+import { useDom } from "../../../support/dom";
+
+const { act, cleanup, fireEvent, render } = await useDom();
+const { LumenTop } = await import("../../../../src/ui/components/companion/LumenTop");
+const { default: ReaderTopBar } = await import("../../../../src/ui/components/reader/ReaderTopBar");
+
+afterEach(cleanup);
+
+function Screen({ page }: { page: "home" | "book" | ReaderChatPage }) {
+	const [readerCallTarget, setReaderCallTarget] = useState<HTMLDivElement | null>(null);
+	const inReader = page !== "home";
+	return (
+		<>
+			{inReader && (
+				<header>
+					<ReaderTopBar
+						view={{ current: null }}
+						stats={null}
+						viewReady
+						sidebarOpen={false}
+						sidebarBusy={false}
+						onToggleSidebar={() => {}}
+						onCloseReader={() => {}}
+						status=""
+						tool={{ type: "none", color: "" }}
+						onToolChange={() => {}}
+						onOpenBookThread={() => {}}
+						gate={{ aiPen: null, bookThread: null }}
+						onOpenSettings={() => {}}
+						settingsAlert={false}
+						companionShown
+						onToggleCompanion={() => {}}
+						callControlsRef={setReaderCallTarget}
+					/>
+				</header>
+			)}
+			<LumenTop
+				shell="desktop"
+				shown
+				inReader={inReader}
+				readerChatPage={page === "lesson" || page === "thread" ? page : undefined}
+				readerCallTarget={readerCallTarget}
+				targets={{ goToMeals: () => {} }}
+			/>
+		</>
+	);
+}
+
+const ignore = () => {};
+const voice: VoiceCall = {
+	start: async () => {},
+	stop: async () => {},
+	subscribePhase: (cb) => {
+		cb("listening");
+		return ignore;
+	},
+	subscribeLevel: () => ignore,
+	subscribeEnvelope: () => ignore,
+	subscribeError: () => ignore,
+	subscribeActivity: () => ignore,
+	snapshot: () => { throw new Error("No voice snapshot in this test"); },
+	settled: async () => {},
+};
+
+test("each desktop screen shows one set of voice controls across screen changes", async () => {
+	const { container, rerender } = render(<Screen page="home" />);
+	const key = (name: string) => container.querySelector<HTMLButtonElement>(`[data-lumen="${name}"]`)!;
+	const check = (live: boolean, inReader: boolean) => {
+		const capsule = container.querySelectorAll('[data-lumen="capsule"]');
+		expect(capsule).toHaveLength(1);
+		expect(container.querySelectorAll('[data-lumen="call"]')).toHaveLength(live ? 0 : 1);
+		expect(container.querySelectorAll('[data-lumen="end"]')).toHaveLength(live ? 1 : 0);
+		expect(container.querySelectorAll('[data-lumen="mic"]')).toHaveLength(live ? 1 : 0);
+		expect(Boolean(capsule[0].closest("header"))).toBe(inReader);
+		if (inReader) {
+			const buttons = container.querySelectorAll(
+				'header button:is([data-lumen], [aria-label="Learn this book with AI"], [aria-label="More"])',
+			);
+			expect(Array.from(buttons, (button) => button.getAttribute("data-lumen") ?? button.getAttribute("aria-label")))
+				.toEqual([...(live ? ["expand", "end", "mic"] : ["call"]), "Learn this book with AI", "More"]);
+		}
+	};
+
+	check(false, false);
+	await act(async () => { expect(requestCall(async () => voice)).toBe(true); });
+	check(true, false);
+
+	let opened = false;
+	const unregister = registerLessonDoor(() => { opened = true; });
+	try {
+		rerender(<Screen page="book" />);
+		check(true, true);
+		fireEvent.click(key("expand"));
+		expect(opened).toBe(true);
+		rerender(<Screen page="lesson" />);
+		check(true, true);
+		rerender(<Screen page="thread" />);
+		check(true, true);
+		fireEvent.click(key("end"));
+		check(false, true);
+		rerender(<Screen page="lesson" />);
+		check(false, true);
+		rerender(<Screen page="book" />);
+		check(false, true);
+		rerender(<Screen page="home" />);
+		check(false, false);
+	} finally {
+		unregister();
+	}
+});

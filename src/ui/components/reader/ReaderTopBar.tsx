@@ -1,10 +1,10 @@
 // The reader's top bar: navigation on the left, the annotation rack and page
-// indicator in the middle, the AI entry and the "More" overflow on the right.
+// indicator in the middle, the call controls, AI entry and "More" on the right.
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
 import { cn } from "../lib/utils";
-import { useMemo, type RefObject } from "react";
+import { useMemo, type Ref, type RefObject } from "react";
 import type { ViewInstance, ViewStats } from "../../../platform/app/reader-contract";
 import type { LevelGate } from "../../../reading/turn/call-state";
 import { useCompanionName } from "../base/use-companion-name";
@@ -69,6 +69,8 @@ export default function ReaderTopBar(props: {
   onToggleCompanion: () => void;
   // False while the companion experiment is off: there is no switch for it.
   companionAvailable?: boolean;
+  // Lumen owns the voice session and mounts its controls here over the book.
+  callControlsRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
   const companionName = useCompanionName();
@@ -200,8 +202,10 @@ export default function ReaderTopBar(props: {
         </div>
       </div>
 
-      {/* RIGHT: AI entry + overflow */}
-      <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 min-[900px]:gap-1">
+        {props.callControlsRef && (
+          <div ref={props.callControlsRef} className="empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
+        )}
         <Button
             variant="ghost"
             size="icon"
@@ -214,9 +218,6 @@ export default function ReaderTopBar(props: {
             <IconBookSparkle size={20} />
           </Button>
         <MoreMenu items={moreItems} alert={props.settingsAlert} />
-        {/* Room for the call key Lumen draws over the bar's right end, as wide
-            as what it draws there (LumenTop sets the property). */}
-        <span aria-hidden className="flex-none" style={{ width: "var(--lumen-call-width, 0px)" }} />
       </div>
     </>
   );
