@@ -1,26 +1,20 @@
-// The expanded stage is immediately before the avatar in LumenTop. Resize its
-// existing hit area and fade only the figure, leaving the name pill legible.
-const HEAD = [
-	"[&+div:has([data-lumen=head])]:top-(--call-head-top)!",
-	"[&+div>div>div:has(>[data-lumen=head])]:size-(--call-head-size)!",
-	"[&+div_[data-companion]]:[mask-image:linear-gradient(black_76%,transparent_99%)]",
-];
-const HALF = [
-	"[&,&+div]:[--call-hero-height:46dvh]",
-	"[&+div]:[--call-head-size:min(115vw,calc(50dvh_-_env(safe-area-inset-top)))]",
-	"[&+div]:[--call-head-top:max(calc(env(safe-area-inset-top)_-_20px),calc(var(--call-hero-height)_-_var(--call-head-size)))]",
-	"[&+div>div:has(>[role=status])]:absolute",
-	"[&+div>div:has(>[role=status])]:top-[calc(var(--call-hero-height)_-_var(--call-head-top)_-_2rem)]",
-];
-const FULL = [
-	"[&+div]:[--call-head-top:calc(env(safe-area-inset-top)_+_1dvh)]",
-	"[&+div>div:has(>[role=status])]:absolute",
-	"[&+div>div:has(>[role=status])]:top-[calc(var(--call-head-size)*0.9_-_0.5rem)]",
-];
-// Leave room for the transcript and composer on a short phone in landscape.
-const FULL_PHONE = "[&+div]:[--call-head-size:min(135vw,60dvh,max(26dvh,calc(100dvh_-_13.5rem)))]";
-const FULL_WIDE = "[&+div]:[--call-head-size:min(76vw,72dvh)]";
+// The live character, including its tallest pose, fits a 2:3 portrait frame.
+// The room below the frame includes the name pill and a gap before the transcript.
+const PORTRAIT_TOP = "max(1rem, calc(env(safe-area-inset-top) + 0.5rem))";
+const PORTRAIT_HEIGHT_RATIO = 1.5;
+const NAME_ROOM = "2.75rem";
 
-export function expandedHeadLayout(stage: "half" | "full", phone: boolean) {
-	return [HEAD, stage === "half" ? HALF : [FULL, phone ? FULL_PHONE : FULL_WIDE]];
+export function expandedHeadLayout(stage: "half" | "full", phone: boolean, keyboardCovered = 0) {
+	const targetWidth = stage === "half" ? "58vw" : phone ? "65vw" : "40dvh, 360px, 72vw";
+	// Keep room for captions and, on the phone, the grip and composer.
+	const contentRoom = stage === "half" ? "13rem" : phone ? "12.25rem" : "8rem";
+	const available = `calc(100dvh - max(env(safe-area-inset-bottom), ${keyboardCovered}px))`;
+	const fitWidth = `max(0px, calc((${available} - var(--call-portrait-top) - ${NAME_ROOM} - ${contentRoom}) / ${PORTRAIT_HEIGHT_RATIO}))`;
+	const portraitEnd = `calc(var(--call-portrait-top) + var(--call-portrait-height) + ${NAME_ROOM})`;
+	return {
+		"--call-portrait-top": PORTRAIT_TOP,
+		"--call-portrait-width": `min(${targetWidth}, ${fitWidth})`,
+		"--call-portrait-height": `calc(var(--call-portrait-width) * ${PORTRAIT_HEIGHT_RATIO})`,
+		"--call-hero-height": stage === "half" ? `max(calc(${available} * 0.46), ${portraitEnd})` : portraitEnd,
+	};
 }

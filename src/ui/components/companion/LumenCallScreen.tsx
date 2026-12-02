@@ -17,8 +17,6 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { OVERLAY_Z } from "../ui/overlay";
 import { CallTranscript } from "./CallTranscript";
-import { expandedHeadLayout } from "./call-screen-layout";
-import { usePhoneLumen } from "./phone-row";
 import { transcriptLines } from "./transcript-reveal";
 import { useDoorChat } from "./use-door-chat";
 
@@ -42,19 +40,20 @@ export function Grip({ handlers, label, className }: { handlers: GripHandlers; l
 	);
 }
 
-const GLOW = "bg-[radial-gradient(ellipse_75%_72%_at_50%_34%,rgb(96_140_255/0.14),transparent_82%)]";
+const GLOW = "bg-[radial-gradient(ellipse_58%_72%_at_50%_34%,rgb(96_140_255/0.14),transparent_82%)]";
 
 export function LumenCallScreen({
 	stage,
+	phone,
 	grip,
 	placeholder,
 }: {
 	stage: "half" | "full";
+	phone: boolean;
 	grip: GripHandlers;
 	placeholder: string;
 }) {
 	const t = useT();
-	const phone = usePhoneLumen().live;
 	const keyboard = useKeyboardRoom();
 	const half = stage === "half";
 	const chat = useDoorChat({});
@@ -75,15 +74,13 @@ export function LumenCallScreen({
 			className={cn(
 				"absolute inset-0 flex flex-col overflow-hidden bg-background motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300",
 				OVERLAY_Z.floating,
-				expandedHeadLayout(stage, phone),
-				keyboard.cramped && "[&+div:has([data-lumen=head])]:invisible",
 				phone && "[&:has(~div_[data-lumen=mic][aria-pressed=true])_[data-call-mic=on]]:hidden",
 				phone && "[&:has(~div_[data-lumen=mic][aria-pressed=true])_[data-call-mic=off]]:inline-flex",
 			)}
 		>
 			<div
 				aria-hidden
-				className={cn("pointer-events-none absolute inset-x-0 top-0", GLOW, half ? "h-(--call-hero-height)" : "h-full")}
+				className={cn("pointer-events-none absolute inset-x-0 top-0 mx-auto h-(--call-hero-height) w-[min(100%,calc(var(--call-portrait-width)*2))]", GLOW)}
 			/>
 			<div
 				className={cn(
@@ -94,7 +91,10 @@ export function LumenCallScreen({
 			>
 				<div
 					aria-hidden
-					className={cn("shrink-0", !half ? "flex-1" : !keyboard.cramped && "h-(--call-hero-height)")}
+					className={cn(
+						half ? "shrink-0" : "flex-1",
+						!keyboard.cramped && (half ? "h-(--call-hero-height)" : "min-h-(--call-hero-height)"),
+					)}
 				/>
 				{half && !keyboard.cramped && (
 					<Grip handlers={grip} label={t("shell.companion.grip")} className="mx-auto mt-4 shrink-0" />

@@ -36,6 +36,7 @@ import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
 import { IconExpand, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
 import { useCompanionName } from "../base/use-companion-name";
+import { useShellKeyboard } from "../common/useKeyboardInset";
 import { cn } from "../lib/utils";
 import { orbErrorLine } from "../orb/orb";
 import { Button } from "../ui/button";
@@ -49,6 +50,7 @@ import { LumenCallScreen, Grip, type GripHandlers } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey, type DoorFocus, type Place } from "./box-jump";
 import { dismissBoxItem, followBoxItem, registerDoorOpener } from "./box-follow";
+import { expandedHeadLayout } from "./call-screen-layout";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
 import {
@@ -105,15 +107,6 @@ const FIGURE_SMALL = { "--companion-figure-inset": "-1px" } as CSSProperties;
 const FIGURE_COMPACT = { "--companion-figure-inset": "-2px" } as CSSProperties;
 const FIGURE_CIRCLE = { "--companion-figure-inset": "1px" } as CSSProperties;
 
-const HALF_PORTRAIT = {
-	"--companion-figure-size": "min(144vw, 67dvh, max(57dvh, calc(110dvh - 13rem)))",
-	"--companion-figure-top": "calc(var(--companion-figure-size) * -0.085)",
-} as CSSProperties;
-const FULL_PORTRAIT = {
-	"--companion-figure-size": "min(165vw, 900px, clamp(64dvh, calc(150dvh - 20rem), 105dvh))",
-	"--companion-figure-top": "max(calc(var(--companion-figure-size) * -0.085), calc(clamp(34dvh, 55dvh - 6rem, 42dvh) - var(--companion-figure-size) * 0.583))",
-} as CSSProperties;
-
 export function LumenTop({
 	shell,
 	shown,
@@ -141,6 +134,7 @@ export function LumenTop({
 	const companionName = useCompanionName();
 	const asPhone = shell === "phone";
 	const sheet = useBottomSheetOpen();
+	const keyboard = useShellKeyboard();
 
 	const box = useBoxItems();
 	const count = box.items.length;
@@ -363,17 +357,18 @@ export function LumenTop({
 	const mid = stage === "mid";
 	const half = stage === "half";
 	const big = half || stage === "full";
+	const expandedStage = half ? "half" : "full";
 	const overSheet = sheet && !big && door === null;
 	const phoneHead = { inReader: readerBar, readerWants, live, stage: phoneStage };
-	const hidden = overSheet || stoodDown || (asPhone && !phoneHeadShown(phoneHead));
+	const hidden = overSheet || stoodDown || (big && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneKeyShown(phoneHead));
 	const hasCluster = !mid && !big;
 	const headSize = inBar ? COMPACT_HEAD_PX : mid ? CIRCLE_AVATAR_PX : PHONE_TOUCH_PX;
 	const rowTop = asPhone ? PHONE_KEY_TOP_PX : 10;
 	const headTop = inBar ? BAR_HEAD_TOP_PX : mid ? 12 : rowTop;
-	const headWidth = big ? "100vw" : headSize;
-	const headHeight = half ? "45dvh" : big ? "100dvh" : headSize;
-	const figureStyle = half ? HALF_PORTRAIT : big ? FULL_PORTRAIT : mid ? FIGURE_CIRCLE : inBar ? FIGURE_COMPACT : FIGURE_SMALL;
+	const headWidth = big ? "var(--call-portrait-width)" : headSize;
+	const headHeight = big ? "var(--call-portrait-height)" : headSize;
+	const figureStyle = mid ? FIGURE_CIRCLE : inBar ? FIGURE_COMPACT : FIGURE_SMALL;
 	const shownCount = badgeCount(count);
 	const canExpand = !asPhone && live && stage === "page";
 	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
@@ -387,7 +382,7 @@ export function LumenTop({
 				inBar
 					? "absolute left-full top-1/2 ml-1.5 max-w-36 -translate-y-1/2 flex-row gap-1"
 					: "max-w-[min(56vw,14rem)] flex-col",
-				big && (half ? "absolute bottom-2" : "absolute top-[min(78dvh,calc(var(--companion-figure-top)+var(--companion-figure-size)*0.89-16px))]"),
+				big && "mt-[clamp(-0.25rem,calc(0.5rem_-_var(--call-portrait-width)*0.05),0.25rem)]",
 				!big && !inBar && "-mt-2",
 			)}
 		>
@@ -425,29 +420,30 @@ export function LumenTop({
 
 	// A fullscreen dialog owns its focus scope (docs/pitfall/746).
 	return (
-		<div className="contents [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible">
+		<div
+			className="contents [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible"
+			style={big ? expandedHeadLayout(expandedStage, asPhone, keyboard?.covered) as CSSProperties : undefined}
+		>
 			{doorChat}
 			{live && big && (
-				<LumenCallScreen stage={half ? "half" : "full"} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
+				<LumenCallScreen stage={expandedStage} phone={asPhone} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
 			)}
 
 			{/* Keep one avatar mounted as it moves between the row, circle and portrait. */}
 			<div
 				className={cn(
-					"pointer-events-none fixed left-1/2 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[top] motion-safe:duration-300",
+					"pointer-events-none left-1/2 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[top] motion-safe:duration-300",
+					big ? "absolute" : "fixed",
 					hidden && "invisible",
 					OVERLAY_Z.floatingTop,
 				)}
-				style={{ ...figureStyle, top: big ? 0 : `calc(${SAFE_TOP} + ${headTop}px)` }}
+				style={{ ...figureStyle, top: big ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px)` }}
 			>
 				<div className="relative">
 					<div
 						className={cn(
 							"relative motion-safe:transition-[width,height] motion-safe:duration-300",
 							mid && "rounded-full bg-[radial-gradient(circle,var(--popover)_28%,transparent_72%)] shadow-[0_8px_32px_rgb(37_41_34/0.06)]",
-							big && "overflow-clip",
-							half && "[mask-image:linear-gradient(to_bottom,black_82%,transparent)]",
-							stage === "full" && "[mask-image:linear-gradient(to_bottom,black_69%,transparent_83%)]",
 						)}
 						style={{ width: headWidth, height: headHeight }}
 					>

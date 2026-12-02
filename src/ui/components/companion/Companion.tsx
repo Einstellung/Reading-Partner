@@ -537,8 +537,9 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				data-companion=""
 				className={cn(
 					"pointer-events-none absolute block [--companion-brow:0] [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]",
+					// Size from the moving height so the tuft has room throughout the transition.
 					portrait
-						? "left-1/2 top-(--companion-figure-top) size-(--companion-figure-size) -translate-x-1/2 [mask-image:linear-gradient(to_bottom,black_81%,transparent_96%)]"
+						? "left-1/2 top-[52%] aspect-square h-[101%] -translate-x-1/2 -translate-y-1/2"
 						: "inset-[var(--companion-figure-inset,0px)]",
 				)}
 			>
