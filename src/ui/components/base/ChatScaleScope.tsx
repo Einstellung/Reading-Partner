@@ -10,9 +10,11 @@ import { currentChatScale, setChatScale, useChatScale } from './useChatScale';
 export default function ChatScaleScope({
 	children,
 	className = '',
+	style,
 }: {
 	children: ReactNode;
 	className?: string;
+	style?: CSSProperties;
 }) {
 	const scale = useChatScale();
 	const hostRef = useRef<HTMLDivElement>(null);
@@ -44,7 +46,7 @@ export default function ChatScaleScope({
 	);
 
 	return (
-		<div ref={hostRef} className={className} style={{ '--chat-scale': String(scale) } as CSSProperties}>
+		<div ref={hostRef} className={className} style={{ ...style, '--chat-scale': String(scale) } as CSSProperties}>
 			{children}
 		</div>
 	);

@@ -1763,79 +1763,11 @@ export default function App() {
         {/* chat-main: chat takes the whole window over the still-mounted reader
             (z-cover, reading state kept), reading shrinks to the corner card. */}
         {call?.view === "chat-main" && (
-          <>
-            <div className="absolute inset-0 z-40" data-lesson-stage>
-              <CallView
-                messages={lessonRows}
-                cornerCard
-                onSend={sendCallMessage}
-                onHangUp={endCall}
-                onDelete={deleteOpenThread}
-                pendingImages={pendingImages}
-                onRemoveImage={removePendingImage}
-                composerRef={companionComposerRef}
-                hint={imageHint}
-                streaming={streaming}
-                onStop={stopTurn}
-                onCardAction={onCardAction}
-                chapterFocus={
-                  // A side conversation has no chapter of its own — it reads the
-                  // one its parent is parked on. The lesson says where the
-                  // reader last brought it in from the page, when they have.
-                  call.aside
-                    ? null
-                    : call.isBook && latestReadingHere(call.messages)
-                      ? { chapter: readingHereFocus(latestReadingHere(call.messages)!), prep: prepLineProgress }
-                      : {
-                        // The chapter as the book names it: `number` is parsed
-                        // out of the title, so the title already carries it.
-                        // Absent when the conversation has not settled on one,
-                        // which the line handles — preparation can be running
-                        // with no chapter in focus.
-                        ...(focusChapter
-                          ? {
-                              chapter: focusChapter.title,
-                              firstPage: focusChapter.startPage,
-                              lastPage: focusChapter.endPage,
-                              onClear: () => setFocusChapter(null),
-                            }
-                          : {}),
-                        prep: prepLineProgress,
-                      }
-                }
-                aside={call.aside ? { onBack: asideBack } : undefined}
-                marks={chatMarkHost}
-                emptyTitle={
-                  spanAside
-                    ? t("shell.call.askAboutThisTitle")
-                    : call.isBook
-                      ? title ?? t("shell.call.thisBookFallback")
-                      : undefined
-                }
-                // With no chips left (docs/09), the placeholder is the only
-                // thing saying what this room is for: being taught out of the
-                // book, not asked about a book you have read.
-                placeholder={
-                  spanAside
-                    ? t("shell.call.askAboutThisPlaceholder")
-                    : call.isBook
-                      ? t("shell.call.teachPlaceholder")
-                      : undefined
-                }
-                intents={callIntents}
-                emptyNote={callNote}
-                voice={callVoice}
-                stickKey={call.threadId}
-                // The lesson's two standing chips (docs/74), on the book's
-                // thread and not on an aside off it.
-                footer={call.isBook && !call.aside ? <LessonChips onSend={sendCallMessage} /> : undefined}
-              />
-            </div>
-            <div className="absolute right-3 top-3 z-50">
-              {(() => {
-                // What the reader is looking at, so only a mark on the page has
-                // one. A conversation off a marked reply would otherwise print
-                // the AI's own words on the card that says where the book is.
+          <div className="absolute inset-0 z-40" data-lesson-stage>
+            <CallView
+              messages={lessonRows}
+              cornerCard={(() => {
+                // Only page marks belong in a preview of the reading position.
                 const anchoring = annsRef.current.get(call.annotationId);
                 const excerpt = (isPageMark(anchoring) ? markExcerpt(anchoring) : "") || null;
                 return (
@@ -1862,8 +1794,69 @@ export default function App() {
                   />
                 );
               })()}
-            </div>
-          </>
+              onSend={sendCallMessage}
+              onHangUp={endCall}
+              onDelete={deleteOpenThread}
+              pendingImages={pendingImages}
+              onRemoveImage={removePendingImage}
+              composerRef={companionComposerRef}
+              hint={imageHint}
+              streaming={streaming}
+              onStop={stopTurn}
+              onCardAction={onCardAction}
+              chapterFocus={
+                // A side conversation has no chapter of its own — it reads the
+                // one its parent is parked on. The lesson says where the
+                // reader last brought it in from the page, when they have.
+                call.aside
+                  ? null
+                  : call.isBook && latestReadingHere(call.messages)
+                    ? { chapter: readingHereFocus(latestReadingHere(call.messages)!), prep: prepLineProgress }
+                    : {
+                      // The chapter as the book names it: `number` is parsed
+                      // out of the title, so the title already carries it.
+                      // Absent when the conversation has not settled on one,
+                      // which the line handles — preparation can be running
+                      // with no chapter in focus.
+                      ...(focusChapter
+                        ? {
+                            chapter: focusChapter.title,
+                            firstPage: focusChapter.startPage,
+                            lastPage: focusChapter.endPage,
+                            onClear: () => setFocusChapter(null),
+                          }
+                        : {}),
+                      prep: prepLineProgress,
+                    }
+              }
+              aside={call.aside ? { onBack: asideBack } : undefined}
+              marks={chatMarkHost}
+              emptyTitle={
+                spanAside
+                  ? t("shell.call.askAboutThisTitle")
+                  : call.isBook
+                    ? title ?? t("shell.call.thisBookFallback")
+                    : undefined
+              }
+              // With no chips left (docs/09), the placeholder is the only
+              // thing saying what this room is for: being taught out of the
+              // book, not asked about a book you have read.
+              placeholder={
+                spanAside
+                  ? t("shell.call.askAboutThisPlaceholder")
+                  : call.isBook
+                    ? t("shell.call.teachPlaceholder")
+                    : undefined
+              }
+              intents={callIntents}
+              emptyNote={callNote}
+              voice={callVoice}
+              stickKey={call.threadId}
+              // The lesson's two standing chips (docs/74), on the book's
+              // thread and not on an aside off it.
+              footer={call.isBook && !call.aside ? <LessonChips onSend={sendCallMessage} /> : undefined}
+            />
+          </div>
         )}
 
         {/* chat-pip: reading is back; the call persists as the corner chat card. */}

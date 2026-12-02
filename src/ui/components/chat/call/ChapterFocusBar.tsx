@@ -58,9 +58,10 @@ export default function ChapterFocusBar({ onClear, prep, row, clearOfCorner, ...
 	}
 	return (
 		// In the call's top band (CallView), above the transcript: nothing
-		// scrolls under it.
+		// scrolls under it. With a card, leave 13.25rem at each edge for the
+		// compact card. Where the full card fits, the 32rem cap keeps it clear.
 		<div
-			className={`absolute left-1/2 top-4 z-10 flex min-h-9 -translate-x-1/2 items-center gap-1 rounded-full px-3 ${clearOfCorner ? 'max-w-[calc(100%-33rem)]' : 'max-w-[70%]'}`}
+			className={`absolute left-1/2 top-4 z-10 flex min-h-9 -translate-x-1/2 items-center gap-1 rounded-full px-3 ${clearOfCorner ? 'max-w-[min(32rem,calc(100%-26.5rem))]' : 'max-w-[70%]'}`}
 		>
 			{label && <span className="truncate text-xs text-neutral-500">{label}</span>}
 			{label && onClear && (

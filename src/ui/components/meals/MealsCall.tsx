@@ -56,25 +56,20 @@ export function MealsCall({
   }
 
   return (
-    <>
-      <div className="absolute inset-0 z-40">
-        <CallView
-          messages={call.messages}
-          onSend={call.send}
-          onHangUp={onHangUp}
-          streaming={call.streaming}
-          onStop={call.stop}
-          emptyTitle={anchor.emptyTitle}
-          placeholder={anchor.placeholder}
-          voice={voice}
-          onCardAction={call.onCardAction}
-          scalable={false}
-          stickKey={call.stickKey}
-          cornerCard={pipCards}
-        />
-      </div>
-      {pipCards && (
-        <div className="absolute right-3 top-3 z-50">
+    <div className="absolute inset-0 z-40">
+      <CallView
+        messages={call.messages}
+        onSend={call.send}
+        onHangUp={onHangUp}
+        streaming={call.streaming}
+        onStop={call.stop}
+        emptyTitle={anchor.emptyTitle}
+        placeholder={anchor.placeholder}
+        voice={voice}
+        onCardAction={call.onCardAction}
+        scalable={false}
+        stickKey={call.stickKey}
+        cornerCard={pipCards && (
           <ReadingPipCard
             title={position.title}
             badge={
@@ -89,8 +84,8 @@ export function MealsCall({
             }
             onClick={() => call.setSwapped(true)}
           />
-        </div>
-      )}
-    </>
+        )}
+      />
+    </div>
   );
 }
