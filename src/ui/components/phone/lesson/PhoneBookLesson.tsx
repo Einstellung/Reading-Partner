@@ -22,6 +22,7 @@ import {
   PrepSlugContext,
   QuoteCheckContext,
 } from "../../markdown/Markdown";
+import { PHONE_ROW_PX } from "../../companion/phone-row";
 import { Button } from "../../ui/button";
 import type { BookLesson } from "./use-book-lesson";
 
@@ -96,7 +97,9 @@ export default function PhoneBookLesson(props: {
       <div className="absolute inset-0 z-10 bg-black/25" data-testid="lesson-scrim" onClick={lesson.back} />
       <div
         data-lesson-stage
-        className="absolute inset-x-0 bottom-0 z-10 flex h-[85%] flex-col overflow-hidden rounded-t-2xl bg-chat-surface shadow-[0_-8px_30px_rgba(0,0,0,0.14)]"
+        className="absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-chat-surface shadow-[0_-8px_30px_rgba(0,0,0,0.14)]"
+        // Clear of Lumen's row above it (companion/phone-row.ts).
+        style={{ height: `min(85%, calc(100% - ${PHONE_ROW_PX}px))` }}
         aria-label={t("phone.bookLesson.ariaLabel")}
       >
         <CallView

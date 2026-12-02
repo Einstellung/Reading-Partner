@@ -73,6 +73,16 @@ import {
 	type WideStage,
 } from "./lumen-stage";
 import { openLessonDoor } from "../../../reading/session/lesson-entry";
+import {
+	PHONE_KEY_TOP_PX,
+	PHONE_SMALL_HEAD_PX,
+	PHONE_SMALL_HEAD_TOP_PX,
+	phoneHeadShown,
+	phoneKeyShown,
+	phoneLumen,
+	phonePillAcross,
+	useReaderWantsLumen,
+} from "./phone-row";
 import { useBoxItems } from "./use-box-items";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 
@@ -85,11 +95,12 @@ interface DoorOpen {
 // 130px circle included. `top` is a CSS length so the safe area and the
 // viewport go in as they are.
 const SAFE_TOP = "env(safe-area-inset-top)";
-const PHONE_HEAD: Record<PhoneStage, { size: number; top: string }> = {
-	small: { size: 40, top: `calc(${SAFE_TOP} + 6px)` },
+const PHONE_HEAD: Record<PhoneStage, { size: number | string; top: string }> = {
+	small: { size: PHONE_SMALL_HEAD_PX, top: `calc(${SAFE_TOP} + ${PHONE_SMALL_HEAD_TOP_PX}px)` },
 	mid: { size: 130, top: `calc(${SAFE_TOP} + 10px)` },
 	half: { size: 168, top: `calc(25dvh - 104px)` },
-	full: { size: 260, top: `calc(42dvh - 170px)` },
+	// A landscape phone is short: he shrinks with the height so the last line under him stays clear.
+	full: { size: "min(260px, 38dvh)", top: "calc(42dvh - min(170px, 31dvh))" },
 };
 const WIDE_HEAD: Record<"free" | "bar" | "full", { size: number; top: string }> = {
 	free: { size: WIDE_HEAD_PX.free.size, top: `calc(${SAFE_TOP} + ${WIDE_HEAD_PX.free.top}px)` },
@@ -146,6 +157,17 @@ export function LumenTop({
 	const pageUp = page !== undefined;
 	const stage: PhoneStage | WideStage = asPhone ? phoneStage : wideStage(full, pageUp);
 	const form = asPhone ? null : wideForm(stage as WideStage, inReader);
+	const readerWants = useReaderWantsLumen();
+
+	// The phone shell and its reader make room for Lumen's row (phone-row.ts).
+	useEffect(() => {
+		if (!asPhone) return;
+		phoneLumen.set({ atTop: shown || live, live });
+	}, [asPhone, shown, live]);
+	useEffect(() => {
+		if (!asPhone) return;
+		return () => phoneLumen.set({ atTop: false, live: false });
+	}, [asPhone]);
 
 	const openDoor = useCallback(() => {
 		setNote(null);
@@ -317,6 +339,7 @@ export function LumenTop({
 		<DoorChat
 			key={`${door.date ?? "today"}:${doorFocusKey(door.focus)}`}
 			form={asPhone ? "sheet" : "page"}
+			lumenRow={asPhone && (shown || live)}
 			{...(door.date ? { date: door.date } : {})}
 			{...(door.focus ? { focus: door.focus } : {})}
 			box={doorBox}
@@ -329,7 +352,14 @@ export function LumenTop({
 	const head = asPhone ? PHONE_HEAD[phoneStage] : WIDE_HEAD[form ?? "bar"];
 	const inBar = form === "bar";
 	const big = stage === "half" || stage === "full";
-	const hidden = (sheet && !big) || stoodDown;
+	// The door's own sheet keeps him: his row is its top bar. Any other sheet
+	// over the screen puts him away while he is small.
+	const overSheet = sheet && !big && door === null;
+	const phoneHead = { inReader, readerWants, live, stage: phoneStage };
+	const hidden = overSheet || stoodDown || (asPhone && !phoneHeadShown(phoneHead));
+	const keyHidden = overSheet || stoodDown || (asPhone && !phoneKeyShown(phoneHead));
+	// One line while he is small, so head and pill fit the wide 44px top bar and the phone's row.
+	const pillAcross = asPhone ? phonePillAcross(phoneStage) : inBar;
 	const shownCount = badgeCount(count);
 	const canGrow = asPhone ? live && phoneStage !== "full" : live && stage === "page";
 	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
@@ -340,11 +370,15 @@ export function LumenTop({
 		<div
 			className={cn(
 				"flex items-center rounded-full border border-border bg-background/95 px-2.5 py-0.5 text-center shadow-sm",
-				inBar ? "absolute left-full top-1/2 ml-1.5 max-w-56 -translate-y-1/2 flex-row gap-1" : "mt-0.5 flex-col",
+				inBar
+					? "absolute left-full top-1/2 ml-1.5 max-w-56 -translate-y-1/2 flex-row gap-1"
+					: pillAcross
+						? "mt-0.5 max-w-[min(60vw,15rem)] flex-row gap-1"
+						: "mt-0.5 flex-col",
 			)}
 		>
-			<span className="whitespace-nowrap text-[11px] font-semibold leading-tight text-foreground">{companionName}</span>
-			{line.kind !== "none" && inBar && (
+			<span className="shrink-0 whitespace-nowrap text-[11px] font-semibold leading-tight text-foreground">{companionName}</span>
+			{line.kind !== "none" && pillAcross && (
 				<span aria-hidden className="text-[10px] leading-tight text-muted-foreground">
 					·
 				</span>
@@ -440,11 +474,11 @@ export function LumenTop({
 				className={cn(
 					"fixed flex items-center",
 					asPhone ? "" : "h-11",
-					hidden && "invisible",
+					keyHidden && "invisible",
 					OVERLAY_Z.floatingTop,
 				)}
 				style={{
-					top: asPhone ? `calc(${SAFE_TOP} + 6px)` : SAFE_TOP,
+					top: asPhone ? `calc(${SAFE_TOP} + ${live && phoneStage === "small" ? 2 : PHONE_KEY_TOP_PX}px)` : SAFE_TOP,
 					right: `calc(env(safe-area-inset-right) + ${asPhone ? 10 : 8}px)`,
 				}}
 			>
@@ -452,7 +486,7 @@ export function LumenTop({
 					<div
 						className={cn(
 							"flex items-center gap-1",
-							asPhone ? "flex-col" : "flex-row",
+							asPhone && !pillAcross ? "flex-col" : "flex-row",
 							// In a bar the row is the bar's own; standing free it needs a ground.
 							!inBar && "rounded-full border border-border bg-background/95 p-1 shadow-sm",
 						)}

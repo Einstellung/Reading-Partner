@@ -50,6 +50,7 @@ import { Button } from "../ui/button";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
+import { PHONE_ROW_PX, useLumenRow } from "../companion/phone-row";
 import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
@@ -131,6 +132,32 @@ function Header(props: {
   backLabel: string;
   action?: ReactNode;
 }) {
+  const lumenRow = useLumenRow();
+  if (lumenRow) {
+    // The back link shares Lumen's row (companion/phone-row.ts), and the
+    // action, which would stand under the call key there, goes beside the title.
+    return (
+      <div className="flex-none border-b border-border-subtle px-4 pb-3">
+        <div className="flex items-center" style={{ height: PHONE_ROW_PX }}>
+          <Button
+            variant="link"
+            size="link"
+            className="text-[13px] text-muted-foreground"
+            onClick={props.onBack}
+          >
+            ‹ {props.backLabel}
+          </Button>
+        </div>
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
+            <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
+          </div>
+          {props.action}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex-none border-b border-border-subtle px-4 pt-3 pb-3">
       {/* The row keeps the button's height when there is no button, so the

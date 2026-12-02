@@ -56,6 +56,7 @@ import PhoneContentsSheet from "./PhoneContentsSheet";
 import PhoneDisplaySheet from "./PhoneDisplaySheet";
 import PhoneMarkPopup from "./PhoneMarkPopup";
 import type { ScreenFrame } from "./PhonePopup";
+import { readerTopInset, readerWantsLumen, usePhoneLumen } from "../../companion/phone-row";
 import PhoneReaderBar from "./PhoneReaderBar";
 import PhoneSelection from "./PhoneSelection";
 import { takeReaderHint, type ContentsTab } from "./reader-chrome";
@@ -298,6 +299,15 @@ export default function PhoneReader(props: {
 
   const covered = panel !== null || lesson.onScreen;
 
+  // Lumen comes up with the bars and the lesson, and a call moves the page
+  // under his row (companion/phone-row.ts).
+  const lumen = usePhoneLumen();
+  const topInset = readerTopInset(lumen.live, lumen.atTop);
+  useEffect(() => {
+    readerWantsLumen.set(chrome || lesson.onScreen);
+  }, [chrome, lesson.onScreen]);
+  useEffect(() => () => readerWantsLumen.set(false), []);
+
   return (
     <div className="absolute inset-0">
     {/* The paper the reader chose is the whole reading screen's, not just the
@@ -316,7 +326,10 @@ export default function PhoneReader(props: {
     >
       {/* The paged view leaves a strip at the foot for the page line; the
           scrolled column runs under it. */}
-      <div className={cn("absolute inset-x-0 top-0", display.mode === "paged" ? "bottom-6" : "bottom-0")}>
+      <div
+        className={cn("absolute inset-x-0 top-0", display.mode === "paged" ? "bottom-6" : "bottom-0")}
+        style={topInset ? { top: topInset } : undefined}
+      >
         {failed ? (
           <p className="m-0 px-5 py-8 text-[15px] text-muted-foreground">{failed}</p>
         ) : book ? (
@@ -428,6 +441,8 @@ export default function PhoneReader(props: {
         {...(book ? { onLearn: lesson.learn } : {})}
         learnDot={lesson.dot}
         covered={covered}
+        lumenRow={lumen.atTop}
+        topInset={topInset}
       />
 
 
