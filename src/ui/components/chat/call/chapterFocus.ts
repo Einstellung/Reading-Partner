@@ -40,15 +40,13 @@ export function chapterFocusLabel(focus: ChapterFocus, t: Translate = globalT): 
 // while a run is going, so there is no "finished" wording to write: a line that
 // says nothing about preparation means nothing is being prepared.
 //
-// "Preparing…" with no numbers is the first phase, before the run knows how many
-// chapters (or papers) there are. Saying nothing at all there would make the
-// line appear a minute after the reader triggered it, which reads as the trigger
-// having missed.
+// Say "Preparing…" until there is progress to report, even when the total is
+// already known.
 export function prepProgressLabel(
   prep: { done: number; total: number } | null | undefined,
   t: Translate = globalT,
 ): string | null {
   if (!prep) return null;
-  if (prep.total <= 0) return t("chat.call.preparing");
+  if (prep.done <= 0 || prep.total <= 0) return t("chat.call.preparing");
   return t("chat.call.preparingProgress", { done: prep.done, total: prep.total });
 }

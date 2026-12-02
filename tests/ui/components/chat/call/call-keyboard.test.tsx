@@ -89,7 +89,7 @@ test("cramped, a call without a bar drops its corner controls, its chapter line 
   expect(roomy.querySelector('[aria-label="Close"]')).not.toBeNull();
   expect(roomy.textContent).toContain("Chapter 3");
   // The room is the top band above the transcript, not padding inside it.
-  expect(roomy.querySelector(".flex-none.h-14")).not.toBeNull();
+  expect(roomy.querySelector("[data-call-header]")).not.toBeNull();
   expect(list(roomy).className).toContain("pt-2");
   cleanup();
 
@@ -97,6 +97,6 @@ test("cramped, a call without a bar drops its corner controls, its chapter line 
   expect(root.querySelector('[aria-label="Close"]')).toBeNull();
   expect(root.textContent).not.toContain("Chapter 3");
   expect(list(root).className).toContain("pt-4");
-  expect(root.querySelector(".flex-none.h-14")).toBeNull();
+  expect(root.querySelector("[data-call-header]")).toBeNull();
   expect(root.querySelector("textarea")).not.toBeNull();
 });

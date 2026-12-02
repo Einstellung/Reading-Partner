@@ -5,9 +5,9 @@
 // and does not zoom.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { HIT_44 } from '../base/buttons';
+import { cn } from '../lib/utils';
 import { Button } from '../ui/button';
-import { IconKeyboard, IconMic, IconSend, IconStop } from '../base/icons';
+import { IconClose, IconKeyboard, IconMic, IconSend, IconStop } from '../base/icons';
 import { MicButton } from './voice/MicButton';
 import { HoldToTalk } from './voice/HoldToTalk';
 import type { PendingImage } from './types';
@@ -45,11 +45,9 @@ function useVoiceSettings(): {
 	return { cleanupModel, dictationLocale };
 }
 
-// Staged images inside the composer: a placeholder card with a spinner while the
-// paste compresses, then the preview. Black round ✕ at the top-right removes one;
-// the badge stays 20px and HIT_44 carries the touch target, so it does not cover
-// the thumbnail it sits on. Already absolute, so no `relative`.
-function StagingCards({ images, onRemove, size }: { images: PendingImage[]; onRemove?: (id: string) => void; size: number }) {
+// Staged images: a placeholder while the paste compresses, then a thumbnail
+// with its own remove button.
+function StagingCards({ images, onRemove, size, conversation }: { images: PendingImage[]; onRemove?: (id: string) => void; size: number; conversation: boolean }) {
 	const t = useT();
 	return (
 		<div className="flex flex-wrap gap-2">
@@ -66,14 +64,21 @@ function StagingCards({ images, onRemove, size }: { images: PendingImage[]; onRe
 							className="h-full w-full rounded-lg object-cover"
 						/>
 					)}
-					<button
+					<Button
 						type="button"
+						variant="ghost"
+						size="badge"
 						aria-label={t('chat.composer.removeImage')}
 						onClick={() => onRemove?.(img.id)}
-						className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black text-[10px] leading-none text-white shadow ${HIT_44}`}
+						className={cn(
+							'absolute -right-1.5 -top-1.5 shadow-xs',
+							conversation
+								? 'bg-background text-muted-foreground'
+								: 'h-5 w-5 bg-black text-[10px] leading-none text-white can-hover:hover:bg-black',
+						)}
 					>
-						✕
-					</button>
+						{conversation ? <IconClose size={16} /> : '✕'}
+					</Button>
 				</div>
 			))}
 		</div>
@@ -87,6 +92,7 @@ export function Composer({
 	onSend,
 	placeholder,
 	pill = false,
+	conversation = false,
 	pendingImages = [],
 	onRemoveImage,
 	hint,
@@ -97,6 +103,7 @@ export function Composer({
 	onSend(text: string): void;
 	placeholder: string;
 	pill?: boolean;
+	conversation?: boolean;
 	pendingImages?: PendingImage[];
 	onRemoveImage?(id: string): void;
 	hint?: string;
@@ -183,9 +190,11 @@ export function Composer({
 	}
 
 	const cardSize = pill ? 96 : 72;
-	const container = pill
-		? 'box-border rounded-3xl border border-black/10 bg-background px-2 py-2 shadow-sm'
-		: 'box-border rounded-xl border border-black/10 bg-background p-2 focus-within:border-accent-line';
+	const container = conversation
+		? 'box-border rounded-[1.625rem] bg-background px-1.5 py-1 shadow-[0_2px_16px_rgb(0_0_0/0.07)] focus-within:ring-1 focus-within:ring-ring/35'
+		: pill
+			? 'box-border rounded-3xl border border-black/10 bg-background px-2 py-2 shadow-sm'
+			: 'box-border rounded-xl border border-black/10 bg-background p-2 focus-within:border-accent-line';
 	// box-border: the auto-grow sets height from scrollHeight, which includes the
 	// padding. Hidden scrollbar: an appearing gutter would reflow the text mid-typing.
 	// 16px floor: WKWebView zooms the whole page in when a field smaller than that
@@ -197,31 +206,32 @@ export function Composer({
 		(pill
 			? 'max-h-[calc(10rem*var(--chat-scale,1))] py-1.5 text-[max(16px,calc(1rem*var(--chat-scale,1)))] leading-[1.5] text-neutral-800'
 			: 'max-h-[100px] px-1 py-1 text-[13px] leading-5 coarse:text-[16px] coarse:leading-6 text-neutral-800');
-	// Not a variant: nothing else in the app is this ink, and the composer's Stop
-	// has been this colour since before there was a variant table.
 	const stopInk = 'shrink-0 bg-neutral-800 text-white can-hover:hover:bg-neutral-700';
+	const softKey = 'shrink-0 bg-muted text-foreground active:bg-muted-strong can-hover:hover:bg-muted-strong';
+	const voiceToggle = dictation && (
+		<Button
+			type="button"
+			variant="ghost"
+			size={conversation ? 'composer' : 'icon'}
+			aria-label={voiceMode ? t('chat.composer.switchToKeyboard') : t('chat.composer.switchToVoice')}
+			onClick={() => setVoiceMode((on) => !on)}
+			className={cn('shrink-0 rounded-full', conversation ? 'text-muted-foreground' : 'text-neutral-400')}
+		>
+			{voiceMode ? <IconKeyboard size={18} /> : <IconMic size={17} />}
+		</Button>
+	);
+	const showPillKeys = pill && !(voiceMode && !streaming) && (!conversation || streaming || canSend);
 
 	return (
 		<div className="flex flex-col gap-2">
 			<div className={container}>
 				{hasImages && (
 					<div className="mb-2 px-1">
-						<StagingCards images={pendingImages} onRemove={onRemoveImage} size={cardSize} />
+						<StagingCards images={pendingImages} onRemove={onRemoveImage} size={cardSize} conversation={conversation} />
 					</div>
 				)}
-				<div className={pill && !dictation ? 'flex items-end gap-2 pl-3' : 'flex items-end gap-2'}>
-					{dictation && (
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							aria-label={voiceMode ? t('chat.composer.switchToKeyboard') : t('chat.composer.switchToVoice')}
-							onClick={() => setVoiceMode((on) => !on)}
-							className="shrink-0 rounded-full text-neutral-400"
-						>
-							{voiceMode ? <IconKeyboard size={18} /> : <IconMic size={17} />}
-						</Button>
-					)}
+				<div className={cn('flex items-end gap-2', conversation ? 'min-h-9 items-center pl-3.5' : pill && !dictation && 'pl-3')}>
+					{!conversation && voiceToggle}
 					{dictation && voiceMode ? (
 						<HoldToTalk
 							onSend={onSend}
@@ -235,13 +245,14 @@ export function Composer({
 						<textarea
 							ref={taRef}
 							rows={1}
-							className={field}
+							className={cn(field, conversation && 'placeholder:text-faint-foreground')}
 							placeholder={placeholder}
 							value={value}
 							onChange={(e) => setValue(e.target.value)}
 							onKeyDown={onKeyDown}
 						/>
 					)}
+					{conversation && voiceToggle}
 					{resolvedVoice && !streaming && (
 						<MicButton
 							onInsert={insertVoiceText}
@@ -255,14 +266,14 @@ export function Composer({
 					    off, Send says the next thing into it without cutting anything
 					    off. Neither stands in for the other, so neither replaces the
 					    other on the row. */}
-					{pill && !(voiceMode && !streaming) && (
+					{showPillKeys && (
 						<>
 							{streaming && (
-								<Button variant="ghost" size="composer" aria-label={t('chat.composer.stop')} onClick={onStop} className={stopInk}>
+								<Button variant="ghost" size="composer" aria-label={t('chat.composer.stop')} onClick={onStop} className={conversation ? softKey : stopInk}>
 									<IconStop size={16} />
 								</Button>
 							)}
-							<Button size="composer" aria-label={t('chat.composer.send')} onClick={send} disabled={!canSend} className="shrink-0">
+							<Button variant={conversation ? 'ghost' : undefined} size="composer" aria-label={t('chat.composer.send')} onClick={send} disabled={!canSend} className={conversation ? softKey : 'shrink-0'}>
 								<IconSend size={17} />
 							</Button>
 						</>

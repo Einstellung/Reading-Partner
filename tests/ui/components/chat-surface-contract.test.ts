@@ -63,4 +63,5 @@ test("the composer stays on the page colour so it lifts off the window", () => {
   // white composer would be the one white rectangle left on the screen. The
   // step it needs is off --chat-surface, which moves with it.
   expect(chat).toContain("rounded-3xl border border-black/10 bg-background");
+  expect(chat).toContain("rounded-[1.625rem] bg-background");
 });

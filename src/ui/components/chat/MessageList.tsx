@@ -7,6 +7,7 @@
 // and would sit still while the type grew.
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { cn } from '../lib/utils';
 import { Button } from '../ui/button';
 import { IconArrowDown, IconCheck, IconCopy } from '../base/icons';
 import { Markdown } from '../markdown/Markdown';
@@ -190,17 +191,14 @@ function CardPartView({
 	);
 }
 
-// One message row, ChatGPT-style: the AI reply is plain body text set right on
-// the background (no bubble), carried by the Markdown typography; the user's
-// message is a compact light pill, right-aligned, with any images above it. The
-// row reads only its parts (messageToParts maps the legacy fields); role /
-// images / streaming / failed stay message-level flags. Memoized on the message
-// object, so while the AI reply streams (a new object each delta) only that row
-// re-parses its Markdown.
+// A transcript row reads its parts while role, images, streaming, and failure
+// stay on the message. Memoizing it keeps streaming deltas from re-parsing the
+// rest of the transcript.
 const MessageBubble = memo(function MessageBubble({
 	message,
 	index,
 	size,
+	conversation,
 	surface,
 	onCardAction,
 }: {
@@ -209,6 +207,7 @@ const MessageBubble = memo(function MessageBubble({
 	// find the one just sent and scroll it into view.
 	index: number;
 	size: 'sm' | 'lg';
+	conversation: boolean;
 	surface: CardSurface;
 	onCardAction?: CardActionHandler;
 }) {
@@ -238,12 +237,13 @@ const MessageBubble = memo(function MessageBubble({
 				{hasImages && <MessageImages images={images!} />}
 				{message.text && (
 					<div
-						className={
-							'box-border max-w-[75%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--chat-bubble-bg,var(--color-muted-soft))] text-neutral-900 ' +
-							(lg
+						className={cn(
+							'box-border max-w-[75%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--chat-bubble-bg,var(--color-muted-soft))] text-neutral-900',
+							lg
 								? 'px-4 py-2.5 text-[calc(1rem*var(--chat-scale,1))] leading-[1.75]'
-								: 'px-3 py-1.5 text-[13px] leading-relaxed')
-						}
+								: 'px-3 py-1.5 text-[13px] leading-relaxed',
+							conversation && 'rounded-[1.25rem]',
+						)}
 					>
 						{quote !== null && (
 							<span className="mb-1 block border-l-2 border-border pl-2 italic text-neutral-500 line-clamp-4">
@@ -361,10 +361,13 @@ const MessageBubble = memo(function MessageBubble({
 			    words and not behind the surface they are drawn on. */}
 			<div
 				data-reply-ts={mayMarkReply(message) ? message.ts : undefined}
-				className={
-					'relative isolate text-neutral-800 ' +
-					(lg ? 'text-[calc(1rem*var(--chat-scale,1))]' : 'text-[13px]')
-				}
+				className={cn(
+					'relative isolate text-neutral-800',
+					lg ? 'text-[calc(1rem*var(--chat-scale,1))]' : 'text-[13px]',
+					// The inner body is the mark layer's coordinate origin. Pad it
+					// directly so it still begins at the same point as the overlay.
+					conversation && 'w-fit max-w-[94%] rounded-[1.25rem] bg-muted [&>[data-reply-body]]:px-4 [&>[data-reply-body]]:py-2.5',
+				)}
 			>
 				<ChatMarkLayer messageTs={message.ts} markable={mayMarkReply(message)}>
 					<Markdown text={textPart.text} />
@@ -392,6 +395,7 @@ function gapPull(size: 'sm' | 'lg') {
 export function MessageList({
 	messages,
 	size = 'sm',
+	conversation = false,
 	className = '',
 	surface = 'call',
 	onCardAction,
@@ -400,6 +404,7 @@ export function MessageList({
 }: {
 	messages: ThreadMessage[];
 	size?: 'sm' | 'lg';
+	conversation?: boolean;
 	className?: string;
 	// The surface passed to any card component. Defaults to the call window; the
 	// reading bubble passes 'bubble'.
@@ -508,6 +513,7 @@ export function MessageList({
 						message={m}
 						index={i}
 						size={size}
+						conversation={conversation}
 						surface={surface}
 						onCardAction={onCardAction}
 					/>
@@ -523,14 +529,19 @@ export function MessageList({
 					{below && (
 						<Button
 							type="button"
-							variant="outline"
+							variant={conversation ? 'ghost' : 'outline'}
 							size="float"
 							aria-label={t('chat.list.jumpToLatest')}
 							title={t('chat.list.jumpToLatest')}
 							onClick={() => {
 								if (listRef.current) jumpToLatest(listRef.current);
 							}}
-							className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 text-neutral-600 shadow-md"
+							className={cn(
+								'pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2',
+								conversation
+									? 'bg-background text-muted-foreground shadow-[0_2px_12px_rgb(0_0_0/0.05)]'
+									: 'text-neutral-600 shadow-md',
+							)}
 						>
 							<IconArrowDown size={18} />
 						</Button>
