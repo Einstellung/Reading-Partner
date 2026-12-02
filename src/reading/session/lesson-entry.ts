@@ -1,0 +1,76 @@
+// Into the book's lesson from the page (DESIGN 「读书时点 Lumen = 开这本书的课堂」).
+//
+// One entry for every door on a book that means "teach me what I am reading":
+// Lumen pressed over the page, the top-bar book button, the phone's Learn. It
+// opens the book's one thread (book-thread.ts) as the lesson and brings the
+// passage at the top of the screen in as the reader's line, unless that
+// passage is already the latest one the lesson has — a second press without
+// reading on reopens the lesson where it was and adds nothing.
+//
+// The shell supplies the io; this decides. Where the last passage is kept: on
+// the thread itself, as the newest message carrying `readingHere` — so the
+// answer to "same place?" syncs with the conversation and needs no field of
+// its own.
+
+import type { Thread } from "../../platform/app/threads";
+import { resolveBookThread as resolveFromFile, type BookThreadResult } from "./book-thread";
+import { bringsPassage, type ReadingHere } from "./reading-here";
+
+export interface LessonEntryIo {
+  resolveBookThread(bookId: string, cancelled: () => boolean): Promise<BookThreadResult>;
+  // The book's conversation is already the open call (on screen or parked in
+  // the corner card). Null when it is not.
+  openBookCall(): { messages: readonly { role: string; readingHere?: ReadingHere }[] } | null;
+  // Put the open book call on screen.
+  showOpenCall(): void;
+  // Open the thread as the lesson, with the passage to bring in once it is
+  // up, or none.
+  openThread(thread: Thread, bring: ReadingHere | null): void;
+  // Bring a passage into the book call already on screen.
+  bring(here: ReadingHere): void;
+  unreadable(): void;
+}
+
+export type LessonEntryResult = "brought" | "reopened" | "unreadable" | "cancelled";
+
+export async function enterLessonFromReading(
+  args: { bookId: string; here: ReadingHere | null; cancelled?: () => boolean },
+  io: LessonEntryIo,
+): Promise<LessonEntryResult> {
+  const open = io.openBookCall();
+  if (open) {
+    io.showOpenCall();
+    if (!bringsPassage(open.messages, args.here) || !args.here) return "reopened";
+    io.bring(args.here);
+    return "brought";
+  }
+  const resolved = await io.resolveBookThread(args.bookId, args.cancelled ?? (() => false));
+  if (resolved.status === "unreadable") {
+    io.unreadable();
+    return "unreadable";
+  }
+  if (resolved.status === "cancelled") return "cancelled";
+  const bring = bringsPassage(resolved.thread.messages, args.here) ? args.here : null;
+  io.openThread(resolved.thread, bring);
+  return bring ? "brought" : "reopened";
+}
+
+export { resolveFromFile as resolveBookThread };
+
+// The door a shell's Lumen press tries first. The reader on screen registers
+// its entry while a book is open; the press calls openLessonDoor() and falls
+// back to Lumen's own conversation when it answers false (no book open).
+let lessonDoor: (() => void) | null = null;
+
+export function registerLessonDoor(door: (() => void) | null): () => void {
+  lessonDoor = door;
+  return () => {
+    if (lessonDoor === door) lessonDoor = null;
+  };
+}
+
+export function openLessonDoor(): boolean {
+  if (!lessonDoor) return false;
+  lessonDoor();
+  return true;
+}

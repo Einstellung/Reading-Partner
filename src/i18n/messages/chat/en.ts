@@ -132,4 +132,8 @@ export default {
   "topicCard.onYourShelf": "On your shelf.",
   "topicCard.createAndFile": "Create and file",
   "topicCard.fileIt": "File it",
+  "lesson.readingHere": "Reading here",
+  "lesson.readingHereAt": "Reading here · p.{page}",
+  "lesson.readingHereLine": "I'm reading here, on p.{page}. Teach me from this passage.",
+  "lesson.readingHereLineNoPage": "I'm reading here. Teach me from this passage.",
 } as const;

@@ -155,7 +155,7 @@ export interface BookDeskRef {
   // today's behaviour, unchanged: the reader has the pages in front of them.
   // "phone" is the lesson (docs/74), where the PDF is never rendered and the
   // words are all there is. It reaches the prompt and nothing else.
-  form?: "phone";
+  form?: "phone" | "lesson";
   threadId: string;
   // The AI-pen mark hosting this thread; empty string for the book-level thread
   // and for an aside pulled out of a chat message. Which of the three this is

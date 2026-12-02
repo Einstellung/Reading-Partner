@@ -131,6 +131,26 @@ export interface ThreadMessage {
   // ordinary message — only a delivery carries one, and it is what the work
   // order on the row is found by.
   origin?: MessageOrigin;
+  // The passage the reader brought in from the page when they entered the
+  // lesson (reading/session/reading-here.ts). On a reader's line only; the row
+  // draws it in place of `text`, which carries it for the model.
+  readingHere?: ReadingHere;
+}
+
+/** A passage brought in from the page (reading/session/reading-here.ts). */
+export interface ReadingHere {
+  // The paragraph, whitespace-folded and capped: what the model is given and
+  // what a tap on the row looks for on the page.
+  quote: string;
+  // 1-based page index, the one a jump goes to. Null when there was none.
+  page: number | null;
+  // The page as the top bar prints it, else the index.
+  label: string | null;
+  // The chapter the passage sits in, as the book names it.
+  chapter: string | null;
+  // Where this is, for telling a second press at the same place from one after
+  // reading on.
+  key: string;
 }
 
 /** The run a delivered reply came back from (soul/bell.ts). */

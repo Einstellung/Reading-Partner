@@ -84,7 +84,11 @@ import { asideReturnable } from "./reading/aside";
 import { markExcerpt } from "./reading/turn/reopen";
 import { asideIntents, bookTextNotice, bookTextState, openingIntents } from "./reading/intents";
 import type { ReadingTurnContext } from "./reading/desk";
-import { resolveBookThread } from "./reading/session/book-thread";
+import { registerLessonDoor } from "./reading/session/lesson-entry";
+import { latestReadingHere } from "./reading/session/reading-here";
+import { enterLesson } from "./ui/components/chat/call/enter-lesson";
+import LessonChips from "./ui/components/chat/call/LessonChips";
+import { readingHereFocus } from "./ui/components/chat/call/lesson-focus";
 import { closeBook } from "./reading/session/close-book";
 import { useCall } from "./reading/session/use-call";
 import { readingTurnContext } from "./reading/session/turn-context";
@@ -558,6 +562,10 @@ export default function App() {
     pushToast,
     removeMark: removeAnnotation,
     settingsRef,
+    // The book's thread is the lesson entered from the page, which quizzes
+    // (platform/app/context.ts); a mark's conversation is not bookLevel and is
+    // untouched by it.
+    form: "lesson",
     toDisplay: toDisplayMessages,
     newRow: (row) => row,
     // The card channel. Card parts are this layer's, so the session is handed
@@ -1072,18 +1080,39 @@ export default function App() {
     // a document nobody has marked (docs/09). Fire-and-forget and off the
     // conversation's path: the lecture never waits for prepared material.
     onEntryPrepTrigger();
-    void (async () => {
-      const resolved = await resolveBookThread(bookId, () => bookIdRef.current !== bookId);
-      if (resolved.status === "unreadable") {
-        pushToast("warn", t("shell.toast.conversationsUnloadable"));
-        return;
-      }
-      if (resolved.status === "cancelled") return;
-      const { thread } = resolved;
-      setPopup(null);
-      reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
-    })();
-  }, [reopenThreadCall, pushToast, onEntryPrepTrigger, t]);
+    // The lesson, with the passage at the top of the page brought in
+    // (ui/components/chat/call/enter-lesson.ts). Lumen pressed over the page
+    // comes here too (registerLessonDoor below).
+    const stats = statsRef.current;
+    void enterLesson(
+      {
+        bookId,
+        pageIndex: stats ? stats.pageIndex : null,
+        pageLabel: stats?.pageLabel ?? null,
+        fulltext: currentFulltextRef.current,
+        topInset: 44,
+        pane: document.querySelector("[data-reader-pane]"),
+        stage: () => document.querySelector("[data-lesson-stage]"),
+        cancelled: () => bookIdRef.current !== bookId,
+      },
+      {
+        openBookCall: () => {
+          const c = currentCall();
+          return c?.isBook === true && !c.aside ? c : null;
+        },
+        showOpenCall: () => {
+          setPopup(null);
+          showChatMain();
+        },
+        reopenThread: (thread, bring) => {
+          setPopup(null);
+          reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } }, bring);
+        },
+        send: sendCallMessage,
+        unreadable: () => pushToast("warn", t("shell.toast.conversationsUnloadable")),
+      },
+    );
+  }, [reopenThreadCall, pushToast, onEntryPrepTrigger, t, currentCall, showChatMain, sendCallMessage]);
 
   const closeReader = useCallback(() => {
     closeBook(readerShell, bookIdRef.current, docIdRef.current);
@@ -1202,6 +1231,9 @@ export default function App() {
       : null;
 
   const inReader = !!title;
+  // Lumen pressed over the page opens this book's lesson, not Lumen's own
+  // conversation (lesson-entry.ts openLessonDoor).
+  useEffect(() => (inReader ? registerLessonDoor(openBookThread) : undefined), [inReader, openBookThread]);
   // The meals line's state, held by the shell rather than by its screens so the
   // prep run, its call and the conversation outlive the screen being shown.
   const mealsHost = useMealsHost({ enabled: mealsOn, screen: inReader ? null : homeScreen, onNavigate: setHomeScreen });
@@ -1697,7 +1729,7 @@ export default function App() {
             (z-cover, reading state kept), reading shrinks to the corner card. */}
         {call?.view === "chat-main" && (
           <>
-            <div className="absolute inset-0 z-40">
+            <div className="absolute inset-0 z-40" data-lesson-stage>
               <CallView
                 messages={call.messages}
                 onSend={sendCallMessage}
@@ -1712,10 +1744,13 @@ export default function App() {
                 onCardAction={onCardAction}
                 chapterFocus={
                   // A side conversation has no chapter of its own — it reads the
-                  // one its parent is parked on.
+                  // one its parent is parked on. The lesson says where the
+                  // reader last brought it in from the page, when they have.
                   call.aside
                     ? null
-                    : {
+                    : call.isBook && latestReadingHere(call.messages)
+                      ? { chapter: readingHereFocus(latestReadingHere(call.messages)!), prep: prepLineProgress }
+                      : {
                         // The chapter as the book names it: `number` is parsed
                         // out of the title, so the title already carries it.
                         // Absent when the conversation has not settled on one,
@@ -1755,6 +1790,9 @@ export default function App() {
                 emptyNote={callNote}
                 voice={callVoice}
                 stickKey={call.threadId}
+                // The lesson's two standing chips (docs/74), on the book's
+                // thread and not on an aside off it.
+                footer={call.isBook && !call.aside ? <LessonChips onSend={sendCallMessage} /> : undefined}
               />
             </div>
             <div className="absolute right-3 top-3 z-50">

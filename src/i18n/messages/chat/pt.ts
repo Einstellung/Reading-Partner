@@ -128,4 +128,8 @@ export default {
   "topicCard.onYourShelf": "Já está na sua estante.",
   "topicCard.createAndFile": "Criar e arquivar",
   "topicCard.fileIt": "Arquivar",
+  "lesson.readingHere": "Lendo aqui",
+  "lesson.readingHereAt": "Lendo aqui · p.{page}",
+  "lesson.readingHereLine": "Estou lendo aqui, na p.{page}. Me explique este trecho.",
+  "lesson.readingHereLineNoPage": "Estou lendo aqui. Me explique este trecho.",
 } satisfies Translation<typeof en>;

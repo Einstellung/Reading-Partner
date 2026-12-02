@@ -128,4 +128,8 @@ export default {
   "topicCard.onYourShelf": "已放到你的书架上。",
   "topicCard.createAndFile": "创建并归档",
   "topicCard.fileIt": "归档",
+  "lesson.readingHere": "读到这里",
+  "lesson.readingHereAt": "读到这里 · 第 {page} 页",
+  "lesson.readingHereLine": "我读到这里了，第 {page} 页。从这段开始给我讲讲。",
+  "lesson.readingHereLineNoPage": "我读到这里了。从这段开始给我讲讲。",
 } satisfies Translation<typeof en>;

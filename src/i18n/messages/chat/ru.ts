@@ -128,4 +128,8 @@ export default {
   "topicCard.onYourShelf": "Уже на вашей полке.",
   "topicCard.createAndFile": "Создать и отнести",
   "topicCard.fileIt": "Отнести",
+  "lesson.readingHere": "Читаю здесь",
+  "lesson.readingHereAt": "Читаю здесь · с.{page}",
+  "lesson.readingHereLine": "Я читаю здесь, на с.{page}. Объясни мне этот отрывок.",
+  "lesson.readingHereLineNoPage": "Я читаю здесь. Объясни мне этот отрывок.",
 } satisfies Translation<typeof en>;

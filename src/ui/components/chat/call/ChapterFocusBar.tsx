@@ -54,7 +54,8 @@ export default function ChapterFocusBar({ onClear, prep, row, ...focus }: Chapte
 		);
 	}
 	return (
-		<div className="absolute left-1/2 top-4 z-10 flex max-w-[70%] -translate-x-1/2 items-center gap-1">
+		// Its own ground: the transcript scrolls under it.
+		<div className="absolute left-1/2 top-4 z-10 flex max-w-[70%] -translate-x-1/2 items-center gap-1 rounded-full bg-chat-surface/95 px-3 py-0.5 shadow-[0_0_12px_6px_var(--color-chat-surface)]">
 			{label && <span className="truncate text-xs text-neutral-500">{label}</span>}
 			{label && onClear && (
 				<Button

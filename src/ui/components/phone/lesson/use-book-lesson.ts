@@ -33,7 +33,8 @@ import { bookTextNotice, bookTextState } from "../../../../reading/intents";
 import type { Citation } from "../../../../reading/prep";
 import type { PrepPipeline } from "../../../../reading/prep/papers/pipeline";
 import { lessonDot, seenReplyTs, type LessonDot } from "../../../../reading/session/lesson-dot";
-import { resolveBookThread } from "../../../../reading/session/book-thread";
+import { latestReadingHere } from "../../../../reading/session/reading-here";
+import { enterLesson } from "../../chat/call/enter-lesson";
 import { createThread, getThread, loadThreads } from "../../../../platform/app/threads";
 import {
   citationLogDetail,
@@ -149,6 +150,10 @@ export function useBookLesson(args: BookLessonArgs) {
     failureInline: true,
     removeMark,
     settingsRef: args.settingsRef,
+    // The lesson entered from the page quizzes, as the iPad's does
+    // (platform/app/context.ts); the page is on this screen, so it is not the
+    // phone PDF lesson's "phone".
+    form: "lesson",
     toDisplay: (msgs) => msgs.map(rehydrateMessage),
     newRow: (row) => row,
     cards: { id: nextCardId },
@@ -210,22 +215,38 @@ export function useBookLesson(args: BookLessonArgs) {
   // Learn: the book's thread, read from its file on every press
   // (book-thread.ts), or the book's call already open behind the page. A
   // passage's conversation in the slot is not the lesson: Learn replaces it.
+  //
+  // It brings the passage at the top of the page in with it, the way the iPad's
+  // book button does (ui/components/chat/call/enter-lesson.ts); a second press
+  // without reading on reopens the lesson and adds nothing.
+  const statsRef = useRef(args.stats);
+  statsRef.current = args.stats;
   const learn = useCallback(() => {
-    if (sessionRef.current.current()?.isBook) {
-      showChat();
-      return;
-    }
     const id = bookIdRef.current;
     if (!id) return;
-    void (async () => {
-      const resolved = await resolveBookThread(id, () => bookIdRef.current !== id);
-      if (resolved.status === "unreadable") {
-        pushToast("warn", t("phone.bookLessonHook.threadsUnreadable"));
-        return;
-      }
-      if (resolved.status === "cancelled") return;
-      reopenThread(resolved.thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
-    })();
+    const stats = statsRef.current;
+    void enterLesson(
+      {
+        bookId: id,
+        pageIndex: stats ? stats.pageIndex : null,
+        pageLabel: stats?.pageLabel ?? null,
+        fulltext: fulltextRef.current,
+        topInset: 0,
+        pane: null,
+        stage: () => document.querySelector("[data-lesson-stage]"),
+        cancelled: () => bookIdRef.current !== id,
+      },
+      {
+        openBookCall: () => {
+          const c = sessionRef.current.current();
+          return c?.isBook === true && !c.aside ? c : null;
+        },
+        showOpenCall: showChat,
+        reopenThread: (thread, bring) => reopenThread(thread, { view: "chat-main", anchor: { x: 0, y: 0 } }, bring),
+        send: (text, extra) => sessionRef.current.send(text, extra),
+        unreadable: () => pushToast("warn", t("phone.bookLessonHook.threadsUnreadable")),
+      },
+    );
   }, [showChat, reopenThread, pushToast]);
 
   // A mark's conversation, opened as itself over the page. A record that has
@@ -344,6 +365,9 @@ export function useBookLesson(args: BookLessonArgs) {
     retry: lesson.retry,
     streaming: call ? replyStreaming(call.messages) : false,
     focus: focus ? { ...focus, onClear: clearFocus } : null,
+    // Where the reader last brought the lesson in from the page: the focus line
+    // says that when there is one.
+    here: call?.isBook ? latestReadingHere(call.messages) : null,
     note: bookTextNotice(bookTextState(fulltext, pending)),
     onCitation,
     figureHost,

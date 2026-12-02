@@ -73,6 +73,7 @@ import { ErrorLine } from "./ErrorLine";
 import { Companion, CompanionCase } from "./Companion";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { PRESS_REST, companionPressStep, startsPress, type CompanionPressInput } from "./companion-press";
+import { openLessonDoor } from "../../../reading/session/lesson-entry";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 import { badgeCount, caseLabel } from "./box-cards";
 import { useBoxItems } from "./use-box-items";
@@ -234,7 +235,9 @@ export function CompanionCorner({
 		(input: CompanionPressInput) => {
 			const step = companionPressStep(pressState.current, input);
 			pressState.current = step.state;
-			if (step.effect === "open-door") openDoor();
+			// Over a book, the press is that book's lesson (lesson-entry.ts); Lumen's
+			// own conversation is the door everywhere else.
+			if (step.effect === "open-door" && !openLessonDoor()) openDoor();
 		},
 		[openDoor],
 	);
