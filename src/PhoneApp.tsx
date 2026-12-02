@@ -27,6 +27,8 @@ import { useMealsHost } from "./ui/components/meals/use-meals-host";
 import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
+import { LumenRowContext, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
@@ -148,6 +150,9 @@ export default function PhoneApp({
 
   const base = baseScreen(stack);
   const showSettings = top(stack).kind === "settings";
+  const lumen = usePhoneLumen();
+  // Who draws Lumen's row on this screen (companion/phone-row.ts).
+  const rowUse = phoneRowUse(base.kind, lumen.atTop && gates.companion);
   // The same start-up as App: both settings files, the provider list, the
   // sync-health verdict, and the store error hooks. This phone is always a
   // reader, so nothing device.json says here changes what it collects — it is
@@ -338,8 +343,17 @@ export default function PhoneApp({
         {/* No shell header: every screen carries its own top bar, and a second
             one above them would cost a phone a line of reading height for
             nothing. */}
-        {/* Lumen has the top row of every screen but the book and the lesson (companion/LumenTop.tsx). */}
-        <main className="relative min-h-0 flex-1" style={companion.shown && base.kind !== "reader" && base.kind !== "lesson" ? { paddingTop: 52 } : undefined}>
+        {/* Lumen's row (companion/phone-row.ts): the shell draws it over the
+            screens that start under it, with the home's settings key at its
+            left; the shelf draws it as its header's first row. Lumen and the
+            call key stand in it from LumenTop, which is fixed. */}
+        {rowUse === "inset" && (
+          <div className="flex flex-none items-center px-2.5" style={{ height: PHONE_ROW_PX }}>
+            {base.kind === "home" && <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />}
+          </div>
+        )}
+        <LumenRowContext.Provider value={rowUse === "own"}>
+        <main className="relative min-h-0 flex-1">
           {/* The chat card table.
               chat/ reads it from a context, so it never imports the domains that
               fill it, and a shell that leaves this out renders no card at all. */}
@@ -349,6 +363,7 @@ export default function PhoneApp({
             <div className="absolute inset-0 overflow-y-auto bg-background">
               <PhoneHome
                 onOpenSettings={openSettings}
+                settingsInRow={rowUse === "inset"}
                 topics={topics}
                 continueBook={topics === null ? undefined : continueReading(topics, entries)}
                 onContinue={(book) => openReader({ ...book, name: book.title })}
@@ -458,6 +473,7 @@ export default function PhoneApp({
           </ComposerSlotContext.Provider>
           </CardRegistryProvider>
         </main>
+        </LumenRowContext.Provider>
 
         <Toast toasts={toasts} onDismiss={dismissToast} />
         {/* Sign-in and lock screens (docs/platform/713); nothing while licensing is off. */}

@@ -50,6 +50,7 @@ export default function PhoneHome({
   onOpenTopic,
   onOpenLibrary,
   onOpenSettings,
+  settingsInRow = false,
   settingsAlert,
   meals,
   onOpenMeals,
@@ -68,6 +69,8 @@ export default function PhoneHome({
   onOpenTopic: (topicId: string) => void;
   onOpenLibrary: () => void;
   onOpenSettings: () => void;
+  // Lumen's row is up and the shell draws the settings key at its left.
+  settingsInRow?: boolean;
   settingsAlert: boolean;
   // Whether the meals line is shown (the Meals experiment, docs/73). Off, and
   // the tile is not here at all.
@@ -114,7 +117,7 @@ export default function PhoneHome({
           </h1>
           <p className="m-0 mt-1 text-[14px] text-faint-foreground">{t("phone.home.today")}</p>
         </div>
-        <SettingsButton alert={settingsAlert} onClick={onOpenSettings} />
+        {!settingsInRow && <SettingsButton alert={settingsAlert} onClick={onOpenSettings} />}
       </div>
 
       <PeerUpdateNotice className="mt-4" />

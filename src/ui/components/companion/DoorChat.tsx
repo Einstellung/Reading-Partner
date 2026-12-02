@@ -59,6 +59,7 @@ import { ShellKeyboardContext, useShellKeyboard, type ShellKeyboard } from "../c
 import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
 import { fullPadding, panelPadding } from "./door-panel";
 import { sheetCloses, sheetOffset } from "./door-sheet";
+import { PHONE_ROW_PX } from "./phone-row";
 import { itemIdOfBoxCard, timelineItems, withBoxCards } from "./box-timeline";
 import { doorFocusSelector, type DoorFocus } from "./box-jump";
 import companionIcon from "./companion-icon.webp";
@@ -106,9 +107,12 @@ export function DoorChat({
 	box,
 	onOpenDocument,
 	voice,
+	lumenRow = false,
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
+	/** The phone sheet: Lumen and the call key stand in its top row, so the bar is that row with the close key at its left (phone-row.ts). */
+	lumenRow?: boolean;
 	/** The panel fills the shell (its expand button). */
 	full?: boolean;
 	onToggleFull?: () => void;
@@ -276,7 +280,31 @@ export function DoorChat({
 	) : undefined;
 
 	const sizeLabel = full ? t("shell.door.shrink") : t("shell.door.expand");
-	const header = (
+	const closeKey = (
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon"
+			aria-label={t("shell.door.close")}
+			title={t("shell.door.close")}
+			onClick={onClose}
+			className="text-muted-foreground"
+		>
+			<IconClose size={18} />
+		</Button>
+	);
+	const rowHeader = (
+		<div
+			className="flex flex-none flex-col border-b border-border-subtle bg-background touch-none select-none"
+			{...pullHandlers}
+		>
+			<div className="flex items-center pl-1.5" style={{ height: PHONE_ROW_PX }}>
+				{closeKey}
+			</div>
+			{box?.note && <p className="m-0 px-3.5 pb-1.5 text-[12px] text-muted-foreground">{box.note}</p>}
+		</div>
+	);
+	const header = form === "sheet" && lumenRow ? rowHeader : (
 		<div
 			className={cn(
 				"flex flex-none flex-col border-b border-border-subtle bg-background",
@@ -303,17 +331,7 @@ export function DoorChat({
 					{full ? <IconShrink size={16} /> : <IconExpand size={16} />}
 				</Button>
 			)}
-			<Button
-				type="button"
-				variant="ghost"
-				size="icon"
-				aria-label={t("shell.door.close")}
-				title={t("shell.door.close")}
-				onClick={onClose}
-				className="text-muted-foreground"
-			>
-				<IconClose size={18} />
-			</Button>
+			{closeKey}
 			</div>
 			{box?.note && <p className="m-0 px-3.5 pb-1.5 text-[12px] text-muted-foreground">{box.note}</p>}
 		</div>

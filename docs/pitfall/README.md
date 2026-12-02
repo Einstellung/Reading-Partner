@@ -419,6 +419,7 @@
 - [385-data-directory-does-nothing-on-macos](./overlay/385-data-directory-does-nothing-on-macos.md) — wry 的 macOS 后端不看 `data_directory`，抓取窗口默认和 app 共用 cookie 罐；换成 `data_store_identifier` 才分得开（macOS 14+，落在 `~/Library/WebKit/<app>/WebsiteDataStore/<uuid>`）。WKWebView 的 cookie 也不在盘上的文本文件里，`jar.rs` 的暖机判据在 macOS 上因此是瞎的
 - [387-a-cold-website-data-store-reports-no-cookies](./overlay/387-a-cold-website-data-store-reports-no-cookies.md) — 这个进程里还没人用过的 `WKWebsiteDataStore`，`getAllCookies:` 回答空：盘上 41 条，退出登录那个只停在 `about:blank` 的窗口 2.6 秒里问了六次都是 0，而 `identifier` 和 `isPersistent` 都对。建窗后发一次 `fetchDataRecordsOfTypes:` 唤醒它（`jar::wake_store`）
 - [388-a-bloomberg-article-never-completes-on-wkwebview](./overlay/388-a-bloomberg-article-never-completes-on-wkwebview.md) — 同一篇文章同一小时：WebKitGTK 18.9s 到 `complete`，WKWebView 45s 还停在 `interactive`，`didFinishNavigation` 不来所以取正文超时；页面其实是全的（679 KB、有 `<article>`、2252 字预览）。文章和 page 改成每 500ms 问一次文档自己，`readyState` 到 `interactive` 且已渲染正文够 200 字就进 settle 循环；Linux 照旧只等事件
+- [736-padding-on-the-phone-main-does-not-move-its-screens](./overlay/736-padding-on-the-phone-main-does-not-move-its-screens.md) — 手机壳 `<main>` 里每一屏都是 `absolute inset-0`，父元素的 `padding` 推不动绝对定位的孩子，`paddingTop: 52` 毫无效果；给 Lumen 让行要在 `<main>` 前放一个真实的 `flex-none` 行，或由那一屏的顶栏自己画这一行（`companion/phone-row.ts`）
 
 ## 排版基线与 Tailwind
 

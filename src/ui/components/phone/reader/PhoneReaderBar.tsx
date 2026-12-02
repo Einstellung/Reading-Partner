@@ -22,6 +22,7 @@ import { useComposerSlot } from "../../chat/call/composer-slot";
 import { cn } from "../../lib/utils";
 import { readerPageText } from "../../reader/reader-page-text";
 import { Button } from "../../ui/button";
+import { PHONE_ROW_PX } from "../../companion/phone-row";
 
 export default function PhoneReaderBar(props: {
   shown: boolean;
@@ -39,6 +40,10 @@ export default function PhoneReaderBar(props: {
   learnDot: LessonDot;
   // A panel is up: the dot over the page steps aside for it.
   covered: boolean;
+  /** Lumen stands in the top bar's middle and the call key at its right (companion/phone-row.ts). */
+  lumenRow?: boolean;
+  /** How far a call has moved the page down, under Lumen's row. */
+  topInset?: number;
 }) {
   const t = useT();
   const pageText = readerPageText(props.stats, t);
@@ -67,9 +72,10 @@ export default function PhoneReaderBar(props: {
           aria-hidden
           data-lesson-dot-page={props.learnDot}
           className={cn(
-            "pointer-events-none absolute top-2.5 right-3.5 z-2 h-2 w-2 rounded-full bg-accent-line shadow-[0_0_0_2px_var(--background)]",
+            "pointer-events-none absolute right-3.5 z-2 h-2 w-2 rounded-full bg-accent-line shadow-[0_0_0_2px_var(--background)]",
             props.learnDot === "writing" && "animate-pulse motion-reduce:animate-none",
           )}
+          style={{ top: (props.topInset ?? 0) + 10 }}
         />
       )}
 
@@ -80,6 +86,7 @@ export default function PhoneReaderBar(props: {
           "absolute inset-x-0 top-0 z-5 flex items-center gap-1 border-b border-border-subtle bg-background/95 py-1 pr-2 pl-1 backdrop-blur-md transition-transform duration-[240ms] ease-out",
           hidden && "pointer-events-none -translate-y-full",
         )}
+        style={props.lumenRow ? { height: PHONE_ROW_PX } : undefined}
       >
         <Button
           variant="ghost"
@@ -91,9 +98,12 @@ export default function PhoneReaderBar(props: {
         >
           ‹
         </Button>
-        <span className="min-w-0 flex-1 truncate font-display text-[15px] font-medium text-foreground">
-          {props.title}
-        </span>
+        {/* With Lumen in the middle the title gives way, and the page line stays beside the back key. */}
+        {props.lumenRow ? null : (
+          <span className="min-w-0 flex-1 truncate font-display text-[15px] font-medium text-foreground">
+            {props.title}
+          </span>
+        )}
         <span className="flex-none px-1 text-[12px] whitespace-nowrap text-muted-foreground [font-variant-numeric:tabular-nums]">
           {position}
           {!props.status && pageText.printed && (
