@@ -5,34 +5,35 @@ Branch `feat/demo-mode`. Design doc: `docs/platform/726-演示模式.md`.
 ## Running
 
 `bun run demo` serves http://127.0.0.1:5190/ (VITE_DEMO=1). A server started from
-this worktree is running as PID 3285145 (vite; stop it with `kill 3285145`).
+this worktree is running as PID 3296433 (bun) / 3296435 (vite); stop it with
+`kill 3296433 3296435`. Edits now hot-reload in a worktree too (vite.config.ts
+ignores only this checkout's own `.claude/`, pitfall 628); before that change the
+server here served stale modules, which is what the "no default AI provider"
+warning at boot was.
 
 ## Done
 
-- Fake Tauri host (`src/demo/host.ts`): in-memory AppData, network plugins refuse,
-  unknown commands answer null. pi-durable runs on MemoryStorage.
-- Scenario data (`src/demo/scenarios/default/*.json`, books in `src/demo/books/`):
-  Frankenstein (Gutenberg pg84, no images, 294 KB), Newton's 1672 letter (Wikisource
-  transcription printed to PDF, 93 KB), Classics + 光学 topics, three cover-only
-  Classics books, Chinese book-level history on chapters 4-5.
-- Faux AI (`src/demo/ai.ts`) streaming from replies.json, tool steps run for real
-  (read_pages verified on desktop).
-- Fake voice plugin (`src/demo/voice.ts`) driven by voice.json.
-- Tests: `tests/demo/fold.test.ts`, `tests/demo/scenario.test.ts`; layering entry.
+- Fake Tauri host, scenario data, faux AI, fake voice plugin (see 726).
+- device.json carries the provider, models and `experiments.companion: true`, so
+  Lumen and the box stand in the corner on every form.
+- Box: `box.json` items seeded as `box/<id>.json` (source `turn`, origin the book's
+  seeded book thread). Red box with 1, card "第 4 章的三句话" in the door chat.
+- Frankenstein ch. 5 AI-pen underline ("I saw the dull yellow eye ...") with a
+  two-round Chinese thread, made in the demo, read back with `__demo.read`, and
+  copied into annotations.json / threads.json; the seed gives the thread the id
+  the annotation's `aiThreadId` names. Verified after reload. Two reply rules
+  (眼睛 / dull) added to replies.json for it.
+- Thread `path` is the book id, as the thread store writes it.
+- Newton PDF regenerated without the Wikisource header.
+- Fake call checked on iPad (1180x820, touch) and phone (393x852, touch, mobile):
+  starts from the waveform key, bar switches 在听/在说, both sides land in the door
+  chat, hang-up returns to the composer. Lines land whole per turn, as in the real
+  app. Hanging up mid-sentence appends the app's English "(interrupted — ...)" note.
+- Headless checks of desktop/iPad/phone book chat, iPad/phone reader, iPad Newton,
+  phone topic page: no console errors or warnings.
 
-Verified headless (screenshots in the session scratchpad): desktop home, reader,
-book chat with a streamed faux reply; iPad home, topic, PDF reader; phone home and topic.
+## Not done / noticed
 
-## Not done
-
-- box.json is in the scenario but not seeded: the box store's file layout
-  (`src/box/store.ts`, BOX_DIR "box") was not read yet. Seed it in `seed.ts`.
-- annotations.json is empty: the AI-pen mark with its small thread is not in the
-  scenario. Make one in the demo, read it back with `__demo.read("annotations-<id>.json")`
-  and the matching threads file, and copy both into the scenario files.
-- The fake voice call was not exercised in a browser yet (entry: long-press Lumen on
-  iPad/phone). Check the event shapes against `src/soul/voice/conversation.ts` if it stalls.
-- "observation distillation could not start: no default AI provider" still warns at
-  boot although the book chat resolves its model; device.json may need another field.
-- Newton PDF page 1 carries Wikisource header residue ("Volume 6, Number 80 ...
-  sister projects"); regenerate it cutting everything before "A Letter of Mr.".
+- "在想" was never caught on screen: the faux model answers within a frame or two.
+- Book chat shows "准备中 1/31" over the top of the conversation while the book is
+  being indexed; real-app behaviour, not demo-specific.

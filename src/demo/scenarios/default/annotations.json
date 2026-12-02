@@ -1,1 +1,31 @@
-{}
+{
+  "frankenstein.epub": [
+    {
+      "id": "f38ce51c-55e2-44cb-b32e-7068994bf16e",
+      "type": "underline",
+      "color": "#a28ae5",
+      "text": "I saw the dull yellow eye of the\ncreature open; it breathed hard, and a convulsive motion agitated its limbs.",
+      "comment": "",
+      "tags": [],
+      "pageLabel": "37",
+      "sortIndex": "00011|0000440",
+      "position": {
+        "type": "FragmentSelector",
+        "conformsTo": "http://www.idpf.org/epub/linking/cfi/epub-cfi.html",
+        "value": "epubcfi(/6/24[item12]!/4/2/4,/1:430,/1:539)",
+        "pageIndex": 36
+      },
+      "quote": {
+        "type": "TextQuoteSelector",
+        "exact": "I saw the dull yellow eye of the\ncreature open; it breathed hard, and a convulsive motion agitated its limbs.",
+        "prefix": "of the half-extinguished light, ",
+        "suffix": "\n\n\nHow can I describe my emotion"
+      },
+      "dateCreated": "2026-12-02T02:38:17.655Z",
+      "dateModified": "2026-12-02T02:38:17.655Z",
+      "authorName": "Reading-Partner",
+      "isAuthorNameAuthoritative": true,
+      "aiThreadId": "9d7c079e-8605-4aaf-87d8-923aeec28485"
+    }
+  ]
+}
