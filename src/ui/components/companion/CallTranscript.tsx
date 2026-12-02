@@ -31,20 +31,28 @@ function Words({ revealed }: { revealed: Revealed }) {
 	);
 }
 
-export function CallTranscript({ lines, className }: { lines: readonly TranscriptLine[]; className?: string }) {
+export function CallTranscript({
+	lines,
+	compact = false,
+	className,
+}: {
+	lines: readonly TranscriptLine[];
+	compact?: boolean;
+	className?: string;
+}) {
 	const at = useReveal(lines);
 	return (
 		// Reversed so the newest line holds the bottom without any scrolling of ours.
-		<div className={cn("flex min-h-0 flex-col-reverse overflow-y-auto", className)}>
-			<div className="flex flex-col gap-3">
-				{lines.map((line) => (
+		<div className={cn("flex min-h-0 flex-col-reverse overflow-y-auto overscroll-contain", className)}>
+			<div className="flex flex-col gap-2">
+				{(compact ? lines.slice(-2) : lines).map((line) => (
 					<p
 						key={line.key}
 						className={cn(
-							"m-0 text-[15px] leading-relaxed",
+							"m-0 rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground",
 							line.who === "reader"
-								? "max-w-[80%] self-end rounded-2xl bg-muted px-3 py-1.5 text-foreground"
-								: "max-w-[92%] text-foreground",
+								? "max-w-[84%] self-end bg-chat-bubble"
+								: "max-w-[92%] self-start bg-muted-soft",
 						)}
 					>
 						<Words revealed={at(line)} />
@@ -52,16 +60,5 @@ export function CallTranscript({ lines, className }: { lines: readonly Transcrip
 				))}
 			</div>
 		</div>
-	);
-}
-
-/** The last line alone, under Lumen at the whole-screen size. */
-export function CallCaption({ line, className }: { line: TranscriptLine | null; className?: string }) {
-	const lines = line ? [line] : [];
-	const at = useReveal(lines);
-	return (
-		<p className={cn("m-0 min-h-[3lh] text-center text-[16px] leading-relaxed text-muted-foreground", className)}>
-			{line && <Words revealed={at(line)} />}
-		</p>
 	);
 }
