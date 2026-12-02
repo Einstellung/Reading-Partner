@@ -4,6 +4,7 @@
 
 import { contentHash } from "../platform/app/content-hash";
 import { LIBRARY_FILE, libraryBookPath, type LibraryEntry } from "../platform/app/library";
+import { SETTINGS_FILE } from "../platform/app/settings";
 import { TOPICS_FILE, type Topic } from "../platform/app/topics";
 import { threadFileName, type Thread, type ThreadMessage } from "../platform/app/threads";
 import type { Scenario, ScenarioMessage } from "./scenario";
@@ -105,6 +106,11 @@ export async function seedFiles(
     const book = ids.get(key);
     if (!book) throw new Error(`demo annotations.json names a book the library does not: ${key}`);
     out.push({ path: `annotations-${book.hash}.json`, bytes: JSON.stringify(annotations, null, 2) });
+  }
+
+  // The account settings the scenario changes; the app fills in the rest.
+  if (Object.keys(scenario.settings).length > 0) {
+    out.push({ path: SETTINGS_FILE, bytes: JSON.stringify(scenario.settings, null, 2) });
   }
 
   // A key with a fake value: the faux provider (demo/ai.ts) answers before

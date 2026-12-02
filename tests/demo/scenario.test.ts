@@ -10,6 +10,7 @@ import type { GuardedRead } from "../../src/platform/app/atomic-fs";
 import { SCENARIO_PARTS, assembleScenario, pickScenarioName, replyStep } from "../../src/demo/scenario";
 import { bookIds, seedFiles } from "../../src/demo/seed";
 import { turnPosition } from "../../src/demo/ai";
+import { DEFAULT_SETTINGS } from "../../src/platform/app/settings";
 
 const ROOT = join(import.meta.dir, "../../src/demo");
 const scenarios = readdirSync(join(ROOT, "scenarios"));
@@ -81,6 +82,9 @@ describe("demo scenarios", () => {
         expect(book?.messages.length ?? 0).toBe(entry.book?.length ?? 0);
       }
       expect(JSON.parse(text("device.json") ?? "{}").defaultProviderId).toBe("anthropic-api");
+      // Settings the app knows, so a misspelt key cannot fall silently back to a default.
+      const settings = JSON.parse(text("settings.json") ?? "{}") as Record<string, unknown>;
+      for (const key of Object.keys(settings)) expect(Object.keys(DEFAULT_SETTINGS)).toContain(key);
     });
   }
 });

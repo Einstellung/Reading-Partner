@@ -1,5 +1,5 @@
 // What a demo scenario is (docs/platform/726). A scenario is a folder under
-// src/demo/scenarios/ holding up to six data files; a file the folder leaves
+// src/demo/scenarios/ holding up to seven data files; a file the folder leaves
 // out comes from the default scenario, so a new scenario carries only what it
 // changes. Book bytes are shared, in src/demo/books/.
 //
@@ -72,6 +72,13 @@ export interface ScenarioVoice {
   charsPerSecond: number;
 }
 
+/**
+ * settings.json: the account settings the seed writes, over the app's defaults
+ * (platform/app/settings.ts migrateSettings): the interface language
+ * (`aiLanguage`), Lumen's name.
+ */
+export type ScenarioSettings = Record<string, unknown>;
+
 export interface Scenario {
   name: string;
   library: ScenarioLibrary;
@@ -80,9 +87,10 @@ export interface Scenario {
   box: ScenarioBoxItem[];
   replies: ScenarioReplies;
   voice: ScenarioVoice;
+  settings: ScenarioSettings;
 }
 
-export const SCENARIO_PARTS = ["library", "threads", "annotations", "box", "replies", "voice"] as const;
+export const SCENARIO_PARTS = ["library", "threads", "annotations", "box", "replies", "voice", "settings"] as const;
 type Part = (typeof SCENARIO_PARTS)[number];
 
 /** Assemble a scenario from its own files over the default's. */
@@ -104,6 +112,7 @@ export function assembleScenario(
     box: pick("box"),
     replies: pick("replies"),
     voice: pick("voice"),
+    settings: pick("settings"),
   };
 }
 
