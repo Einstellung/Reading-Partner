@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
 	escapeStep,
+	FREE_ROOM_PX,
 	growPhone,
+	keepsFreeRoom,
+	modalityAfter,
 	phoneTap,
+	WIDE_HEAD_PX,
+	wideForm,
 	pillLine,
 	shrinkPhone,
 	stageAfterDrag,
@@ -91,6 +96,37 @@ describe("transcript reveal", () => {
 			{ key: "a", who: "lumen", text: "我在。" },
 			{ key: "3:2", who: "reader", text: "读到了" },
 		]);
+	});
+});
+
+describe("wide forms", () => {
+	test("free over a screen with no bar, in the bar over a book or a page, the whole screen at full", () => {
+		expect(wideForm("small", false)).toBe("free");
+		expect(wideForm("small", true)).toBe("bar");
+		expect(wideForm("page", false)).toBe("bar");
+		expect(wideForm("page", true)).toBe("bar");
+		expect(wideForm("full", true)).toBe("full");
+	});
+
+	test("the bar's head fits the 44px bar, the free head clears the room kept for it", () => {
+		const bar = WIDE_HEAD_PX.bar;
+		expect(bar.top * 2 + bar.size).toBe(44);
+		const free = WIDE_HEAD_PX.free;
+		expect(FREE_ROOM_PX).toBeGreaterThan(free.top + free.size + 34);
+	});
+
+	test("only a wide screen off the book with Lumen drawn keeps the room", () => {
+		expect(keepsFreeRoom(false, true, false)).toBe(true);
+		expect(keepsFreeRoom(false, true, true)).toBe(false);
+		expect(keepsFreeRoom(false, false, false)).toBe(false);
+		expect(keepsFreeRoom(true, true, false)).toBe(false);
+	});
+
+	test("a press is the pointer, Tab the keyboard, Escape and Enter change nothing", () => {
+		expect(modalityAfter("keyboard", { type: "pointerdown" })).toBe("pointer");
+		expect(modalityAfter("pointer", { type: "keydown", key: "Tab" })).toBe("keyboard");
+		expect(modalityAfter("pointer", { type: "keydown", key: "Escape" })).toBe("pointer");
+		expect(modalityAfter("keyboard", { type: "keydown", key: "Enter" })).toBe("keyboard");
 	});
 });
 

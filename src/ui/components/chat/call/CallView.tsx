@@ -93,6 +93,11 @@ interface CallViewProps {
 	// Drawn in the composer's place while it stands: the door's voice bar during
 	// a call, when there is no typing.
 	replaceComposer?: ReactNode;
+	// The host hangs a reading card (ReadingPipCard, 240x120 at right-3 top-3)
+	// over the top-right corner. Where the conversation's column would reach
+	// under it — narrower than 84rem — the top band grows to the card's height,
+	// so nothing in the conversation ever scrolls under it.
+	cornerCard?: boolean;
 }
 
 // The scope's box without the zoom, so the tree is the same shape either way.
@@ -126,6 +131,7 @@ export default function CallView({
 	footer,
 	beside,
 	replaceComposer,
+	cornerCard = false,
 }: CallViewProps) {
 	const empty = messages.length === 0;
 	// The shell's claim on the bottom edge, where this view was not handed one.
@@ -180,13 +186,18 @@ export default function CallView({
 
 	return (
 		<div
-			className="relative flex h-full w-full flex-col bg-chat-surface [--chat-bubble-bg:var(--chat-bubble)] [--chat-code-bg:var(--chat-code)]"
+			className="@container relative flex h-full w-full flex-col bg-chat-surface [--chat-bubble-bg:var(--chat-bubble)] [--chat-code-bg:var(--chat-code)]"
 			style={{ paddingBottom: keyboard.padding }}
 		>
 			{!cramped && header}
 
-			{/* The corner controls, for a call that was not given a bar of its own. */}
+			{/* The top band, for a call that was not given a bar of its own: the
+			    corner controls and the chapter line, above the transcript and never
+			    over it. 56px, or the reading card's height where the column would
+			    run under the card (84rem: a 48rem column and the card's 15rem plus
+			    its margin each side). */}
 			{!header && !cramped && (
+			<div className={`relative flex-none ${cornerCard ? 'h-36 @min-[84rem]:h-14' : 'h-14'}`}>
 			<div className="absolute left-4 top-4 z-10 flex items-center gap-1">
 				{/* An aside's one control is the way back to the lesson it came out
 				    of. What it was opened on is not quoted beside it: a reader can
@@ -216,11 +227,11 @@ export default function CallView({
 					</>
 				)}
 			</div>
-			)}
-
 			{/* An aside never carries a chapter focus of its own — it reads its
 			    parent's — so this slot is the non-aside's alone. */}
-			{!aside && !cramped && chapterFocus && <ChapterFocusBar {...chapterFocus} />}
+			{!aside && chapterFocus && <ChapterFocusBar {...chapterFocus} clearOfCorner={cornerCard} />}
+			</div>
+			)}
 
 			{empty ? (
 				<Scope className="flex min-h-0 flex-1 flex-col items-center justify-center px-4">
@@ -244,13 +255,9 @@ export default function CallView({
 				</Scope>
 			) : (
 				<Scope className="flex min-h-0 flex-1 flex-col">
-					{/* pt-36 clears the reading card in the top-right corner (120px tall,
-					    top-3), not just the hang-up button — below that the first message
-					    renders under the card. A call with a bar of its own has neither,
-					    and reserving that band under a bar would open the transcript a
-					    third of a phone screen down. Nor does a cramped call, which has
-					    dropped its controls for the room. */}
-					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-36'}`}>
+					{/* The top band above holds the corner's room; the transcript starts
+					    under it. */}
+					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
 						<MessageList
 							messages={messages}
 							size="lg"

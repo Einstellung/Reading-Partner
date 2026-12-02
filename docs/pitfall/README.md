@@ -435,6 +435,7 @@
 - [82-duration-200-alone-transitions-every-property](./typography/82-duration-200-alone-transitions-every-property.md) — `duration-*` 不设 `transition-property`，初始值 `all` 让这个元素每个属性都走 200ms 过渡；量计算样式要等满动画时长，否则读到过程值
 - [84-js-cannot-read-env-safe-area-inset](./typography/84-js-cannot-read-env-safe-area-inset.md) — 自定义属性里的 `env(safe-area-inset-*)` 从 `getComputedStyle` 拿回来还是那串原文，`parseFloat` 得 NaN；要读数字得让真属性吃掉它（隐藏探针元素的 padding），只有夹取在 JS 里的浮层才需要
 - [90-leading-normal-is-not-the-inherited-line-height](./typography/90-leading-normal-is-not-the-inherited-line-height.md) — shadcn 的文本原语自带 `leading-none`，还原原来的行高要写 `leading-normal`（1.5，preflight 给 `html` 的那个），`leading-[normal]` 是字体建议行距、少 3px
+- [737-outline-none-blanks-a-later-focus-visible-outline](./typography/737-outline-none-blanks-a-later-focus-visible-outline.md) — Tailwind v4 的 `outline-none` 把 `--tw-outline-style` 也设成 none，后面的 `focus-visible:outline-2` 读这个变量，环画不出来；用 `outline-hidden` 加 `focus-visible:outline-solid`
 - [130-an-arbitrary-font-size-brings-no-line-height](./typography/130-an-arbitrary-font-size-brings-no-line-height.md) — `text-sm` 编出 `font-size` 加 `line-height` 两条，`text-[任意值]` 只有 `font-size`，行距悄悄退回继承值；补的那条要无单位，`leading-5` 这种 rem 值不跟着字号走
 
 ## markdown 渲染

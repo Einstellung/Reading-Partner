@@ -86,3 +86,47 @@ export function pillLine(live: boolean, filing: boolean, place: string): PillLin
 	if (!live) return { kind: "none" };
 	return filing ? { kind: "filed", place } : { kind: "in-call" };
 }
+
+/**
+ * How Lumen stands on the iPad and the desktop. `free` hangs at the top of a
+ * screen with no bar (the shelf, a topic, Settings): a large head and the pill
+ * under it, with the screen moved down to make room (FREE_ROOM_PX). `bar` sits
+ * in a 44px top bar, the reader's or a conversation page's: a small head with
+ * a one-line pill beside it, both inside the bar. `full` is the whole screen.
+ */
+export type WideForm = "free" | "bar" | "full";
+
+export function wideForm(stage: WideStage, inReader: boolean): WideForm {
+	if (stage === "full") return "full";
+	return stage === "page" || inReader ? "bar" : "free";
+}
+
+/** The head's size and top edge in each wide form short of the whole screen, in px. */
+export const WIDE_HEAD_PX: Record<"free" | "bar", { size: number; top: number }> = {
+	free: { size: 56, top: 6 },
+	bar: { size: 30, top: 7 },
+};
+
+/**
+ * The room a screen with no bar keeps clear at its top for Lumen standing free:
+ * the head, the two-line pill under it (34px) and a margin.
+ */
+export const FREE_ROOM_PX = WIDE_HEAD_PX.free.top + WIDE_HEAD_PX.free.size + 2 + 34 + 6;
+
+/** Whether the screen under Lumen keeps FREE_ROOM_PX clear: wide, drawn, off the book. */
+export function keepsFreeRoom(phone: boolean, drawn: boolean, inReader: boolean): boolean {
+	return !phone && drawn && !inReader;
+}
+
+/**
+ * The last way the reader moved through the page, for the head's focus ring:
+ * after a pointer press, the ring that Escape's hand-back of focus would draw
+ * is noise; after Tab the reader is on the keyboard and needs it. Other keys
+ * (Escape, Enter) leave it as it was.
+ */
+export type Modality = "pointer" | "keyboard";
+
+export function modalityAfter(now: Modality, event: { type: "pointerdown" } | { type: "keydown"; key: string }): Modality {
+	if (event.type === "pointerdown") return "pointer";
+	return event.key === "Tab" ? "keyboard" : now;
+}
