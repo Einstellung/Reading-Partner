@@ -166,11 +166,11 @@ test("Newton PDF: the viewport picks different passages on the same page and the
   }));
   const paper = { left: 0, top: 0, right: 612, bottom: 792 };
   const viewAt = (top: number) => ({ ...paper, top, bottom: top + 400 });
-  expect(foldSpace(pickTopPassage(blocks, viewAt(51))!.block.text)).toStartWith("through holes in the window");
+  expect(foldSpace(pickTopPassage(blocks, viewAt(51))!.block.text)).toStartWith("the latter returned into that course");
 
-  const quote = passageOpening(pickTopPassage(blocks, viewAt(290))!.block.text).replace(/…$/, "");
+  const quote = passageOpening(pickTopPassage(blocks, viewAt(170))!.block.text).replace(/…$/, "");
   expect(quote).toBe("I then proceeded to examin more critically, what might be effected by the difference of the incidence of Rays coming from divers parts of the Sun; and to that end, measured the");
   const [match] = await engine.searchInPage(doc, page, quote, 0).toPromise();
-  expect(pdfQuoteInView(match.rects, paper, page.size.width, viewAt(290))).toBe(true);
-  expect(pdfQuoteInView(match.rects, paper, page.size.width, viewAt(330))).toBe(false);
+  expect(pdfQuoteInView(match.rects, paper, page.size.width, viewAt(170))).toBe(true);
+  expect(pdfQuoteInView(match.rects, paper, page.size.width, viewAt(210))).toBe(false);
 });
