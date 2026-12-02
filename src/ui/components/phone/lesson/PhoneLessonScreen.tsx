@@ -16,6 +16,8 @@
 // on screen and in the file, as a card raised during a turn does
 // (use-lesson-call.ts reload). Coming back re-reads the lesson.
 
+import { registerPhoneVoiceThread, type ReaderVoiceConversation } from "../../companion/voice-destination";
+import type { ReaderBoxBinding } from "../../companion/use-chat-box";
 import { useCallback, useEffect, useRef } from "react";
 
 import PhoneLesson from "./PhoneLesson";
@@ -23,7 +25,11 @@ import { useLessonCall, type LessonBook } from "./use-lesson-call";
 import { useLessonAside } from "./use-lesson-aside";
 import { takeMeTo } from "../../../../reading/lesson/opening";
 
-export default function PhoneLessonScreen(props: {
+interface LessonBindings extends ReaderBoxBinding {
+  onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
+}
+
+export default function PhoneLessonScreen(props: LessonBindings & {
   bookId: string;
   title: string;
   topicId: string;
@@ -49,6 +55,8 @@ export default function PhoneLessonScreen(props: {
   });
   const aside = useLessonAside(props.bookId, call.threadId);
   coveredRef.current = aside.open !== null;
+  const send = call.send;
+  useEffect(() => registerPhoneVoiceThread(props.bookId, send), [props.bookId, send]);
 
   const { ask: enter } = aside;
   const { reload } = call;
@@ -73,6 +81,7 @@ export default function PhoneLessonScreen(props: {
     topicId: props.topicId,
     topicName: props.topicName,
   };
+  const { boxTapRef, onFollowBoxItem, onVoiceConversation } = props;
 
   if (open) {
     return (
@@ -83,6 +92,9 @@ export default function PhoneLessonScreen(props: {
         book={{ ...book, threadId: open.threadId, ensureThread: aside.ensure }}
         span={open.span}
         onBack={leave}
+        boxTapRef={boxTapRef}
+        onFollowBoxItem={onFollowBoxItem}
+        onVoiceConversation={onVoiceConversation}
       />
     );
   }
@@ -94,6 +106,10 @@ export default function PhoneLessonScreen(props: {
       onBack={props.onBack}
       {...(props.onOpenIn ? { onOpenIn: props.onOpenIn } : {})}
       messages={call.messages}
+      threadId={call.threadId}
+      boxTapRef={boxTapRef}
+      onFollowBoxItem={onFollowBoxItem}
+      onVoiceConversation={onVoiceConversation}
       streaming={call.streaming}
       onSend={call.send}
       onStop={call.stop}
@@ -123,7 +139,7 @@ export default function PhoneLessonScreen(props: {
 
 // The aside, with its own turn. A component of its own so the hook mounts with
 // the view: the same reason the lesson has one.
-function PhoneLessonAside(props: { book: LessonBook; span: string; onBack: () => void }) {
+function PhoneLessonAside(props: LessonBindings & { book: LessonBook; span: string; onBack: () => void }) {
   const call = useLessonCall(props.book);
   return (
     <PhoneLesson
@@ -131,6 +147,11 @@ function PhoneLessonAside(props: { book: LessonBook; span: string; onBack: () =>
       title={props.book.title}
       onBack={props.onBack}
       messages={call.messages}
+      threadId={call.threadId || props.book.threadId}
+      boxTapRef={props.boxTapRef}
+      onFollowBoxItem={props.onFollowBoxItem}
+      onVoiceConversation={props.onVoiceConversation}
+      ensureVoiceThread={props.book.ensureThread}
       streaming={call.streaming}
       onSend={call.send}
       onStop={call.stop}

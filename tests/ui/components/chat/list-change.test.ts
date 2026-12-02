@@ -57,6 +57,15 @@ test("the reader's message is found among the rows a send added", () => {
 	expect(listChange(snapshotOf("k", rows), "k", [...rows, user("c"), ai("")])).toEqual({ kind: "sent", index: 2 });
 });
 
+test("speech previews and settled speech follow the transcript without revealing a typed send", () => {
+	const rows = [user("a"), ai("b")];
+	const partial: ThreadMessage = { ...user("spe"), id: "spoken", voice: true, voicePreview: true };
+	const settled: ThreadMessage = { ...partial, text: "speech", voicePreview: undefined };
+	expect(listChange(snapshotOf("k", rows), "k", [...rows, partial])).toEqual({ kind: "voice" });
+	expect(listChange(snapshotOf("k", [...rows, partial]), "k", [...rows, settled])).toEqual({ kind: "voice" });
+	expect(listChange(snapshotOf("k", rows), "k", [...rows, partial, user("typed")])).toEqual({ kind: "sent", index: 3 });
+});
+
 test("the answer to the line the list opened on, arriving late, is part of the opening", () => {
 	const rows = [user("a"), ai("b"), user("c")];
 	const shown = [rows[0], rows[1], { ...rows[2] }, ai("thinking")];

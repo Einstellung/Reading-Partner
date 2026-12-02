@@ -14,6 +14,7 @@ const dirs = new Set<string>([""]);
 const mtimes = new Map<string, number>();
 const commands = new Map<string, DemoCommand>();
 const unknown = new Set<string>();
+let savedFile: ((path: string, contents: string | null) => void) | undefined;
 
 const norm = (path: string) => path.replace(/^\/+|\/+$/g, "").replace(/\/+/g, "/");
 const parent = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
@@ -32,6 +33,11 @@ export function putFile(path: string, bytes: Uint8Array | string): void {
   mkdirp(parent(p));
   files.set(p, typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes);
   mtimes.set(p, Date.now());
+}
+
+/** Mirror app writes for the files the scenario keeps across a reload. */
+export function onDemoFileWrite(listener: typeof savedFile): void {
+  savedFile = listener;
 }
 
 export function readFile(path: string): Uint8Array | undefined {
@@ -87,7 +93,10 @@ function listDir(path: string): { name: string; isFile: boolean; isDirectory: bo
 
 function removePath(path: string): void {
   const p = norm(path);
-  if (files.delete(p)) return;
+  if (files.delete(p)) {
+    savedFile?.(p, null);
+    return;
+  }
   if (!dirs.has(p)) missing(path);
   for (const f of [...files.keys()]) if (f.startsWith(`${p}/`)) files.delete(f);
   for (const d of [...dirs]) if (d === p || d.startsWith(`${p}/`)) dirs.delete(d);
@@ -150,8 +159,12 @@ async function invoke(cmd: string, raw: Args, options: Options): Promise<unknown
     case "plugin:fs|write_file":
     case "plugin:fs|write_text_file":
       return writeFrom(raw, options);
-    case "write_text_file_atomic":
-      return putFile(path, String(args.contents ?? ""));
+    case "write_text_file_atomic": {
+      const contents = String(args.contents ?? "");
+      putFile(path, contents);
+      savedFile?.(norm(path), contents);
+      return null;
+    }
     case "quarantine_file":
       return null;
     case "plugin:fs|mkdir":

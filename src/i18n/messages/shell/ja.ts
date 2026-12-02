@@ -41,6 +41,7 @@ export default {
   "companion.call": "{name}と通話",
   "companion.inCallStatus": "通話中",
   "companion.filedTo": "{place}に記録",
+  "companion.filedMark": "マークの会話",
   "companion.mute": "ミュート",
   "companion.unmute": "ミュート解除",
   "companion.grip": "ドラッグでサイズ変更",

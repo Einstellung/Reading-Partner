@@ -2,7 +2,7 @@
 // faux, which answers from the scenario's replies.json at a real model's pace.
 // A turn's tool steps are real tool calls, so the app runs its tools (read_pages
 // and the rest) on the seeded books exactly as it would for a live model.
-import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type TranscriptContext } from "@earendil-works/pi-ai";
 import { providers } from "../ai/providers";
 import { replyStep, type ScenarioReplies } from "./scenario";
 
@@ -42,9 +42,10 @@ export function installDemoAi(replies: ScenarioReplies): void {
     tokenSize: { min: 1, max: 3 },
     models: [{ id: "demo-model", contextWindow: 200_000, maxTokens: 8192 }],
   });
-  const answer = (context: { messages?: Message[] }) => {
+  const answer = (context: TranscriptContext) => {
     const { userText, step } = turnPosition(context.messages ?? []);
-    const spoken = step === 0 ? voiceAnswer?.(userText) : null;
+    const voiceFront = getCurrentTools(context.messages).some((tool) => tool.name === "read_out");
+    const spoken = step === 0 && voiceFront ? voiceAnswer?.(userText) : null;
     if (spoken) return fauxAssistantMessage(fauxText(spoken));
     const next = replyStep(replies, userText, step);
     return typeof next === "string"

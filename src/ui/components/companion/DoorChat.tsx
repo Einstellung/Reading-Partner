@@ -349,6 +349,7 @@ export function DoorChat({
 	const view = (
 		<CallView
 			messages={chatBox.messages}
+			voiceThread={chat.thread}
 			focusComposerRef={chatBox.focusComposerRef}
 			revealLatest={chatBox.revealLatest}
 			onSend={(text) => void chat.send(text)}

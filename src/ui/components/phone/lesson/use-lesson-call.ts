@@ -13,6 +13,7 @@
 // (reading/desk.ts onFocus) and this hook reads it back, which is why a tap on
 // the chapter sheet sends a sentence rather than setting a number.
 
+import { listenToThread, withArrivedRow, withUpdatedRow } from "../../companion/door-arrivals";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "../../../../i18n";
@@ -589,6 +590,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
   // lesson already under way is on screen while the PDF is still being read.
   useEffect(() => {
     let cancelled = false;
+    let unlisten: (() => void) | undefined;
     setStatus(null);
     setChapters(null);
     setFocusChapter(null);
@@ -632,6 +634,11 @@ export function useLessonCall(book: LessonBook): LessonCall {
       threadIdRef.current = id;
       setThreadId(id);
       setMessages(thread ? thread.messages.map(rehydrateMessage) : []);
+      unlisten = listenToThread(bookId, id, (message, update) => {
+        if (!message.voice) return;
+        const row = rehydrateMessage(message);
+        setMessages((previous) => update ? withUpdatedRow(previous, row) : withArrivedRow(previous, row));
+      });
       // A turn in flight on the thread — after a restart, the one recovery
       // resumed — is joined: drawn as it streams, with Stop and steering on it.
       const pending = readingDurable();
@@ -692,6 +699,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
 
     return () => {
       cancelled = true;
+      unlisten?.();
     };
   }, [asideThreadId, bookId, setMessages]);
 

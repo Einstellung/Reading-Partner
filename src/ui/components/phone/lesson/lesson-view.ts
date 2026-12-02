@@ -17,6 +17,8 @@ import { t } from "../../../../i18n";
 import type { TableChapter } from "../../../../reading/chapters/table";
 import type { CardActionHandler } from "../../chat/chatParts";
 import type { ThreadMessage } from "../../chat/types";
+import type { ReaderBoxBinding } from "../../companion/use-chat-box";
+import type { ReaderVoiceConversation } from "../../companion/voice-destination";
 import type { LessonAskSpan } from "./lesson-aside";
 
 // Where a chapter stands in this lesson. "done" is a chapter this thread has
@@ -53,7 +55,7 @@ export interface LessonFocus {
  * streaming state, what a send does, the chapter table and the focus — is
  * injected: this screen assembles a lesson, it does not run one.
  */
-export interface LessonViewProps {
+export interface LessonViewProps extends ReaderBoxBinding {
   // The book being taught, and what its top bar calls it.
   bookId: string;
   title: string;
@@ -65,6 +67,9 @@ export interface LessonViewProps {
 
   // The conversation, as CallView takes it.
   messages: ThreadMessage[];
+  threadId?: string;
+  onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
+  ensureVoiceThread?: () => void;
   streaming: boolean;
   onSend: (text: string) => void;
   onStop?: () => void;

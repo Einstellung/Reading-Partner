@@ -12,9 +12,10 @@
 // stands on, the strip naming what it was pulled out of, and the three things
 // an aside has none of: the chapter sheet, the standing chips and the hold.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../../../i18n";
 import CallView from "../../chat/call/CallView";
+import { useReaderChatBox } from "../../companion/use-chat-box";
 import { useShellKeyboard } from "../../common/useKeyboardInset";
 import { CitationModeContext } from "../../markdown/Markdown";
 import { Button } from "../../ui/button";
@@ -56,6 +57,14 @@ interface Held {
 
 export default function PhoneLesson(props: LessonViewProps) {
   const t = useT();
+  const chatBox = useReaderChatBox(props.threadId ?? "", props.messages, props, props.onCardAction);
+  const { bookId, threadId, ensureVoiceThread, onSend, onVoiceConversation } = props;
+  const voiceKind = props.aside ? "aside" : "lesson";
+  useLayoutEffect(() => {
+    if (!onVoiceConversation || !threadId) return;
+    onVoiceConversation({ key: bookId, threadId, kind: voiceKind, ensure: ensureVoiceThread, send: onSend });
+    return () => onVoiceConversation(undefined);
+  }, [bookId, threadId, voiceKind, ensureVoiceThread, onSend, onVoiceConversation]);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
 
@@ -202,7 +211,10 @@ export default function PhoneLesson(props: LessonViewProps) {
       className={`absolute inset-0 flex flex-col ${props.aside ? "bg-muted" : "bg-chat-surface"}`}
     >
       <CallView
-        messages={props.messages}
+        messages={chatBox.messages}
+        voiceThread={props.threadId ? { key: props.bookId, threadId: props.threadId } : undefined}
+        focusComposerRef={chatBox.focusComposerRef}
+        revealLatest={chatBox.revealLatest}
         onSend={props.onSend}
         // Text only: no dictation control in the lesson (docs/74).
         voice={false}
@@ -219,7 +231,7 @@ export default function PhoneLesson(props: LessonViewProps) {
         aside={props.aside}
         header={header}
         {...(chips ? { footer: chips } : {})}
-        {...(props.onCardAction ? { onCardAction: props.onCardAction } : {})}
+        onCardAction={chatBox.onCardAction}
       />
       {/* What a hold offers. Anchored on the point the finger was on rather
           than on a trigger — there is no trigger, the gesture is the trigger —

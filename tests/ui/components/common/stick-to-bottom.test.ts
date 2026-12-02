@@ -32,6 +32,7 @@
 
 import { expect, test } from "bun:test";
 import {
+	followVoice,
 	holdInView,
 	jumpToLatest,
 	releaseOpening,
@@ -703,6 +704,33 @@ test("a sent message stays at the top while the step above it is still being wri
 	host.grow(150);
 	contentChanged();
 	expect(host.scrollTop).toBe(1500);
+	expect(below()).toBe(true);
+	stop();
+});
+
+test("voice follows the transcript at the bottom while preserving manual scroll-back", () => {
+	const host = makeHost(2000, 500);
+	const row = { parentElement: LIST } as unknown as Element;
+	const { stop, contentChanged, room, below } = bindArrow(host, new Map([[row, 2000]]));
+	host.flush();
+	host.grow(100);
+	revealSent(row);
+	host.flush();
+	expect(room()).toBeGreaterThan(0);
+
+	host.grow(120);
+	followVoice(LIST);
+	expect(room()).toBe(0);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	host.grow(120);
+	contentChanged();
+	expect(host.scrollTop).toBe(bottomOf(host));
+
+	host.scrollTo(600);
+	host.grow(120);
+	followVoice(LIST);
+	contentChanged();
+	expect(host.scrollTop).toBe(600);
 	expect(below()).toBe(true);
 	stop();
 });

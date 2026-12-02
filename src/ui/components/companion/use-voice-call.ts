@@ -23,11 +23,13 @@ import type { VoiceCallHandle } from "../orb/orb";
 import type { TurnActivity } from "../../../ai/turn-view/activity";
 import { attentionWithScan, backgroundScan } from "./background-scan";
 import { useAttention } from "./use-attention";
+import { resolveVoiceThread, type CallDestination } from "./voice-destination";
 import type { Attention } from "./companion-motion";
 
 export interface VoiceCallOptions {
   /** Whether the reader has a book open behind the corner: the door call's front is told so. */
   inReader?: boolean;
+  destination?: () => CallDestination;
 }
 
 
@@ -46,7 +48,7 @@ export interface VoiceCallState extends VoiceCallView {
 }
 
 export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
-  const { inReader = false } = opts;
+  const { inReader = false, destination } = opts;
   const [phase, setPhase] = useState<SessionPhase>("idle");
   const [error, setError] = useState<VoiceCallError | null>(null);
   const [card, setCard] = useState<FrontCard | null>(null);
@@ -68,8 +70,8 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   // The latest options, read at start time: a call is started from a gesture,
   // not from a render, and rebuilding the callbacks per render would churn the
   // orb's props for no reason.
-  const optsRef = useRef({ inReader });
-  optsRef.current = { inReader };
+  const optsRef = useRef({ inReader, destination });
+  optsRef.current = { inReader, destination };
 
   const subscribeLevel = useCallback((cb: (level: number) => void) => {
     levelCbs.current.add(cb);
@@ -117,9 +119,20 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
       try {
         // The day at the door is the day the call starts on, and stays that day.
         const hooks = { onShow: setCard, onRunning: setRunning };
+        const date = doorDate();
         const call = build
           ? await build(hooks)
-          : await createDoorVoiceCall({ date: doorDate(), inReader: optsRef.current.inReader, ...hooks });
+          : await createDoorVoiceCall({
+              date,
+              inReader: optsRef.current.inReader,
+              ...(optsRef.current.destination ? {
+                transcriptTarget: async () => {
+                  const destination = optsRef.current.destination?.() ?? { place: "door" };
+                  return [await resolveVoiceThread(destination, date)];
+                },
+              } : {}),
+              ...hooks,
+            });
         if (!call) {
           setError({ reason: "start-failed", message: NO_VOICE_CALL });
           return;

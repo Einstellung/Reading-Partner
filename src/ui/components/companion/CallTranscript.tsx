@@ -4,15 +4,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/utils";
-import { revealSplit, type Revealed, type TranscriptLine } from "./transcript-reveal";
+import { revealLiveSplit, revealSplit, type Revealed, type TranscriptLine } from "../chat/transcript-reveal";
 
 function useReveal(lines: readonly TranscriptLine[]): (line: TranscriptLine) => Revealed {
 	const arrived = useRef<Map<string, number> | null>(null);
-	if (arrived.current === null) arrived.current = new Map(lines.map((line) => [line.key, Number.NEGATIVE_INFINITY]));
+	if (arrived.current === null) arrived.current = new Map(lines.filter((line) => !line.live).map((line) => [line.key, Number.NEGATIVE_INFINITY]));
 	const seen = arrived.current;
 	for (const line of lines) if (!seen.has(line.key)) seen.set(line.key, performance.now());
 	const [now, setNow] = useState(() => performance.now());
-	const at = (line: TranscriptLine) => revealSplit(line.text, now - (seen.get(line.key) ?? Number.NEGATIVE_INFINITY));
+	const at = (line: TranscriptLine) => {
+		const elapsed = now - (seen.get(line.key) ?? Number.NEGATIVE_INFINITY);
+		if (line.live) return revealLiveSplit(line.text, elapsed);
+		return revealSplit(line.text, line.voice ? Number.POSITIVE_INFINITY : elapsed);
+	};
 	const moving = lines.some((line) => !at(line).complete);
 	useEffect(() => {
 		if (!moving) return;

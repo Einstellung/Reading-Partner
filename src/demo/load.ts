@@ -1,9 +1,10 @@
 // Load the scenario this page asked for and put it into the demo AppData
 // (docs/platform/726). Only ever reached through boot.ts's dynamic import.
 
-import { emitHostEvent, putFile, readFile } from "./host";
+import { emitHostEvent, onDemoFileWrite, putFile, readFile } from "./host";
 import { SCENARIO_PARTS, assembleScenario, pickScenarioName, type Scenario } from "./scenario";
 import { seedFiles } from "./seed";
+import { threadFileKey } from "../platform/app/threads";
 
 const SCENARIO_KEY = "demo.scenario";
 
@@ -28,6 +29,36 @@ function remembered(): string | null {
   }
 }
 
+const keepsVoiceScenarioFile = (path: string) =>
+  threadFileKey(path) !== null || /^annotations-[^/]+\.json$/.test(path);
+
+function keepVoiceScenarioConversations() {
+  // The device preview has several independent copies of the app in one tab.
+  if (window.top !== window) return;
+  const key = "demo.conversations.lumen-voice";
+  const files = new Map<string, string>();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? "{}") as Record<string, unknown>;
+    for (const [path, contents] of Object.entries(saved)) {
+      if (!keepsVoiceScenarioFile(path) || typeof contents !== "string") continue;
+      files.set(path, contents);
+      putFile(path, contents);
+    }
+  } catch {
+    // A browser with storage disabled can still start the scenario.
+  }
+  onDemoFileWrite((path, contents) => {
+    if (!keepsVoiceScenarioFile(path)) return;
+    if (contents === null) files.delete(path);
+    else files.set(path, contents);
+    try {
+      sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(files)));
+    } catch {
+      // Keep the ordinary in-memory AppData available if storage is full.
+    }
+  });
+}
+
 export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
   const name = pickScenarioName(location.search, remembered());
   const known = new Set(Object.keys(parts).map((p) => p.split("/")[2]));
@@ -50,8 +81,10 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
   const model = defaultModelFor("anthropic-api") ?? "demo-model";
   for (const file of await seedFiles(scenario, bytesOf, Date.now(), model)) putFile(file.path, file.bytes);
 
+  if (chosen === "lumen-voice") keepVoiceScenarioConversations();
+
   // pi-durable's SQLite lives in Rust; the demo's runtime keeps its turns in
-  // memory instead, gone on reload like the rest of the demo AppData.
+  // memory instead, gone on reload.
   const { SqliteStorage } = await import("@earendil-works/pi-durable/storage/sqlite");
   const { MemoryStorage } = await import("@earendil-works/pi-durable/storage/memory");
   (SqliteStorage as unknown as { open: () => Promise<unknown> }).open = async () => new MemoryStorage();

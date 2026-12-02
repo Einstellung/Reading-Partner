@@ -41,6 +41,7 @@ export default {
   "companion.call": "Appeler {name}",
   "companion.inCallStatus": "En appel",
   "companion.filedTo": "Rangé dans {place}",
+  "companion.filedMark": "Conversation de l’annotation",
   "companion.mute": "Couper le micro",
   "companion.unmute": "Réactiver le micro",
   "companion.grip": "Faites glisser pour redimensionner",

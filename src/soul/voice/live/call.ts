@@ -10,7 +10,7 @@
 // starts — and everything else is one wiring.
 
 import { companionNameOf, loadSettings } from "../../../platform/app/settings";
-import { appendMessage, patchThreadMessage } from "../../../platform/app/threads";
+import { appendMessage, flushThreads, patchThreadMessage } from "../../../platform/app/threads";
 import type { BoxOrigin } from "../../../box";
 import { delegableWorkerKinds } from "../../../legion/runner/worker";
 import { callBackend, THINK_KIND } from "../../think";
@@ -23,7 +23,7 @@ import { liveFrontModel } from "../front/model";
 import { nativeConversation } from "../conversation";
 import { createVoiceCall, voiceOpeningKickoff, type VoiceCall } from "../voice-call";
 import { harnessLocale, traceModel, traceSource, voiceTrace } from "../harness/trace";
-import { callTranscriptWriter, type CallThread } from "./call-transcript";
+import { callTranscriptWriter, clearCallPreview, showCallPreview, type CallThread } from "./call-transcript";
 import { callExtra, openCall } from "./call-host";
 
 /** Nothing to hold a call with: no plugin, so no microphone and no player. */
@@ -58,6 +58,8 @@ export interface LiveCallSpec extends LiveCallHooks {
    * there is a bridge, so a device that cannot call creates no thread.
    */
   threads: () => Promise<CallThread[]>;
+  /** The shell's current conversation, read when a spoken line starts. */
+  transcriptTarget?: () => Promise<CallThread[]>;
   /** Started once the call is down and not awaited: it has to outlive the call. */
   afterStop?: () => void;
 }
@@ -80,10 +82,11 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   // back half (docs/companion/136); the turns are not on the durable runtime.
   // Lines go to the call's threads as they settle, addressed by their stamp
   // (call-transcript.ts).
-  const write = callTranscriptWriter(await spec.threads(), {
+  const write = callTranscriptWriter(spec.transcriptTarget ?? await spec.threads(), {
     append: appendMessage,
     patch: patchThreadMessage,
     now: Date.now,
+    ...(spec.transcriptTarget ? { preview: showCallPreview, clear: clearCallPreview } : {}),
   });
   const fixed = spec.place;
   const place = typeof fixed === "string" ? () => fixed : fixed;
@@ -101,6 +104,7 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
     place,
     name,
     write,
+    ...(spec.transcriptTarget ? { preview: write.preview, clear: write.clear } : {}),
     // Whatever a screen lays on the call while it lasts (call-host.ts): a prep's steps and its two tools.
     attached: () => callExtra()?.place() ?? null,
     extraTools: () => callExtra()?.tools() ?? [],
@@ -122,7 +126,15 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   const call = createVoiceCall({
     bridge: traceSource(bridge),
     model: traceModel(front.model),
-    transcript: front.transcript,
+    transcript: {
+      ...front.transcript,
+      ...(spec.transcriptTarget ? {
+        end: async () => {
+          await write.end();
+          await flushThreads();
+        },
+      } : {}),
+    },
     front,
     kickoff: (spec.kickoff ?? voiceOpeningKickoff)(locale),
   });

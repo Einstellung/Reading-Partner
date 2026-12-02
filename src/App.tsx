@@ -122,6 +122,7 @@ import { dismissBoxItem, followBoxItem, markBoxItemTold } from "./ui/components/
 import { lessonBoxCitation } from "./ui/components/companion/box-jump";
 import { useBoxItems } from "./ui/components/companion/use-box-items";
 import { useChatBox } from "./ui/components/companion/use-chat-box";
+import { visibleReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -538,6 +539,7 @@ export default function App() {
     discardStagedImages,
     dismissOnPaneTouch,
     dropThread,
+    ensureAsideRecord,
     hangUp: endCall,
     imageHint,
     isAnswering,
@@ -1334,6 +1336,16 @@ export default function App() {
   openBookRef.current = companionTargets.openBook;
   boxTargetsRef.current = companionTargets;
 
+  const readerVoiceThread = visibleReaderVoiceConversation(
+    call,
+    { bookId: bookIdRef.current, docId: docIdRef.current },
+    !!focusChapter || !!(call && latestReadingHere(call.messages)),
+  );
+  const readerVoiceConversation = call && readerVoiceThread ? {
+    ...readerVoiceThread,
+    ensure: () => ensureAsideRecord(call),
+    send: sendCallMessage,
+  } : undefined;
   // Where the soul may take the reader (docs/71, ui/components/base/places.ts).
   // The table is registered here because the moves are this shell's state; it
   // is registered again whenever they change, which replaces the previous set
@@ -1709,7 +1721,10 @@ export default function App() {
         {call?.view === "bubble" && !showGuidance && (
           <CallBubble
             anchor={call.anchor}
-            messages={call.messages}
+            messages={chatBox.messages}
+            voiceThread={readerVoiceThread}
+            focusComposerRef={chatBox.focusComposerRef}
+            revealLatest={chatBox.revealLatest}
             onSend={sendCallMessage}
             onExpand={showChatMain}
             onClose={endCall}
@@ -1773,6 +1788,7 @@ export default function App() {
           <div className="absolute inset-0 z-40" data-lesson-stage>
             <CallView
               messages={chatBox.messages}
+              voiceThread={readerVoiceThread}
               focusComposerRef={chatBox.focusComposerRef}
               revealLatest={chatBox.revealLatest}
               cornerCard={(() => {
@@ -1899,10 +1915,11 @@ export default function App() {
         shown={companionPlacement.shown}
         inReader={inReader}
         bookTitle={title ?? null}
-        readerChatPage={call?.view === "chat-main" ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
+        readerChatPage={readerVoiceThread && !showGuidance ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
+        readerVoiceConversation={readerSettings || showGuidance ? undefined : readerVoiceConversation}
         readerCallTarget={readerCallTarget}
         onReaderChatTap={chatBox.tap}
-        openBookId={bookIdRef.current}
+        openBookId={readerSettings ? null : bookIdRef.current}
         targets={companionTargets}
       />
       )}

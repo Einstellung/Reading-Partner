@@ -19,6 +19,8 @@
 // so the underline is a door into it from the start; closing it with nothing
 // asked takes both away again.
 
+import { resolveBookThread } from "../../../../reading/session/book-thread";
+import { callPreviews } from "../../../../soul/voice/live/call-transcript";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../../i18n";
 import type { Fulltext } from "../../../../fulltext";
@@ -283,9 +285,10 @@ export function useBookLesson(args: BookLessonArgs) {
     const c = sessionRef.current.current();
     showReading();
     if (!leftEmpty(c) || !c) return;
+    if (getThread(bookId, c.threadId)?.messages.length || callPreviews({ key: bookId, threadId: c.threadId }).length) return;
     dropThread(c.annotationId, c.threadId);
     removeMark(c.annotationId);
-  }, [showReading, dropThread, removeMark]);
+  }, [bookId, showReading, dropThread, removeMark]);
 
   // A box card's conversation, opened once the book is up. One the store does
   // not hold (deleted since) opens nothing; the page is still the book.
@@ -303,6 +306,20 @@ export function useBookLesson(args: BookLessonArgs) {
       alive = false;
     };
   }, [book, bookId, openThreadId, reopenThread]);
+
+  const sendInBook = useCallback((text: string) => {
+    const id = bookIdRef.current;
+    if (!id) return;
+    const session = sessionRef.current;
+    if (isBookLesson(session.current())) {
+      session.send(text);
+      return;
+    }
+    void resolveBookThread(id, () => bookIdRef.current !== id).then((found) => {
+      if (found.status !== "ok") return;
+      session.reopenThread(found.thread, { view: "chat-pip", anchor: { x: 0, y: 0 } }, { text });
+    });
+  }, []);
 
   const onScreen = lessonOnScreen(call);
   useEffect(() => {
@@ -365,6 +382,8 @@ export function useBookLesson(args: BookLessonArgs) {
     openMark,
     back,
     send: lesson.send,
+    ensureAsideRecord: lesson.ensureAsideRecord,
+    sendInBook,
     stop: lesson.stop,
     retry: lesson.retry,
     streaming: call ? replyStreaming(call.messages) : false,

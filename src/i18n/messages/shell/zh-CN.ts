@@ -41,6 +41,7 @@ export default {
   "companion.call": "和{name}通话",
   "companion.inCallStatus": "通话中",
   "companion.filedTo": "记到 {place}",
+  "companion.filedMark": "划线对话",
   "companion.mute": "静音",
   "companion.unmute": "取消静音",
   "companion.grip": "拖动切换大小",

@@ -148,6 +148,7 @@ function observeContentDefault(list: Element, onChange: () => void): () => void 
 interface Pin {
 	hold(place: (host: ScrollHost) => void): void;
 	reveal(row: Element): void;
+	followVoice(): void;
 	release(): void;
 	jump(smooth: boolean): void;
 }
@@ -200,6 +201,11 @@ export function revealSent(row: Element): void {
 	const pin = pinOf(row);
 	if (pin) pin.reveal(row);
 	else row.scrollIntoView({ block: "start" });
+}
+
+/** Follow a speaking turn while the reader is at the bottom. */
+export function followVoice(list: Element): void {
+	pins.get(list)?.followVoice();
 }
 
 /**
@@ -278,6 +284,7 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	// The sent message the room under the last row is kept for, and its size.
 	let anchor: Element | null = null;
 	let room = 0;
+	let followingVoice = false;
 	let unobserveHost = () => {};
 
 	const distance = () => (host ? host.scrollHeight - host.clientHeight - host.scrollTop : 0);
@@ -423,6 +430,10 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			return;
 		}
 		if (!grew) return;
+		if (followingVoice && atBottom) {
+			toBottom();
+			return;
+		}
 		look();
 		if (!atBottom) setBelow(true);
 	};
@@ -433,6 +444,7 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	const release = () => {
 		opening = false;
 		stuck = false;
+		followingVoice = false;
 	};
 	pins.set(list, {
 		hold(at) {
@@ -444,6 +456,19 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			toHeld();
 		},
 		release,
+		followVoice() {
+			followingVoice = true;
+			if (!atBottom || place !== null) return;
+			held = null;
+			anchor = null;
+			opening = false;
+			settleHost();
+			if (room) {
+				room = 0;
+				options.setRoom?.(0);
+			}
+			toBottom();
+		},
 		reveal(row) {
 			release();
 			place = null;

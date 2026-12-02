@@ -56,6 +56,7 @@ export default {
   "companion.call": "Call {name}",
   "companion.inCallStatus": "In call",
   "companion.filedTo": "Filed to {place}",
+  "companion.filedMark": "Mark conversation",
   "companion.mute": "Mute",
   "companion.unmute": "Unmute",
   "companion.grip": "Drag to resize",

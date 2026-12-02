@@ -4,8 +4,9 @@
 // up). Closing at any time is safe, mid-answer included: the turn goes on
 // writing into the thread. Tailwind-only.
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import type { ReadingIntent } from '../../../../reading/intents';
+import type { CallThread } from '../../../../soul/voice/live/call-transcript';
 import { IconExpand } from '../../base/icons';
 import { Composer } from '../Composer';
 import type { ComposerVoice } from '../composer-voice';
@@ -19,10 +20,14 @@ import DeleteThreadButton from './DeleteThreadButton';
 import { fitPanelWidth, placePanel, pointAnchor } from '../../common/panel-position';
 import { useViewportSize } from '../../common/useViewportSize';
 import type { PendingImage, ThreadMessage } from '../types';
+import { useVoiceRows } from '../voice-rows';
 
 interface CallBubbleProps {
 	anchor: { x: number; y: number };
 	messages: ThreadMessage[];
+	voiceThread?: CallThread;
+	focusComposerRef?: Ref<() => void>;
+	revealLatest?: object;
 	onSend(text: string): void;
 	onExpand(): void;
 	onClose(): void;
@@ -50,10 +55,14 @@ interface CallBubbleProps {
 
 const WIDTH = 360;
 const GAP = 10;
+const isLumenControl = (target: Element) => target.closest('button[data-lumen]') !== null;
 
 export default function CallBubble({
 	anchor,
-	messages,
+	messages: storedRows,
+	voiceThread,
+	focusComposerRef,
+	revealLatest,
 	onSend,
 	onExpand,
 	onClose,
@@ -68,6 +77,7 @@ export default function CallBubble({
 	intents,
 	onBackToLesson,
 }: CallBubbleProps) {
+	const messages = useVoiceRows(storedRows, voiceThread);
 	const ref = useRef<HTMLDivElement>(null);
 	const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 	// The usable viewport, re-read when the keyboard opens and when the device
@@ -96,7 +106,7 @@ export default function CallBubble({
 		);
 	}, [anchor.x, anchor.y, messages.length, width, viewport, margin]);
 
-	useCloseOnOutsidePress(ref, onClose);
+	useCloseOnOutsidePress(ref, onClose, isLumenControl);
 
 	// Everything in here is opened from a floater, not from the app behind it. A
 	// modal dialog raised from a control in this header — the delete confirmation
@@ -150,6 +160,7 @@ export default function CallBubble({
 						surface="bubble"
 						className="max-h-64 pr-0.5"
 						onCardAction={onCardAction}
+						revealLatest={revealLatest}
 					/>
 				) : (
 					intents && intents.length > 0 && <IntentChips intents={intents} onPick={onSend} />
@@ -164,6 +175,7 @@ export default function CallBubble({
 					streaming={streaming}
 					onStop={onStop}
 					voice={voice}
+					focusRef={focusComposerRef}
 				/>
 			</div>
 		</OverlaySurface>

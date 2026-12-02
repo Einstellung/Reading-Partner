@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { appBox } from "../../../box";
-import { isExit } from "../../../box/types";
+import { isExit, type BoxItem } from "../../../box/types";
+import type { CardActionHandler } from "../chat/chatParts";
 import type { ThreadMessage } from "../chat/types";
-import { markBoxItemTold } from "./box-follow";
-import { boxDelivery, withBoxDeliveries, type BoxDelivery } from "./box-timeline";
+import { dismissBoxItem, markBoxItemTold } from "./box-follow";
+import { boxCardGesture, boxDelivery, withBoxDeliveries, type BoxDelivery } from "./box-timeline";
 import type { BoxItems } from "./use-box-items";
 
 export type ChatBoxTap = (box: BoxItems) => void;
+
+export interface ReaderBoxBinding {
+  boxTapRef?: { current: ChatBoxTap | null };
+  onFollowBoxItem?: (item: BoxItem) => void;
+}
 
 interface DeliveryState {
   key: string;
@@ -72,4 +78,33 @@ export function useChatBox(key: string, messages: ThreadMessage[], rows = messag
     focusComposerRef: composer,
     revealLatest: active ? active.groups[active.groups.length - 1] : undefined,
   };
+}
+
+export function useReaderChatBox(
+  key: string,
+  messages: ThreadMessage[],
+  { boxTapRef, onFollowBoxItem }: ReaderBoxBinding,
+  fallback?: CardActionHandler,
+) {
+  const chat = useChatBox(key, messages);
+  const { tap, items, dismiss } = chat;
+  useLayoutEffect(() => {
+    if (!boxTapRef || !key) return;
+    boxTapRef.current = tap;
+    return () => { boxTapRef.current = null; };
+  }, [boxTapRef, key, tap]);
+
+  const onCardAction = useCallback<CardActionHandler>((id, action) => {
+    const gesture = boxCardGesture(id, action, items);
+    if (!gesture) {
+      fallback?.(id, action);
+      return;
+    }
+    if (gesture.kind === "follow") onFollowBoxItem?.(gesture.item);
+    else {
+      dismiss(gesture.item.id);
+      dismissBoxItem(gesture.item);
+    }
+  }, [dismiss, fallback, items, onFollowBoxItem]);
+  return { ...chat, onCardAction };
 }

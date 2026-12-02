@@ -28,6 +28,7 @@ import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { followBoxItem } from "./ui/components/companion/box-follow";
+import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
 import type { BoxItem } from "./box/types";
@@ -133,6 +134,7 @@ export default function PhoneApp({
   // leaving the book writes to, and only the shelf knew them.
   const [openedBook, setOpenedBook] = useState<PhoneBookOpen | null>(null);
   const readerBoxTap = useRef<ChatBoxTap | null>(null);
+  const [readerVoiceConversation, setReaderVoiceConversation] = useState<ReaderVoiceConversation>();
   const refreshShelf = useCallback(async () => {
     const [list, registry] = await Promise.all([
       listTopics().catch((): Topic[] => []),
@@ -156,8 +158,10 @@ export default function PhoneApp({
   const base = baseScreen(stack);
   const showSettings = top(stack).kind === "settings";
   const lumen = usePhoneLumen();
+  const demoPdfLesson = import.meta.env.VITE_DEMO === "1" && base.kind === "lesson";
   // Who draws Lumen's row on this screen (companion/phone-row.ts).
-  const rowUse = phoneRowUse(base.kind, lumen.atTop && gates.companion);
+  const lumenAtTop = lumen.atTop && gates.companion;
+  const rowUse = demoPdfLesson && lumenAtTop ? "inset" : phoneRowUse(base.kind, lumenAtTop);
   // The same start-up as App: both settings files, the provider list, the
   // sync-health verdict, and the store error hooks. This phone is always a
   // reader, so nothing device.json says here changes what it collects — it is
@@ -305,11 +309,11 @@ export default function PhoneApp({
       openReader({ bookId: doc.hash, name: doc.title, topicId: doc.topicId, path: doc.path }),
   }), [onNavigate, topics, entries, openLesson, openReader]);
   const followReaderBoxItem = useCallback((item: BoxItem) => {
-    void followBoxItem(item, { shell: "phone", inReader: true, openBookId: openedBook?.bookId ?? null }, {
+    void followBoxItem(item, { shell: "phone", inReader: true, openBookId: inReader ? base.bookId : base.kind === "lesson" ? base.bookId : null }, {
       targets: companionTargets,
       say: (line) => { if (line) pushToast("info", line); },
     });
-  }, [openedBook?.bookId, companionTargets, pushToast]);
+  }, [base, inReader, companionTargets, pushToast]);
   const startLesson = useCallback(() => {
     const book = lessonIntro;
     setLessonIntro(null);
@@ -474,6 +478,9 @@ export default function PhoneApp({
               onBack={goBack}
               onOverlayChange={onOverlayChange}
               onNotice={pushToast}
+              boxTapRef={readerBoxTap}
+              onFollowBoxItem={followReaderBoxItem}
+              onVoiceConversation={setReaderVoiceConversation}
               {...(canOpenIn ? { onOpenIn: () => handOver(base.bookId, base.name) } : {})}
             />
           )}
@@ -495,6 +502,7 @@ export default function PhoneApp({
               onBack={goBack}
               boxTapRef={readerBoxTap}
               onFollowBoxItem={followReaderBoxItem}
+              onVoiceConversation={setReaderVoiceConversation}
               {...(openedBook.threadId ? { threadId: openedBook.threadId } : {})}
               onSwitchBook={(bookId, name) => {
                 setOpenedBook({ bookId, name, topicId: openedBook.topicId, path: "" });
@@ -551,13 +559,14 @@ export default function PhoneApp({
       <LumenTop
         shell="phone"
         shown={companion.shown}
-        inReader={base.kind === "reader"}
-        bookTitle={base.kind === "reader" ? (openedBook?.name ?? null) : null}
-        readerChatPage={base.kind === "reader" && overlayOpen ? "lesson" : undefined}
+        inReader={base.kind === "reader" || base.kind === "lesson"}
+        openBookId={!showSettings && (base.kind === "reader" || base.kind === "lesson") ? base.bookId : null}
+        bookTitle={base.kind === "reader" || base.kind === "lesson" ? base.name : null}
+        readerChatPage={demoPdfLesson || (base.kind === "reader" && overlayOpen) ? "lesson" : undefined}
+        readerVoiceConversation={showSettings ? undefined : readerVoiceConversation}
+        readerControlsVisible={demoPdfLesson}
         onReaderChatTap={(box) => readerBoxTap.current?.(box)}
-        // The lesson's replies are read and held where the lifted corner
-        // would stand, so the companion stands down for that screen (docs/74).
-        stoodDown={base.kind === "lesson"}
+        stoodDown={base.kind === "lesson" && !demoPdfLesson}
         targets={companionTargets}
       />
       </CardRegistryProvider>

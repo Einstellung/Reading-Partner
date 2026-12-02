@@ -63,6 +63,7 @@ export interface DoorChat {
   messages: UiMessage[];
   /** This conversation's key in the transcript's scroll memory. */
   stickKey: string;
+  thread?: { key: string; threadId: string };
   /** The day's thread is loaded and a line can be sent. */
   ready: boolean;
   streaming: boolean;
@@ -358,5 +359,5 @@ export function useDoorChat(options: DoorChatOptions = {}): DoorChat {
     ],
   );
 
-  return { messages, stickKey, ready: threadId !== null, streaming, send, stop, onCardAction };
+  return { messages, stickKey, ...(threadId ? { thread: { key, threadId } } : {}), ready: threadId !== null, streaming, send, stop, onCardAction };
 }

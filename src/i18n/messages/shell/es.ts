@@ -41,6 +41,7 @@ export default {
   "companion.call": "Llamar a {name}",
   "companion.inCallStatus": "En llamada",
   "companion.filedTo": "Se guarda en {place}",
+  "companion.filedMark": "Chat de la anotación",
   "companion.mute": "Silenciar",
   "companion.unmute": "Activar micrófono",
   "companion.grip": "Arrastra para cambiar el tamaño",

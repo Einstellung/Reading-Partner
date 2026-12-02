@@ -41,6 +41,7 @@ export default {
   "companion.call": "Позвонить {name}",
   "companion.inCallStatus": "Идёт звонок",
   "companion.filedTo": "Записываю в {place}",
+  "companion.filedMark": "Разговор о пометке",
   "companion.mute": "Выключить микрофон",
   "companion.unmute": "Включить микрофон",
   "companion.grip": "Потяните, чтобы изменить размер",

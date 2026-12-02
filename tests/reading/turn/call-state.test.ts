@@ -776,3 +776,12 @@ test("the book's lesson is the book call itself, not an aside out of it", () => 
   expect(isBookLesson(MARK_THREAD)).toBe(false);
   expect(isBookLesson(null)).toBe(false);
 });
+
+test("voice rows stay in time order when a typed turn redraws the subsequent rows", () => {
+  const spoken: Row = { ...user(20, "dictated"), id: "voice-20", voice: true };
+  const typed = user(10, "typed");
+  const reply = ai(30, "streamed", { streaming: true });
+  const state = call({ messages: [typed, spoken] });
+  const next = reduce(state, { type: "turn-rows", threadId: "t1", after: 10, rows: [reply] });
+  expect(next?.messages).toEqual([typed, spoken, reply]);
+});

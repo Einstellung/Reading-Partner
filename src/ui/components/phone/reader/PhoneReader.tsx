@@ -16,7 +16,8 @@
 // in it. What is here is the binding: the state that sequence produces, the
 // handle the pane hands back, and what a tap can reach.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { registerPhoneVoiceThread, type ReaderVoiceConversation } from "../../companion/voice-destination";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useT } from "../../../../i18n";
 import { HIGHLIGHT_COLOR, deleteAnnotations, saveAnnotations } from "../../../../platform/app/annotations";
 import type { Annotation, ViewState, ViewStats } from "../../../../platform/app/reader-contract";
@@ -103,6 +104,7 @@ export default function PhoneReader(props: {
   onBack: () => void;
   boxTapRef?: { current: ChatBoxTap | null };
   onFollowBoxItem?: (item: BoxItem) => void;
+  onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
   io?: PhoneBookIo;
   // A conversation to open over the page once the book is up (a box card followed).
   threadId?: string;
@@ -296,6 +298,28 @@ export default function PhoneReader(props: {
 
   // The passage a conversation in the slot is about, for the quote over it.
   const call = lesson.call;
+  const sendInBook = lesson.sendInBook;
+  useEffect(() => registerPhoneVoiceThread(bookId, sendInBook), [bookId, sendInBook]);
+  const conversationId = lesson.onScreen ? call?.threadId : undefined;
+  const conversationKind = call?.aside ? "aside" : call?.isBook ? (lesson.here || lesson.focus ? "lesson" : "book") : "mark";
+  const voiceCallRef = useRef(call);
+  voiceCallRef.current = call;
+  const { onVoiceConversation } = props;
+  const { ensureAsideRecord, send } = lesson;
+  useLayoutEffect(() => {
+    if (!onVoiceConversation || !conversationId) return;
+    onVoiceConversation({
+      key: bookId,
+      threadId: conversationId,
+      kind: conversationKind,
+      ensure: () => {
+        const shown = voiceCallRef.current;
+        if (shown?.threadId === conversationId) ensureAsideRecord(shown);
+      },
+      send,
+    });
+    return () => onVoiceConversation(undefined);
+  }, [bookId, conversationId, conversationKind, ensureAsideRecord, onVoiceConversation, send]);
   const quote =
     call && !call.isBook && call.annotationId
       ? (marksRef.current.find((a) => a.id === call.annotationId)?.text as string | undefined) ?? null
@@ -487,6 +511,7 @@ export default function PhoneReader(props: {
 
     {lesson.onScreen && (
       <PhoneBookLesson
+        bookId={bookId}
         title={name}
         lesson={lesson}
         quote={quote}

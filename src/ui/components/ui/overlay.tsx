@@ -233,15 +233,17 @@ export function OverlayLayer() {
 export function useCloseOnOutsidePress(
   ref: RefObject<HTMLElement | null>,
   onClose: () => void,
+  keepOpen?: (target: Element) => boolean,
 ): void {
   useEffect(() => {
     function onDown(e: PointerEvent) {
       if (overlayLayerOpen()) return;
+      if (e.target instanceof Element && keepOpen?.(e.target)) return;
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     }
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [ref, onClose]);
+  }, [ref, onClose, keepOpen]);
 }
 
 // The same registration for a sheet pinned across the bottom edge, which is one

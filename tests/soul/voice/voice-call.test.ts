@@ -46,6 +46,7 @@ class Harness {
   readonly levels: number[] = [];
   readonly epochs: number[] = [];
   readonly activity: TurnActivity[] = [];
+  readonly previews: { turn: number; role: VoiceTurn["role"]; text: string }[] = [];
   readonly call: VoiceCall;
 
   private listener: ((e: ConversationEvent) => void) | null = null;
@@ -108,6 +109,7 @@ class Harness {
     };
 
     const transcript: VoiceCallTranscript = {
+      preview: (turn, role, text) => this.previews.push({ turn, role, text }),
       begin: () => {
         this.epochs.push(this.transcript.length);
       },
@@ -578,4 +580,24 @@ test("hanging up closes a tool that is still out", async () => {
     { kind: "tool", name: "generate_briefing", phase: "start" },
     { kind: "tool", name: "generate_briefing", phase: "end" },
   ]);
+});
+
+test("explicit hang-up keeps the last displayed user hypothesis as one line", async () => {
+  const h = new Harness();
+  await h.open();
+  await h.emit({ kind: "speech-partial", turn: 1, text: "not" });
+  await h.emit({ kind: "speech-partial", turn: 1, text: "not quite yet" });
+  expect(h.transcript).toEqual([]);
+  expect(h.previews[h.previews.length - 1]).toEqual({ turn: 1, role: "user", text: "not quite yet" });
+  await h.call.stop();
+  expect(h.transcript).toEqual([{ turn: 1, role: "user", text: "not quite yet", interrupted: false }]);
+});
+
+test("a late user hypothesis cannot overwrite a settled line on hang-up", async () => {
+  const h = new Harness();
+  await h.open();
+  await h.userSaid(1, "the whole sentence");
+  await h.emit({ kind: "speech-partial", turn: 1, text: "the half" });
+  await h.call.stop();
+  expect(h.transcript).toEqual([{ turn: 1, role: "user", text: "the whole sentence", interrupted: false }]);
 });

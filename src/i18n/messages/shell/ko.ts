@@ -41,6 +41,7 @@ export default {
   "companion.call": "{name}와 통화",
   "companion.inCallStatus": "통화 중",
   "companion.filedTo": "{place}에 기록",
+  "companion.filedMark": "표시한 부분의 대화",
   "companion.mute": "음소거",
   "companion.unmute": "음소거 해제",
   "companion.grip": "끌어서 크기 변경",

@@ -426,6 +426,7 @@
 - [388-a-bloomberg-article-never-completes-on-wkwebview](./overlay/388-a-bloomberg-article-never-completes-on-wkwebview.md) — 同一篇文章同一小时：WebKitGTK 18.9s 到 `complete`，WKWebView 45s 还停在 `interactive`，`didFinishNavigation` 不来所以取正文超时；页面其实是全的（679 KB、有 `<article>`、2252 字预览）。文章和 page 改成每 500ms 问一次文档自己，`readyState` 到 `interactive` 且已渲染正文够 200 字就进 settle 循环；Linux 照旧只等事件
 - [736-padding-on-the-phone-main-does-not-move-its-screens](./overlay/736-padding-on-the-phone-main-does-not-move-its-screens.md) — 手机壳 `<main>` 里每一屏都是 `absolute inset-0`，父元素的 `padding` 推不动绝对定位的孩子，`paddingTop: 52` 毫无效果；给 Lumen 让行要在 `<main>` 前放一个真实的 `flex-none` 行，或由那一屏的顶栏自己画这一行（`companion/phone-row.ts`）
 - [742-a-vertical-call-pill-reaches-the-next-header-row](./overlay/742-a-vertical-call-pill-reaches-the-next-header-row.md) — 手机通话药丸的麦克风伸出首行，压住标题旁的「导入 EPUB」；只在通话时给书架和主题页的顶栏右侧留出药丸宽度
+- [754-a-spoken-line-can-scroll-history-out-of-view](./overlay/754-a-spoken-line-can-scroll-history-out-of-view.md) — 用户开始说话时，聊天把转录预览当成打字发送，抬到顶端并在下面撑高一屏空白。语音行沿着对话底边继续，读者主动翻到旧记录时保留滚动位置。
 
 ## 排版基线与 Tailwind
 
@@ -535,6 +536,7 @@
 - [536-faux-calls-count-the-startup-distill](./dev-env/536-faux-calls-count-the-startup-distill.md) — `__fauxCalls` 数的是整个 provider，复述重启后启动蒸馏也算一次；判不重问看 turn-log 的 conversation 或 `__fauxContexts`
 - [538-lesson-prep-drains-the-faux-queue](./dev-env/538-lesson-prep-drains-the-faux-queue.md) — 平板课堂打开后逐章预备（`surface: "notes"`）也走慢速 faux，63 章就吃光 40 步，读者回合报 `No more faux responses queued`；先用高 tps 让预备跑完再验
 - [748-demo-voice-script-takes-precedence-over-text-replies](./dev-env/748-demo-voice-script-takes-precedence-over-text-replies.md) — 演示通话中点「没听懂」会送出消息，回复取 `voice.json` 的下一句；挂断后再验 `replies.json` 的固定回复
+- [752-hanging-up-can-precede-speech-end](./dev-env/752-hanging-up-can-precede-speech-end.md) — 全句已经显示时仍可能没有句末事件；主动挂断沿用预览的消息 ID 写入最后一次非空识别结果
 - [539-ipad-composer-shifts-when-send-blurs](./dev-env/539-ipad-composer-shifts-when-send-blurs.md) — iPad 模拟器输入框聚焦时输入条上移约 35 pt，发送后落回，idb 发送后几百毫秒内点停止会落空；用 JS 点停止或等 1 s 重新量坐标
 - [344-the-fake-appdatas-readdir-ignores-the-directory](./dev-env/344-the-fake-appdatas-readdir-ignores-the-directory.md) — `tests/support/appdata-fake.ts` 的 `readDir` mock 忽略传进来的路径，答的是整块盘的整条路径、`isFile` 恒为 true；扫子目录的 store（box、legion/runs、legion/bell、legion/ledger）在它上面列表恒为空，测试会因为错误的理由变绿。那四家一律拿 Map 当盘，假 AppData 上只钉路径、内容和读不到时不抛
 - [369-bun-typeof-fetch-carries-preconnect](./dev-env/369-bun-typeof-fetch-carries-preconnect.md) — 注入口写 `fetchFn: typeof fetch`，测试里的假实现 `bun test` 照跑，`tsc -p tsconfig.test.json` 报少一个 `preconnect`：`@types/bun` 的全局 `fetch` 是带静态属性的函数。注入口自己声明 `type FetchLike = (url: string, init?: RequestInit) => Promise<Response>`

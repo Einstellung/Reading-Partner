@@ -91,6 +91,8 @@ import {
 } from "./phone-row";
 import { useBoxItems } from "./use-box-items";
 import type { ChatBoxTap } from "./use-chat-box";
+import { doorDate } from "../../../soul/door";
+import { voiceDestination, voiceDestinationKey, type ReaderVoiceConversation } from "./voice-destination";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 
 interface DoorOpen {
@@ -119,6 +121,8 @@ export function LumenTop({
 	openBookId = null,
 	bookTitle = null,
 	readerChatPage,
+	readerVoiceConversation,
+	readerControlsVisible = false,
 	readerCallTarget,
 	onReaderChatTap,
 	targets,
@@ -134,6 +138,8 @@ export function LumenTop({
 	bookTitle?: string | null;
 	/** The kind of reader conversation on screen. */
 	readerChatPage?: ReaderChatPage;
+	readerVoiceConversation?: ReaderVoiceConversation;
+	readerControlsVisible?: boolean;
 	/** The right side of the reader bar, before Book AI and More. */
 	readerCallTarget?: HTMLDivElement | null;
 	onReaderChatTap?: ChatBoxTap;
@@ -149,14 +155,17 @@ export function LumenTop({
 	const count = box.items.length;
 	const [note, setNote] = useState<string | null>(null);
 
-	const call = useVoiceCall({ inReader });
+	const [door, setDoor] = useState<DoorOpen | null>(null);
+	const demoReaderVoice = import.meta.env.VITE_DEMO === "1";
+	const destination = voiceDestination(demoReaderVoice ? openBookId : null, door, readerVoiceConversation);
+	const destinationKey = voiceDestinationKey(destination);
+	const call = useVoiceCall({ inReader, destination: () => destination });
 	const live = call.phase !== "idle";
 	const speaks = useSyncExternalStore(subscribeVoiceCapability, hasNativeSpeech);
 	const handle = voiceCallHandle(call);
 	const [voiceNote, setVoiceNote] = useState<string | null>(null);
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
-	const [door, setDoor] = useState<DoorOpen | null>(null);
 	const doorBoxTap = useRef<ChatBoxTap | null>(null);
 	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
 	const [full, setFull] = useState(false);
@@ -181,7 +190,7 @@ export function LumenTop({
 
 	const openDoor = useCallback(() => {
 		setNote(null);
-		setDoor((open) => open ?? {});
+		setDoor((open) => open ?? { date: doorDate() });
 	}, []);
 	const closeDoor = useCallback(() => setDoor(null), []);
 	const openDoorOn = useCallback((date: string, focus?: DoorFocus) => setDoor({ date, ...(focus ? { focus } : {}) }), []);
@@ -202,9 +211,14 @@ export function LumenTop({
 		return () => window.clearTimeout(timer);
 	}, [voiceNote]);
 
-	// Where what is said is filed: the book over a book, his own conversation
-	// anywhere else. Said for a moment when the call starts and whenever that changes.
-	const place = door === null && inReader && bookTitle ? bookTitle : companionName;
+	let place = companionName;
+	if (destination.place === "book") {
+		const kind = destination.conversation?.kind;
+		if (kind === "mark") place = t("shell.companion.filedMark");
+		else if (kind === "aside") place = t("reader.aside.label");
+		else if (kind === "lesson") place = t("phone.bookLesson.ariaLabel");
+		else place = bookTitle ?? t("shell.box.bookFallback");
+	}
 	const [filing, setFiling] = useState(false);
 	useEffect(() => {
 		if (!live) {
@@ -214,7 +228,7 @@ export function LumenTop({
 		setFiling(true);
 		const timer = window.setTimeout(() => setFiling(false), FILED_MS);
 		return () => window.clearTimeout(timer);
-	}, [live, place, readerChatPage]);
+	}, [live, destinationKey]);
 	const line = pillLine(live, filing, place);
 
 	const startCall = useCallback(() => {
@@ -358,7 +372,7 @@ export function LumenTop({
 	const big = half || stage === "full";
 	const expandedStage = half ? "half" : "full";
 	const overSheet = sheet && !big && !pageUp;
-	const phoneHead = { inReader: readerBar, readerWants, live, stage: phoneStage };
+	const phoneHead = { inReader: readerBar, readerWants: readerWants || readerControlsVisible, live, stage: phoneStage };
 	const hidden = overSheet || stoodDown || (big && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneKeyShown(phoneHead));
 	const hasCluster = !mid && !big;
@@ -475,7 +489,7 @@ export function LumenTop({
 		>
 			{doorChat}
 			{live && big && (
-				<LumenCallScreen stage={expandedStage} phone={asPhone} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
+				<LumenCallScreen destination={destination} stage={expandedStage} phone={asPhone} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
 			)}
 
 			{/* Keep one avatar mounted as it moves between the row, circle and portrait. */}

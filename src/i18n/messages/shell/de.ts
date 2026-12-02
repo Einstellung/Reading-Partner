@@ -41,6 +41,7 @@ export default {
   "companion.call": "{name} anrufen",
   "companion.inCallStatus": "Im Gespräch",
   "companion.filedTo": "Abgelegt bei {place}",
+  "companion.filedMark": "Markierungsgespräch",
   "companion.mute": "Stumm",
   "companion.unmute": "Ton an",
   "companion.grip": "Ziehen zum Ändern der Größe",

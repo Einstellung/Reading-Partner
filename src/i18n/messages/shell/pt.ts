@@ -42,6 +42,7 @@ export default {
   "companion.call": "Ligar para {name}",
   "companion.inCallStatus": "Em chamada",
   "companion.filedTo": "Guardado em {place}",
+  "companion.filedMark": "Conversa da marcação",
   "companion.mute": "Silenciar",
   "companion.unmute": "Ativar microfone",
   "companion.grip": "Arraste para redimensionar",

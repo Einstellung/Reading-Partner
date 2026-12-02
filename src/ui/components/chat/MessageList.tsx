@@ -13,7 +13,7 @@ import { IconArrowDown, IconCheck, IconCopy } from '../base/icons';
 import { Markdown } from '../markdown/Markdown';
 import { useFlickerProbe } from '../common/useFlickerProbe';
 import { scrollMemory } from '../common/scroll-memory';
-import { jumpToLatest, releaseOpening, revealSent, stickToBottom } from '../common/stick-to-bottom';
+import { followVoice, jumpToLatest, releaseOpening, revealSent, stickToBottom } from '../common/stick-to-bottom';
 import { listChange, snapshotOf, type ListSnapshot } from './list-change';
 import { copyText } from '../common/clipboard';
 import type { ThreadMessage } from './types';
@@ -32,6 +32,8 @@ import { useCardRegistry } from './cardRegistryContext';
 import { useT } from '../../../i18n';
 import { splitQuotedQuestion } from './quoted-question';
 import ReadingHereQuote from './ReadingHereQuote';
+import { VoiceWords } from './VoiceWords';
+import { spokenReplyText } from './transcript-reveal';
 
 // Copy the reply's Markdown source. Hidden until the row is hovered or the
 // button itself is focused; confirms for a moment, then returns.
@@ -223,7 +225,7 @@ const MessageBubble = memo(function MessageBubble({
 		// row also renders in the corner bubble and in RetellView, both on white.
 		const hasImages = !!images && images.length > 0;
 		// A question about a passage draws the passage above it (quoted-question.ts).
-		const { quote, question } = splitQuotedQuestion(message.text);
+		const { quote, question } = message.voice ? { quote: null, question: message.text } : splitQuotedQuestion(message.text);
 		// A passage brought in from the page draws as itself; its text is the model's.
 		if (message.readingHere) {
 			return (
@@ -250,7 +252,7 @@ const MessageBubble = memo(function MessageBubble({
 								{quote}
 							</span>
 						)}
-						{question}
+						{message.voicePreview ? <VoiceWords text={question} /> : question}
 					</div>
 				)}
 				{message.queued && (
@@ -340,6 +342,8 @@ const MessageBubble = memo(function MessageBubble({
 		);
 	}
 	const { textPart } = layout;
+	const reply = message.voice ? spokenReplyText(textPart.text) : textPart.text;
+	const markable = !message.voicePreview && mayMarkReply(message);
 	return (
 		<div
 			ref={rowRef}
@@ -360,7 +364,7 @@ const MessageBubble = memo(function MessageBubble({
 			    `isolate` so the mark layer's negative z-index lands behind these
 			    words and not behind the surface they are drawn on. */}
 			<div
-				data-reply-ts={mayMarkReply(message) ? message.ts : undefined}
+				data-reply-ts={markable ? message.ts : undefined}
 				className={cn(
 					'relative isolate text-neutral-800',
 					lg ? 'text-[calc(1rem*var(--chat-scale,1))]' : 'text-[13px]',
@@ -369,8 +373,10 @@ const MessageBubble = memo(function MessageBubble({
 					conversation && 'w-fit max-w-[94%] rounded-[1.25rem] bg-muted [&>[data-reply-body]]:px-4 [&>[data-reply-body]]:py-2.5',
 				)}
 			>
-				<ChatMarkLayer messageTs={message.ts} markable={mayMarkReply(message)}>
-					<Markdown text={textPart.text} />
+				<ChatMarkLayer messageTs={message.ts} markable={markable}>
+					{message.voicePreview
+						? <div className="whitespace-pre-wrap leading-[1.75]"><VoiceWords text={reply} /></div>
+						: <Markdown text={reply} />}
 				</ChatMarkLayer>
 			</div>
 			{tickets}
@@ -381,7 +387,7 @@ const MessageBubble = memo(function MessageBubble({
 			{/* After the answer, before the copy affordance: the notice belongs to the
 			    reply, but Copy takes the model's words only. */}
 			{layout.notice && <BudgetNotice text={layout.notice} size={size} />}
-			{layout.copy && <CopyButton text={textPart.text} />}
+			{layout.copy && !message.voicePreview && <CopyButton text={reply} />}
 		</div>
 	);
 });
@@ -459,6 +465,10 @@ export function MessageList({
 		const change = listChange(seen.current, stickKey, messages);
 		seen.current = snapshotOf(stickKey, messages);
 		if (!list || change.kind === 'none' || change.kind === 'answered') return;
+		if (change.kind === 'voice') {
+			followVoice(list);
+			return;
+		}
 		const row = change.kind === 'sent' ? list.querySelector(`[data-sent-row="${change.index}"]`) : null;
 		if (row) revealSent(row);
 		else releaseOpening(list);
@@ -514,7 +524,7 @@ export function MessageList({
 				    Range into it survives. */}
 				{messages.map((m, i) => (
 					<MessageBubble
-						key={i}
+						key={m.voice ? m.id : i}
 						message={m}
 						index={i}
 						size={size}

@@ -24,6 +24,7 @@ export interface ListSnapshot {
 export type ListChange =
 	| { kind: 'none' }
 	| { kind: 'changed' }
+	| { kind: 'voice' }
 	| { kind: 'sent'; index: number }
 	// Rows added after a last line of the reader's that had no answer yet, with
 	// nothing above them touched and no line of the reader's among them.
@@ -41,11 +42,13 @@ export function listChange(prev: ListSnapshot | null, key: unknown, messages: re
 	// can also drop the last turn's failure, so the new message may sit where an
 	// old row was. Not by identity either: a queued message is patched when its
 	// turn starts, and that is the same message, not another send.
-	const sent = new Set(before.filter((m) => m.role === 'user').map((m) => m.ts));
+	const sent = new Set(before.filter((m) => m.role === 'user' && !m.voice).map((m) => m.ts));
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const m = messages[i];
-		if (m.role === 'user' && !sent.has(m.ts)) return { kind: 'sent', index: i };
+		if (m.role === 'user' && !m.voice && !sent.has(m.ts)) return { kind: 'sent', index: i };
 	}
+	const spoken = new Map(before.filter((m) => m.voice).map((m) => [m.id, m]));
+	if (messages.some((m) => m.voice && spoken.get(m.id) !== m)) return { kind: 'voice' };
 	const last = before[before.length - 1];
 	const appended =
 		last.role === 'user' &&

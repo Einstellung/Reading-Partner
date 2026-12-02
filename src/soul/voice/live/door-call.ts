@@ -20,6 +20,7 @@ export interface DoorCallOptions extends LiveCallHooks {
   date: string;
   /** Whether the reader has a book open behind the corner. */
   inReader?: boolean;
+  transcriptTarget?: LiveCallSpec["transcriptTarget"];
 }
 
 const AT_DOOR = "At the door: today's conversation with the reader.";
@@ -46,6 +47,7 @@ export function doorCallSpec(
     place: doorCallPlace(opts),
     deliverTo: { place: "door", date: opts.date },
     threads: async () => doorCallThreads(opts.date, (await openThread(opts.date)).id),
+    ...(opts.transcriptTarget ? { transcriptTarget: opts.transcriptTarget } : {}),
     ...(opts.onShow ? { onShow: opts.onShow } : {}),
     ...(opts.onRunning ? { onRunning: opts.onRunning } : {}),
   };
