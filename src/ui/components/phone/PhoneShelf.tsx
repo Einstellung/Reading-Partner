@@ -21,7 +21,9 @@ import { createTopic, sortedFiles, type Topic } from "../../../platform/app/topi
 import { getFulltext } from "../../../fulltext/store";
 import { loadChapterTable } from "../../../reading/lecture/live";
 import { importEpub, uploadImported } from "../../../reading/session/import-book";
+import { IconChevronRight } from "../base/icons";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
+import { PHONE_CHROME_ICON, PHONE_CHROME_LABEL } from "../common/phone-chrome";
 import TopicDeleteDialog from "../library/TopicDeleteDialog";
 import CoverBand from "../shelf/CoverBand";
 import {
@@ -50,7 +52,7 @@ import { Button } from "../ui/button";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
-import { PHONE_CALL_PILL_CLEAR_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
+import { PHONE_CALL_PILL_CLEAR_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
 import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
@@ -134,25 +136,32 @@ function Header(props: {
 }) {
   const lumenRow = useLumenRow();
   const { live } = usePhoneLumen();
+  const back = (
+    <Button
+      variant="link"
+      size="icon-touch"
+      className="group flex-none rounded-full text-muted-foreground"
+      aria-label={props.backLabel}
+      title={props.backLabel}
+      onClick={props.onBack}
+    >
+      <span className={cn(PHONE_CHROME_ICON, "[&_svg]:rotate-180")} aria-hidden>
+        <IconChevronRight size={18} />
+      </span>
+    </Button>
+  );
   if (lumenRow) {
-    // The back link shares Lumen's row (companion/phone-row.ts), and the
+    // The back button shares Lumen's row (companion/phone-row.ts), and the
     // action, which would stand under the call key there, goes beside the title.
     return (
-      <div
-        className="flex-none border-b border-border-subtle px-4 pb-3"
-        style={live ? { paddingRight: PHONE_CALL_PILL_CLEAR_PX } : undefined}
-      >
-        <div className="flex items-center" style={{ height: PHONE_ROW_PX }}>
-          <Button
-            variant="link"
-            size="link"
-            className="text-[13px] text-muted-foreground"
-            onClick={props.onBack}
-          >
-            ‹ {props.backLabel}
-          </Button>
+      <div className="flex-none pb-3">
+        <div className="flex items-center" style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX }}>
+          {back}
         </div>
-        <div className="flex items-end justify-between gap-3">
+        <div
+          className="flex items-end justify-between gap-3 px-4"
+          style={live ? { paddingRight: PHONE_CALL_PILL_CLEAR_PX } : undefined}
+        >
           <div className="min-w-0">
             <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
             <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
@@ -163,23 +172,30 @@ function Header(props: {
     );
   }
   return (
-    <div className="flex-none border-b border-border-subtle px-4 pt-3 pb-3">
+    <div className="flex-none px-4 pt-3 pb-3">
       {/* The row keeps the button's height when there is no button, so the
           title under it does not move when the last topic goes. */}
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <Button
-          variant="link"
-          size="link"
-          className="text-[13px] text-muted-foreground"
-          onClick={props.onBack}
-        >
-          ‹ {props.backLabel}
-        </Button>
+        {back}
         {props.action}
       </div>
       <h1 className="mx-0 mt-1 mb-0 font-display text-[20px] font-semibold">{props.title}</h1>
       <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
     </div>
+  );
+}
+
+function HeaderAction(props: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="group flex-none rounded-full p-0 text-muted-foreground"
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      <span className={PHONE_CHROME_LABEL}>{props.children}</span>
+    </Button>
   );
 }
 
@@ -289,9 +305,9 @@ function TopicList(props: {
         onBack={props.onBack}
         action={
           topics.length > 0 && (
-            <Button variant="outline" size="sm" onClick={startNaming}>
+            <HeaderAction onClick={startNaming}>
               {t("phone.shelf.newTopic")}
-            </Button>
+            </HeaderAction>
           )
         }
       />
@@ -502,14 +518,9 @@ function TopicShelf(props: {
         backLabel={t("phone.shelf.libraryLabel")}
         onBack={props.onBack}
         action={
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={importing}
-            onClick={() => void importBook()}
-          >
+          <HeaderAction disabled={importing} onClick={() => void importBook()}>
             {importing ? t("phone.shelf.importing") : t("phone.shelf.importEpub")}
-          </Button>
+          </HeaderAction>
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-safe-6">

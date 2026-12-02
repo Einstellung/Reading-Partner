@@ -17,12 +17,13 @@
 import { useT } from "../../../../i18n";
 import type { ViewStats } from "../../../../platform/app/reader-contract";
 import type { LessonDot } from "../../../../reading/session/lesson-dot";
-import { IconBookSparkle, IconOutline, IconTextSize } from "../../base/icons";
+import { IconBookSparkle, IconChevronRight, IconOutline, IconTextSize } from "../../base/icons";
 import { useComposerSlot } from "../../chat/call/composer-slot";
+import { PHONE_CHROME_ICON, PHONE_CHROME_SURFACE } from "../../common/phone-chrome";
+import { PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX } from "../../companion/phone-row";
 import { cn } from "../../lib/utils";
 import { readerPageText } from "../../reader/reader-page-text";
 import { Button } from "../../ui/button";
-import { PHONE_CALL_PILL_BOTTOM_PX, PHONE_ROW_PX } from "../../companion/phone-row";
 
 export default function PhoneReaderBar(props: {
   shown: boolean;
@@ -84,23 +85,26 @@ export default function PhoneReaderBar(props: {
         data-reader-chrome="top"
         aria-hidden={hidden || undefined}
         className={cn(
-          "absolute inset-x-0 top-0 z-5 flex items-center gap-1 border-b border-border-subtle bg-background/95 py-1 pr-2 pl-1 backdrop-blur-md transition-transform duration-[240ms] ease-out",
+          "absolute inset-x-0 top-0 z-5 flex items-center gap-1 bg-background/95 py-1 backdrop-blur-md transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
           hidden && "pointer-events-none -translate-y-full",
         )}
-        style={props.lumenRow ? {
-          height: PHONE_ROW_PX + callPillExtension,
-          paddingBottom: 4 + callPillExtension,
-        } : undefined}
+        style={{
+          paddingInline: PHONE_KEY_EDGE_PX,
+          height: props.lumenRow ? PHONE_ROW_PX + callPillExtension : undefined,
+          paddingBottom: props.lumenRow ? 4 + callPillExtension : undefined,
+        }}
       >
         <Button
-          variant="ghost"
+          variant="link"
           size="icon-touch"
-          className="flex-none text-[26px] text-muted-foreground"
+          className="group flex-none rounded-full text-muted-foreground"
           title={t("phone.readerBar.backToShelf")}
           aria-label={t("phone.readerBar.backToShelf")}
           onClick={props.onBack}
         >
-          ‹
+          <span className={cn(PHONE_CHROME_ICON, "[&_svg]:rotate-180")} aria-hidden>
+            <IconChevronRight size={18} />
+          </span>
         </Button>
         {/* With Lumen in the middle the title gives way, and the page line stays beside the back key. */}
         {props.lumenRow ? null : (
@@ -109,8 +113,8 @@ export default function PhoneReaderBar(props: {
           </span>
         )}
         <span className={cn(
-          "px-1 text-[12px] whitespace-nowrap text-muted-foreground [font-variant-numeric:tabular-nums]",
-          props.lumenRow ? "max-w-[calc(50%-7.5rem)] truncate" : "flex-none",
+          "px-1 text-[12px] whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]",
+          props.lumenRow ? "max-w-[calc(50%-8rem)] truncate" : "flex-none",
         )}>
           {position}
           {!props.status && pageText.printed && (
@@ -125,15 +129,16 @@ export default function PhoneReaderBar(props: {
         aria-label={t("phone.readerBar.tools")}
         aria-hidden={hidden || undefined}
         className={cn(
-          "absolute inset-x-0 bottom-0 z-5 grid grid-cols-3 border-t border-border-subtle bg-background/95 px-2 pt-1 backdrop-blur-md transition-transform duration-[240ms] ease-out",
-          hidden && "pointer-events-none translate-y-full",
+          PHONE_CHROME_SURFACE,
+          "absolute inset-x-3 bottom-3 z-5 mx-auto grid max-w-xs grid-cols-3 px-2 py-1 transition-[translate,opacity] duration-[240ms] ease-out motion-reduce:transition-none",
+          hidden && "pointer-events-none translate-y-[calc(100%+0.75rem)] opacity-0",
         )}
       >
         <BarTool label={t("phone.readerBar.outline")} onClick={props.onOutline}>
-          <IconOutline size={22} />
+          <IconOutline size={18} />
         </BarTool>
         <BarTool label={t("phone.readerBar.display")} onClick={props.onDisplay}>
-          <IconTextSize size={22} />
+          <IconTextSize size={18} />
         </BarTool>
         <BarTool
           label={t("phone.readerBar.learn")}
@@ -142,12 +147,12 @@ export default function PhoneReaderBar(props: {
           disabled={!props.onLearn}
           onClick={props.onLearn}
         >
-          <IconBookSparkle size={22} />
+          <IconBookSparkle size={18} />
           {props.learnDot && (
             <span
               data-lesson-dot={props.learnDot}
               className={cn(
-                "absolute top-1.5 left-[calc(50%+8px)] h-2 w-2 rounded-full bg-accent-line shadow-[0_0_0_2px_var(--background)]",
+                "absolute top-1 left-[calc(50%+7px)] size-2 rounded-full bg-accent-line ring-2 ring-card",
                 props.learnDot === "writing" && "animate-pulse motion-reduce:animate-none",
               )}
             />
@@ -169,8 +174,8 @@ function BarTool(props: {
   return (
     <Button
       variant="ghost"
-      size={null}
-      className="relative flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-normal text-muted-foreground"
+      size="sm"
+      className="relative min-w-0 flex-col gap-0.5 rounded-full text-[11px] font-normal text-muted-foreground"
       title={props.title ?? props.label}
       aria-label={props.ariaLabel ?? props.label}
       disabled={props.disabled}
