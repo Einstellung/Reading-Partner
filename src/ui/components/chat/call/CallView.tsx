@@ -144,11 +144,11 @@ export default function CallView({
 		<Button
 			type="button"
 			variant="ghost"
-			size="icon"
+			size="badge"
 			title={t("chat.call.close")}
 			aria-label={t("chat.call.close")}
 			onClick={onHangUp}
-			className="h-9 w-9 rounded-full text-neutral-500"
+			className="h-9 w-9 bg-background text-muted-foreground shadow-[0_2px_12px_rgb(0_0_0/0.05)] active:bg-muted"
 		>
 			<IconClose size={18} />
 		</Button>
@@ -156,7 +156,7 @@ export default function CallView({
 	const composerProps = { pendingImages, onRemoveImage, hint, streaming, onStop, voice };
 	// The composer, or what stands in its place, with whatever goes beside it.
 	const composerRow = (field: string) => {
-		const composer = replaceComposer ?? <Composer onSend={onSend} placeholder={field} pill {...composerProps} />;
+		const composer = replaceComposer ?? <Composer onSend={onSend} placeholder={field} pill conversation {...composerProps} />;
 		if (!beside) return composer;
 		return (
 			<div className="flex items-center gap-2">
@@ -184,8 +184,11 @@ export default function CallView({
 
 			{/* The built-in header holds the controls and chapter line above the transcript. */}
 			{!header && !cramped && (
-			<div className="relative h-14 flex-none">
-			<div className="absolute left-4 top-4 z-10 flex items-center gap-1">
+			<div
+				data-call-header
+				className="relative grid min-h-14 flex-none grid-cols-2 items-start gap-x-2 px-3 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] sm:px-4"
+			>
+			<div className="col-start-1 row-start-1 flex min-h-12 items-center gap-2">
 				{/* An aside's one control is the way back to the lesson it came out
 				    of. What it was opened on is not quoted beside it: a reader can
 				    mark a long stretch of a reply, and the reply is one press away
@@ -200,7 +203,7 @@ export default function CallView({
 							variant="ghost"
 							size="sm"
 							onClick={aside.onBack}
-							className="h-9 whitespace-nowrap rounded-full px-3 text-neutral-500"
+							className="h-9 whitespace-nowrap rounded-full bg-background px-3 text-muted-foreground shadow-[0_2px_12px_rgb(0_0_0/0.05)] active:bg-muted"
 						>
 							‹ Back to the lesson
 						</Button>
@@ -210,18 +213,22 @@ export default function CallView({
 				) : (
 					<>
 						{hangUp}
-						{onDelete && <DeleteThreadButton onDelete={onDelete} />}
+						{onDelete && <DeleteThreadButton onDelete={onDelete} conversation />}
 					</>
 				)}
 			</div>
 			{/* An aside never carries a chapter focus of its own — it reads its
 			    parent's — so this slot is the non-aside's alone. */}
-			{!aside && chapterFocus && <ChapterFocusBar {...chapterFocus} clearOfCorner={!!cornerCard} />}
+			{!aside && chapterFocus && (
+				<div className="col-span-2 row-start-2 flex min-w-0 items-center justify-center empty:hidden sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:min-h-12">
+					<ChapterFocusBar {...chapterFocus} />
+				</div>
+			)}
 			{/* The card can expand into the space to the right of the scaled
 			    conversation, with a 0.75rem gap on each side. Otherwise it fits
 			    inside this header as a compact return control. */}
 			{cornerCard && (
-				<div className="pointer-events-none absolute inset-y-0 right-3 z-10 @container/reading-pip w-[max(0px,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem))]">
+				<div className="pointer-events-none absolute right-3 top-1 z-10 @container/reading-pip flex h-12 w-[max(12rem,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem))] max-w-[calc(50%-1rem)] items-center justify-end sm:right-4 sm:max-w-[calc(25%-1rem)]">
 					{cornerCard}
 				</div>
 			)}
@@ -254,6 +261,7 @@ export default function CallView({
 						<MessageList
 							messages={messages}
 							size="lg"
+							conversation
 							className="mx-auto max-w-[calc(48rem*var(--chat-scale,1))] pb-6"
 							onCardAction={onCardAction}
 							marks={marks}

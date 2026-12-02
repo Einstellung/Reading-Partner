@@ -63,6 +63,7 @@ test("a focus and a run share one row", () => {
 test("the count reads in whole items, and says so before it knows how many", () => {
   expect(prepProgressLabel({ done: 5, total: 12 })).toBe("Preparing 5/12");
   expect(prepProgressLabel({ done: 12, total: 12 })).toBe("Preparing 12/12");
+  expect(prepProgressLabel({ done: 0, total: 31 })).toBe("Preparing…");
   // The planning phase: a run has started and has no list yet. Silence here
   // would make the line show up a minute after the reader triggered it.
   expect(prepProgressLabel({ done: 0, total: 0 })).toBe("Preparing…");

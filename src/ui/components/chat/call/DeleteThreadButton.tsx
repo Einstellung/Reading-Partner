@@ -28,21 +28,24 @@ import { IconTrash } from '../../base/icons';
 
 interface DeleteThreadButtonProps {
 	onDelete(): void;
+	conversation?: boolean;
 }
 
-export default function DeleteThreadButton({ onDelete }: DeleteThreadButtonProps) {
+export default function DeleteThreadButton({ onDelete, conversation = false }: DeleteThreadButtonProps) {
 	const t = useT();
 	return (
 		<AlertDialog>
 			<AlertDialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
+					size={conversation ? 'badge' : 'icon'}
 					title={t('chat.call.deleteConversation')}
 					aria-label={t('chat.call.deleteConversation')}
-					className="h-6 w-6 text-neutral-400 can-hover:hover:bg-destructive/10 can-hover:hover:text-destructive"
+					className={conversation
+						? 'h-9 w-9 bg-background text-muted-foreground shadow-[0_2px_12px_rgb(0_0_0/0.05)] active:bg-muted'
+						: 'h-6 w-6 text-neutral-400 can-hover:hover:bg-destructive/10 can-hover:hover:text-destructive'}
 				>
-					<IconTrash size={15} />
+					<IconTrash size={conversation ? 18 : 15} />
 				</Button>
 			</AlertDialogTrigger>
 			<AlertDialogContent>
