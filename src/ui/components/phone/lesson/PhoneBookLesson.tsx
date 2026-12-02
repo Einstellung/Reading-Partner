@@ -16,6 +16,7 @@ import CallView from "../../chat/call/CallView";
 import ChapterFocusBar from "../../chat/call/ChapterFocusBar";
 import LessonChips from "../../chat/call/LessonChips";
 import { readingHereFocus } from "../../chat/call/lesson-focus";
+import { PHONE_CHROME_LABEL } from "../../common/phone-chrome";
 import {
   CitationContext,
   FigureContext,
@@ -40,19 +41,19 @@ export default function PhoneBookLesson(props: {
   const quote = props.quote?.replace(/\s+/g, " ").trim() || null;
   const header = (
     <>
-      <div className="mx-auto mt-1.5 h-[5px] w-9 flex-none rounded-full bg-border" aria-hidden />
-      <div className="flex min-h-12 flex-none items-center border-b border-border-subtle pr-2 pl-4">
-        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">
+      <div className="mx-auto mt-2 h-1 w-8 flex-none rounded-full bg-border" aria-hidden />
+      <div className="grid min-h-12 flex-none grid-cols-[1fr_auto_1fr] items-center gap-2 px-3">
+        <span className="col-start-2 min-w-0 truncate text-[15px] font-semibold text-foreground">
           {t("phone.bookLesson.title")}
         </span>
         <Button
-          variant="ghost"
-          className="text-[15px] font-semibold text-accent-line"
+          variant="link"
+          className="group col-start-3 justify-self-end rounded-full p-0 text-[13px] font-medium text-muted-foreground"
           title={t("phone.bookLesson.backToPage")}
           aria-label={t("phone.bookLesson.backToPage")}
           onClick={lesson.back}
         >
-          {t("phone.bookLesson.done")}
+          <span className={PHONE_CHROME_LABEL}>{t("phone.bookLesson.done")}</span>
         </Button>
       </div>
       {quote && (
