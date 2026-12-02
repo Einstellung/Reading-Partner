@@ -7,9 +7,9 @@ import { expect, test } from "bun:test";
 import type { TableChapter } from "../../../../../src/reading/chapters/table";
 import {
   lessonChapterRows,
-  lessonChips,
   lessonFocusLine,
 } from "../../../../../src/ui/components/phone/lesson/lesson-view";
+import { lessonChips } from "../../../../../src/ui/components/chat/call/lesson-chips";
 
 function chapter(over: Partial<TableChapter> & { index: number }): TableChapter {
   return {

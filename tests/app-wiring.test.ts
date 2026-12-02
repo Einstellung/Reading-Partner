@@ -56,7 +56,8 @@ test("every door back into a conversation hands over its record", () => {
     expect(body).toContain("reopenThreadCall(");
     // Not one field of the identity picked out by hand at the door.
     expect(body).not.toMatch(/(?<![A-Za-z])openThreadCall\(/);
-    expect(body).not.toContain("isBook");
+    // The field itself; a named question about the call (isBookLesson) is fine.
+    expect(body).not.toMatch(/\bisBook\b/);
   }
 });
 

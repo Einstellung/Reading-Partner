@@ -5,6 +5,7 @@
 import { expect, test } from "bun:test";
 import {
   callReducer,
+  isBookLesson,
   levelGate,
   mayOpenBookThread,
   toolInCall,
@@ -767,4 +768,11 @@ test("handed-over keeps the words and the failed calls, and ends the row", () =>
     phase: undefined,
   });
   expect(handed.tools).toHaveLength(1);
+});
+
+test("the book's lesson is the book call itself, not an aside out of it", () => {
+  expect(isBookLesson({ isBook: true })).toBe(true);
+  expect(isBookLesson(ASIDE)).toBe(false);
+  expect(isBookLesson(MARK_THREAD)).toBe(false);
+  expect(isBookLesson(null)).toBe(false);
 });

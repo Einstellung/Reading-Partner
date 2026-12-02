@@ -44,7 +44,7 @@ import {
 import type { OpenedBook } from "../../../../reading/session/open-epub";
 import { readingTurnContext } from "../../../../reading/session/turn-context";
 import { useCall } from "../../../../reading/session/use-call";
-import type { CallRow } from "../../../../reading/turn/call-state";
+import { isBookLesson, type CallRow } from "../../../../reading/turn/call-state";
 import type { ReadingTurnContext } from "../../../../reading/desk";
 import { nextCardId, rehydrateMessage, type ChatPart } from "../../chat/chatParts";
 import type { PendingImage } from "../../chat/types";
@@ -239,7 +239,7 @@ export function useBookLesson(args: BookLessonArgs) {
       {
         openBookCall: () => {
           const c = sessionRef.current.current();
-          return c?.isBook === true && !c.aside ? c : null;
+          return isBookLesson(c) ? c : null;
         },
         showOpenCall: showChat,
         reopenThread: (thread, bring) => reopenThread(thread, { view: "chat-main", anchor: { x: 0, y: 0 } }, bring),

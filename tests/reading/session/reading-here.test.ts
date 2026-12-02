@@ -115,7 +115,7 @@ describe("enterLessonFromReading", () => {
       resolveBookThread: async () => ({ status: "ok", thread: thread([]) }),
       openBookCall: () => null,
       showOpenCall: () => calls.push("show"),
-      openThread: (_t, bring) => calls.push(bring ? `open+bring` : "open"),
+      openThread: async (_t, bring) => calls.push((await bring) ? "open+bring" : "open"),
       bring: () => calls.push("bring"),
       unreadable: () => calls.push("unreadable"),
     };
@@ -124,7 +124,7 @@ describe("enterLessonFromReading", () => {
 
   test("opens the book's thread with the passage", async () => {
     const { io: x, calls } = io({});
-    expect(await enterLessonFromReading({ bookId: "b", here }, x)).toBe("brought");
+    expect(await enterLessonFromReading({ bookId: "b", here: Promise.resolve(here) }, x)).toBe("brought");
     expect(calls).toEqual(["open+bring"]);
   });
 
@@ -135,24 +135,37 @@ describe("enterLessonFromReading", () => {
         thread: thread([{ role: "user", text: "", ts: 1, readingHere: here }]),
       }),
     });
-    expect(await enterLessonFromReading({ bookId: "b", here }, x)).toBe("reopened");
+    expect(await enterLessonFromReading({ bookId: "b", here: Promise.resolve(here) }, x)).toBe("reopened");
     expect(calls).toEqual(["open"]);
   });
 
   test("with the book's call already open: shows it, and brings only a new passage", async () => {
     const open = { messages: [{ role: "user", readingHere: here }] };
     const same = io({ openBookCall: () => open });
-    expect(await enterLessonFromReading({ bookId: "b", here }, same.io)).toBe("reopened");
+    expect(await enterLessonFromReading({ bookId: "b", here: Promise.resolve(here) }, same.io)).toBe("reopened");
     expect(same.calls).toEqual(["show"]);
     const moved = io({ openBookCall: () => open });
     const next = readingHere({ quote: NEXT, page: 38 });
-    expect(await enterLessonFromReading({ bookId: "b", here: next }, moved.io)).toBe("brought");
+    expect(await enterLessonFromReading({ bookId: "b", here: Promise.resolve(next) }, moved.io)).toBe("brought");
     expect(moved.calls).toEqual(["show", "bring"]);
+  });
+
+  test("opens the thread before the passage has been read off the page", async () => {
+    let read: (h: typeof here) => void = () => {};
+    const pending = new Promise<typeof here>((resolve) => (read = resolve));
+    const opened: string[] = [];
+    const { io: x } = io({ openThread: () => opened.push("open") });
+    const entering = enterLessonFromReading({ bookId: "b", here: pending }, x);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(opened).toEqual(["open"]);
+    read(here);
+    expect(await entering).toBe("brought");
   });
 
   test("an unreadable threads file opens nothing", async () => {
     const { io: x, calls } = io({ resolveBookThread: async () => ({ status: "unreadable" }) });
-    expect(await enterLessonFromReading({ bookId: "b", here }, x)).toBe("unreadable");
+    expect(await enterLessonFromReading({ bookId: "b", here: Promise.resolve(here) }, x)).toBe("unreadable");
     expect(calls).toEqual(["unreadable"]);
   });
 });

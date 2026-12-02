@@ -79,7 +79,7 @@ import ReadingPipCard from "./ui/components/chat/call/ReadingPipCard";
 import ChatPipCard from "./ui/components/chat/call/ChatPipCard";
 import SettingsDialog from "./ui/components/SettingsDialog";
 import SettingsView from "./ui/components/SettingsView";
-import { levelGate, toolInCall, type CallRow } from "./reading/turn/call-state";
+import { isBookLesson, levelGate, toolInCall, type CallRow } from "./reading/turn/call-state";
 import { asideReturnable } from "./reading/aside";
 import { markExcerpt } from "./reading/turn/reopen";
 import { asideIntents, bookTextNotice, bookTextState, openingIntents } from "./reading/intents";
@@ -1098,7 +1098,7 @@ export default function App() {
       {
         openBookCall: () => {
           const c = currentCall();
-          return c?.isBook === true && !c.aside ? c : null;
+          return isBookLesson(c) ? c : null;
         },
         showOpenCall: () => {
           setPopup(null);

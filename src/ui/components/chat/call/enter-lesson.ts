@@ -42,7 +42,7 @@ export interface LessonDoorSession {
 	// The book's call when it is the open one, on screen or parked.
 	openBookCall(): { messages: readonly { role: string; readingHere?: ReadingHere }[] } | null;
 	showOpenCall(): void;
-	reopenThread(thread: Thread, bring?: Bring): void;
+	reopenThread(thread: Thread, bring?: Promise<Bring | null>): void;
 	send(text: string, extra: { readingHere: ReadingHere }): void;
 	unreadable(): void;
 }
@@ -73,18 +73,19 @@ export async function captureReadingHere(
 }
 
 export async function enterLesson(host: LessonDoorHost, session: LessonDoorSession): Promise<LessonEntryResult> {
-	const captured = await captureReadingHere(host).catch((e: unknown) => {
+	// Started before anything else, so the box is read off the page as the
+	// reader left it; the conversation does not wait for the rest.
+	const captured = captureReadingHere(host).catch((e: unknown) => {
 		console.warn('reading here: no passage', e);
 		return null;
 	});
-	const here = captured?.here ?? null;
 	const result = await enterLessonFromReading(
-		{ bookId: host.bookId, here, cancelled: host.cancelled },
+		{ bookId: host.bookId, here: captured.then((c) => c?.here ?? null), cancelled: host.cancelled },
 		{
 			resolveBookThread,
 			openBookCall: session.openBookCall,
 			showOpenCall: session.showOpenCall,
-			openThread: (thread, bring) => session.reopenThread(thread, bring ? bringFor(bring) : undefined),
+			openThread: (thread, bring) => session.reopenThread(thread, bring.then((h) => (h ? bringFor(h) : null))),
 			bring: (h) => {
 				const b = bringFor(h);
 				session.send(b.text, { readingHere: b.readingHere });
@@ -92,8 +93,9 @@ export async function enterLesson(host: LessonDoorHost, session: LessonDoorSessi
 			unreadable: session.unreadable,
 		},
 	);
-	if (result === 'brought' && captured) {
-		flyPassage({ from: captured.from, text: captured.here.quote, key: captured.here.key, stage: host.stage });
+	const flight = await captured;
+	if (result === 'brought' && flight) {
+		flyPassage({ from: flight.from, text: flight.here.quote, key: flight.here.key, stage: host.stage });
 	}
 	return result;
 }

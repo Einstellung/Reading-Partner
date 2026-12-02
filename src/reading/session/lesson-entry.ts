@@ -7,6 +7,10 @@
 // passage is already the latest one the lesson has — a second press without
 // reading on reopens the lesson where it was and adds nothing.
 //
+// The conversation opens at once and the passage follows when it has been read
+// off the page (the book's text can take a while on a first open): entering
+// never waits on it.
+//
 // The shell supplies the io; this decides. Where the last passage is kept: on
 // the thread itself, as the newest message carrying `readingHere` — so the
 // answer to "same place?" syncs with the conversation and needs no field of
@@ -23,9 +27,9 @@ export interface LessonEntryIo {
   openBookCall(): { messages: readonly { role: string; readingHere?: ReadingHere }[] } | null;
   // Put the open book call on screen.
   showOpenCall(): void;
-  // Open the thread as the lesson, with the passage to bring in once it is
-  // up, or none.
-  openThread(thread: Thread, bring: ReadingHere | null): void;
+  // Open the thread as the lesson now, with the passage to bring in once both
+  // it and the conversation are up; null when there is none to bring.
+  openThread(thread: Thread, bring: Promise<ReadingHere | null>): void;
   // Bring a passage into the book call already on screen.
   bring(here: ReadingHere): void;
   unreadable(): void;
@@ -34,25 +38,30 @@ export interface LessonEntryIo {
 export type LessonEntryResult = "brought" | "reopened" | "unreadable" | "cancelled";
 
 export async function enterLessonFromReading(
-  args: { bookId: string; here: ReadingHere | null; cancelled?: () => boolean },
+  args: { bookId: string; here: Promise<ReadingHere | null>; cancelled?: () => boolean },
   io: LessonEntryIo,
 ): Promise<LessonEntryResult> {
-  const open = io.openBookCall();
-  if (open) {
+  const cancelled = args.cancelled ?? (() => false);
+  if (io.openBookCall()) {
     io.showOpenCall();
-    if (!bringsPassage(open.messages, args.here) || !args.here) return "reopened";
-    io.bring(args.here);
+    const here = await args.here;
+    if (cancelled()) return "cancelled";
+    // Read again: the reader may have said something or hung up meanwhile.
+    const open = io.openBookCall();
+    if (!here || !open || !bringsPassage(open.messages, here)) return "reopened";
+    io.bring(here);
     return "brought";
   }
-  const resolved = await io.resolveBookThread(args.bookId, args.cancelled ?? (() => false));
+  const resolved = await io.resolveBookThread(args.bookId, cancelled);
   if (resolved.status === "unreadable") {
     io.unreadable();
     return "unreadable";
   }
   if (resolved.status === "cancelled") return "cancelled";
-  const bring = bringsPassage(resolved.thread.messages, args.here) ? args.here : null;
+  const { messages } = resolved.thread;
+  const bring = args.here.then((here) => (here && bringsPassage(messages, here) ? here : null));
   io.openThread(resolved.thread, bring);
-  return bring ? "brought" : "reopened";
+  return (await bring) ? "brought" : "reopened";
 }
 
 export { resolveFromFile as resolveBookThread };

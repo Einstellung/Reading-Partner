@@ -9,6 +9,8 @@
 
 import { t } from '../../../../i18n';
 import { passageOpening } from '../../../../reading/session/reading-here';
+import { cn } from '../../lib/utils';
+import { OVERLAY_Z } from '../../ui/overlay';
 
 export interface FlightRect {
 	left: number;
@@ -50,8 +52,11 @@ function copyOf(text: string, at: FlightRect): HTMLDivElement {
 	body.textContent = passageOpening(text);
 	body.className = 'block border-l-[3px] border-accent-line pl-3 font-display italic text-neutral-700 leading-[1.6]';
 	el.append(head, body);
-	el.className =
-		'pointer-events-none fixed z-[70] box-border overflow-hidden rounded-2xl bg-[var(--color-muted-soft)] px-4 py-3 text-[15px] shadow-[0_8px_30px_rgba(0,0,0,0.16)]';
+	// A hand-placed floater over the book and the conversation fading in.
+	el.className = cn(
+		'pointer-events-none fixed box-border overflow-hidden rounded-2xl bg-[var(--color-muted-soft)] px-4 py-3 text-[15px] shadow-[0_8px_30px_rgba(0,0,0,0.16)]',
+		OVERLAY_Z.floating,
+	);
 	Object.assign(el.style, {
 		left: `${at.left}px`,
 		top: `${at.top}px`,

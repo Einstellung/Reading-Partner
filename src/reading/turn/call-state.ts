@@ -321,6 +321,12 @@ export function mayOpenAside(call: OpenLevel | null | undefined): boolean {
   return !call || call.isBook === true;
 }
 
+// The open call is the book's lesson itself, not a side conversation out of it:
+// the call a door onto the lesson shows instead of opening it again.
+export function isBookLesson<C extends OpenLevel>(call: C | null | undefined): call is C {
+  return call?.isBook === true && !call.aside;
+}
+
 // The blackboard is live only where the book's conversation is not already on
 // screen or one step behind. While it is up, the corner card is the way back to
 // it; two doors onto the same room is one too many.

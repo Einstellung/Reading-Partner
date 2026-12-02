@@ -27,7 +27,8 @@ import HoldMenu from "../HoldMenu";
 import { useHoldDelete } from "../use-hold-delete";
 import PhoneChapterSheet from "./PhoneChapterSheet";
 import PhoneLessonBar from "./PhoneLessonBar";
-import { lessonChips, lessonFocusLine, type LessonViewProps } from "./lesson-view";
+import { lessonChips } from "../../chat/call/lesson-chips";
+import { lessonFocusLine, type LessonViewProps } from "./lesson-view";
 
 // What an empty aside opens on: the passage itself, set as a quotation, so the
 // reader can see which words they took. The strip over it names the aside and
