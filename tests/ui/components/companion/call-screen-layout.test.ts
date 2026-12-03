@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	PHONE_ART_INSET_PX,
 	PHONE_CALL_PILL_PX,
+	PHONE_CARD_HANDLE_INSET_PX,
 	phoneCallLayout,
 	phoneCallStage,
 	swipeCollapses,
@@ -15,12 +16,15 @@ describe("call layouts", () => {
 		const artTop = PHONE_KEY_TOP_PX + layout.dy - PHONE_ART_INSET_PX * layout.scale;
 		return {
 			top: artTop + 45 / 512 * artSide * layout.scale,
-			tuft: artTop + 20 / 512 * artSide * layout.scale,
 			mouth: artTop + 0.663 * artSide * layout.scale,
 			bottom: artTop + 474 / 512 * artSide * layout.scale,
+			height: (474 - 45) / 512 * artSide * layout.scale,
 			width: (415 - 96) / 512 * artSide * layout.scale,
 		};
 	};
+	// The live poses reach past the resting paint: the tuft stretched, the body bounced (from art.top, in art heights).
+	const PAINT_POSE_TOP = (0.055 * 512 - 45) / (474 - 45);
+	const PAINT_POSE_BOTTOM = (0.947 * 512 - 45) / (474 - 45);
 	const phones = [{ width: 375, height: 667 }, { width: 393, height: 852 }, { width: 430, height: 932 }];
 
 	test("every call starts in the circle, and the third key toggles the card", () => {
@@ -63,17 +67,20 @@ describe("call layouts", () => {
 		expect(call.room).toBe(call.pillTop + PHONE_CALL_PILL_PX + 8);
 	});
 
-	test("the card fills a little under half the screen, Lumen large and cut by its edge", () => {
+	test("the card fills a little under half the screen, Lumen whole, large and centred in it", () => {
 		for (const viewport of phones) {
 			const card = phoneCallLayout("card", viewport);
 			expect(card.cardBottom / viewport.height).toBeGreaterThan(0.43);
 			expect(card.cardBottom / viewport.height).toBeLessThan(0.48);
 			const art = paint(card);
-			// The tuft's tip clears the pill, the face is in the card and the body runs past it.
-			expect(art.tuft).toBeGreaterThan(card.pillTop + PHONE_CALL_PILL_PX);
-			expect(art.mouth).toBeLessThan(card.cardBottom - 20);
-			expect(art.bottom).toBeGreaterThan(card.cardBottom);
-			expect(art.width / viewport.width).toBeGreaterThan(0.45);
+			const handleTop = card.cardBottom - PHONE_CARD_HANDLE_INSET_PX;
+			// The tuft's tip clears the pill and the body clears the handle, at rest and in the live poses.
+			expect(art.top - card.pillTop - PHONE_CALL_PILL_PX).toBeGreaterThan(12);
+			expect(handleTop - art.bottom).toBeGreaterThan(12);
+			expect(art.top - card.pillTop - PHONE_CALL_PILL_PX - (handleTop - art.bottom)).toBeLessThan(8);
+			expect(art.top + art.height * PAINT_POSE_TOP).toBeGreaterThan(card.pillTop + PHONE_CALL_PILL_PX);
+			expect(art.top + art.height * PAINT_POSE_BOTTOM).toBeLessThan(handleTop);
+			expect(art.height / (handleTop - card.pillTop - PHONE_CALL_PILL_PX)).toBeGreaterThan(0.82);
 			expect(card.room).toBeGreaterThan(card.cardBottom);
 		}
 	});

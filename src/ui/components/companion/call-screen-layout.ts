@@ -26,13 +26,14 @@ export const PHONE_CALL_PILL_PX = 28;
 const ROOM_GAP_PX = 8;
 
 // Muse's expanded card runs from the top of the screen to a little under half
-// its height, the character large and cut off by the card's lower edge. The
-// tuft's tip sits just under the name pill and the cut falls on his lower body.
+// its height. Lumen stands in it whole and as large as fits, his live poses
+// included: the tuft clear of the name pill, the body clear of the grab handle.
 const CARD_HEIGHT = 0.45;
 const CARD_MIN_PX = 300;
-const TUFT_TOP = 20 / 512;
-const CARD_CUT = 0.8;
-const TUFT_UNDER_PILL_PX = 4;
+const CARD_PILL_AIR_PX = 6;
+/** The grab handle's top, above the card's lower edge. */
+export const PHONE_CARD_HANDLE_INSET_PX = 12;
+const CARD_HANDLE_AIR_PX = 8;
 const CARD_ART_MAX_WIDTH = 1.15;
 const CARD_ROOM_GAP_PX = 12;
 export const PHONE_CARD_RADIUS_PX = 28;
@@ -80,10 +81,12 @@ export function phoneCallLayout(stage: PhoneCallStage, viewport: { width: number
 	}
 	// The pill moves to the top, centred on the corner keys.
 	const pillTop = PHONE_KEY_TOP_PX + (PHONE_TOUCH_PX - PHONE_CALL_PILL_PX) / 2;
-	const tuftTip = pillTop + PHONE_CALL_PILL_PX + TUFT_UNDER_PILL_PX;
-	const side = Math.min(viewport.width * CARD_ART_MAX_WIDTH, (cardBottom - tuftTip) / (CARD_CUT - TUFT_TOP));
+	const top = pillTop + PHONE_CALL_PILL_PX + CARD_PILL_AIR_PX;
+	const bottom = cardBottom - PHONE_CARD_HANDLE_INSET_PX - CARD_HANDLE_AIR_PX;
+	const paint = PAINT_BOTTOM - PAINT_TOP;
+	const side = Math.min(viewport.width * CARD_ART_MAX_WIDTH, (bottom - top) / paint);
 	const scale = side / PHONE_ART_PX;
-	const dy = tuftTip - TUFT_TOP * side - artTop(scale);
+	const dy = (top + bottom) / 2 - (PAINT_TOP + PAINT_BOTTOM) / 2 * side - artTop(scale);
 	return { ...base, scale, dy, pillTop, room: cardBottom + CARD_ROOM_GAP_PX };
 }
 

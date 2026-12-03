@@ -18,8 +18,8 @@
 // joins the same capsule. The pill under his head carries his name only.
 //
 // On the phone the call key grows the head in place into a haloed circle. The
-// capsule's third key toggles the circle with a half-screen card (Lumen large,
-// cut by its lower edge, the name pill moved to the top); a swipe up on the
+// capsule's third key toggles the circle with a half-screen card (Lumen whole
+// and large, the name pill moved to the top); a swipe up on the
 // card collapses it. Hang-up shrinks him from either size back to the idle
 // head. The page under him stays as it was; a tap on Lumen opens the call's
 // conversation (with the box's cards) under him, or delivers them to a
@@ -54,6 +54,7 @@ import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
 import {
 	PHONE_ART_INSET_PX,
+	PHONE_CARD_HANDLE_INSET_PX,
 	PHONE_CARD_RADIUS_PX,
 	PHONE_CIRCLE_MOTION,
 	phoneCallLayout,
@@ -576,7 +577,7 @@ export function LumenTop({
 					scale: phoneCall ? "1" : `${PHONE_TOUCH_PX / circle}`,
 				}}
 			/>
-			{/* The card cuts him off at its lower edge, for the eye and for taps. */}
+			{/* He grows and shrinks inside the halo's edge, for the eye and for taps. */}
 			<div
 				className={cn("absolute inset-x-0 overflow-clip motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
 				style={{
@@ -603,7 +604,7 @@ export function LumenTop({
 						? "motion-safe:[transition:top_360ms_cubic-bezier(.28,.72,.28,1.03),opacity_160ms_ease-out_220ms]"
 						: "opacity-0 motion-safe:[transition:top_360ms_cubic-bezier(.28,.72,.28,1.03),opacity_100ms_ease-out]",
 				)}
-				style={{ top: (card ? cardBottom : circleTop + circle) - 12 }}
+				style={{ top: (card ? cardBottom : circleTop + circle) - PHONE_CARD_HANDLE_INSET_PX }}
 			/>
 			{stage === "idle" && (
 				<div className="absolute left-[calc(50%-22px)] top-[18px] size-11">{caseButton}</div>
