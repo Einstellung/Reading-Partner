@@ -21,32 +21,77 @@ const CIRCLE_MIN_PX = 120;
 const CIRCLE_MAX_PX = 176;
 const ART_FILL = 0.85;
 const PILL_OVERLAP_PX = 8;
-// The in-call pill: two lines (16px + 14px) and its padding.
-const PILL_PX = 42;
+// The call pill: one 16px line and its padding.
+export const PHONE_CALL_PILL_PX = 28;
 const ROOM_GAP_PX = 8;
+
+// Muse's expanded card runs from the top of the screen to a little under half
+// its height, the character large and cut off by the card's lower edge. The
+// tuft's tip sits just under the name pill and the cut falls on his lower body.
+const CARD_HEIGHT = 0.45;
+const CARD_MIN_PX = 300;
+const TUFT_TOP = 20 / 512;
+const CARD_CUT = 0.8;
+const TUFT_UNDER_PILL_PX = 4;
+const CARD_ART_MAX_WIDTH = 1.15;
+const CARD_ROOM_GAP_PX = 12;
+export const PHONE_CARD_RADIUS_PX = 28;
+
+/**
+ * Lumen on the phone: the idle head; in a call the haloed circle grown in place
+ * (where every call starts); or the half-screen card the capsule's third key
+ * toggles with the circle.
+ */
+export type PhoneCallStage = "idle" | "circle" | "card";
+
+export function phoneCallStage(live: boolean, expanded: boolean): PhoneCallStage {
+	if (!live) return "idle";
+	return expanded ? "card" : "circle";
+}
 
 export interface PhoneCallLayout {
 	/** The halo's diameter and top. */
 	circle: number;
 	circleTop: number;
+	/** The card's lower edge, below the top of the safe area. */
+	cardBottom: number;
 	/** The head's scale and shift from the idle avatar's place. */
 	scale: number;
 	dy: number;
 	pillTop: number;
-	/** Where Lumen's row or circle ends: a conversation under him keeps this much scroll room above its first row. */
+	/** Where Lumen's row, circle or card ends: a conversation under him keeps this much scroll room above its first row. */
 	room: number;
 }
 
-/** Lumen on the phone: the idle head, or for the whole call the haloed circle grown in place. */
-export function phoneCallLayout(live: boolean, viewportWidth: number): PhoneCallLayout {
-	const circle = Math.min(CIRCLE_MAX_PX, Math.max(CIRCLE_MIN_PX, Math.round(viewportWidth * CIRCLE_WIDTH)));
+export function phoneCallLayout(stage: PhoneCallStage, viewport: { width: number; height: number }): PhoneCallLayout {
+	const circle = Math.min(CIRCLE_MAX_PX, Math.max(CIRCLE_MIN_PX, Math.round(viewport.width * CIRCLE_WIDTH)));
 	const circleTop = PHONE_KEY_TOP_PX;
-	if (!live) return { circle, circleTop, scale: 1, dy: 0, pillTop: PHONE_KEY_TOP_PX + PHONE_TOUCH_PX - 8, room: PHONE_ROW_PX };
-	const scale = ART_FILL * circle / ((PAINT_BOTTOM - PAINT_TOP) * PHONE_ART_PX);
-	const artCenter = (PAINT_TOP + PAINT_BOTTOM) / 2 * PHONE_ART_PX - PHONE_ART_INSET_PX;
-	const dy = circleTop + circle / 2 - PHONE_KEY_TOP_PX - artCenter * scale;
-	const pillTop = circleTop + circle - PILL_OVERLAP_PX;
-	return { circle, circleTop, scale, dy, pillTop, room: pillTop + PILL_PX + ROOM_GAP_PX };
+	const cardBottom = Math.max(CARD_MIN_PX, Math.round(viewport.height * CARD_HEIGHT));
+	const base = { circle, circleTop, cardBottom };
+	if (stage === "idle") return { ...base, scale: 1, dy: 0, pillTop: PHONE_KEY_TOP_PX + PHONE_TOUCH_PX - 8, room: PHONE_ROW_PX };
+	// The art's box spans -inset..side+inset of the head; the head scales from its top.
+	const artTop = (scale: number) => PHONE_KEY_TOP_PX - PHONE_ART_INSET_PX * scale;
+	if (stage === "circle") {
+		const scale = ART_FILL * circle / ((PAINT_BOTTOM - PAINT_TOP) * PHONE_ART_PX);
+		const artCenter = (PAINT_TOP + PAINT_BOTTOM) / 2 * PHONE_ART_PX - PHONE_ART_INSET_PX;
+		const dy = circleTop + circle / 2 - PHONE_KEY_TOP_PX - artCenter * scale;
+		const pillTop = circleTop + circle - PILL_OVERLAP_PX;
+		return { ...base, scale, dy, pillTop, room: pillTop + PHONE_CALL_PILL_PX + ROOM_GAP_PX };
+	}
+	// The pill moves to the top, centred on the corner keys.
+	const pillTop = PHONE_KEY_TOP_PX + (PHONE_TOUCH_PX - PHONE_CALL_PILL_PX) / 2;
+	const tuftTip = pillTop + PHONE_CALL_PILL_PX + TUFT_UNDER_PILL_PX;
+	const side = Math.min(viewport.width * CARD_ART_MAX_WIDTH, (cardBottom - tuftTip) / (CARD_CUT - TUFT_TOP));
+	const scale = side / PHONE_ART_PX;
+	const dy = tuftTip - TUFT_TOP * side - artTop(scale);
+	return { ...base, scale, dy, pillTop, room: cardBottom + CARD_ROOM_GAP_PX };
+}
+
+/** A swipe up on the card puts Lumen back in the circle; anything shorter or sideways is a tap. */
+const SWIPE_PX = 36;
+
+export function swipeCollapses(dx: number, dy: number): boolean {
+	return dy <= -SWIPE_PX && Math.abs(dy) > Math.abs(dx);
 }
 
 export function wideCallLayout(keyboardCovered = 0) {

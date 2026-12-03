@@ -43,12 +43,6 @@ export function phoneCallDestination(destination: CallDestination, startedOn: st
     : destination;
 }
 
-export function voiceDestinationKey(destination: CallDestination): string {
-  if (destination.place === "door") return doorKey(destination.date ?? doorDate());
-  const { bookId, conversation } = destination;
-  return conversation ? JSON.stringify([conversation.key, conversation.threadId, conversation.kind]) : bookId;
-}
-
 export async function resolveVoiceThread(destination: CallDestination, today = doorDate()): Promise<CallThread> {
   if (destination.place === "door") {
     const date = destination.date ?? today;

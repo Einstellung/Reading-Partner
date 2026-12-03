@@ -1,10 +1,11 @@
-// Lumen at the top of the screen (2026-12 redesign): taps, Escape and the
-// pill's second line. LumenTop.tsx draws him.
+// Lumen at the top of the screen (2026-12 redesign): taps and Escape.
+// LumenTop.tsx draws him.
 //
-// On the phone a call grows the head into a haloed circle until hang-up. The
-// page stays as it was; a tap on the circle opens the call's conversation
-// under him. The iPad and desktop keep the small head, the conversation's own
-// page and the whole screen.
+// On the phone a call grows the head into a haloed circle until hang-up, and
+// the capsule's third key toggles the circle with a half-screen card. The page
+// stays as it was; a tap on Lumen opens the call's conversation under him. The
+// iPad and desktop keep the small head, the conversation's own page and the
+// whole screen.
 
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
@@ -45,17 +46,6 @@ export function escapeStep(full: boolean, doorUp: boolean): "exit-full" | "close
 	if (full) return "exit-full";
 	if (doorUp) return "close-door";
 	return null;
-}
-
-/** How long 「记到 X」 stays on the pill after the call starts or the conversation changes. */
-export const FILED_MS = 2000;
-
-/** The pill's second line: nothing outside a call, where it files for a moment, then that a call is up. */
-export type PillLine = { kind: "none" } | { kind: "filed"; place: string } | { kind: "in-call" };
-
-export function pillLine(live: boolean, filing: boolean, place: string): PillLine {
-	if (!live) return { kind: "none" };
-	return filing ? { kind: "filed", place } : { kind: "in-call" };
 }
 
 /**

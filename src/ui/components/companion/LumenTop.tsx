@@ -14,15 +14,16 @@
 // and the desktop and the whole screen on the phone.
 //
 // The call key becomes a pill with hang-up and microphone controls stacked
-// outside the reader bar and side by side inside it. During a call the
-// pill under his head says so, and for a moment after it starts or the
-// conversation shown changes, where what is said is filed.
+// outside the reader bar and side by side inside it. The pill under his head
+// carries his name only.
 //
-// On the phone the call key grows the head in place into a haloed circle, and
-// he stays that size until hang-up shrinks him back. The page under him stays
-// as it was; a tap on the circle opens the call's conversation (with the box's
-// cards) under him, or delivers them to a conversation already open, and what
-// is open stays open after hang-up.
+// On the phone the call key grows the head in place into a haloed circle. The
+// capsule's third key toggles the circle with a half-screen card (Lumen large,
+// cut by its lower edge, the name pill moved to the top); a swipe up on the
+// card collapses it. Hang-up shrinks him from either size back to the idle
+// head. The page under him stays as it was; a tap on Lumen opens the call's
+// conversation (with the box's cards) under him, or delivers them to a
+// conversation already open, and what is open stays open after hang-up.
 // On iPad and desktop, Escape steps from full screen to the conversation.
 //
 // The call is built here and held for the life of the shell (use-voice-call.ts),
@@ -35,7 +36,7 @@ import { useT } from "../../../i18n";
 import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/haptics";
 import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
-import { IconClose, IconExpand, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
+import { IconClose, IconCollapseDiagonal, IconExpand, IconExpandDiagonal, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
 import { useCompanionName } from "../base/use-companion-name";
 import { useShellKeyboard } from "../common/useKeyboardInset";
 import { useViewportSize } from "../common/useViewportSize";
@@ -50,21 +51,26 @@ import { ErrorLine } from "./ErrorLine";
 import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
-import { PHONE_ART_INSET_PX, PHONE_CIRCLE_MOTION, phoneCallLayout, wideCallLayout } from "./call-screen-layout";
+import {
+	PHONE_ART_INSET_PX,
+	PHONE_CARD_RADIUS_PX,
+	PHONE_CIRCLE_MOTION,
+	phoneCallLayout,
+	phoneCallStage,
+	wideCallLayout,
+} from "./call-screen-layout";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
 import {
 	AVATAR_PX,
 	BAR_HEAD_TOP_PX,
 	COMPACT_HEAD_PX,
-	FILED_MS,
 	FREE_ROOM_PX,
 	canExpandWideCall,
 	escapeStep,
 	keepsFreeRoom,
 	modalityAfter,
 	phoneTap,
-	pillLine,
 	wideForm,
 	wideStage,
 	wideTap,
@@ -82,8 +88,9 @@ import {
 	useReaderWantsLumen,
 } from "./phone-row";
 import { useBoxItems, type BoxItems } from "./use-box-items";
+import { useCardSwipe } from "./use-card-swipe";
 import type { ChatBoxTap } from "./use-chat-box";
-import { phoneCallDestination, voiceDestination, voiceDestinationKey, type CallDestination, type ReaderVoiceConversation } from "./voice-destination";
+import { phoneCallDestination, voiceDestination, type CallDestination, type ReaderVoiceConversation } from "./voice-destination";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 import { useLumenBox } from "./use-lumen-box";
 
@@ -105,7 +112,6 @@ export function LumenTop({
 	inReader = false,
 	stoodDown = false,
 	openBookId = null,
-	bookTitle = null,
 	readerChatPage,
 	readerVoiceConversation,
 	readerControlsVisible = false,
@@ -122,8 +128,6 @@ export function LumenTop({
 	/** A screen that wants Lumen out of the way while it is up (the phone's PDF lesson, docs/74). */
 	stoodDown?: boolean;
 	openBookId?: string | null;
-	/** The open book's title: where a call over it is filed. */
-	bookTitle?: string | null;
 	/** The kind of reader conversation on screen. */
 	readerChatPage?: ReaderChatPage;
 	readerVoiceConversation?: ReaderVoiceConversation;
@@ -154,7 +158,6 @@ export function LumenTop({
 	const demoReaderVoice = import.meta.env.VITE_DEMO === "1";
 	const destination = useMemo(() => voiceDestination(demoReaderVoice ? openBookId : null, door, readerVoiceConversation),
 		[demoReaderVoice, openBookId, door, readerVoiceConversation]);
-	const destinationKey = voiceDestinationKey(destination);
 	const call = useVoiceCall({ inReader, destination: () => destination });
 	const live = call.phase !== "idle";
 	const speaks = useSyncExternalStore(subscribeVoiceCapability, hasNativeSpeech);
@@ -170,6 +173,9 @@ export function LumenTop({
 	const pendingPhoneBox = useRef<BoxItems | null>(null);
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
+	// The phone call's half-screen card, from the capsule's third key.
+	const [expanded, setExpanded] = useState(false);
+	const swipe = useCardSwipe(() => setExpanded(false));
 	const page = door === null ? readerChatPage : "door";
 	const pageUp = page !== undefined;
 	const existingPhoneChat = door !== null || readerVoiceConversation !== undefined;
@@ -187,7 +193,8 @@ export function LumenTop({
 	const form = asPhone ? null : wideForm(wide, readerBar);
 	const readerWants = useReaderWantsLumen();
 	const viewport = useViewportSize();
-	const phoneLayout = phoneCallLayout(phoneCall, viewport.width);
+	const stage = phoneCallStage(phoneCall, expanded);
+	const phoneLayout = phoneCallLayout(stage, viewport);
 
 	// A conversation the reader opens themselves takes the call's place.
 	useLayoutEffect(() => {
@@ -195,13 +202,15 @@ export function LumenTop({
 	}, [existingPhoneChat]);
 
 	// The phone shell and its reader make room for Lumen's row (phone-row.ts).
+	// A conversation over the screen brings its own corner key over the card.
+	const cardOverScreen = stage === "card" && !phoneCallScreen && !pageUp && !existingPhoneChat;
 	useLayoutEffect(() => {
 		if (!asPhone) return;
-		phoneLumen.set({ atTop: shown || live, live, room: phoneLayout.room });
-	}, [asPhone, shown, live, phoneLayout.room]);
+		phoneLumen.set({ atTop: shown || live, live, room: phoneLayout.room, card: cardOverScreen });
+	}, [asPhone, shown, live, phoneLayout.room, cardOverScreen]);
 	useEffect(() => {
 		if (!asPhone) return;
-		return () => phoneLumen.set({ atTop: false, live: false, room: PHONE_ROW_PX });
+		return () => phoneLumen.set({ atTop: false, live: false, room: PHONE_ROW_PX, card: false });
 	}, [asPhone]);
 
 	// A call that ends puts every size back.
@@ -209,6 +218,7 @@ export function LumenTop({
 		if (live) return;
 		setFull(false);
 		setMuted(false);
+		setExpanded(false);
 	}, [live]);
 
 	useEffect(() => {
@@ -220,26 +230,6 @@ export function LumenTop({
 		const timer = window.setTimeout(() => setVoiceNote(null), VOICE_NOTE_MS);
 		return () => window.clearTimeout(timer);
 	}, [voiceNote]);
-
-	let place = companionName;
-	if (destination.place === "book") {
-		const kind = destination.conversation?.kind;
-		if (kind === "mark") place = t("shell.companion.filedMark");
-		else if (kind === "aside") place = t("reader.aside.label");
-		else if (kind === "lesson") place = t("phone.bookLesson.ariaLabel");
-		else place = bookTitle ?? t("shell.box.bookFallback");
-	}
-	const [filing, setFiling] = useState(false);
-	useEffect(() => {
-		if (!live) {
-			setFiling(false);
-			return;
-		}
-		setFiling(true);
-		const timer = window.setTimeout(() => setFiling(false), FILED_MS);
-		return () => window.clearTimeout(timer);
-	}, [live, destinationKey]);
-	const line = pillLine(live, filing, place);
 
 	const startCall = useCallback(() => {
 		if (!speaks) {
@@ -383,14 +373,6 @@ export function LumenTop({
 			)}
 		>
 			<span className={cn("max-w-full shrink-0 truncate text-[11px] font-semibold leading-3 text-foreground", inBar && "max-w-20", phoneCall && "text-[13px] leading-4")}>{companionName}</span>
-			{line.kind !== "none" && inBar && (
-				<span aria-hidden className="text-[10px] leading-3 text-muted-foreground">·</span>
-			)}
-			{line.kind !== "none" && (
-				<span role="status" className={cn("min-w-0 max-w-full truncate text-[10px] leading-3 text-muted-foreground", phoneCall && "text-[11px] leading-3.5")}>
-					{line.kind === "filed" ? t("shell.companion.filedTo", { place: line.place }) : t("shell.companion.inCallStatus")}
-				</span>
-			)}
 		</div>
 	);
 
@@ -443,6 +425,20 @@ export function LumenTop({
 						>
 							{muted ? <IconMicOff size={18} /> : <IconMic size={18} />}
 						</Button>
+						{asPhone && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="float"
+								aria-label={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
+								title={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
+								onClick={() => setExpanded((now) => !now)}
+								data-lumen={expanded ? "collapse" : "expand"}
+								className={CALL_BUTTON}
+							>
+								{expanded ? <IconCollapseDiagonal size={18} /> : <IconExpandDiagonal size={18} />}
+							</Button>
+						)}
 					</>
 				) : (
 					<Button
@@ -526,37 +522,80 @@ export function LumenTop({
 		{call.card && <div className="pointer-events-auto mt-2"><CallResultCard card={call.card} onClose={call.dismissCard} /></div>}
 		{errorLine && <div className="mt-2"><ErrorLine line={errorLine} /></div>}
 	</>;
-	const { circle, circleTop, scale, dy, pillTop } = phoneLayout;
+	const { circle, circleTop, cardBottom, scale, dy, pillTop } = phoneLayout;
+	const card = stage === "card";
+	const cardHeight = `calc(${SAFE_TOP} + ${cardBottom}px)`;
 	const phoneCircle = (
 		<div
-			data-lumen-circle={phoneCall ? "call" : "idle"}
-			className={cn("pointer-events-none fixed inset-x-0", hidden && "invisible", OVERLAY_Z.floatingTop)}
+			data-lumen-circle={stage === "idle" ? "idle" : "call"}
+			data-lumen-stage={stage}
+			// The card sits a layer under the keys, so the screen's corner key can stand on it.
+			className={cn("pointer-events-none fixed inset-x-0", hidden && "invisible", card ? OVERLAY_Z.floating : OVERLAY_Z.floatingTop)}
 			style={{ ...FIGURE_SMALL, top: SAFE_TOP }}
+			onPointerDown={swipe.down}
+			onPointerUp={card ? swipe.up : undefined}
+			onPointerCancel={swipe.cancel}
+			onClickCapture={swipe.click}
 		>
-			{/* The halo grows from the idle head's own box. */}
+			{/* The halo grows from the idle head's own box, and opens into the card. */}
 			<div
 				aria-hidden
+				onClick={card ? tap : undefined}
 				className={cn(
-					"absolute left-1/2 origin-top rounded-full bg-card bg-[radial-gradient(circle,var(--color-card)_42%,oklch(from_var(--color-primary)_l_c_h_/_0.10))] shadow-[0_0_0_5px_oklch(from_var(--color-card)_l_c_h_/_0.55),0_6px_28px_rgb(37_41_34/0.12)] motion-safe:transition-[opacity,translate,scale]",
+					"absolute left-1/2 origin-top bg-card motion-safe:transition-[opacity,translate,scale,top,width,height,border-radius,box-shadow]",
+					card
+						? "pointer-events-auto touch-none bg-[radial-gradient(ellipse_70%_62%_at_50%_58%,oklch(from_var(--color-primary)_l_c_h_/_0.13),transparent_72%)] shadow-[0_0_0_0_transparent,0_14px_36px_-14px_rgb(37_41_34/0.16)]"
+						: "bg-[radial-gradient(circle,var(--color-card)_42%,oklch(from_var(--color-primary)_l_c_h_/_0.10))] shadow-[0_0_0_5px_oklch(from_var(--color-card)_l_c_h_/_0.55),0_6px_28px_rgb(37_41_34/0.12)]",
 					PHONE_CIRCLE_MOTION,
-					!phoneCall && "opacity-0",
+					stage === "idle" && "opacity-0",
 				)}
-				style={{
+				style={card ? {
+					top: `calc(-1 * ${SAFE_TOP})`,
+					width: "100%",
+					height: cardHeight,
+					borderRadius: `0 0 ${PHONE_CARD_RADIUS_PX}px ${PHONE_CARD_RADIUS_PX}px`,
+					translate: "-50% 0",
+					scale: "1",
+				} : {
 					top: circleTop,
 					width: circle,
 					height: circle,
+					borderRadius: circle / 2,
 					translate: phoneCall ? "-50% 0" : `-50% ${PHONE_KEY_TOP_PX - circleTop}px`,
 					// A string: React would put "px" after a bare number (docs/pitfall 788).
 					scale: phoneCall ? "1" : `${PHONE_TOUCH_PX / circle}`,
 				}}
 			/>
+			{/* The card cuts him off at its lower edge, for the eye and for taps. */}
 			<div
-				className={cn("absolute left-[calc(50%-22px)] top-[18px] size-11 origin-top motion-safe:transition-transform", PHONE_CIRCLE_MOTION)}
-				style={{ transform: `translateY(${dy}px) scale(${scale})` }}
+				className={cn("absolute inset-x-0 overflow-clip motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
+				style={{
+					top: `calc(-1 * ${SAFE_TOP})`,
+					// Level with the halo's lower edge, so he grows and shrinks inside it.
+					height: `calc(${SAFE_TOP} + ${stage === "card" ? cardBottom : stage === "circle" ? circleTop + circle : PHONE_ROW_PX}px)`,
+					borderRadius: `0 0 ${PHONE_CARD_RADIUS_PX}px ${PHONE_CARD_RADIUS_PX}px`,
+				}}
 			>
-				{avatar}
+				<div
+					className={cn("absolute left-[calc(50%-22px)] size-11 origin-top motion-safe:transition-transform", PHONE_CIRCLE_MOTION)}
+					style={{ top: `calc(${SAFE_TOP} + ${PHONE_KEY_TOP_PX}px)`, transform: `translateY(${dy}px) scale(${scale})` }}
+				>
+					{avatar}
+				</div>
 			</div>
-			{!phoneCall && (
+			{/* The handle says the card goes back up. */}
+			<div
+				aria-hidden
+				className={cn(
+					"absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-foreground/30",
+					// It comes in once the card is out, and goes before it folds.
+					card
+						? "motion-safe:[transition:top_360ms_cubic-bezier(.28,.72,.28,1.03),opacity_160ms_ease-out_220ms]"
+						: "opacity-0 motion-safe:[transition:top_360ms_cubic-bezier(.28,.72,.28,1.03),opacity_100ms_ease-out]",
+				)}
+				style={{ top: (card ? cardBottom : circleTop + circle) - 12 }}
+			/>
+			{stage === "idle" && (
 				<div className="absolute left-[calc(50%-22px)] top-[18px] size-11">{caseButton}</div>
 			)}
 			<div
@@ -564,8 +603,13 @@ export function LumenTop({
 				style={{ top: pillTop }}
 			>
 				{pill}
-				{notices}
+				{!card && notices}
 			</div>
+			{card && (
+				<div className="absolute inset-x-0 flex flex-col items-center" style={{ top: cardBottom + 4 }}>
+					{notices}
+				</div>
+			)}
 		</div>
 	);
 

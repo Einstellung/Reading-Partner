@@ -9,7 +9,6 @@ import {
 	modalityAfter,
 	phoneTap,
 	wideForm,
-	pillLine,
 	wideStage,
 	wideTap,
 } from "../../../../src/ui/components/companion/lumen-stage";
@@ -58,12 +57,6 @@ describe("wide stages", () => {
 		expect(escapeStep(false, true)).toBe("close-door");
 		expect(escapeStep(false, false)).toBeNull();
 	});
-});
-
-test("the pill files for a moment, then says the call is up", () => {
-	expect(pillLine(false, true, "Frankenstein")).toEqual({ kind: "none" });
-	expect(pillLine(true, true, "Frankenstein")).toEqual({ kind: "filed", place: "Frankenstein" });
-	expect(pillLine(true, false, "Frankenstein")).toEqual({ kind: "in-call" });
 });
 
 describe("transcript reveal", () => {

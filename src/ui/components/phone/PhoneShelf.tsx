@@ -49,6 +49,7 @@ import {
 } from "../shelf/topic-shelf";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
+import { OVERLAY_Z } from "../ui/overlay";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
@@ -136,7 +137,7 @@ function Header(props: {
   action?: ReactNode;
 }) {
   const lumenRow = useLumenRow();
-  const { room } = usePhoneLumen();
+  const { room, card } = usePhoneLumen();
   const back = (
     <Button
       variant="link"
@@ -160,7 +161,8 @@ function Header(props: {
           className={cn("flex items-start motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
           style={{ height: room, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
         >
-          {back}
+          {/* On Lumen's call card the key stands over it. */}
+          <div className={cn(card && cn("relative", OVERLAY_Z.floatingTop))}>{back}</div>
         </div>
         <div className="flex items-end justify-between gap-3 px-4">
           <div className="min-w-0">
