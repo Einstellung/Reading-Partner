@@ -30,7 +30,9 @@ import { LumenTop } from "./ui/components/companion/LumenTop";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
-import { LumenRowContext, PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import { PHONE_CIRCLE_MOTION } from "./ui/components/companion/call-screen-layout";
+import { cn } from "./ui/components/lib/utils";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -382,11 +384,8 @@ export default function PhoneApp({
             call key stand in it from LumenTop, which is fixed. */}
         {rowUse === "inset" && (
           <div
-            className="flex flex-none items-center"
-            style={{
-              height: base.kind === "home" || !lumen.live ? PHONE_ROW_PX : PHONE_CALL_PILL_BOTTOM_PX,
-              paddingInline: PHONE_KEY_EDGE_PX,
-            }}
+            className={cn("flex flex-none items-start motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
+            style={{ height: lumen.room, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
           >
             {base.kind === "home" && <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />}
           </div>
@@ -555,8 +554,6 @@ export default function PhoneApp({
         onReaderChatTap={(box, opening) => readerBoxTap.current?.(box, opening) ?? false}
         stoodDown={!showSettings && base.kind === "lesson" && !demoPdfLesson}
         onOpenDocument={openIntakeDocument}
-        phoneCallLeft={!showSettings && base.kind === "home" ? <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} /> : undefined}
-        onPhoneCallBack={goBack}
         onPhoneChatChange={onLumenChatChange}
         renderInSettings={showSettings ? settingsDialog : undefined}
       />

@@ -17,11 +17,10 @@ import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/sess
 import { revealSplit, transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
 describe("phone taps", () => {
-	test("tapping the avatar at any point in a call delivers to its conversation", () => {
+	test("in a call a tap opens the call's conversation, or delivers to the one open", () => {
 		for (const inReader of [false, true]) {
-			for (const chatOpen of [false, true]) {
-				expect(phoneTap(true, inReader, chatOpen)).toBe("chat-tap");
-			}
+			expect(phoneTap(true, inReader, false)).toBe("open-call");
+			expect(phoneTap(true, inReader, true)).toBe("chat-tap");
 		}
 	});
 

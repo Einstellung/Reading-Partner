@@ -19,10 +19,6 @@ export const PHONE_TOUCH_PX = 44;
 export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - PHONE_TOUCH_PX) / 2;
 export const PHONE_KEY_EDGE_PX = 12;
 
-export const PHONE_CALL_PILL_TOP_PX = PHONE_KEY_TOP_PX;
-export const PHONE_CALL_PILL_BOTTOM_PX = PHONE_CALL_PILL_TOP_PX + 2 * PHONE_TOUCH_PX;
-export const PHONE_CALL_PILL_CLEAR_PX = PHONE_KEY_EDGE_PX + PHONE_TOUCH_PX + 8;
-
 /**
  * How a screen makes room for the row: "own" screens draw it as the first row
  * of their header (the shelf), "inset" screens start under a row the shell
@@ -53,9 +49,9 @@ export function phoneHeadShown({ inReader, readerWants, live }: PhoneHeadInput):
 	return readerWants || live;
 }
 
-/** The page moves under the row for a call, so the row covers no line of it. */
-export function readerTopInset(live: boolean, lumenAtTop: boolean): number {
-	return live && lumenAtTop ? PHONE_ROW_PX : 0;
+/** The page moves under Lumen's call circle for a call, so he covers no line of it. */
+export function readerTopInset({ live, atTop, room }: PhoneLumenState): number {
+	return live && atTop ? room : 0;
 }
 
 // --- shared values -------------------------------------------------------
@@ -87,10 +83,12 @@ export interface PhoneLumenState {
 	/** Lumen is drawn at the top (shown, or a call holds him up). */
 	atTop: boolean;
 	live: boolean;
+	/** Where his row, or in a call his circle and name pill, ends: the screen under him starts there. */
+	room: number;
 }
 
-const IDLE: PhoneLumenState = { atTop: false, live: false };
-export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live);
+const IDLE: PhoneLumenState = { atTop: false, live: false, room: PHONE_ROW_PX };
+export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live && a.room === b.room);
 export const readerWantsLumen = value(false);
 
 export function usePhoneLumen(): PhoneLumenState {

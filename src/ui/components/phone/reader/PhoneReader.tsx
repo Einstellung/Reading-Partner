@@ -328,7 +328,7 @@ export default function PhoneReader(props: {
   // Lumen comes up with the bars and the lesson, and a call moves the page
   // under his row (companion/phone-row.ts).
   const lumen = usePhoneLumen();
-  const topInset = readerTopInset(lumen.live, lumen.atTop);
+  const topInset = readerTopInset(lumen);
   useEffect(() => {
     readerWantsLumen.set(chrome || lesson.onScreen);
   }, [chrome, lesson.onScreen]);

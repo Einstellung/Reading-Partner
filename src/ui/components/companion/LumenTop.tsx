@@ -18,10 +18,11 @@
 // pill under his head says so, and for a moment after it starts or the
 // conversation shown changes, where what is said is filed.
 //
-// On the phone the call key grows the head in place into a haloed circle over
-// the call's conversation, and he stays that size until hang-up shrinks him
-// back, with the conversation still open. A tap during the call delivers box
-// cards or focuses the active composer.
+// On the phone the call key grows the head in place into a haloed circle, and
+// he stays that size until hang-up shrinks him back. The page under him stays
+// as it was; a tap on the circle opens the call's conversation (with the box's
+// cards) under him, or delivers them to a conversation already open, and what
+// is open stays open after hang-up.
 // On iPad and desktop, Escape steps from full screen to the conversation.
 //
 // The call is built here and held for the life of the shell (use-voice-call.ts),
@@ -34,7 +35,7 @@ import { useT } from "../../../i18n";
 import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/haptics";
 import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
-import { IconChevronRight, IconClose, IconExpand, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
+import { IconClose, IconExpand, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
 import { useCompanionName } from "../base/use-companion-name";
 import { useShellKeyboard } from "../common/useKeyboardInset";
 import { useViewportSize } from "../common/useViewportSize";
@@ -74,6 +75,7 @@ import {
 import {
 	PHONE_KEY_EDGE_PX,
 	PHONE_KEY_TOP_PX,
+	PHONE_ROW_PX,
 	PHONE_TOUCH_PX,
 	phoneHeadShown,
 	phoneLumen,
@@ -110,8 +112,6 @@ export function LumenTop({
 	readerCallTarget,
 	onReaderChatTap,
 	onOpenDocument,
-	phoneCallLeft,
-	onPhoneCallBack,
 	onPhoneChatChange,
 	renderInSettings,
 }: {
@@ -132,8 +132,6 @@ export function LumenTop({
 	readerCallTarget?: HTMLDivElement | null;
 	onReaderChatTap?: ChatBoxTap;
 	onOpenDocument?: (doc: IntakeOpenDocument) => void | Promise<void>;
-	phoneCallLeft?: ReactNode;
-	onPhoneCallBack?: () => void;
 	onPhoneChatChange?: (dismiss: (() => void) | null) => void;
 	/** Render the controls as descendants of the Settings dialog's focus scope. */
 	renderInSettings?: (content: ReactNode, shown: boolean, chatOpen: boolean) => ReactNode;
@@ -166,7 +164,8 @@ export function LumenTop({
 
 	const phoneCall = asPhone && live;
 	const phoneDestination = useMemo(() => phoneCallDestination(destination, call.startedOn), [destination, call.startedOn]);
-	const [retainedChat, setRetainedChat] = useState<CallDestination | null>(null);
+	// The phone call's own conversation, opened by a tap on the circle; it stays until closed.
+	const [callChat, setCallChat] = useState<CallDestination | null>(null);
 	const phoneBoxTap = useRef<ChatBoxTap | null>(null);
 	const pendingPhoneBox = useRef<BoxItems | null>(null);
 	const [full, setFull] = useState(false);
@@ -174,13 +173,13 @@ export function LumenTop({
 	const page = door === null ? readerChatPage : "door";
 	const pageUp = page !== undefined;
 	const existingPhoneChat = door !== null || readerVoiceConversation !== undefined;
-	const phoneCallScreen = asPhone && door === null && (live || retainedChat !== null);
-	const closeRetainedChat = useCallback(() => setRetainedChat(null), []);
+	const phoneCallScreen = asPhone && door === null && callChat !== null;
+	const closeCallChat = useCallback(() => setCallChat(null), []);
 	useLayoutEffect(() => {
-		if (!onPhoneChatChange || !phoneCallScreen || live) return;
-		onPhoneChatChange(closeRetainedChat);
+		if (!onPhoneChatChange || !phoneCallScreen) return;
+		onPhoneChatChange(closeCallChat);
 		return () => onPhoneChatChange(null);
-	}, [closeRetainedChat, live, onPhoneChatChange, phoneCallScreen]);
+	}, [closeCallChat, onPhoneChatChange, phoneCallScreen]);
 	const wide: WideStage = wideStage(full, pageUp);
 	const wideFull = !asPhone && wide === "full";
 	const inSettings = !!renderInSettings;
@@ -190,21 +189,19 @@ export function LumenTop({
 	const viewport = useViewportSize();
 	const phoneLayout = phoneCallLayout(phoneCall, viewport.width);
 
-	// Keep the call's own conversation open when there was no chat underneath.
+	// A conversation the reader opens themselves takes the call's place.
 	useLayoutEffect(() => {
-		if (!asPhone) return;
-		if (existingPhoneChat) setRetainedChat(null);
-		else if (live) setRetainedChat(phoneDestination);
-	}, [asPhone, existingPhoneChat, live, phoneDestination]);
+		if (existingPhoneChat) setCallChat(null);
+	}, [existingPhoneChat]);
 
 	// The phone shell and its reader make room for Lumen's row (phone-row.ts).
 	useLayoutEffect(() => {
 		if (!asPhone) return;
-		phoneLumen.set({ atTop: shown || live, live });
-	}, [asPhone, shown, live]);
+		phoneLumen.set({ atTop: shown || live, live, room: phoneLayout.room });
+	}, [asPhone, shown, live, phoneLayout.room]);
 	useEffect(() => {
 		if (!asPhone) return;
-		return () => phoneLumen.set({ atTop: false, live: false });
+		return () => phoneLumen.set({ atTop: false, live: false, room: PHONE_ROW_PX });
 	}, [asPhone]);
 
 	// A call that ends puts every size back.
@@ -259,9 +256,12 @@ export function LumenTop({
 	}, [call]);
 
 	const tap = () => {
-		const action = asPhone ? phoneTap(live, inReader, pageUp || phoneCallScreen) : wideTap(inReader, wide);
+		const action = asPhone ? phoneTap(live, inReader, pageUp || existingPhoneChat || phoneCallScreen) : wideTap(inReader, wide);
 		if (phoneCallScreen) {
 			if (!phoneBoxTap.current?.(box, true)) pendingPhoneBox.current = box;
+		} else if (action === "open-call") {
+			pendingPhoneBox.current = box;
+			setCallChat(phoneDestination);
 		} else if (action !== "none") tapBox();
 	};
 
@@ -325,7 +325,7 @@ export function LumenTop({
 		[onOpenDocument, closeDoor],
 	);
 	const openCallDocument = (doc: IntakeOpenDocument) => {
-		setRetainedChat(null);
+		setCallChat(null);
 		openDocument(doc);
 	};
 
@@ -462,24 +462,22 @@ export function LumenTop({
 			</div>
 		</div>
 	);
-	const closePhoneChat = retainedChat && !live ? closeRetainedChat : closeDoor;
-	const phoneLeft = (phoneCall || phoneCallScreen) && (
+	// The call's conversation, and the door's while his circle stands over its bar, close here.
+	const phoneLeft = (phoneCallScreen || (phoneCall && door !== null)) && (
 		<div
 			className={cn("fixed", OVERLAY_Z.floatingTop)}
 			style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, left: `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` }}
 		>
-			{live && !door && phoneCallLeft ? phoneCallLeft : (
-				<Button
-					type="button"
-					variant="ghost"
-					size="float"
-					aria-label={t(!live || door ? "shell.door.close" : readerVoiceConversation ? "phone.bookLesson.done" : "phone.readerBar.backToShelf")}
-					onClick={!live || door ? closePhoneChat : onPhoneCallBack}
-					className={cn(CALL_SURFACE, CALL_BUTTON)}
-				>
-					{!live || door || readerVoiceConversation ? <IconClose size={18} /> : <span className="rotate-180"><IconChevronRight size={18} /></span>}
-				</Button>
-			)}
+			<Button
+				type="button"
+				variant="ghost"
+				size="float"
+				aria-label={t("shell.door.close")}
+				onClick={phoneCallScreen ? closeCallChat : closeDoor}
+				className={cn(CALL_SURFACE, CALL_BUTTON)}
+			>
+				<IconClose size={18} />
+			</Button>
 		</div>
 	);
 
@@ -580,7 +578,7 @@ export function LumenTop({
 			{doorChat}
 			{phoneCallScreen && (
 				<LumenCallScreen
-					destination={live ? phoneDestination : retainedChat ?? phoneDestination}
+					destination={live ? phoneDestination : callChat ?? phoneDestination}
 					phone
 					live={live}
 					topRoom={phoneLayout.room}

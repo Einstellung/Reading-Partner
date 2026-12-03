@@ -1,9 +1,10 @@
 // Lumen at the top of the screen (2026-12 redesign): taps, Escape and the
 // pill's second line. LumenTop.tsx draws him.
 //
-// On the phone a call grows the head into a haloed circle over the call's
-// conversation until hang-up. The iPad and desktop keep the small head, the
-// conversation's own page and the whole screen.
+// On the phone a call grows the head into a haloed circle until hang-up. The
+// page stays as it was; a tap on the circle opens the call's conversation
+// under him. The iPad and desktop keep the small head, the conversation's own
+// page and the whole screen.
 
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
@@ -19,11 +20,13 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
  * - `chat-tap`: show unread box cards or focus the open conversation's composer.
  * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
+ * - `open-call`: the phone call's conversation, over the page, with the box's cards.
  */
-export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "none";
+export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "open-call" | "none";
 
 export function phoneTap(live: boolean, inReader: boolean, chatOpen: boolean): LumenTap {
-	if (live || chatOpen) return "chat-tap";
+	if (chatOpen) return "chat-tap";
+	if (live) return "open-call";
 	return inReader ? "reader-tap" : "open-door";
 }
 
