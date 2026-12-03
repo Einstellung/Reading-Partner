@@ -208,8 +208,9 @@ export function LumenTop({
 
 	// The phone shell and its reader make room for Lumen's row (phone-row.ts);
 	// his call circle and card stand over the screen without moving it. A
-	// conversation over the screen brings its own corner key over the card.
-	const cardOverScreen = stage === "card" && !phoneCallScreen && !pageUp && !existingPhoneChat;
+	// conversation over the screen brings its own corner key over the card; the
+	// lessons are the screen's own conversation, so the screen's left key stands on it.
+	const cardOverScreen = stage === "card" && !phoneCallScreen && door === null;
 	useLayoutEffect(() => {
 		if (!asPhone) return;
 		phoneLumen.set({ atTop: shown || live, live, card: cardOverScreen });

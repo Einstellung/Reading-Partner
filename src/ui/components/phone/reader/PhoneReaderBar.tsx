@@ -46,6 +46,9 @@ export default function PhoneReaderBar(props: {
   lumenRow?: boolean;
   /** Lumen's call card covers the bar: only the back key stands on it. */
   overCard?: boolean;
+  /** The lesson sheet is up: only the back key stands in Lumen's row, and it closes the sheet. */
+  lessonUp?: boolean;
+  onCloseLesson?: () => void;
 }) {
   const t = useT();
   const pageText = readerPageText(props.stats, t);
@@ -56,6 +59,9 @@ export default function PhoneReaderBar(props: {
   };
   const position = props.status ?? pageText.blocks;
   const hidden = !props.shown;
+  const lessonUp = !!props.lessonUp;
+  const topHidden = hidden && !lessonUp;
+  const keyOnly = !!props.overCard || lessonUp;
   const cornerSlot = useComposerSlot();
 
   return (
@@ -83,13 +89,13 @@ export default function PhoneReaderBar(props: {
 
       <header
         data-reader-chrome="top"
-        aria-hidden={hidden || undefined}
+        aria-hidden={topHidden || undefined}
         className={cn(
           "absolute inset-x-0 top-0 flex items-center gap-1 py-1 transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
-          // On Lumen's call card only the back key shows, on the card's paper.
-          !props.overCard && "bg-background/95 backdrop-blur-md",
-          props.overCard ? cn("pointer-events-none", OVERLAY_Z.floatingTop) : "z-5",
-          hidden && "pointer-events-none -translate-y-full",
+          // On Lumen's call card and over the lesson sheet only the back key shows.
+          !keyOnly && "bg-background/95 backdrop-blur-md",
+          keyOnly ? cn("pointer-events-none", OVERLAY_Z.floatingTop) : "z-5",
+          topHidden && "pointer-events-none -translate-y-full",
         )}
         style={{
           paddingInline: PHONE_KEY_EDGE_PX,
@@ -100,10 +106,10 @@ export default function PhoneReaderBar(props: {
         <Button
           variant="link"
           size="icon-touch"
-          className={cn("group flex-none rounded-full text-muted-foreground", props.overCard && !hidden && "pointer-events-auto")}
-          title={t("phone.readerBar.backToShelf")}
-          aria-label={t("phone.readerBar.backToShelf")}
-          onClick={props.onBack}
+          className={cn("group flex-none rounded-full text-muted-foreground", keyOnly && !topHidden && "pointer-events-auto")}
+          title={lessonUp ? t("phone.bookLesson.backToPage") : t("phone.readerBar.backToShelf")}
+          aria-label={lessonUp ? t("phone.bookLesson.backToPage") : t("phone.readerBar.backToShelf")}
+          onClick={lessonUp ? props.onCloseLesson : props.onBack}
         >
           <span className={cn(PHONE_CHROME_ICON, "[&_svg]:rotate-180")} aria-hidden>
             <IconChevronRight size={18} />
@@ -118,7 +124,7 @@ export default function PhoneReaderBar(props: {
         <span className={cn(
           "px-1 text-[12px] whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]",
           props.lumenRow ? "max-w-[calc(50%-8rem)] truncate" : "flex-none",
-          props.overCard && "invisible",
+          keyOnly && "invisible",
         )}>
           {position}
           {!props.status && pageText.printed && (

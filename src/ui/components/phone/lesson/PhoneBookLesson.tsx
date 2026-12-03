@@ -1,10 +1,11 @@
 // Learn on the phone's EPUB reader (docs/77, docs/82): the book's conversation,
 // or a passage's, as a sheet over the reader that stays mounted underneath so
 // the page is where it was on the way back. The strip of page left above the
-// sheet is its scrim: a tap there closes it, as Done does.
+// sheet is its scrim: a tap there closes it, as the reader's back key in
+// Lumen's row does.
 //
-// The conversation is the CallView the iPad draws, at phone sizing: a title row
-// with Done, the passage quoted under it when the conversation is about one,
+// The conversation is the CallView the iPad draws, at phone sizing: no title
+// row, the passage quoted at its top when the conversation is about one,
 // the chapter focus as a row, no dictation. The session lives in
 // use-book-lesson.ts; this file binds it.
 //
@@ -16,7 +17,6 @@ import CallView from "../../chat/call/CallView";
 import ChapterFocusBar from "../../chat/call/ChapterFocusBar";
 import LessonChips from "../../chat/call/LessonChips";
 import { readingHereFocus } from "../../chat/call/lesson-focus";
-import { PHONE_CHROME_LABEL } from "../../common/phone-chrome";
 import {
   CitationContext,
   FigureContext,
@@ -48,21 +48,10 @@ export default function PhoneBookLesson(props: {
   const quote = props.quote?.replace(/\s+/g, " ").trim() || null;
   const header = (
     <>
-      <div className="mx-auto mt-2 h-1 w-8 flex-none rounded-full bg-border" aria-hidden />
-      <div className="grid min-h-12 flex-none grid-cols-[1fr_auto_1fr] items-center gap-2 px-3">
-        <span className="col-start-2 min-w-0 truncate text-[15px] font-semibold text-foreground">
-          {t("phone.bookLesson.title")}
-        </span>
-        <Button
-          variant="link"
-          className="group col-start-3 justify-self-end rounded-full p-0 text-[13px] font-medium text-muted-foreground"
-          title={t("phone.bookLesson.backToPage")}
-          aria-label={t("phone.bookLesson.backToPage")}
-          onClick={lesson.back}
-        >
-          <span className={PHONE_CHROME_LABEL}>{t("phone.bookLesson.done")}</span>
-        </Button>
-      </div>
+      {/* No title row: the way back to the page is the reader's back key in
+          Lumen's row (PhoneReaderBar lessonUp), the strip of page above, and
+          the edge swipe. */}
+      <div className="mx-auto mt-2 mb-1 h-1 w-8 flex-none rounded-full bg-border" aria-hidden />
       {quote && (
         <blockquote
           data-lesson-quote

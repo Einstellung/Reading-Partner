@@ -91,6 +91,9 @@ interface CallViewProps {
 	// hang-up under a bar would be a second, quieter way out of a screen that
 	// already has a back. Absent = the corner controls, unchanged.
 	header?: ReactNode;
+	// The first line of the transcript, scrolling with it: the phone PDF
+	// lesson's paper title, which has no bar to stand in.
+	lead?: ReactNode;
 	// Scroll room above the first row, in px, for what stands over the top of
 	// the list (the phone's call circle). Rows scroll under it, and the oldest
 	// can be scrolled out from under it.
@@ -138,6 +141,7 @@ export default function CallView({
 	stickKey,
 	revealLatest,
 	header,
+	lead,
 	topRoom,
 	footer,
 	beside,
@@ -264,6 +268,7 @@ export default function CallView({
 					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped || hostBar ? 'pt-4' : 'pt-2'}`}
 						style={topRoom ? { paddingTop: topRoom } : undefined}
 					>
+						{lead && <div className="mx-auto max-w-[calc(48rem*var(--chat-scale,1))]">{lead}</div>}
 						<MessageList
 							messages={messages}
 							historyPending={historyPending}

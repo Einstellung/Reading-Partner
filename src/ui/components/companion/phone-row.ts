@@ -38,6 +38,15 @@ export function phoneRowUse(kind: string, lumenAtTop: boolean): RowUse {
 	return "inset";
 }
 
+/**
+ * Whether the shell's row holds the screen's way back in its left slot. Every
+ * screen under the shell's row but home (whose slot is Settings) leaves by it,
+ * so the screen draws no header row of its own under Lumen's.
+ */
+export function phoneRowBack(kind: string, use: RowUse): boolean {
+	return use === "inset" && kind !== "home";
+}
+
 export interface PhoneHeadInput {
 	inReader: boolean;
 	/** The reading screen has its bars or its lesson up. */
@@ -101,4 +110,11 @@ export const LumenRowContext = createContext(false);
 
 export function useLumenRow(): boolean {
 	return useContext(LumenRowContext);
+}
+
+/** The shell's row holds this screen's back key (phoneRowBack): the screen draws no header row. */
+export const RowBackContext = createContext(false);
+
+export function useRowBack(): boolean {
+	return useContext(RowBackContext);
 }
