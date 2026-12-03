@@ -1,6 +1,8 @@
 // Lumen's row at the top of the phone (2026-12 redesign): the screen's own left
 // button, Lumen in the middle and the call key at the right share one row, and
-// the screen's title and content start under it.
+// the screen's title and content start under it. In a call his circle or card
+// stands over the screen, as Muse's does: the screen keeps its place and
+// scrolls under him.
 //
 // Who draws the row on each screen, when the reading screen wants Lumen up, and
 // the two values the shell, the reader and LumenTop share without importing one
@@ -49,11 +51,6 @@ export function phoneHeadShown({ inReader, readerWants, live }: PhoneHeadInput):
 	return readerWants || live;
 }
 
-/** The page moves under Lumen's call circle for a call, so he covers no line of it. */
-export function readerTopInset({ live, atTop, room }: PhoneLumenState): number {
-	return live && atTop ? room : 0;
-}
-
 // --- shared values -------------------------------------------------------
 
 interface Value<T> {
@@ -83,14 +80,12 @@ export interface PhoneLumenState {
 	/** Lumen is drawn at the top (shown, or a call holds him up). */
 	atTop: boolean;
 	live: boolean;
-	/** Where his row, or in a call his circle and name pill or his card, ends: the screen under him starts there. */
-	room: number;
 	/** The call's card stands over the screen itself: the screen's corner key rises over it, as Muse's menu key does. */
 	card: boolean;
 }
 
-const IDLE: PhoneLumenState = { atTop: false, live: false, room: PHONE_ROW_PX, card: false };
-export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live && a.room === b.room && a.card === b.card);
+const IDLE: PhoneLumenState = { atTop: false, live: false, card: false };
+export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live && a.card === b.card);
 export const readerWantsLumen = value(false);
 
 export function usePhoneLumen(): PhoneLumenState {

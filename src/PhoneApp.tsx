@@ -30,8 +30,7 @@ import { LumenTop } from "./ui/components/companion/LumenTop";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
-import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
-import { PHONE_CIRCLE_MOTION } from "./ui/components/companion/call-screen-layout";
+import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import { cn } from "./ui/components/lib/utils";
 import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import SettingsButton from "./ui/components/common/SettingsButton";
@@ -382,11 +381,12 @@ export default function PhoneApp({
         {/* Lumen's row (companion/phone-row.ts): the shell draws it over the
             screens that start under it, with the home's settings key at its
             left; the shelf draws it as its header's first row. Lumen and the
-            call key stand in it from LumenTop, which is fixed. */}
+            call key stand in it from LumenTop, which is fixed; his call circle
+            and card stand over the screen without moving it. */}
         {rowUse === "inset" && (
           <div
-            className={cn("flex flex-none items-start motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
-            style={{ height: lumen.room, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
+            className="flex flex-none items-start"
+            style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
           >
             {/* On Lumen's call card the key stands over it, as Muse's menu key does. */}
             {base.kind === "home" && (

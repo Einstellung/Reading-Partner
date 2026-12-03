@@ -44,8 +44,6 @@ export default function PhoneReaderBar(props: {
   covered: boolean;
   /** Lumen stands in the top bar's middle and the call key at its right (companion/phone-row.ts). */
   lumenRow?: boolean;
-  /** How far a call has moved the page down, under Lumen's row. */
-  topInset?: number;
   /** Lumen's call card covers the bar: only the back key stands on it. */
   overCard?: boolean;
 }) {
@@ -59,7 +57,6 @@ export default function PhoneReaderBar(props: {
   const position = props.status ?? pageText.blocks;
   const hidden = !props.shown;
   const cornerSlot = useComposerSlot();
-  const callRowExtension = props.topInset ? props.topInset - PHONE_ROW_PX : 0;
 
   return (
     <>
@@ -80,7 +77,7 @@ export default function PhoneReaderBar(props: {
             "pointer-events-none absolute right-3.5 z-2 h-2 w-2 rounded-full bg-accent-line shadow-[0_0_0_2px_var(--background)]",
             props.learnDot === "writing" && "animate-pulse motion-reduce:animate-none",
           )}
-          style={{ top: (props.topInset ?? 0) + 10 }}
+          style={{ top: 10 }}
         />
       )}
 
@@ -89,16 +86,15 @@ export default function PhoneReaderBar(props: {
         aria-hidden={hidden || undefined}
         className={cn(
           "absolute inset-x-0 top-0 flex items-center gap-1 py-1 transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
-          // In a call the page starts below Lumen's circle, so nothing runs under
-          // the bar: it stands on the page's own paper, with no band of its own.
-          !callRowExtension && "bg-background/95 backdrop-blur-md",
+          // On Lumen's call card only the back key shows, on the card's paper.
+          !props.overCard && "bg-background/95 backdrop-blur-md",
           props.overCard ? cn("pointer-events-none", OVERLAY_Z.floatingTop) : "z-5",
           hidden && "pointer-events-none -translate-y-full",
         )}
         style={{
           paddingInline: PHONE_KEY_EDGE_PX,
-          height: props.lumenRow ? PHONE_ROW_PX + callRowExtension : undefined,
-          paddingBottom: props.lumenRow ? 4 + callRowExtension : undefined,
+          height: props.lumenRow ? PHONE_ROW_PX : undefined,
+          paddingBottom: props.lumenRow ? 4 : undefined,
         }}
       >
         <Button

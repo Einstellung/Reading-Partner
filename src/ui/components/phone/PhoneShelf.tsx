@@ -53,8 +53,7 @@ import { OVERLAY_Z } from "../ui/overlay";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
-import { PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
-import { PHONE_CIRCLE_MOTION } from "../companion/call-screen-layout";
+import { PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
 import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
@@ -137,7 +136,7 @@ function Header(props: {
   action?: ReactNode;
 }) {
   const lumenRow = useLumenRow();
-  const { room, card } = usePhoneLumen();
+  const { card } = usePhoneLumen();
   const back = (
     <Button
       variant="link"
@@ -158,8 +157,8 @@ function Header(props: {
     return (
       <div className="flex-none pb-3">
         <div
-          className={cn("flex items-start motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
-          style={{ height: room, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
+          className="flex items-start"
+          style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
         >
           {/* On Lumen's call card the key stands over it. */}
           <div className={cn(card && cn("relative", OVERLAY_Z.floatingTop))}>{back}</div>

@@ -7,7 +7,6 @@ import {
 	phoneHeadShown,
 	phoneLumen,
 	phoneRowUse,
-	readerTopInset,
 } from "../../../../src/ui/components/companion/phone-row";
 
 describe("phoneRowUse", () => {
@@ -50,13 +49,6 @@ describe("over a book", () => {
 	});
 });
 
-test("a call moves the page under Lumen's circle, and only a call", () => {
-	expect(readerTopInset({ atTop: true, live: true, room: 217, card: false })).toBe(217);
-	expect(readerTopInset({ atTop: true, live: true, room: 395, card: true })).toBe(395);
-	expect(readerTopInset({ atTop: true, live: false, room: PHONE_ROW_PX, card: false })).toBe(0);
-	expect(readerTopInset({ atTop: false, live: true, room: 217, card: false })).toBe(0);
-});
-
 test("the call key is centred in the avatar row", () => {
 	expect(PHONE_KEY_TOP_PX * 2 + PHONE_TOUCH_PX).toBe(PHONE_ROW_PX);
 });
@@ -66,12 +58,12 @@ test("the shared value tells its listeners only of a change", () => {
 	const stop = phoneLumen.subscribe(() => {
 		calls += 1;
 	});
-	phoneLumen.set({ atTop: true, live: false, room: PHONE_ROW_PX, card: false });
-	phoneLumen.set({ atTop: true, live: false, room: PHONE_ROW_PX, card: false });
-	phoneLumen.set({ atTop: true, live: true, room: 217, card: false });
-	phoneLumen.set({ atTop: true, live: true, room: 217, card: true });
+	phoneLumen.set({ atTop: true, live: false, card: false });
+	phoneLumen.set({ atTop: true, live: false, card: false });
+	phoneLumen.set({ atTop: true, live: true, card: false });
+	phoneLumen.set({ atTop: true, live: true, card: true });
 	stop();
-	phoneLumen.set({ atTop: false, live: false, room: PHONE_ROW_PX, card: false });
+	phoneLumen.set({ atTop: false, live: false, card: false });
 	expect(calls).toBe(3);
-	expect(phoneLumen.get()).toEqual({ atTop: false, live: false, room: PHONE_ROW_PX, card: false });
+	expect(phoneLumen.get()).toEqual({ atTop: false, live: false, card: false });
 });

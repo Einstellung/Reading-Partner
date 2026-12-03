@@ -205,16 +205,17 @@ export function LumenTop({
 		if (existingPhoneChat) setCallChat(null);
 	}, [existingPhoneChat]);
 
-	// The phone shell and its reader make room for Lumen's row (phone-row.ts).
-	// A conversation over the screen brings its own corner key over the card.
+	// The phone shell and its reader make room for Lumen's row (phone-row.ts);
+	// his call circle and card stand over the screen without moving it. A
+	// conversation over the screen brings its own corner key over the card.
 	const cardOverScreen = stage === "card" && !phoneCallScreen && !pageUp && !existingPhoneChat;
 	useLayoutEffect(() => {
 		if (!asPhone) return;
-		phoneLumen.set({ atTop: shown || live, live, room: phoneLayout.room, card: cardOverScreen });
-	}, [asPhone, shown, live, phoneLayout.room, cardOverScreen]);
+		phoneLumen.set({ atTop: shown || live, live, card: cardOverScreen });
+	}, [asPhone, shown, live, cardOverScreen]);
 	useEffect(() => {
 		if (!asPhone) return;
-		return () => phoneLumen.set({ atTop: false, live: false, room: PHONE_ROW_PX, card: false });
+		return () => phoneLumen.set({ atTop: false, live: false, card: false });
 	}, [asPhone]);
 
 	// A call that ends puts every size back.
