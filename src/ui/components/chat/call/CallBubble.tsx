@@ -154,7 +154,7 @@ export default function CallBubble({
 					</div>
 				</div>
 
-				{messages.length > 0 ? (
+				<div hidden={messages.length === 0}>
 					<MessageList
 						messages={messages}
 						surface="bubble"
@@ -162,8 +162,9 @@ export default function CallBubble({
 						onCardAction={onCardAction}
 						revealLatest={revealLatest}
 					/>
-				) : (
-					intents && intents.length > 0 && <IntentChips intents={intents} onPick={onSend} />
+				</div>
+				{messages.length === 0 && intents && intents.length > 0 && (
+					<IntentChips intents={intents} onPick={onSend} />
 				)}
 
 				<Composer

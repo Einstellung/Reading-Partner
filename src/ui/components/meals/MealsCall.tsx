@@ -59,6 +59,7 @@ export function MealsCall({
     <div className="absolute inset-0 z-40">
       <CallView
         messages={call.messages}
+        historyPending={call.historyPending}
         onSend={call.send}
         onHangUp={onHangUp}
         streaming={call.streaming}

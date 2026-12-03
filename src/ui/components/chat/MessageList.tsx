@@ -1,5 +1,9 @@
 // The message list for the call UI (CallBubble, CallView). Tailwind-only.
 //
+// Opening places the list on its newest message or at a remembered position.
+// Once open, sending, streaming replies, and new live call turns keep that
+// position. The down-arrow appears when new content extends below the view.
+//
 // The `lg` size sets its type and the space around it off `--chat-scale`, read
 // as a variable with a default so nothing here imports the zoom; `sm` is the
 // corner bubble and does not zoom. The scaled values are unitless or an
@@ -13,8 +17,8 @@ import { IconArrowDown, IconCheck, IconCopy } from '../base/icons';
 import { Markdown } from '../markdown/Markdown';
 import { useFlickerProbe } from '../common/useFlickerProbe';
 import { scrollMemory } from '../common/scroll-memory';
-import { followVoice, jumpToLatest, releaseOpening, revealSent, stickToBottom } from '../common/stick-to-bottom';
-import { listChange, snapshotOf, type ListSnapshot } from './list-change';
+import { jumpToLatest, releaseOpening, stickToBottom } from '../common/stick-to-bottom';
+import { conversationChanged, type ListSnapshot } from './list-change';
 import { copyText } from '../common/clipboard';
 import type { ThreadMessage } from './types';
 import type { CompressedImage } from '../../../ai/image-utils';
@@ -198,16 +202,12 @@ function CardPartView({
 // rest of the transcript.
 const MessageBubble = memo(function MessageBubble({
 	message,
-	index,
 	size,
 	conversation,
 	surface,
 	onCardAction,
 }: {
 	message: ThreadMessage;
-	// The row's position, written on the reader's own messages so the list can
-	// find the one just sent and scroll it into view.
-	index: number;
 	size: 'sm' | 'lg';
 	conversation: boolean;
 	surface: CardSurface;
@@ -229,13 +229,13 @@ const MessageBubble = memo(function MessageBubble({
 		// A passage brought in from the page draws as itself; its text is the model's.
 		if (message.readingHere) {
 			return (
-				<div data-sent-row={index} className="flex flex-col items-end gap-1.5">
+				<div className="flex flex-col items-end gap-1.5">
 					<ReadingHereQuote here={message.readingHere} lg={lg} />
 				</div>
 			);
 		}
 		return (
-			<div data-sent-row={index} className="flex flex-col items-end gap-1.5">
+			<div className="flex flex-col items-end gap-1.5">
 				{hasImages && <MessageImages images={images!} />}
 				{message.text && (
 					<div
@@ -406,6 +406,7 @@ export function MessageList({
 	surface = 'call',
 	onCardAction,
 	stickKey,
+	historyPending = false,
 	revealLatest,
 	marks,
 }: {
@@ -424,6 +425,8 @@ export function MessageList({
 	// remembered (common/scroll-memory.ts): leaving it and coming back lands where
 	// the reader was rather than at the newest.
 	stickKey?: string | number;
+	// Wait for the conversation's saved rows before its initial scroll placement.
+	historyPending?: boolean;
 	revealLatest?: object;
 	// The two pens on these replies (docs/09). Absent on every chat that is not
 	// the open book's — the info chat, the retell — where a reply is not the book
@@ -432,47 +435,29 @@ export function MessageList({
 }) {
 	const t = useT();
 	const listRef = useRef<HTMLDivElement>(null);
-	const roomRef = useRef<HTMLDivElement>(null);
 	// Whether there is new content below what the reader can see: the arrow.
 	const [below, setBelow] = useState(false);
-	// The room a sent message rises into needs a scroller whose height is not its
-	// content's; the corner bubble's list is capped and sized by what it holds.
-	const roomy = size === 'lg';
 	useLayoutEffect(() => {
 		const list = listRef.current;
-		if (!list) return undefined;
+		if (!list || historyPending) return undefined;
 		setBelow(false);
 		return stickToBottom(list, {
 			...scrollMemory(stickKey),
 			onBelow: setBelow,
-			...(roomy
-				? {
-						setRoom: (px: number) => {
-							if (roomRef.current) roomRef.current.style.height = `${px}px`;
-						},
-					}
-				: {}),
 		});
-	}, [stickKey, roomy]);
+	}, [stickKey, historyPending]);
 
-	// Once open, the list moves for the conversation only when the reader sends:
-	// their message is scrolled near the top. The answer to the line it opened on
-	// arriving late is still the opening. Anything else that arrives ends the
-	// opening and leaves the list where it is (common/stick-to-bottom.ts).
+	// Once the conversation changes, new rows and growing replies keep the scroll
+	// position where it is. The late answer to a turn already in history can
+	// still settle as part of opening the conversation.
 	const seen = useRef<ListSnapshot | null>(null);
 	useLayoutEffect(() => {
 		const list = listRef.current;
-		const change = listChange(seen.current, stickKey, messages);
-		seen.current = snapshotOf(stickKey, messages);
-		if (!list || change.kind === 'none' || change.kind === 'answered') return;
-		if (change.kind === 'voice') {
-			followVoice(list);
-			return;
+		if (list && !historyPending && conversationChanged(seen.current, stickKey, messages)) {
+			releaseOpening(list);
 		}
-		const row = change.kind === 'sent' ? list.querySelector(`[data-sent-row="${change.index}"]`) : null;
-		if (row) revealSent(row);
-		else releaseOpening(list);
-	}, [messages, stickKey]);
+		seen.current = historyPending ? null : { key: stickKey, rows: messages };
+	}, [messages, stickKey, historyPending]);
 	useLayoutEffect(() => {
 		if (revealLatest && listRef.current) jumpToLatest(listRef.current, false);
 	}, [revealLatest]);
@@ -503,7 +488,7 @@ export function MessageList({
 			<div
 				ref={listRef}
 				className={
-					'flex flex-col ' +
+					'flex flex-col [overflow-anchor:none] ' +
 					// Only the capped corner bubble's list scrolls itself. A big list is
 					// scrolled by its host, and an overflow of its own would make it the
 					// box the arrow below sticks to, which never scrolls.
@@ -526,20 +511,16 @@ export function MessageList({
 					<MessageBubble
 						key={m.voice ? m.id : i}
 						message={m}
-						index={i}
 						size={size}
 						conversation={conversation}
 						surface={surface}
 						onCardAction={onCardAction}
 					/>
 				))}
-				{/* The two trailing children each pull back over the list's gap, so
-				    neither adds space of its own. The room under the last row a sent
-				    message rises into; stick-to-bottom sizes it. */}
-				{roomy && <div ref={roomRef} aria-hidden className={'h-0 shrink-0 ' + gapPull(size)} />}
 				{/* The arrow, stuck to the bottom of whatever scrolls the list — the
 				    transcript's own scroller, above the composer and moving with the
-				    keyboard shell — and centred on the column. */}
+				    keyboard shell — and centred on the column. It pulls back over
+				    the list's gap so it adds no space of its own. */}
 				<div className={'pointer-events-none sticky bottom-0 z-10 h-0 shrink-0 ' + gapPull(size)}>
 					{below && (
 						<Button

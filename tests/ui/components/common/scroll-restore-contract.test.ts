@@ -30,9 +30,8 @@ const app = read("App.tsx");
 
 test("the list binds the pin to the memory for the key it was given", () => {
   expect(chat).toMatch(/stickToBottom\(list, \{\s*\.\.\.scrollMemory\(stickKey\),/);
-  // The dep is what re-binds on a thread switch inside a mounted list, which is
-  // the aside round trip.
-  expect(chat).toContain("}, [stickKey, roomy]);");
+  // Bind after history loads and rebind when a mounted list switches threads.
+  expect(chat).toContain("}, [stickKey, historyPending]);");
 });
 
 test("the call window forwards the key to its list", () => {

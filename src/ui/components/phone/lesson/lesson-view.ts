@@ -67,6 +67,7 @@ export interface LessonViewProps extends ReaderBoxBinding {
 
   // The conversation, as CallView takes it.
   messages: ThreadMessage[];
+  historyPending?: boolean;
   threadId?: string;
   onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
   ensureVoiceThread?: () => void;

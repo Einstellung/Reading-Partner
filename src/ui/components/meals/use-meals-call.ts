@@ -85,6 +85,7 @@ export interface MealsCallOptions {
 
 export interface MealsCallController {
   messages: UiMessage[];
+  historyPending: boolean;
   // Identifies this conversation to the transcript's scroll memory.
   stickKey: string;
   streaming: boolean;
@@ -109,6 +110,7 @@ export function useMealsCall(opts: MealsCallOptions): MealsCallController {
   const setSwapped = useCallback((next: boolean) => setSwap({ key: anchorRef.current, swapped: next }), []);
   const bookId = anchor.bookKey;
   const stickKey = mealsStickKey(anchor.threadId);
+  const [loadedKey, setLoadedKey] = useState<string>();
   const [messages, setRendered] = useState<UiMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const sessionRef = useRef<PlaceSession | null>(null);
@@ -264,6 +266,7 @@ export function useMealsCall(opts: MealsCallOptions): MealsCallController {
       // The thread's kind is what the file has always said; it is on disk.
       if (!thread) thread = createThread(bookId, "info", anchor.threadId);
       setMessages(thread.messages.map(rehydrateMessage));
+      setLoadedKey(stickKey);
       void syncMealsDraftCard();
       const session = createPlaceSession({
         durable: readingDurable,
@@ -484,5 +487,5 @@ export function useMealsCall(opts: MealsCallOptions): MealsCallController {
 
   const stop = useCallback(() => sessionRef.current?.stop(), []);
 
-  return { messages, stickKey, streaming, swapped, setSwapped, send, stop, onCardAction };
+  return { messages, historyPending: loadedKey !== stickKey, stickKey, streaming, swapped, setSwapped, send, stop, onCardAction };
 }

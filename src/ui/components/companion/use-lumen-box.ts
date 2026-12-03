@@ -12,6 +12,7 @@ interface DoorOpen {
   date: string;
   focus?: DoorFocus;
   initialBox?: BoxItems;
+  revealInitialBox?: true;
 }
 
 /** A head or case press appends to the chat on screen, or opens its destination. */
@@ -29,7 +30,7 @@ export function useLumenBox({
   onReaderChatTap?: ChatBoxTap;
 }) {
   const [door, setDoor] = useState<DoorOpen | null>(null);
-  const [pending, setPending] = useState<{ bookId: string | null; box: BoxItems }>();
+  const [pending, setPending] = useState<{ bookId: string | null; box: BoxItems; opening?: true }>();
   const doorBoxTap = useRef<ChatBoxTap | null>(null);
   const closeDoor = useCallback(() => setDoor(null), []);
   const openDoorOn = useCallback((date: string, focus: DoorFocus) => setDoor({ date, focus }), []);
@@ -38,7 +39,7 @@ export function useLumenBox({
   useLayoutEffect(() => {
     if (!pending) return;
     if (pending.bookId !== bookId || door) setPending(undefined);
-    else if (readerChatOpen && onReaderChatTap?.(pending.box)) setPending(undefined);
+    else if (readerChatOpen && onReaderChatTap?.(pending.box, pending.opening)) setPending(undefined);
   }, [bookId, door, onReaderChatTap, pending, readerChatOpen]);
 
   const tap = () => {
@@ -53,13 +54,13 @@ export function useLumenBox({
         break;
       case "open-lesson":
         if (openLessonDoor(box.items.length ? (result) => {
-          if (result === "brought" || result === "reopened") setPending({ bookId, box });
+          if (result === "brought" || result === "reopened") setPending({ bookId, box, opening: true });
         } : undefined)) break;
         // A reader that has not opened yet uses the door until its lesson is available.
-        setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box } : {}) });
+        setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
         break;
       case "open-door":
-        setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box } : {}) });
+        setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
         break;
     }
   };

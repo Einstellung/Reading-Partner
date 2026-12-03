@@ -542,7 +542,7 @@ export default function PhoneApp({
         readerChatPage={!showSettings && (demoPdfLesson || (base.kind === "reader" && overlayOpen)) ? "lesson" : undefined}
         readerVoiceConversation={showSettings ? undefined : readerVoiceConversation}
         readerControlsVisible={demoPdfLesson}
-        onReaderChatTap={(box) => readerBoxTap.current?.(box) ?? false}
+        onReaderChatTap={(box, opening) => readerBoxTap.current?.(box, opening) ?? false}
         stoodDown={!showSettings && base.kind === "lesson" && !demoPdfLesson}
         onOpenDocument={openIntakeDocument}
         renderInSettings={showSettings ? settingsDialog : undefined}

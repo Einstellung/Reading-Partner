@@ -105,6 +105,7 @@ export default function PhoneLessonScreen(props: LessonBindings & {
       onBack={props.onBack}
       {...(props.onOpenIn ? { onOpenIn: props.onOpenIn } : {})}
       messages={call.messages}
+      historyPending={!call.threadId}
       threadId={call.threadId}
       boxTapRef={boxTapRef}
       onVoiceConversation={onVoiceConversation}
@@ -145,6 +146,7 @@ function PhoneLessonAside(props: LessonBindings & { book: LessonBook; span: stri
       title={props.book.title}
       onBack={props.onBack}
       messages={call.messages}
+      historyPending={!call.threadId}
       threadId={call.threadId || props.book.threadId}
       boxTapRef={props.boxTapRef}
       onVoiceConversation={props.onVoiceConversation}

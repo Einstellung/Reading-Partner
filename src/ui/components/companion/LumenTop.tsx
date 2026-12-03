@@ -335,6 +335,7 @@ export function LumenTop({
 				date={door.date}
 				{...(door.focus ? { focus: door.focus } : {})}
 				initialBox={door.initialBox}
+				revealInitialBox={door.revealInitialBox}
 				inSettings={inSettings}
 				box={doorBox}
 				boxTapRef={doorBoxTap}

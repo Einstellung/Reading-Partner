@@ -11,7 +11,7 @@ import { boxCardGesture, boxDeliveryRows, deliveredBoxItems, visibleBoxRows } fr
 import { staysUntilDecided } from "./box-jump";
 import type { BoxItems } from "./use-box-items";
 
-export type ChatBoxTap = (box: BoxItems) => boolean;
+export type ChatBoxTap = (box: BoxItems, opening?: boolean) => boolean;
 
 export interface ReaderBoxBinding {
   boxTapRef?: { current: ChatBoxTap | null };
@@ -63,7 +63,7 @@ export function useChatBox(
     dismissBoxItem(item);
   }, [hide]);
 
-  const tap: ChatBoxTap = useCallback((box) => {
+  const tap: ChatBoxTap = useCallback((box, opening = false) => {
     if (!key || !threadId) return false;
     if (box.items.length) ensure?.();
     const held = getThread(key, threadId);
@@ -79,7 +79,7 @@ export function useChatBox(
     const added = delivery.filter(({ message }) => appendMessage(key, threadId, message) !== undefined);
     if (added.length) {
       for (const { item } of added) if (!staysUntilDecided(item)) deliveredInThisProcess.add(item.id);
-      setRevealed({ key, threadId });
+      if (opening) setRevealed({ key, threadId });
       void flushThreads().then(() => Promise.all(added.map(({ item }) => markBoxItemTold(item))))
         .catch((error) => console.warn("could not finish delivering box cards", error));
     }

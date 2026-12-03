@@ -28,6 +28,7 @@ import type { CallThread } from '../../../../soul/voice/live/call-transcript';
 
 interface CallViewProps {
 	messages: ThreadMessage[];
+	historyPending?: boolean;
 	voiceThread?: CallThread;
 	onSend(text: string): void;
 	onHangUp(): void;
@@ -104,6 +105,7 @@ interface CallViewProps {
 
 export default function CallView({
 	messages: storedRows,
+	historyPending,
 	voiceThread,
 	onSend,
 	onHangUp,
@@ -238,24 +240,24 @@ export default function CallView({
 			)}
 
 			<div className={`flex min-h-0 flex-1 flex-col ${empty ? 'items-center justify-center px-4' : ''}`}>
-				{empty ? (
+				{empty && (
 					<h1 className="mb-8 max-w-[calc(48rem*var(--chat-scale,1))] text-center text-[calc(1.5rem*var(--chat-scale,1))] font-medium text-neutral-700">
 						{emptyTitle}
 					</h1>
-				) : (
-					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
-						<MessageList
-							messages={messages}
-							size="lg"
-							conversation
-							className="mx-auto max-w-[calc(48rem*var(--chat-scale,1))] pb-6"
-							onCardAction={onCardAction}
-							marks={marks}
-							stickKey={stickKey}
-							revealLatest={revealLatest}
-						/>
-					</div>
 				)}
+				<div hidden={empty} className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
+					<MessageList
+						messages={messages}
+						historyPending={historyPending}
+						size="lg"
+						conversation
+						className="mx-auto max-w-[calc(48rem*var(--chat-scale,1))] pb-6"
+						onCardAction={onCardAction}
+						marks={marks}
+						stickKey={stickKey}
+						revealLatest={revealLatest}
+					/>
+				</div>
 				{/* The keyboard covers the space kept for the thumb and home indicator. */}
 				<div
 					className={empty ? 'relative w-full max-w-[calc(48rem*var(--chat-scale,1))]' : `relative px-4 ${keyboard.up ? 'pb-2' : 'pb-6'}`}

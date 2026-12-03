@@ -8,22 +8,10 @@
 // it again. The opening ends when the conversation itself changes (`release`,
 // called by the list when a row is added or the last one changes).
 //
-// After that nothing that arrives moves the list. A reply streaming in, a new
-// message or a card landing below the visible area leaves the reader where they
-// are reading, and turns on "new content below" (`onBelow`) instead, which the
-// list draws as a down-arrow. Tapping it (`jumpToLatest`) scrolls to the bottom
-// once and clears it; reaching the bottom by hand clears it too. Neither pins
-// the list again: later growth turns the arrow back on.
-//
-// The one move the list makes for a new message is when the reader sends one
-// (`revealSent`): it scrolls once so their message sits near the top, with room
-// held open under it (`setRoom`) for the reply to write into. The room shrinks
-// as the reply fills it, so the reply grows in view without the list moving; a
-// reply longer than the room grows past the bottom edge and turns the arrow on.
-// The message is held at its place like a row held in view (holdInView), until
-// the reader scrolls: a line said into a turn still writing sits under the step
-// being written, and that step growing above it would otherwise push it down
-// and out of view.
+// Once open, the list keeps its scroll offset as messages, replies, live call
+// turns and cards arrive. New overflow below the viewport turns on the
+// down-arrow (`onBelow`). The reader can scroll to the bottom or tap it once
+// (`jumpToLatest`); later growth turns the arrow back on.
 //
 // The two shapes this runs in differ: in the call window the list is unbounded
 // and an ancestor scrolls, in the reading bubble the list is capped and scrolls
@@ -43,12 +31,10 @@
 // over it and leaves the reader on the newest message, where a list with no
 // memory leaves them.
 //
-// The container can change size under a list too: the phone's soft keyboard
-// shortens the whole shell (docs/pitfall/443), and the scroller loses height at
-// its bottom with no scroll and no content change. That is layout, not new
-// content: a list that was at its bottom is taken back to it, and one the reader
-// scrolled up keeps its offset, which keeps what it showed at its top where it
-// was.
+// The container can change size under a list too: the phone allows room for
+// the soft keyboard (docs/pitfall/443), and the scroller loses height with no
+// scroll and no content change. While opening, a pinned
+// list follows the bottom. Once open, resize only updates the arrow.
 
 /** The part of a scroll container this needs. An Element satisfies it. */
 export interface ScrollHost {
@@ -68,7 +54,7 @@ export interface StickPosition {
 }
 
 export interface StickOptions {
-	/** How far above the bottom still counts as being at the bottom, in px. */
+	/** How far above the bottom still counts as pinned while opening, in px. */
 	threshold?: number;
 	/** The scrolling element. Injected by the tests; found by the walk otherwise. */
 	resolveHost?(list: Element): ScrollHost | null;
@@ -78,23 +64,15 @@ export interface StickOptions {
 	observeHost?(host: ScrollHost, onChange: () => void): () => void;
 	/** Where this list was left, if it is one that is remembered. Null = the bottom. */
 	restore?(): StickPosition | null;
-	/** Records where the reader is. Called on every scroll of theirs. */
+	/** Records where the reader is when they scroll or new content arrives. */
 	remember?(at: StickPosition): void;
-	/** Told when content below what the reader can see appears or is reached. */
+	/** Told when there is content below the visible area or the bottom is reached. */
 	onBelow?(below: boolean): void;
-	/**
-	 * Sizes the empty room under the last row that lets a sent message rise to
-	 * the top. Absent where the list's height is its content's (the capped
-	 * bubble): room there would only make the list taller.
-	 */
-	setRoom?(px: number): void;
-	/** Where `el` starts in the host's content, in px. Injected by the tests. */
-	offsetOf?(host: ScrollHost, el: Element): number;
-	/** How far below the host's top a sent message is put. Injected by the tests. */
-	topInset?(host: ScrollHost): number;
 }
 
 const DEFAULT_THRESHOLD = 40;
+// Scroll dimensions are rounded to integers while scrollTop can be fractional.
+const SCROLL_ROUNDING = 1;
 
 const SCROLLABLE = new Set(["auto", "scroll", "overlay"]);
 
@@ -123,7 +101,7 @@ export function scrollableAncestor(el: Element): Element | null {
 // The default height watcher: the list's own box, plus each child's, because a
 // capped list stays the same size while its content grows inside it. The child
 // set is re-taken whenever rows are added or removed, and re-observing reports
-// each target once, which re-pins after a new message lands.
+// each target once, so a new row is measured even in a capped list.
 function observeContentDefault(list: Element, onChange: () => void): () => void {
 	if (typeof ResizeObserver === "undefined") return () => {};
 	const ro = new ResizeObserver(() => onChange());
@@ -142,13 +120,10 @@ function observeContentDefault(list: Element, onChange: () => void): () => void 
 }
 
 // The bindings by the list they were made on, so a view can reach the one its
-// element sits in: to hold it somewhere else (holdInView), to show a sent message
-// (revealSent), to end its opening (releaseOpening) or to go to its newest
-// content (jumpToLatest).
+// element sits in: to open at a selected row (holdInView), to end its opening
+// (releaseOpening) or to go to its newest content (jumpToLatest).
 interface Pin {
 	hold(place: (host: ScrollHost) => void): void;
-	reveal(row: Element): void;
-	followVoice(): void;
 	release(): void;
 	jump(smooth: boolean): void;
 }
@@ -194,21 +169,6 @@ export function releaseOpening(list: Element): void {
 }
 
 /**
- * Scrolls once so `row`, the message the reader just sent, sits near the top of
- * its list, and keeps room open under it for the reply. Ends the opening.
- */
-export function revealSent(row: Element): void {
-	const pin = pinOf(row);
-	if (pin) pin.reveal(row);
-	else row.scrollIntoView({ block: "start" });
-}
-
-/** Follow a speaking turn while the reader is at the bottom. */
-export function followVoice(list: Element): void {
-	pins.get(list)?.followVoice();
-}
-
-/**
  * Takes the list to its bottom and clears "new content below". Smooth unless the
  * reader asked for reduced motion; `smooth` is injected by the tests. The list is
  * not pinned by it: later growth turns the arrow back on.
@@ -226,22 +186,6 @@ function observeHostDefault(host: ScrollHost, onChange: () => void): () => void 
 	return () => ro.disconnect();
 }
 
-// Where `el` starts in the scrolling content of `host`, from the two boxes. The
-// page's own scroller reports its box from the document's top.
-function offsetOfDefault(host: ScrollHost, el: Element): number {
-	if (!(host instanceof Element)) return 0;
-	const top = host === host.ownerDocument?.scrollingElement ? 0 : host.getBoundingClientRect().top;
-	return el.getBoundingClientRect().top - top + host.scrollTop;
-}
-
-// The host's own top padding: what the transcript keeps clear above its first
-// row (the corner card in the call window) is what a sent message keeps clear.
-function topInsetDefault(host: ScrollHost): number {
-	if (!(host instanceof Element)) return 0;
-	const view = host.ownerDocument?.defaultView;
-	return view ? Number.parseFloat(view.getComputedStyle(host).paddingTop) || 0 : 0;
-}
-
 /**
  * Binds `list` to the contract above: pinned to its bottom while it opens, still
  * under new content after that. Returns the teardown.
@@ -251,10 +195,8 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	const resolveHost = options.resolveHost ?? ((el: Element) => scrollableAncestor(el) as ScrollHost | null);
 	const observeContent = options.observeContent ?? observeContentDefault;
 	const observeHost = options.observeHost ?? observeHostDefault;
-	const offsetOf = options.offsetOf ?? offsetOfDefault;
-	const topInset = options.topInset ?? topInsetDefault;
-
 	const saved = options.restore?.() ?? null;
+	const page = list.ownerDocument?.scrollingElement ?? null;
 	let host: ScrollHost | null = null;
 	// Whether the list is still opening, the one time growth moves it.
 	let opening = true;
@@ -270,21 +212,12 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	// layout, not from the reader.
 	let seenHeight = 0;
 	let seenClient = 0;
-	// The content height the last content change was measured against: growth is
-	// what turns "new content below" on.
 	let contentHeight = 0;
 	// What the list is held on instead of its bottom (holdInView), and where the
 	// hold last put it: the echo of that write is not the reader scrolling.
 	let held: ((host: ScrollHost) => void) | null = null;
 	let heldAt = 0;
-	// Whether the reader was at the bottom when last looked: a container that
-	// shrinks under a reader at the bottom keeps them there.
-	let atBottom = stuck;
 	let below = false;
-	// The sent message the room under the last row is kept for, and its size.
-	let anchor: Element | null = null;
-	let room = 0;
-	let followingVoice = false;
 	let unobserveHost = () => {};
 
 	const distance = () => (host ? host.scrollHeight - host.clientHeight - host.scrollTop : 0);
@@ -293,10 +226,9 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		below = next;
 		options.onBelow?.(next);
 	};
-	// Reads where the reader is now. At the bottom there is nothing below.
-	const look = () => {
-		atBottom = distance() <= threshold;
-		if (atBottom) setBelow(false);
+	const rememberPosition = () => {
+		if (!host || place !== null) return;
+		options.remember?.({ top: host.scrollTop, stuck: distance() <= SCROLL_ROUNDING });
 	};
 	const measured = () => {
 		if (!host) return;
@@ -308,13 +240,11 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		if (!host) return;
 		const height = host.scrollHeight;
 		const client = host.clientHeight;
-		const resized = client !== seenClient;
-		const grew = height !== seenHeight || resized;
-		const wasAtBottom = atBottom;
+		const resized = height !== seenHeight || client !== seenClient;
 		seenHeight = height;
 		seenClient = client;
 		if (held) {
-			if (grew) {
+			if (resized) {
 				toHeld();
 				return;
 			}
@@ -324,23 +254,13 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		}
 		// A pinned list whose height moved under it: the browser may report that as
 		// a scroll (anchoring), and reading the distance then would unpin it.
-		if (opening && grew && stuck) {
+		if (opening && resized && stuck) {
 			toBottom();
 			return;
 		}
-		// The container changed size under a reader at the bottom (the keyboard),
-		// reported as a scroll before the resize is seen.
-		if (!opening && resized && wasAtBottom) {
-			fitRoom();
-			toBottom();
-			return;
-		}
-		look();
-		if (opening) stuck = atBottom;
-		// The one place the position is both the reader's and known to belong to
-		// the key this binding was made with. Teardown cannot do it: React runs the
-		// old cleanup after the next conversation's rows are already in the DOM.
-		options.remember?.({ top: host.scrollTop, stuck: atBottom });
+		if (opening) stuck = distance() <= threshold;
+		if (distance() <= SCROLL_ROUNDING) setBelow(false);
+		rememberPosition();
 	};
 
 	const bind = (next: ScrollHost | null) => {
@@ -356,16 +276,15 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	};
 
 	function onHostResize() {
-		fitRoom();
 		if (held) toHeld();
-		else if (opening ? stuck : atBottom) toBottom();
+		else if (opening && stuck) toBottom();
+		else if (distance() <= SCROLL_ROUNDING) setBelow(false);
 	}
 	function toHeld() {
 		if (!host || !held) return;
 		held(host);
 		heldAt = host.scrollTop;
 		measured();
-		look();
 	}
 
 	function toBottom() {
@@ -374,53 +293,31 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		// under `scroll-behavior: smooth` and never catch a list that keeps growing.
 		host.scrollTop = host.scrollHeight - host.clientHeight;
 		measured();
-		atBottom = true;
 		setBelow(false);
 	}
 
-	// Keeps the room under the last row just tall enough for the sent message to
-	// sit at its place at the top: the reply fills the room as it grows, and the
-	// content's height only moves once the reply is longer than the room.
-	function fitRoom() {
-		if (!host || !anchor || !options.setRoom) return;
-		if (anchor.isConnected === false) anchor = null;
-		const want = anchor ? offsetOf(host, anchor) - topInset(host) : 0;
-		const bare = host.scrollHeight - room;
-		const next = anchor ? Math.max(0, Math.ceil(want + host.clientHeight - bare)) : 0;
-		if (next === room) return;
-		room = next;
-		options.setRoom(next);
-	}
-
-	// The host is re-resolved while the walk has only found the page: on mount
-	// nothing has been laid out yet, so no element overflows and the real
-	// container cannot be told from the list above it.
+	// Until the transcript overflows, the walk may return the document scroller.
+	// Leave it alone, including when the keyboard scrolls the document, and
+	// retry when the transcript gets taller.
 	const settleHost = () => {
-		const doc = list.ownerDocument?.scrollingElement ?? null;
-		if (host && host !== doc) return;
-		bind(resolveHost(list));
+		if (host) return;
+		const next = resolveHost(list);
+		if (next !== page) bind(next);
 	};
 
 	const onContentChange = () => {
 		settleHost();
-		fitRoom();
 		const height = host?.scrollHeight ?? 0;
 		const grew = height > contentHeight;
 		contentHeight = height;
 		if (held) {
 			toHeld();
-			if (!opening && grew && !atBottom) setBelow(true);
 			return;
 		}
 		// The place is written on the pass that pins a list with nothing remembered,
 		// and let go of there. The pin is off from here, so the settling that
 		// follows leaves the reader on the place.
-		//
-		// Never on the page the walk falls back to while nothing has been laid out
-		// (settleHost above): spending the place there scrolls something that is not
-		// the transcript, and the transcript opens at its oldest message. The next
-		// pass, once the real container overflows, is the one that writes it.
-		if (place !== null && host && host !== list.ownerDocument?.scrollingElement) {
+		if (place !== null && host) {
 			host.scrollTop = place;
 			place = null;
 			return;
@@ -429,22 +326,18 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			if (stuck) toBottom();
 			return;
 		}
-		if (!grew) return;
-		if (followingVoice && atBottom) {
-			toBottom();
-			return;
-		}
-		look();
-		if (!atBottom) setBelow(true);
+		if (distance() <= SCROLL_ROUNDING) setBelow(false);
+		else if (grew) setBelow(true);
+		// A new row can leave the reader above the bottom without a scroll event.
+		rememberPosition();
 	};
 
 	onContentChange();
 	const unobserve = observeContent(list, onContentChange);
 
 	const release = () => {
+		held = null;
 		opening = false;
-		stuck = false;
-		followingVoice = false;
 	};
 	pins.set(list, {
 		hold(at) {
@@ -456,38 +349,11 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			toHeld();
 		},
 		release,
-		followVoice() {
-			followingVoice = true;
-			if (!atBottom || place !== null) return;
-			held = null;
-			anchor = null;
-			opening = false;
-			settleHost();
-			if (room) {
-				room = 0;
-				options.setRoom?.(0);
-			}
-			toBottom();
-		},
-		reveal(row) {
+		jump(smooth) {
 			release();
 			place = null;
-			settleHost();
-			if (!host) return;
-			anchor = row;
-			fitRoom();
-			held = (at) => {
-				if (row.isConnected === false) return;
-				at.scrollTop = offsetOf(at, row) - topInset(at);
-			};
-			toHeld();
-		},
-		jump(smooth) {
-			held = null;
-			if (opening) stuck = true;
 			setBelow(false);
 			settleHost();
-			fitRoom();
 			if (!host) return;
 			const top = host.scrollHeight - host.clientHeight;
 			if (smooth && host instanceof Element) host.scrollTo({ top, behavior: "smooth" });
@@ -498,9 +364,6 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		pins.delete(list);
 		unobserve();
 		bind(null);
-		anchor = null;
-		if (room) options.setRoom?.(0);
-		room = 0;
 	};
 }
 

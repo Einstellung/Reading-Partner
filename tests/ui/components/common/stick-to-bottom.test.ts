@@ -32,14 +32,13 @@
 
 import { expect, test } from "bun:test";
 import {
-	followVoice,
 	holdInView,
 	jumpToLatest,
 	releaseOpening,
-	revealSent,
 	scrollableAncestor,
 	stickToBottom,
 	type ScrollHost,
+	type StickOptions,
 	type StickPosition,
 } from "../../../../src/ui/components/common/stick-to-bottom";
 import { useDom } from "../../../support/dom";
@@ -472,6 +471,21 @@ test("the place is not spent on the page the walk falls back to", () => {
 	outer.remove();
 });
 
+test("an empty list doesn't move the document scroller before its own host overflows", () => {
+	const { outer, list } = column();
+	const page = list.ownerDocument.scrollingElement!;
+	const originalTop = page.scrollTop;
+	try {
+		page.scrollTop = 80;
+		const stop = stickToBottom(list);
+		expect(page.scrollTop).toBe(80);
+		stop();
+	} finally {
+		page.scrollTop = originalTop;
+		outer.remove();
+	}
+});
+
 // A conversation opened at one of its rows (a Red Box card's jump back to the
 // door chat): the cards loading after the scroll grow the list, and a pin that
 // still counted itself stuck took it back to the bottom on the first growth.
@@ -509,15 +523,14 @@ test("a row held in view stays there while the content settles, until the reader
 
 // After the opening, nothing that arrives moves the list: new content below the
 // visible area turns "new content below" on (the transcript's down-arrow), and
-// only the reader moves the list — by hand, by tapping the arrow, or by sending
-// a message, which scrolls once to put it near the top with room for the reply.
+// the reader moves the list by hand or by tapping the arrow.
 
-function bindArrow(host: ReturnType<typeof makeHost>, offsets: Map<Element, number> = new Map()) {
+function bindArrow(host: ReturnType<typeof makeHost>, memory: Pick<StickOptions, "restore" | "remember"> = {}) {
 	let notify = () => {};
 	let notifyHost = () => {};
-	let room = 0;
 	const below: boolean[] = [];
 	const stop = stickToBottom(LIST, {
+		...memory,
 		resolveHost: () => host as unknown as ScrollHost,
 		observeContent: (_list, onChange) => {
 			notify = onChange;
@@ -528,13 +541,6 @@ function bindArrow(host: ReturnType<typeof makeHost>, offsets: Map<Element, numb
 			return () => {};
 		},
 		onBelow: (next) => below.push(next),
-		// The spacer under the last row: its height is part of the content's.
-		setRoom: (px) => {
-			host.scrollHeight += px - room;
-			room = px;
-		},
-		offsetOf: (_host, el) => offsets.get(el) ?? 0,
-		topInset: () => 16,
 	});
 	return {
 		stop,
@@ -542,7 +548,6 @@ function bindArrow(host: ReturnType<typeof makeHost>, offsets: Map<Element, numb
 		hostResized: () => notifyHost(),
 		below: () => below[below.length - 1] ?? false,
 		notices: () => below,
-		room: () => room,
 	};
 }
 
@@ -582,13 +587,13 @@ test("growth while the reader is scrolled up shows the arrow and keeps their pla
 	stop();
 });
 
-test("growth that stays within reach of the bottom shows no arrow", () => {
+test("even a small newly clipped area turns on the arrow", () => {
 	const host = makeHost(1000, 300);
 	const { stop, contentChanged, notices } = bindArrow(host);
 	releaseOpening(LIST);
 	host.grow(20);
 	contentChanged();
-	expect(notices()).toEqual([]);
+	expect(notices()).toEqual([true]);
 	stop();
 });
 
@@ -651,100 +656,91 @@ test("a conversation opened at a row shows the arrow when something arrives belo
 	stop();
 });
 
-test("a sent message rises near the top, and the reply writes into the room under it", () => {
+test("sending at the bottom appends the message and reply without scrolling", () => {
 	const host = makeHost(2000, 500);
-	const row = { parentElement: LIST } as unknown as Element;
-	const { stop, contentChanged, below, room } = bindArrow(host, new Map([[row, 2000]]));
+	const { stop, contentChanged, below } = bindArrow(host);
 	host.flush();
-	// The reader's message lands at the end of the content.
+	releaseOpening(LIST);
 	host.grow(100);
-	revealSent(row);
-	expect(host.scrollTop).toBe(2000 - 16);
-	expect(room()).toBe(384);
-	host.flush();
-	contentChanged();
-	expect(below()).toBe(false);
-	// The reply streams into the room: the content's height and the list hold still.
-	host.grow(300);
-	contentChanged();
-	expect(room()).toBe(84);
-	expect(host.scrollTop).toBe(1984);
-	expect(below()).toBe(false);
-	// Longer than the room: it grows past the edge, and the arrow says so.
-	host.grow(200);
-	contentChanged();
-	expect(room()).toBe(0);
-	expect(host.scrollTop).toBe(1984);
-	expect(below()).toBe(true);
-	stop();
-});
-
-test("a sent message stays at the top while the step above it is still being written", () => {
-	const host = makeHost(2000, 500);
-	const row = { parentElement: LIST } as unknown as Element;
-	const offsets = new Map([[row, 2000]]);
-	const { stop, contentChanged, below } = bindArrow(host, offsets);
-	host.flush();
-	// A line said into a turn still writing: it goes in under the step.
-	host.grow(100);
-	revealSent(row);
-	host.flush();
-	expect(host.scrollTop).toBe(1984);
-	// The step above it goes on writing and pushes it down; it is kept in place.
-	offsets.set(row, 2150);
-	host.grow(150);
-	contentChanged();
-	host.flush();
-	expect(host.scrollTop).toBe(2134);
-	expect(below()).toBe(false);
-	// The reader scrolls: the list is theirs, and the step growing above no
-	// longer moves it.
-	host.scrollTo(1500);
-	offsets.set(row, 2300);
-	host.grow(150);
 	contentChanged();
 	expect(host.scrollTop).toBe(1500);
 	expect(below()).toBe(true);
+
+	host.grow(300);
+	contentChanged();
+	expect(host.scrollTop).toBe(1500);
+	expect(below()).toBe(true);
+	jumpToLatest(LIST, false);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 	stop();
 });
 
-test("voice follows the transcript at the bottom while preserving manual scroll-back", () => {
+test("sending after scrolling up leaves the visible history in place", () => {
 	const host = makeHost(2000, 500);
-	const row = { parentElement: LIST } as unknown as Element;
-	const { stop, contentChanged, room, below } = bindArrow(host, new Map([[row, 2000]]));
-	host.flush();
+	const { stop, contentChanged, below } = bindArrow(host);
+	host.scrollTo(250);
+	expect(below()).toBe(false);
+	releaseOpening(LIST);
 	host.grow(100);
-	revealSent(row);
-	host.flush();
-	expect(room()).toBeGreaterThan(0);
-
-	host.grow(120);
-	followVoice(LIST);
-	expect(room()).toBe(0);
-	expect(host.scrollTop).toBe(bottomOf(host));
-	host.grow(120);
 	contentChanged();
-	expect(host.scrollTop).toBe(bottomOf(host));
-
-	host.scrollTo(600);
-	host.grow(120);
-	followVoice(LIST);
-	contentChanged();
-	expect(host.scrollTop).toBe(600);
+	expect(host.scrollTop).toBe(250);
 	expect(below()).toBe(true);
 	stop();
 });
 
-test("once released, a container shrinking for the keyboard keeps the bottom in view", () => {
+test("the first message overflowing an empty conversation stays at the top", () => {
+	const host = makeHost(500, 500);
+	const { stop, contentChanged, below } = bindArrow(host);
+	releaseOpening(LIST);
+	host.grow(1000);
+	contentChanged();
+	expect(host.scrollTop).toBe(0);
+	expect(below()).toBe(true);
+	stop();
+});
+
+test("live voice arrivals below the reader's view show the arrow without scrolling", () => {
+	const host = makeHost(2000, 500);
+	const { stop, contentChanged, below } = bindArrow(host);
+	host.flush();
+	releaseOpening(LIST);
+	for (const by of [65, 30, 100]) {
+		host.grow(by);
+		contentChanged();
+		expect(host.scrollTop).toBe(1500);
+	}
+	expect(below()).toBe(true);
+	stop();
+});
+
+test("an open list resizes for the keyboard and keeps its scroll offset", () => {
 	const host = makeHost(3000, 700);
 	const { stop, hostResized, below } = bindArrow(host);
 	host.flush();
 	releaseOpening(LIST);
 	host.clientHeight = 337;
 	hostResized();
-	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(host.scrollTop).toBe(2300);
 	expect(below()).toBe(false);
 	stop();
+});
+
+test("new overflow records the old scroll offset for reopening", () => {
+	const host = makeHost(2000, 500);
+	const memory = makeMemory();
+	const { stop, contentChanged } = bindArrow(host, memory.seams);
+	host.flush();
+	releaseOpening(LIST);
+	host.grow(125);
+	contentChanged();
+	expect(memory.saved()).toEqual({ top: 1500, stuck: false });
+	stop();
+
+	const reopened = makeHost(2125, 500);
+	const binding = bindRemembered(reopened, memory);
+	expect(reopened.scrollTop).toBe(1500);
+	binding.stop();
 });
 
 test("once released, a container that shrinks under a reader scrolled up keeps their offset", () => {

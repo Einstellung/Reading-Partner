@@ -105,6 +105,7 @@ export function DoorChat({
 	box,
 	boxTapRef,
 	initialBox,
+	revealInitialBox,
 	inSettings = false,
 	onOpenDocument,
 	voice,
@@ -120,6 +121,7 @@ export function DoorChat({
 	box?: DoorBox;
 	boxTapRef?: MutableRefObject<ChatBoxTap | null>;
 	initialBox?: BoxItems;
+	revealInitialBox?: boolean;
 	inSettings?: boolean;
 	/** How far the corner stands above its usual place (use-corner-drag.ts). */
 	liftPx?: number;
@@ -157,8 +159,8 @@ export function DoorChat({
 	}, [boxTapRef, chatBox.tap]);
 	const receivedInitialBox = useRef(false);
 	useEffect(() => {
-		if (initialBox && !receivedInitialBox.current && chatBox.tap(initialBox)) receivedInitialBox.current = true;
-	}, [initialBox, chatBox.tap]);
+		if (initialBox && !receivedInitialBox.current && chatBox.tap(initialBox, revealInitialBox)) receivedInitialBox.current = true;
+	}, [initialBox, revealInitialBox, chatBox.tap]);
 	const chatAction = chat.onCardAction;
 	const onCardAction = (cardId: string, action: CardAction) => {
 		const gesture = boxCardGesture(cardId, action, chatBox.items) ?? boxCardGesture(cardId, action, box?.items ?? []);
@@ -350,6 +352,7 @@ export function DoorChat({
 	const view = (
 		<CallView
 			messages={chatBox.messages}
+			historyPending={!chat.ready}
 			voiceThread={chat.thread}
 			focusComposerRef={chatBox.focusComposerRef}
 			revealLatest={chatBox.revealLatest}

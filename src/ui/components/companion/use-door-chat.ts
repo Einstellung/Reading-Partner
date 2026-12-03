@@ -47,7 +47,6 @@ import {
   type CardPayload,
 } from "../chat/chatParts";
 import type { ThreadMessage as UiMessage } from "../chat/types";
-import { forgetScroll } from "../common/scroll-memory";
 import { doorTools, doorToolsPrompt } from "./door-tools";
 import { listenToThread, withArrivedRow, withUpdatedRow } from "./door-arrivals";
 import { BACKGROUND_STATUS_RULE } from "../../../legion/status/tool";
@@ -241,7 +240,6 @@ export function useDoorChat(options: DoorChatOptions = {}): DoorChat {
       sessionRef.current?.detach();
       sessionRef.current = null;
       unwatch?.();
-      forgetScroll(stickKey);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);

@@ -213,6 +213,7 @@ export default function PhoneLesson(props: LessonViewProps) {
     >
       <CallView
         messages={chatBox.messages}
+        historyPending={props.historyPending}
         voiceThread={props.threadId ? { key: props.bookId, threadId: props.threadId } : undefined}
         focusComposerRef={chatBox.focusComposerRef}
         revealLatest={chatBox.revealLatest}
