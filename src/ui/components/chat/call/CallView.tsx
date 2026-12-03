@@ -30,7 +30,6 @@ interface CallViewProps {
 	messages: ThreadMessage[];
 	historyPending?: boolean;
 	voiceThread?: CallThread;
-	followLatest?: boolean;
 	onSend(text: string): void;
 	onHangUp(): void;
 	// Delete this conversation (and, for a mark-anchored thread, its mark). Absent
@@ -92,6 +91,10 @@ interface CallViewProps {
 	// hang-up under a bar would be a second, quieter way out of a screen that
 	// already has a back. Absent = the corner controls, unchanged.
 	header?: ReactNode;
+	// Scroll room above the first row, in px, for what stands over the top of
+	// the list (the phone's call circle). Rows scroll under it, and the oldest
+	// can be scrolled out from under it.
+	topRoom?: number;
 	// A strip directly above the composer, in both the empty state and the full
 	// one: the lesson's two standing chips. Absent = nothing there.
 	footer?: ReactNode;
@@ -130,8 +133,8 @@ export default function CallView({
 	scalable = true,
 	stickKey,
 	revealLatest,
-	followLatest,
 	header,
+	topRoom,
 	footer,
 	beside,
 	replaceComposer,
@@ -247,7 +250,11 @@ export default function CallView({
 						{emptyTitle}
 					</h1>
 				)}
-				<div hidden={empty} className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
+				<div
+					hidden={empty}
+					className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}
+					style={topRoom ? { paddingTop: topRoom } : undefined}
+				>
 					<MessageList
 						messages={messages}
 						historyPending={historyPending}
@@ -258,7 +265,6 @@ export default function CallView({
 						marks={marks}
 						stickKey={stickKey}
 						revealLatest={revealLatest}
-						followLatest={followLatest}
 					/>
 				</div>
 				{/* The keyboard covers the space kept for the thumb and home indicator. */}

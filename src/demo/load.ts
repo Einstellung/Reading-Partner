@@ -92,8 +92,7 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
   const { installDemoAi } = await import("./ai");
   installDemoAi(scenario.replies);
   const { installDemoVoice } = await import("./voice");
-  const { detectShell } = await import("../platform/app/shell");
-  installDemoVoice(scenario.voice, detectShell(window) === "phone");
+  installDemoVoice(scenario.voice);
 
   // For a person or an agent at the console: which scenario this is, and the
   // files the app has written, so a state made by hand (a mark, a box item) can

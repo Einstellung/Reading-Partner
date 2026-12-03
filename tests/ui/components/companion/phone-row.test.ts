@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-	PHONE_CIRCLE_ROOM_PX,
+	PHONE_CALL_PILL_BOTTOM_PX,
+	PHONE_CALL_PILL_TOP_PX,
 	PHONE_KEY_TOP_PX,
 	PHONE_ROW_PX,
 	PHONE_TOUCH_PX,
@@ -52,7 +53,7 @@ describe("over a book", () => {
 });
 
 test("a call moves the page under the row, and only a call", () => {
-	expect(readerTopInset(true, true)).toBe(PHONE_CIRCLE_ROOM_PX);
+	expect(readerTopInset(true, true)).toBe(PHONE_ROW_PX);
 	expect(readerTopInset(false, true)).toBe(0);
 	expect(readerTopInset(true, false)).toBe(0);
 });
@@ -61,16 +62,21 @@ test("the call key is centred in the avatar row", () => {
 	expect(PHONE_KEY_TOP_PX * 2 + PHONE_TOUCH_PX).toBe(PHONE_ROW_PX);
 });
 
+test("the vertical pill keeps the hang-up key in the call key's spot", () => {
+	expect(PHONE_CALL_PILL_TOP_PX).toBe(PHONE_KEY_TOP_PX);
+	expect(PHONE_CALL_PILL_BOTTOM_PX).toBe(PHONE_KEY_TOP_PX + 2 * PHONE_TOUCH_PX);
+});
+
 test("the shared value tells its listeners only of a change", () => {
 	let calls = 0;
 	const stop = phoneLumen.subscribe(() => {
 		calls += 1;
 	});
-	phoneLumen.set({ atTop: true, live: false, followTranscript: false });
-	phoneLumen.set({ atTop: true, live: false, followTranscript: false });
-	phoneLumen.set({ atTop: true, live: true, followTranscript: true });
+	phoneLumen.set({ atTop: true, live: false });
+	phoneLumen.set({ atTop: true, live: false });
+	phoneLumen.set({ atTop: true, live: true });
 	stop();
-	phoneLumen.set({ atTop: false, live: false, followTranscript: false });
+	phoneLumen.set({ atTop: false, live: false });
 	expect(calls).toBe(2);
-	expect(phoneLumen.get()).toEqual({ atTop: false, live: false, followTranscript: false });
+	expect(phoneLumen.get()).toEqual({ atTop: false, live: false });
 });

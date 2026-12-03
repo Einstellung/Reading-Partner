@@ -1,28 +1,12 @@
-// Lumen at the top of the screen (2026-12 redesign): portrait stages, taps
-// and Escape. LumenTop.tsx draws the stages.
+// Lumen at the top of the screen (2026-12 redesign): taps, Escape and the
+// pill's second line. LumenTop.tsx draws him.
 //
-// On the phone the call opens with a circle. The first spoken answer brings
-// up the bust and the conversation until the call ends. The iPad and desktop
-// keep the small head, the conversation's own page and the whole screen.
+// On the phone a call grows the head into a haloed circle over the call's
+// conversation until hang-up. The iPad and desktop keep the small head, the
+// conversation's own page and the whole screen.
 
-import type { SessionPhase } from "../../../soul/voice/voice-session";
-import type { ThreadMessage } from "../chat/types";
-
-export type PhoneStage = "idle" | "circle" | "bust";
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
-
-export function phoneStage(previous: PhoneStage, phase: SessionPhase): PhoneStage {
-	if (phase === "idle") return "idle";
-	return phase === "speaking" || previous === "bust" ? "bust" : "circle";
-}
-
-/** The opening circle leaves the page in view, with only the new speech and delivered cards over it. */
-export function phoneCircleRows(rows: ThreadMessage[], startedAt: number): ThreadMessage[] {
-	return rows.filter((row) => row.ts >= startedAt && (
-		(row.role === "user" && row.voice) || row.parts?.some((part) => part.type === "card")
-	));
-}
 
 /** The wide stage, from what the shell has up. */
 export function wideStage(full: boolean, pageUp: boolean): WideStage {

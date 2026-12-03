@@ -1,7 +1,8 @@
-// The phone's conversation and the wide full-screen captions. LumenTop draws
-// the portrait and keys. The rows and box cards belong to the call's thread.
+// The phone's call conversation and the wide full-screen captions. LumenTop
+// draws Lumen and the keys over them. The rows and box cards belong to the
+// call's thread.
 
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MutableRefObject } from "react";
 import { useT } from "../../../i18n";
 import type { CallThread } from "../../../soul/voice/live/call-transcript";
 import { IconMic, IconMicOff, IconSend } from "../base/icons";
@@ -16,9 +17,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { OVERLAY_Z, OverlaySurface } from "../ui/overlay";
 import { CallTranscript } from "./CallTranscript";
-import { PHONE_PORTRAIT_MOTION } from "./call-screen-layout";
 import type { IntakeOpenDocument } from "./intake-view";
-import { phoneCircleRows, type PhoneStage } from "./lumen-stage";
 import type { BoxItems } from "./use-box-items";
 import { useReaderChatBox, type ReaderBoxBinding } from "./use-chat-box";
 import { useDoorChat } from "./use-door-chat";
@@ -30,11 +29,9 @@ const CALL_SURFACE = "absolute inset-0 flex flex-col overflow-hidden bg-backgrou
 
 interface PhoneCallProps extends ReaderBoxBinding {
 	phone: true;
-	stage: PhoneStage;
-	followTranscript: boolean;
-	circleOverPage: boolean;
-	startedAt: number;
-	heroHeight: number;
+	live: boolean;
+	/** Scroll room above the first row for Lumen's circle (call-screen-layout.ts). */
+	topRoom: number;
 	muted: boolean;
 	placeholder: string;
 	pendingBox: MutableRefObject<BoxItems | null>;
@@ -136,7 +133,7 @@ function WideCallScreen({ messages }: { messages: ThreadMessage[] }) {
 }
 
 function PhoneCallScreen({
-	stage, followTranscript, circleOverPage, startedAt, heroHeight, muted, placeholder, thread, messages, historyPending, onSend, boxTapRef, pendingBox, onCardAction,
+	live, topRoom, muted, placeholder, thread, messages, historyPending, onSend, boxTapRef, pendingBox, onCardAction,
 }: PhoneCallProps & CallConversation) {
 	const t = useT();
 	const keyboard = useKeyboardRoom();
@@ -162,49 +159,28 @@ function PhoneCallScreen({
 	};
 
 	return (
-		<div
-			data-lumen-call={stage}
-			className={cn(
-				"absolute inset-0 flex flex-col overflow-hidden",
-				OVERLAY_Z.floating,
-				circleOverPage && "pointer-events-none",
-			)}
-		>
-			<div
-				aria-hidden
-				className={cn(
-					"pointer-events-none absolute inset-0 bg-background motion-safe:transition-opacity",
-					PHONE_PORTRAIT_MOTION,
-					circleOverPage && "opacity-0",
-				)}
-			/>
+		<div data-lumen-call="phone" className={cn(CALL_SURFACE, OVERLAY_Z.floating)}>
 			<div
 				className="relative mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col pb-safe-3"
 				style={{ paddingBottom: keyboard.padding }}
 			>
 				<div
-					aria-hidden
-					className={cn("shrink-0 motion-safe:transition-[height]", PHONE_PORTRAIT_MOTION)}
-					style={{ height: keyboard.cramped ? 0 : `calc(env(safe-area-inset-top) + ${heroHeight}px)` }}
-				/>
-				<div className={cn("relative flex min-h-0 flex-1 flex-col pr-safe-4 pl-safe-4", circleOverPage && "mt-auto max-h-[min(25dvh,12rem)]")}>
+					className="relative flex min-h-0 flex-1 flex-col pr-safe-4 pl-safe-4"
+					style={{ "--lumen-call-room": keyboard.cramped ? "0px" : `calc(env(safe-area-inset-top) + ${topRoom}px)` } as CSSProperties}
+				>
 					<OverlaySurface layer="floating">
 						<MessageList
-							messages={circleOverPage ? phoneCircleRows(chatBox.messages, startedAt) : chatBox.messages}
+							messages={chatBox.messages}
 							onCardAction={chatBox.onCardAction}
 							conversation
 							size="lg"
-							className={cn(
-								"min-h-0 flex-1 justify-end-safe overflow-y-auto overscroll-contain pb-2 [--chat-bubble-bg:var(--color-chat-bubble)]",
-								circleOverPage && "[&>*]:pointer-events-auto",
-							)}
+							className="min-h-0 flex-1 justify-end-safe overflow-y-auto overscroll-contain pt-(--lumen-call-room) pb-2 [--chat-bubble-bg:var(--color-chat-bubble)]"
 							historyPending={historyPending}
 							stickKey={thread && `phone-call:${thread.threadId}`}
 							revealLatest={chatBox.revealLatest}
-							followLatest={followTranscript}
 						/>
 					</OverlaySurface>
-					{!circleOverPage && <form
+					<form
 						onSubmit={send}
 						className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full bg-card shadow-[0_2px_12px_rgb(0_0_0/0.08)] focus-within:ring-1 focus-within:ring-ring"
 					>
@@ -230,12 +206,12 @@ function PhoneCallScreen({
 							<Button type="submit" size="composer" variant="ghost" aria-label={t("chat.composer.send")}>
 								<IconSend size={17} />
 							</Button>
-						) : stage !== "idle" && (
+						) : live && (
 							<div aria-hidden className="pointer-events-none grid w-11 shrink-0 place-items-center text-muted-foreground">
 								{muted ? <IconMicOff size={16} /> : <IconMic size={16} />}
 							</div>
 						)}
-					</form>}
+					</form>
 				</div>
 			</div>
 		</div>

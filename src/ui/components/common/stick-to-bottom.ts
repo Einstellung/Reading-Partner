@@ -126,7 +126,6 @@ interface Pin {
 	hold(place: (host: ScrollHost) => void): void;
 	release(): void;
 	jump(smooth: boolean): void;
-	follow(active: boolean): void;
 }
 const pins = new WeakMap<Element, Pin>();
 
@@ -169,11 +168,6 @@ export function releaseOpening(list: Element): void {
 	pins.get(list)?.release();
 }
 
-/** While a voice conversation is live, keep new words visible until the reader scrolls away. */
-export function setFollowingLatest(list: Element, active: boolean): void {
-	pins.get(list)?.follow(active);
-}
-
 /**
  * Takes the list to its bottom and clears "new content below". Smooth unless the
  * reader asked for reduced motion; `smooth` is injected by the tests. The list is
@@ -206,7 +200,6 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	let host: ScrollHost | null = null;
 	// Whether the list is still opening, the one time growth moves it.
 	let opening = true;
-	let following = false;
 	// While opening: whether the list follows its newest content. Seeded from the
 	// memory: started at true it would drag a reader who left mid-history to the
 	// newest message on the first growth after the place was written.
@@ -228,7 +221,6 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	let unobserveHost = () => {};
 
 	const distance = () => (host ? host.scrollHeight - host.clientHeight - host.scrollTop : 0);
-	const canFollow = () => opening || following;
 	const setBelow = (next: boolean) => {
 		if (next === below) return;
 		below = next;
@@ -262,11 +254,11 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		}
 		// A pinned list whose height moved under it: the browser may report that as
 		// a scroll (anchoring), and reading the distance then would unpin it.
-		if (canFollow() && resized && stuck) {
+		if (opening && resized && stuck) {
 			toBottom();
 			return;
 		}
-		if (canFollow()) stuck = distance() <= threshold;
+		if (opening) stuck = distance() <= threshold;
 		if (distance() <= SCROLL_ROUNDING) setBelow(false);
 		rememberPosition();
 	};
@@ -285,7 +277,7 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 
 	function onHostResize() {
 		if (held) toHeld();
-		else if (canFollow() && stuck) toBottom();
+		else if (opening && stuck) toBottom();
 		else if (distance() <= SCROLL_ROUNDING) setBelow(false);
 	}
 	function toHeld() {
@@ -330,9 +322,8 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			place = null;
 			return;
 		}
-		if (canFollow()) {
+		if (opening) {
 			if (stuck) toBottom();
-			else if (following && grew && distance() > SCROLL_ROUNDING) setBelow(true);
 			return;
 		}
 		if (distance() <= SCROLL_ROUNDING) setBelow(false);
@@ -367,19 +358,6 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 			const top = host.scrollHeight - host.clientHeight;
 			if (smooth && host instanceof Element) host.scrollTo({ top, behavior: "smooth" });
 			else toBottom();
-		},
-		follow(active) {
-			if (active === following) return;
-			following = active;
-			if (!active) {
-				if (stuck) toBottom();
-				return;
-			}
-			held = null;
-			place = null;
-			stuck = true;
-			settleHost();
-			toBottom();
 		},
 	});
 	return () => {

@@ -58,8 +58,7 @@ import { ShellKeyboardContext, useShellKeyboard, type ShellKeyboard } from "../c
 import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
 import { fullPadding, panelPadding } from "./door-panel";
 import { sheetCloses, sheetOffset } from "./door-sheet";
-import { PHONE_PORTRAIT_MOTION } from "./call-screen-layout";
-import { PHONE_CIRCLE_ROOM_PX, PHONE_ROW_PX, usePhoneLumen } from "./phone-row";
+import { PHONE_ROW_PX } from "./phone-row";
 import { boxCardGesture, timelineItems, withBoxCards } from "./box-timeline";
 import { doorFocusSelector, staysUntilDecided, type DoorFocus } from "./box-jump";
 import companionIcon from "./companion-icon.webp";
@@ -111,14 +110,14 @@ export function DoorChat({
 	onOpenDocument,
 	voice,
 	lumenRow = false,
-	phoneBustHeight,
+	phoneCallRoom,
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
 	/** The phone sheet: Lumen and the call key stand in its top row, so the bar is that row with the close key at its left (phone-row.ts). */
 	lumenRow?: boolean;
-	/** Room for Lumen's portrait while this door conversation stays mounted. */
-	phoneBustHeight?: number;
+	/** In a phone call Lumen's circle and keys stand over the conversation: its top bar goes and its rows keep this much scroll room (call-screen-layout.ts). */
+	phoneCallRoom?: number;
 	/** The panel fills the shell (its expand button). */
 	full?: boolean;
 	onToggleFull?: () => void;
@@ -143,7 +142,6 @@ export function DoorChat({
 	const t = useT();
 	const companionName = useCompanionName();
 	const shellKeyboard = useShellKeyboard();
-	const { live: phoneCallLive, followTranscript } = usePhoneLumen();
 	const chat = useDoorChat({
 		...(date ? { date } : {}),
 		...(onOpenDocument ? { onOpenDocument } : {}),
@@ -314,22 +312,16 @@ export function DoorChat({
 	);
 	const rowHeader = (
 		<div
-			className={cn(
-				"flex flex-none flex-col motion-safe:transition-[height]",
-				PHONE_PORTRAIT_MOTION,
-				phoneBustHeight === undefined && "border-b border-border-subtle bg-background touch-none select-none",
-			)}
-			style={{ height: phoneBustHeight ?? (phoneCallLive ? PHONE_CIRCLE_ROOM_PX : PHONE_ROW_PX) }}
-			{...(phoneBustHeight === undefined ? pullHandlers : {})}
+			className="flex flex-none flex-col border-b border-border-subtle bg-background touch-none select-none"
+			{...pullHandlers}
 		>
-			{phoneBustHeight === undefined && (
-				<div className="flex items-center pl-1.5" style={{ height: PHONE_ROW_PX }}>
-					{closeKey}
-				</div>
-			)}
+			<div className="flex items-center pl-1.5" style={{ height: PHONE_ROW_PX }}>
+				{closeKey}
+			</div>
 		</div>
 	);
-	const header = form === "sheet" && lumenRow ? rowHeader : (
+	const callHeader = <div aria-hidden className="h-0 flex-none" />;
+	const header = form === "sheet" && lumenRow ? (phoneCallRoom === undefined ? rowHeader : callHeader) : (
 		<div
 			className={cn(
 				"flex flex-none flex-col border-b border-border-subtle bg-background",
@@ -366,7 +358,7 @@ export function DoorChat({
 			messages={chatBox.messages}
 			historyPending={!chat.ready}
 			voiceThread={chat.thread}
-			followLatest={form === "sheet" && lumenRow && followTranscript}
+			topRoom={phoneCallRoom}
 			focusComposerRef={chatBox.focusComposerRef}
 			revealLatest={chatBox.revealLatest}
 			onSend={(text) => void chat.send(text)}

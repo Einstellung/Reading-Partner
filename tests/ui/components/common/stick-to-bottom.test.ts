@@ -36,7 +36,6 @@ import {
 	jumpToLatest,
 	releaseOpening,
 	scrollableAncestor,
-	setFollowingLatest,
 	stickToBottom,
 	type ScrollHost,
 	type StickOptions,
@@ -149,36 +148,6 @@ test("follows the content that keeps growing after the first paint", () => {
 		contentChanged();
 		expect(host.scrollTop).toBe(bottomOf(host));
 	}
-	stop();
-});
-
-test("live captions pin an open chat until the reader scrolls away", () => {
-	const host = makeHost(1000, 300);
-	const { stop, contentChanged, hostResized } = bind(host);
-	releaseOpening(LIST);
-	host.scrollTo(200);
-	setFollowingLatest(LIST, true);
-	expect(host.scrollTop).toBe(bottomOf(host));
-	host.clientHeight = 240;
-	hostResized();
-	host.grow(60);
-	contentChanged();
-	expect(host.scrollTop).toBe(bottomOf(host));
-
-	host.scrollTo(400);
-	host.grow(80);
-	contentChanged();
-	expect(host.scrollTop).toBe(400);
-	host.scrollTo(bottomOf(host));
-	host.grow(120);
-	contentChanged();
-	expect(host.scrollTop).toBe(bottomOf(host));
-
-	setFollowingLatest(LIST, false);
-	const afterCall = host.scrollTop;
-	host.grow(120);
-	contentChanged();
-	expect(host.scrollTop).toBe(afterCall);
 	stop();
 });
 

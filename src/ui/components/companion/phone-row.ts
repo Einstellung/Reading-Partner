@@ -12,13 +12,16 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 /** The row holds the avatar and its two-line name pill. */
 export const PHONE_ROW_PX = 80;
-export const PHONE_CIRCLE_ROOM_PX = 160;
 
 export const PHONE_TOUCH_PX = 44;
 
 /** The call key's top: a 44px key centred in the row. */
 export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - PHONE_TOUCH_PX) / 2;
 export const PHONE_KEY_EDGE_PX = 12;
+
+export const PHONE_CALL_PILL_TOP_PX = PHONE_KEY_TOP_PX;
+export const PHONE_CALL_PILL_BOTTOM_PX = PHONE_CALL_PILL_TOP_PX + 2 * PHONE_TOUCH_PX;
+export const PHONE_CALL_PILL_CLEAR_PX = PHONE_KEY_EDGE_PX + PHONE_TOUCH_PX + 8;
 
 /**
  * How a screen makes room for the row: "own" screens draw it as the first row
@@ -52,7 +55,7 @@ export function phoneHeadShown({ inReader, readerWants, live }: PhoneHeadInput):
 
 /** The page moves under the row for a call, so the row covers no line of it. */
 export function readerTopInset(live: boolean, lumenAtTop: boolean): number {
-	return live && lumenAtTop ? PHONE_CIRCLE_ROOM_PX : 0;
+	return live && lumenAtTop ? PHONE_ROW_PX : 0;
 }
 
 // --- shared values -------------------------------------------------------
@@ -84,13 +87,10 @@ export interface PhoneLumenState {
 	/** Lumen is drawn at the top (shown, or a call holds him up). */
 	atTop: boolean;
 	live: boolean;
-	followTranscript: boolean;
 }
 
-const IDLE: PhoneLumenState = { atTop: false, live: false, followTranscript: false };
-export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) =>
-	a.atTop === b.atTop && a.live === b.live && a.followTranscript === b.followTranscript,
-);
+const IDLE: PhoneLumenState = { atTop: false, live: false };
+export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live);
 export const readerWantsLumen = value(false);
 
 export function usePhoneLumen(): PhoneLumenState {

@@ -7,8 +7,6 @@ import {
 	canExpandWideCall,
 	keepsFreeRoom,
 	modalityAfter,
-	phoneCircleRows,
-	phoneStage,
 	phoneTap,
 	wideForm,
 	pillLine,
@@ -18,35 +16,13 @@ import {
 import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
 import { revealSplit, transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
-describe("phone stages", () => {
-	test("the first spoken reply expands the circle through later turns until hang-up", () => {
-		expect(phoneStage("idle", "listening")).toBe("circle");
-		expect(phoneStage("circle", "thinking")).toBe("circle");
-		expect(phoneStage("circle", "speaking")).toBe("bust");
-		expect(phoneStage("bust", "listening")).toBe("bust");
-		expect(phoneStage("bust", "thinking")).toBe("bust");
-		expect(phoneStage("bust", "idle")).toBe("idle");
-		expect(phoneStage("circle", "idle")).toBe("idle");
-	});
-
+describe("phone taps", () => {
 	test("tapping the avatar at any point in a call delivers to its conversation", () => {
 		for (const inReader of [false, true]) {
 			for (const chatOpen of [false, true]) {
 				expect(phoneTap(true, inReader, chatOpen)).toBe("chat-tap");
 			}
 		}
-	});
-
-	test("the circle over a page shows the current call's live and settled user captions", () => {
-		const live = { role: "user", text: "Can we", voice: true, voicePreview: true, ts: 120 } as const;
-		const settled = { role: "user", text: "Can we discuss the book?", voice: true, ts: 120 } as const;
-		const history = [
-			{ role: "user", text: "An earlier call", voice: true, ts: 50 },
-			{ role: "user", text: "A typed message", ts: 110 },
-			{ role: "ai", text: "A reply", voice: true, ts: 130 },
-		] as const;
-		expect(phoneCircleRows([...history, live], 100)).toEqual([live]);
-		expect(phoneCircleRows([...history, settled], 100)).toEqual([settled]);
 	});
 
 	test("outside a call the tap opens the lesson or the door", () => {

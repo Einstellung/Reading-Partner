@@ -16,7 +16,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../../../i18n";
 import CallView from "../../chat/call/CallView";
 import { useReaderChatBox } from "../../companion/use-chat-box";
-import { usePhoneLumen } from "../../companion/phone-row";
 import { useShellKeyboard } from "../../common/useKeyboardInset";
 import { CitationModeContext } from "../../markdown/Markdown";
 import { Button } from "../../ui/button";
@@ -58,7 +57,6 @@ interface Held {
 
 export default function PhoneLesson(props: LessonViewProps) {
   const t = useT();
-  const { followTranscript } = usePhoneLumen();
   const { bookId, threadId, ensureVoiceThread, onSend, onVoiceConversation } = props;
   const chatBox = useReaderChatBox(threadId ? { key: bookId, threadId, ensure: ensureVoiceThread } : undefined,
     props.messages, props, props.onCardAction);
@@ -217,7 +215,6 @@ export default function PhoneLesson(props: LessonViewProps) {
         messages={chatBox.messages}
         historyPending={props.historyPending}
         voiceThread={props.threadId ? { key: props.bookId, threadId: props.threadId } : undefined}
-        followLatest={followTranscript}
         focusComposerRef={chatBox.focusComposerRef}
         revealLatest={chatBox.revealLatest}
         onSend={props.onSend}

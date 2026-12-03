@@ -396,7 +396,6 @@
 
 ## 浮层与 shadcn 原语
 
-- [758-live-caption-can-be-outside-the-chat-viewport](./overlay/758-live-caption-can-be-outside-the-chat-viewport.md) — 手机划线通话的字幕可能在滚动区外，`isVisible()` 仍通过。跟随转写至挂断保存完毕，并量字幕与滚动区域的可见交集。
 - [755-react-18-drops-boolean-inert](./overlay/755-react-18-drops-boolean-inert.md) — React 18 丢掉 JSX 的布尔值 `inert`，对话下面的设置内容仍可交互。用 DOM ref 设置 `HTMLElement.inert`。
 - [746-a-portal-is-outside-a-dialogs-react-tree](./overlay/746-a-portal-is-outside-a-dialogs-react-tree.md) — 外壳控件 portal 到全屏模态的 DOM 内，点按钮仍会关闭模态。Radix 用 React 捕获事件判断点在里面还是外面，模态内的控件应由模态直接渲染。
 - [740-a-fixed-card-breakpoint-misses-chat-zoom](./overlay/740-a-fixed-card-breakpoint-misses-chat-zoom.md) — 1440px 下阅读卡在 1 倍对话字号时和正文并排，放到 1.8 倍后同一张卡会压正文。用按缩放后的正文剩余宽度计算的容器查询，放不下整张卡就在页头显示紧凑卡
@@ -442,6 +441,7 @@
 - [78-tailwind-merge-only-dedupes-identical-modifier-chains](./typography/78-tailwind-merge-only-dedupes-identical-modifier-chains.md) — `cn()` 只在修饰符串一模一样时才去重，`can-hover:hover:` 覆盖不掉 `can-hover:enabled:hover:`，两条都留下按特异性决胜；`data-[orientation=vertical]:h-full` 同理压过 `h-5`
 - [79-entry-chunk-reinjects-its-own-stylesheet](./typography/79-entry-chunk-reinjects-its-own-stylesheet.md) — Vite 入口 chunk 运行期再插一遍原始样式表，改 HTML 里的 `<link>` 指向改造过的副本无效；要整份 dist 复制后原地改 CSS
 - [82-duration-200-alone-transitions-every-property](./typography/82-duration-200-alone-transitions-every-property.md) — `duration-*` 不设 `transition-property`，初始值 `all` 让这个元素每个属性都走 200ms 过渡；量计算样式要等满动画时长，否则读到过程值
+- [788-react-puts-px-after-a-bare-scale-number](./typography/788-react-puts-px-after-a-bare-scale-number.md) — 内联样式 `scale: 0.28` 被 React 写成 `0.28px`，浏览器丢掉整条，缩放过渡不生效；独立变换属性传字符串
 - [749-tailwind-translate-is-a-separate-transition-property](./typography/749-tailwind-translate-is-a-separate-transition-property.md) — Tailwind v4 的 `translate-y-*` 用独立的 `translate` 属性，`transition-[transform,opacity]` 只看到淡入淡出，位移直接跳到终点。两者都要过渡时用 `transition-[translate,opacity]`
 - [84-js-cannot-read-env-safe-area-inset](./typography/84-js-cannot-read-env-safe-area-inset.md) — 自定义属性里的 `env(safe-area-inset-*)` 从 `getComputedStyle` 拿回来还是那串原文，`parseFloat` 得 NaN；要读数字得让真属性吃掉它（隐藏探针元素的 padding），只有夹取在 JS 里的浮层才需要
 - [90-leading-normal-is-not-the-inherited-line-height](./typography/90-leading-normal-is-not-the-inherited-line-height.md) — shadcn 的文本原语自带 `leading-none`，还原原来的行高要写 `leading-normal`（1.5，preflight 给 `html` 的那个），`leading-[normal]` 是字体建议行距、少 3px

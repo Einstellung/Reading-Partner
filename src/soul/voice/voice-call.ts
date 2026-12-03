@@ -123,8 +123,8 @@ export interface VoiceCallDeps {
   bridge: ConversationSource;
   model: VoiceCallModel;
   transcript: VoiceCallTranscript;
-  /** The opening note, or null to listen for the reader's first turn. */
-  kickoff?: string | null;
+  /** The note the opening turn is asked with. */
+  kickoff?: string;
   /**
    * A front that also takes the floor on its own (docs/companion/136): it sees
    * every event and every effect, and starts program turns through `bind`.
@@ -495,8 +495,8 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
         deps.transcript.clear?.(e.turn, "user");
       }
       if (e?.kind !== "state" || typeof e.running !== "boolean") return;
-      if (!e.running) await ended(e.reason);
-      else if (deps.kickoff !== null) await greet();
+      if (e.running) await greet();
+      else await ended(e.reason);
     });
   }
 

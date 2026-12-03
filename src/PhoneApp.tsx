@@ -30,7 +30,7 @@ import { LumenTop } from "./ui/components/companion/LumenTop";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
-import { LumenRowContext, PHONE_CIRCLE_ROOM_PX, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import { LumenRowContext, PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -382,11 +382,10 @@ export default function PhoneApp({
             call key stand in it from LumenTop, which is fixed. */}
         {rowUse === "inset" && (
           <div
-            className={lumen.live ? "flex flex-none items-start" : "flex flex-none items-center"}
+            className="flex flex-none items-center"
             style={{
-              height: lumen.live ? PHONE_CIRCLE_ROOM_PX : PHONE_ROW_PX,
+              height: base.kind === "home" || !lumen.live ? PHONE_ROW_PX : PHONE_CALL_PILL_BOTTOM_PX,
               paddingInline: PHONE_KEY_EDGE_PX,
-              paddingTop: lumen.live ? PHONE_KEY_TOP_PX : undefined,
             }}
           >
             {base.kind === "home" && <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />}

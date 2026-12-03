@@ -52,7 +52,7 @@ import { Button } from "../ui/button";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
-import { PHONE_CIRCLE_ROOM_PX, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
+import { PHONE_CALL_PILL_CLEAR_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
 import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
@@ -155,14 +155,13 @@ function Header(props: {
     // action, which would stand under the call key there, goes beside the title.
     return (
       <div className="flex-none pb-3">
-        <div className={live ? "flex items-start" : "flex items-center"} style={{
-          height: live ? PHONE_CIRCLE_ROOM_PX : PHONE_ROW_PX,
-          paddingInline: PHONE_KEY_EDGE_PX,
-          paddingTop: live ? PHONE_KEY_TOP_PX : undefined,
-        }}>
+        <div className="flex items-center" style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX }}>
           {back}
         </div>
-        <div className="flex items-end justify-between gap-3 px-4">
+        <div
+          className="flex items-end justify-between gap-3 px-4"
+          style={live ? { paddingRight: PHONE_CALL_PILL_CLEAR_PX } : undefined}
+        >
           <div className="min-w-0">
             <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
             <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
