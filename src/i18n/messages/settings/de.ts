@@ -4,6 +4,7 @@ import type en from "./en";
 export default {
   title: "Einstellungen",
   done: "Fertig",
+  back: "Zurück",
   "tab.account": "KI & Sync",
   "tab.features": "Funktionen",
   "tab.optional": "Optional",

@@ -70,6 +70,7 @@ export default {
   "shelf.createFailed": "Le sujet n'a pas pu être créé.",
   "shelf.importing": "Importation…",
   "shelf.importEpub": "Importer un EPUB",
+  "shelf.import": "Importer",
   "shelf.nothingFiled": "Rien de classé ici pour l'instant.",
   "shelf.lessonBadge": "Leçon",
   "shelf.downloadFailed": "Ce livre n'a pas pu être téléchargé",

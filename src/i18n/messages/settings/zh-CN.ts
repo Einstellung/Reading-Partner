@@ -4,6 +4,7 @@ import type en from "./en";
 export default {
   title: "设置",
   done: "完成",
+  back: "返回",
   "tab.account": "AI 与同步",
   "tab.features": "功能",
   "tab.optional": "可选",

@@ -2,7 +2,7 @@
 // one of them. The same cards the desk draws — the cover band, the label strip,
 // the grid's own class names — with everything the phone does not have taken
 // off: no renaming, no retell, no rehearsal, no observations. Adding is one
-// button on each screen: a topic on the list, an EPUB in a topic
+// button on each screen: a topic on the list, an EPUB as the last tile of a topic
 // (reading/session/import-book.ts). Deleting is a hold on a card or a row
 // (hold-menu.ts), and what goes leaves where it stands.
 //
@@ -21,10 +21,11 @@ import { createTopic, sortedFiles, type Topic } from "../../../platform/app/topi
 import { getFulltext } from "../../../fulltext/store";
 import { loadChapterTable } from "../../../reading/lecture/live";
 import { importEpub, uploadImported } from "../../../reading/session/import-book";
-import { IconChevronRight } from "../base/icons";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
-import { PHONE_CHROME_ICON, PHONE_CHROME_LABEL } from "../common/phone-chrome";
+import PhoneBackButton from "../common/PhoneBackButton";
+import { PHONE_CHROME_LABEL } from "../common/phone-chrome";
 import TopicDeleteDialog from "../library/TopicDeleteDialog";
+import AddCard from "../shelf/AddCard";
 import CoverBand from "../shelf/CoverBand";
 import {
   BOOK_LABEL,
@@ -137,20 +138,7 @@ function Header(props: {
 }) {
   const lumenRow = useLumenRow();
   const { card } = usePhoneLumen();
-  const back = (
-    <Button
-      variant="link"
-      size="icon-touch"
-      className="group flex-none rounded-full text-muted-foreground"
-      aria-label={props.backLabel}
-      title={props.backLabel}
-      onClick={props.onBack}
-    >
-      <span className={cn(PHONE_CHROME_ICON, "[&_svg]:rotate-180")} aria-hidden>
-        <IconChevronRight size={18} />
-      </span>
-    </Button>
-  );
+  const back = <PhoneBackButton label={props.backLabel} onClick={props.onBack} />;
   if (lumenRow) {
     // The back button shares Lumen's row (companion/phone-row.ts), and the
     // action, which would stand under the call key there, goes beside the title.
@@ -519,65 +507,66 @@ function TopicShelf(props: {
         sub={fileCountLabel(topic.files.length)}
         backLabel={t("phone.shelf.libraryLabel")}
         onBack={props.onBack}
-        action={
-          <HeaderAction disabled={importing} onClick={() => void importBook()}>
-            {importing ? t("phone.shelf.importing") : t("phone.shelf.importEpub")}
-          </HeaderAction>
-        }
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-safe-6">
-        {materials.length === 0 ? (
-          <p className="m-0 text-[14px] text-faint-foreground">{t("phone.shelf.nothingFiled")}</p>
-        ) : (
-          <>
-            <ul className={`${LIBRARY_GRID} grid-cols-2`}>
-              {books.map((m) => (
-                <li key={m.file.path} className="min-w-0">
-                  <button
-                    data-hold={m.file.path}
-                    className={cn(LIBRARY_CARD, HOLDABLE)}
-                    onClick={() => void tap(m)}
-                  >
-                    <CoverBand tiles={singleCoverTile(m.file)} revision={coverRevision} />
-                    <span className={BOOK_LABEL}>
-                      <span className={BOOK_TITLE} title={m.file.name}>
-                        {m.title}
+        {materials.length === 0 && (
+          <p className="mx-0 mt-0 mb-4 text-[14px] text-faint-foreground">{t("phone.shelf.nothingFiled")}</p>
+        )}
+        <ul className={`${LIBRARY_GRID} grid-cols-2`}>
+          {books.map((m) => (
+            <li key={m.file.path} className="min-w-0">
+              <button
+                data-hold={m.file.path}
+                className={cn(LIBRARY_CARD, HOLDABLE)}
+                onClick={() => void tap(m)}
+              >
+                <CoverBand tiles={singleCoverTile(m.file)} revision={coverRevision} />
+                <span className={BOOK_LABEL}>
+                  <span className={BOOK_TITLE} title={m.file.name}>
+                    {m.title}
+                  </span>
+                  <span className={m.format === "pdf" ? BOOK_READ_ROW : BOOK_READ}>
+                    {/* The mark that says this one is taught, not read. A
+                        word in the label strip rather than a ribbon on the
+                        cover: the cover is artwork to all four edges
+                        (shelf/cardStyles.ts). */}
+                    {m.format === "pdf" && (
+                      <span className="flex-none rounded-sm border border-accent-line px-[5px] text-[10px] leading-[14px] font-medium tracking-[0.08em] text-accent-line uppercase">
+                        {t("phone.shelf.lessonBadge")}
                       </span>
-                      <span className={m.format === "pdf" ? BOOK_READ_ROW : BOOK_READ}>
-                        {/* The mark that says this one is taught, not read. A
-                            word in the label strip rather than a ribbon on the
-                            cover: the cover is artwork to all four edges
-                            (shelf/cardStyles.ts). */}
-                        {m.format === "pdf" && (
-                          <span className="flex-none rounded-sm border border-accent-line px-[5px] text-[10px] leading-[14px] font-medium tracking-[0.08em] text-accent-line uppercase">
-                            {t("phone.shelf.lessonBadge")}
-                          </span>
-                        )}
-                        <span className="truncate">
-                          {materialNote(m, downloading === m.bookId, progress) ??
-                            (m.format === "pdf" ? (lessonNotes[m.bookId as string] ?? "") : "")}
-                        </span>
-                      </span>
+                    )}
+                    <span className="truncate">
+                      {materialNote(m, downloading === m.bookId, progress) ??
+                        (m.format === "pdf" ? (lessonNotes[m.bookId as string] ?? "") : "")}
                     </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {articles.length > 0 && (
-              <ul className={`${ROW_LIST} mt-6`}>
-                {articles.map((m) => (
-                  <li key={m.file.path} data-hold={m.file.path} className={cn(ROW, HOLDABLE_ROW)}>
-                    <button className={ROW_NAME} onClick={() => void tap(m)}>
-                      <span className="min-w-0 flex-1 truncate">{m.title}</span>
-                      <span className="flex-none text-[12px] text-faint-foreground">
-                        {materialNote(m, downloading === m.bookId, progress) ?? m.line}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {/* Importing is the grid's last tile, not a key in the header:
+              the top of the phone belongs to Lumen's row. */}
+          <AddCard
+            label={importing ? t("phone.shelf.importing") : t("phone.shelf.import")}
+            title={t("phone.shelf.importEpub")}
+            disabled={importing}
+            labelClassName={BOOK_LABEL}
+            onClick={() => void importBook()}
+          />
+        </ul>
+        {articles.length > 0 && (
+          <ul className={`${ROW_LIST} mt-6`}>
+            {articles.map((m) => (
+              <li key={m.file.path} data-hold={m.file.path} className={cn(ROW, HOLDABLE_ROW)}>
+                <button className={ROW_NAME} onClick={() => void tap(m)}>
+                  <span className="min-w-0 flex-1 truncate">{m.title}</span>
+                  <span className="flex-none text-[12px] text-faint-foreground">
+                    {materialNote(m, downloading === m.bookId, progress) ?? m.line}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       <HoldLayer hold={hold} />
