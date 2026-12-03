@@ -383,8 +383,8 @@ export function DoorChat({
 			onStop={chat.stop}
 			emptyTitle={t("shell.door.empty")}
 			placeholder={t("shell.door.placeholder", { name: companionName })}
-			// Dictation waits for voice to be designed across every surface.
-			voice={false}
+			// The composer's own mic, as in every other conversation: speech into
+			// the field. The call is the call key's, not this.
 			onCardAction={onCardAction}
 			scalable={false}
 			stickKey={chat.stickKey}

@@ -140,11 +140,11 @@ export default function AppSidebar(props: {
         {/* While the companion experiment is off the wordmark is only a
             wordmark: there is no companion for it to show or hide. */}
         {props.companionAvailable === false ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2">{wordmark}</div>
+          <div className="flex min-w-0 flex-1 items-center">{wordmark}</div>
         ) : (
           <button
             type="button"
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-transparent p-0 text-left"
+            className="flex min-w-0 flex-1 items-center rounded-md bg-transparent p-0 text-left"
             title={companionToggleTitle(props.companionShown, companionName)}
             aria-label={companionToggleTitle(props.companionShown, companionName)}
             aria-pressed={props.companionShown}

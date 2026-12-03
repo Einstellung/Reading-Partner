@@ -14,8 +14,8 @@ import type { PrefStore } from "./pref-store";
 
 export const RAIL_WIDTH_PX = 52;
 // 224 and not 192: the wordmark row now ends in the 44px collapse toggle, and
-// the app's own name — 107px of Georgia at 15px — no longer fits beside it in
-// 192. The name being cut to "Reading Par…" is what the width has always been
+// the app's own name — about 116px of the display face at 14px — no longer fits
+// beside it in 192. The name being cut to "Reading Par…" is what the width has always been
 // chosen to avoid (docs/51), and the reader who does not want the 224 can now
 // take the rail instead.
 export const LABELLED_WIDTH_PX = 224;
@@ -103,15 +103,15 @@ export function sidebarWordmarkClass(collapsed: boolean): string {
   const rail = "mb-2 flex h-11 flex-none items-center justify-center";
   // No right padding, and the space beside the icon is the name's own margin
   // rather than a row gap: the toggle ends the row and brings its own 12px of
-  // button padding, and a gap in front of it would take those 10px out of the
-  // 116 the name has to fit its 107.
-  return collapsed ? rail : `${rail} lg:justify-start lg:pl-2.5`;
+  // button padding, so the name has 208 - 8 - 28 - 8 - 44 = 120px for its 116.
+  // The 8px inset also puts the icon's centre on the rows' icon centres.
+  return collapsed ? rail : `${rail} lg:justify-start lg:pl-2`;
 }
 
 export function sidebarNameClass(collapsed: boolean): string {
   return collapsed
     ? "hidden"
-    : "hidden truncate font-display text-[15px] font-semibold text-foreground lg:ml-2.5 lg:inline";
+    : "hidden truncate font-display text-[14px] font-semibold text-foreground lg:ml-2 lg:inline";
 }
 
 // The toggle: the last thing in the wordmark row when the column is labelled,

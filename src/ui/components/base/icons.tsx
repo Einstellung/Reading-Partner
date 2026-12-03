@@ -402,18 +402,20 @@ export function IconChevronUp({ size = 20 }: IconProps) {
 	);
 }
 
-// Gear for the settings entry.
+// Gear for the settings entry: six broad teeth round an open hub. Eight thin
+// spokes read as a sun at 18px, so the teeth are few and wide enough to stay
+// teeth at that size.
 export function IconGear({ size = 20 }: IconProps) {
 	return (
 		<svg
 			{...svgProps(size)}
 			stroke="currentColor"
-			strokeWidth="1.4"
+			strokeWidth="1.5"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 		>
-			<circle cx="10" cy="10" r="2.6" />
-			<path d="M10 2.5V4.4M10 15.6V17.5M17.5 10H15.6M4.4 10H2.5M15.3 4.7L14 6M6 14L4.7 15.3M15.3 15.3L14 14M6 6L4.7 4.7" />
+			<path d="M8.16 3.98L8.52 1.63L11.48 1.63L11.84 3.98A6.3 6.3 0 0 1 14.3 5.39L16.51 4.54L17.99 7.09L16.14 8.58A6.3 6.3 0 0 1 16.14 11.42L17.99 12.91L16.51 15.46L14.3 14.61A6.3 6.3 0 0 1 11.84 16.02L11.48 18.37L8.52 18.37L8.16 16.02A6.3 6.3 0 0 1 5.7 14.61L3.49 15.46L2.01 12.91L3.86 11.42A6.3 6.3 0 0 1 3.86 8.58L2.01 7.09L3.49 4.54L5.7 5.39A6.3 6.3 0 0 1 8.16 3.98Z" />
+			<circle cx="10" cy="10" r="2.5" />
 		</svg>
 	);
 }
