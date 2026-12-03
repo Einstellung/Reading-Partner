@@ -4,6 +4,7 @@ import { openLessonDoor } from "../../../reading/session/lesson-entry";
 import { doorDate } from "../../../soul/door";
 import { boxTapDestination } from "./box-destination";
 import { followBoxIntake, registerDoorOpener } from "./box-follow";
+import { registerDoorCloser } from "./door-leave";
 import type { DoorFocus } from "./box-jump";
 import type { BoxItems } from "./use-box-items";
 import type { ChatBoxTap } from "./use-chat-box";
@@ -35,6 +36,7 @@ export function useLumenBox({
   const closeDoor = useCallback(() => setDoor(null), []);
   const openDoorOn = useCallback((date: string, focus: DoorFocus) => setDoor({ date, focus }), []);
   useEffect(() => registerDoorOpener(openDoorOn), [openDoorOn]);
+  useEffect(() => registerDoorCloser(closeDoor), [closeDoor]);
 
   useLayoutEffect(() => {
     if (!pending) return;

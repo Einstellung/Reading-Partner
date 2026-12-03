@@ -30,7 +30,10 @@
 // the top of the screen (LumenTop.tsx), his conversation is the same full page
 // the reader's book conversation is (CallView over the whole shell, closed by
 // its own X at the top left) instead of the panel. No header: Lumen above it
-// says whose it is.
+// says whose it is. Off the book the shell's sidebar stays: the page stands in
+// the column beside it, as any other screen of the app does, and has no close
+// of its own. The sidebar's rows are the way out (door-leave.ts); Lumen and
+// the call key stand over the column (VISUAL.md rule 7).
 //
 // Voice chat is entered here (2026-10-20): the round waveform button beside the
 // composer starts a hands-free call and puts the conversation away, and the
@@ -56,7 +59,9 @@ import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { ShellKeyboardContext, useShellKeyboard, type ShellKeyboard } from "../common/useKeyboardInset";
 import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
+import { sidebarEdge } from "../base/sidebar-edge";
 import { fullPadding, panelPadding } from "./door-panel";
+import { FREE_ROOM_PX } from "./lumen-stage";
 import { sheetCloses, sheetOffset } from "./door-sheet";
 import { PHONE_ROW_PX } from "./phone-row";
 import { boxCardGesture, timelineItems, withBoxCards } from "./box-timeline";
@@ -110,9 +115,12 @@ export function DoorChat({
 	onOpenDocument,
 	voice,
 	lumenRow = false,
+	besideSidebar = false,
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
+	/** The page stands in the column beside the shell's sidebar, which is its way out. */
+	besideSidebar?: boolean;
 	/** The phone sheet: Lumen and the call key stand in its top row, so the bar is that row with the close key at its left (phone-row.ts). */
 	lumenRow?: boolean;
 	/** The panel fills the shell (its expand button). */
@@ -349,6 +357,10 @@ export function DoorChat({
 		</div>
 	);
 
+	// Beside the sidebar the page's top is Lumen's: his head, the name pill,
+	// and the call key, standing over it the way they stand over every screen.
+	const lumenRoom = <div aria-hidden="true" className="flex-none" style={{ height: FREE_ROOM_PX }} />;
+
 	const view = (
 		<CallView
 			messages={chatBox.messages}
@@ -376,7 +388,7 @@ export function DoorChat({
 			onCardAction={onCardAction}
 			scalable={false}
 			stickKey={chat.stickKey}
-			{...(form === "page" ? {} : { header })}
+			{...(form === "page" ? (besideSidebar ? { header: lumenRoom } : {}) : { header })}
 		/>
 	);
 
@@ -391,6 +403,7 @@ export function DoorChat({
 						inSettings ? "fixed" : "absolute",
 						OVERLAY_Z.floating,
 					)}
+					style={besideSidebar ? { left: sidebarEdge() } : undefined}
 				>
 					{view}
 				</div>
