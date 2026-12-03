@@ -304,6 +304,36 @@ export function IconShrink({ size = 16 }: IconProps) {
 	);
 }
 
+// Two arrows out to the corners: the phone call's circle opens into its card.
+export function IconExpandDiagonal({ size = 16 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<path
+				d="M9.25 6.75L13 3M9.75 3H13V6.25M6.75 9.25L3 13M3 9.75V13H6.25"
+				stroke="currentColor"
+				strokeWidth="1.5"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	);
+}
+
+// The same arrows pointing in: the card back to the circle.
+export function IconCollapseDiagonal({ size = 16 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<path
+				d="M13 3L9.25 6.75M9.25 3.75V6.75H12.25M3 13L6.75 9.25M3.75 9.25H6.75V12.25"
+				stroke="currentColor"
+				strokeWidth="1.5"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	);
+}
+
 // Panel glyph for the sidebar collapse/expand toggle.
 export function IconSidebar({ size = 20 }: IconProps) {
 	return (

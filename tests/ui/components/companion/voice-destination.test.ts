@@ -4,7 +4,6 @@ import {
   resolveVoiceThread,
   visibleReaderVoiceConversation,
   voiceDestination,
-  voiceDestinationKey,
 } from "../../../../src/ui/components/companion/voice-destination";
 
 test("filing follows the open book until the reader opens a door conversation", () => {
@@ -19,7 +18,7 @@ test("the phone call keeps filing into its start date when the default door open
   const book = voiceDestination("frankenstein", null);
   const startedOn = "2026-12-01";
 
-  expect(voiceDestinationKey(phoneCallDestination(defaultDoor, startedOn))).toBe("door-2026-12-01");
+  expect(phoneCallDestination(defaultDoor, startedOn)).toEqual({ place: "door", date: "2026-12-01" });
   expect(phoneCallDestination(explicitDoor, startedOn)).toBe(explicitDoor);
   expect(phoneCallDestination(book, startedOn)).toBe(book);
   expect(phoneCallDestination(defaultDoor, null)).toBe(defaultDoor);
@@ -41,6 +40,5 @@ test("a visible reader conversation keeps its own file and is resolved by id", a
   const destination = voiceDestination(docs.bookId, null, { ...aside, ensure: () => { ensured = true; } });
   expect(await resolveVoiceThread(destination)).toEqual({ key: "book", threadId: "aside" });
   expect(ensured).toBe(true);
-  expect(voiceDestinationKey(destination)).not.toBe(voiceDestinationKey(voiceDestination(docs.bookId, null, mark)));
   expect(voiceDestination(docs.bookId, { date: "2026-12-01" }, mark)).toEqual({ place: "door", date: "2026-12-01" });
 });

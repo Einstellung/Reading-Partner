@@ -24,6 +24,7 @@ import { PHONE_KEY_EDGE_PX, PHONE_ROW_PX } from "../../companion/phone-row";
 import { cn } from "../../lib/utils";
 import { readerPageText } from "../../reader/reader-page-text";
 import { Button } from "../../ui/button";
+import { OVERLAY_Z } from "../../ui/overlay";
 
 export default function PhoneReaderBar(props: {
   shown: boolean;
@@ -45,6 +46,8 @@ export default function PhoneReaderBar(props: {
   lumenRow?: boolean;
   /** How far a call has moved the page down, under Lumen's row. */
   topInset?: number;
+  /** Lumen's call card covers the bar: only the back key stands on it. */
+  overCard?: boolean;
 }) {
   const t = useT();
   const pageText = readerPageText(props.stats, t);
@@ -85,10 +88,11 @@ export default function PhoneReaderBar(props: {
         data-reader-chrome="top"
         aria-hidden={hidden || undefined}
         className={cn(
-          "absolute inset-x-0 top-0 z-5 flex items-center gap-1 py-1 transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
+          "absolute inset-x-0 top-0 flex items-center gap-1 py-1 transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
           // In a call the page starts below Lumen's circle, so nothing runs under
           // the bar: it stands on the page's own paper, with no band of its own.
           !callRowExtension && "bg-background/95 backdrop-blur-md",
+          props.overCard ? cn("pointer-events-none", OVERLAY_Z.floatingTop) : "z-5",
           hidden && "pointer-events-none -translate-y-full",
         )}
         style={{
@@ -100,7 +104,7 @@ export default function PhoneReaderBar(props: {
         <Button
           variant="link"
           size="icon-touch"
-          className="group flex-none rounded-full text-muted-foreground"
+          className={cn("group flex-none rounded-full text-muted-foreground", props.overCard && !hidden && "pointer-events-auto")}
           title={t("phone.readerBar.backToShelf")}
           aria-label={t("phone.readerBar.backToShelf")}
           onClick={props.onBack}
@@ -118,6 +122,7 @@ export default function PhoneReaderBar(props: {
         <span className={cn(
           "px-1 text-[12px] whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]",
           props.lumenRow ? "max-w-[calc(50%-8rem)] truncate" : "flex-none",
+          props.overCard && "invisible",
         )}>
           {position}
           {!props.status && pageText.printed && (

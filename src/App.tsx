@@ -1868,7 +1868,6 @@ export default function App() {
         shell="desktop"
         shown={companionPlacement.shown}
         inReader={inReader}
-        bookTitle={title ?? null}
         readerChatPage={readerVoiceThread && !readerSettings && !showGuidance ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
         readerVoiceConversation={readerSettings || showGuidance ? undefined : readerVoiceConversation}
         readerCallTarget={readerCallTarget}

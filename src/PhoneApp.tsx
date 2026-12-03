@@ -33,6 +33,7 @@ import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
 import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import { PHONE_CIRCLE_MOTION } from "./ui/components/companion/call-screen-layout";
 import { cn } from "./ui/components/lib/utils";
+import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -387,7 +388,12 @@ export default function PhoneApp({
             className={cn("flex flex-none items-start motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
             style={{ height: lumen.room, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
           >
-            {base.kind === "home" && <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />}
+            {/* On Lumen's call card the key stands over it, as Muse's menu key does. */}
+            {base.kind === "home" && (
+              <div className={cn(lumen.card && cn("relative", OVERLAY_Z.floatingTop))}>
+                <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />
+              </div>
+            )}
           </div>
         )}
         <LumenRowContext.Provider value={rowUse === "own"}>
@@ -547,7 +553,6 @@ export default function PhoneApp({
         shown={companion.shown}
         inReader={base.kind === "reader" || base.kind === "lesson"}
         openBookId={!showSettings && (base.kind === "reader" || base.kind === "lesson") ? base.bookId : null}
-        bookTitle={base.kind === "reader" || base.kind === "lesson" ? base.name : null}
         readerChatPage={!showSettings && (demoPdfLesson || (base.kind === "reader" && overlayOpen)) ? "lesson" : undefined}
         readerVoiceConversation={showSettings ? undefined : readerVoiceConversation}
         readerControlsVisible={demoPdfLesson}

@@ -83,12 +83,14 @@ export interface PhoneLumenState {
 	/** Lumen is drawn at the top (shown, or a call holds him up). */
 	atTop: boolean;
 	live: boolean;
-	/** Where his row, or in a call his circle and name pill, ends: the screen under him starts there. */
+	/** Where his row, or in a call his circle and name pill or his card, ends: the screen under him starts there. */
 	room: number;
+	/** The call's card stands over the screen itself: the screen's corner key rises over it, as Muse's menu key does. */
+	card: boolean;
 }
 
-const IDLE: PhoneLumenState = { atTop: false, live: false, room: PHONE_ROW_PX };
-export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live && a.room === b.room);
+const IDLE: PhoneLumenState = { atTop: false, live: false, room: PHONE_ROW_PX, card: false };
+export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live && a.room === b.room && a.card === b.card);
 export const readerWantsLumen = value(false);
 
 export function usePhoneLumen(): PhoneLumenState {

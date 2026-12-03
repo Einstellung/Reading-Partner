@@ -469,6 +469,7 @@ export default function PhoneReader(props: {
         covered={covered}
         lumenRow={lumen.atTop}
         topInset={topInset}
+        overCard={lumen.card}
       />
 
 
