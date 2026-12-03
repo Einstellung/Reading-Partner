@@ -139,9 +139,14 @@ test("a click on a held card does not open it", async () => {
   expect(opened).toBe(0);
 });
 
-test("New topic sits in the header with topics, and in the empty state without", () => {
+// The grid's last tile: a "+" over its label, so its text is "+New topic".
+const newTopicTile = (): HTMLElement | null => byText("+New topic");
+
+test("New topic is the grid's last tile with topics, and a button in the empty state", () => {
   const { root } = draw();
-  expect(byText("New topic")).not.toBeNull();
+  const tile = newTopicTile();
+  expect(tile).not.toBeNull();
+  expect(tile?.closest("ul")?.lastElementChild).toBe(tile?.closest("li") ?? null);
   cleanup();
   const empty = draw([]);
   expect(empty.root.textContent).toContain("No topics yet. A topic is one question");
@@ -151,7 +156,7 @@ test("New topic sits in the header with topics, and in the empty state without",
 
 test("the New topic sheet opens with its field focused, and Create waits for a name", async () => {
   draw();
-  fireEvent.click(byText("New topic") as HTMLElement);
+  fireEvent.click(newTopicTile() as HTMLElement);
   const field = document.body.querySelector<HTMLInputElement>('input[aria-label="Topic name"]');
   expect(field).not.toBeNull();
   // Focused inside the tap, before any effect had a chance to.

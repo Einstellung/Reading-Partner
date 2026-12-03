@@ -368,6 +368,7 @@ export default function PhoneApp({
       lumen={lumen}
       lumenShown={lumenShown}
       lumenChatOpen={lumenChatOpen}
+      backInRow
     />
   );
 
@@ -393,12 +394,13 @@ export default function PhoneApp({
             style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
           >
             {/* On Lumen's call card the key stands over it, as Muse's menu key does. */}
-            {base.kind === "home" && (
+            {/* Settings stands over home with its back key in this slot. */}
+            {base.kind === "home" && !showSettings && (
               <div className={cn(lumen.card && cn("relative", OVERLAY_Z.floatingTop))}>
                 <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />
               </div>
             )}
-            {rowBack && (
+            {rowBack && !showSettings && (
               <div className={cn(lumen.card && cn("relative", OVERLAY_Z.floatingTop))}>
                 <PhoneBackButton
                   label={base.kind === "lesson" ? t("phone.lessonBar.backToShelf") : t("meals.back")}

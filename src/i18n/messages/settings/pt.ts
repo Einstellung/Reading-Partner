@@ -5,6 +5,7 @@ import type en from "./en";
 export default {
   title: "Ajustes",
   done: "OK",
+  back: "Voltar",
   "tab.account": "IA e sincronização",
   "tab.features": "Recursos",
   "tab.optional": "Opcional",

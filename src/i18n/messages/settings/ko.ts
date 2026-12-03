@@ -4,6 +4,7 @@ import type en from "./en";
 export default {
   title: "설정",
   done: "완료",
+  back: "뒤로",
   "tab.account": "AI 및 동기화",
   "tab.features": "기능",
   "tab.optional": "선택 사항",

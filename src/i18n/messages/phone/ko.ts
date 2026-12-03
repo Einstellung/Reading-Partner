@@ -66,6 +66,7 @@ export default {
   "shelf.createFailed": "주제를 만들지 못했습니다.",
   "shelf.importing": "가져오는 중…",
   "shelf.importEpub": "EPUB 가져오기",
+  "shelf.import": "가져오기",
   "shelf.nothingFiled": "아직 여기에 정리된 것이 없습니다.",
   "shelf.lessonBadge": "레슨",
   "shelf.downloadFailed": "이 책을 다운로드하지 못했습니다",

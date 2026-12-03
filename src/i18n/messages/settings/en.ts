@@ -4,6 +4,7 @@
 export default {
   title: "Settings",
   done: "Done",
+  back: "Back",
   "tab.account": "AI & sync",
   "tab.features": "Features",
   "tab.optional": "Optional",

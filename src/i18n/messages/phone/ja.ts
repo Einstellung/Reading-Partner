@@ -66,6 +66,7 @@ export default {
   "shelf.createFailed": "トピックを作成できませんでした。",
   "shelf.importing": "インポート中…",
   "shelf.importEpub": "EPUBをインポート",
+  "shelf.import": "インポート",
   "shelf.nothingFiled": "ここにはまだ何もありません。",
   "shelf.lessonBadge": "レッスン",
   "shelf.downloadFailed": "この本をダウンロードできませんでした",

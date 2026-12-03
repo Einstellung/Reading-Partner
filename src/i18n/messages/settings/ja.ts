@@ -4,6 +4,7 @@ import type en from "./en";
 export default {
   title: "設定",
   done: "完了",
+  back: "戻る",
   "tab.account": "AI と同期",
   "tab.features": "機能",
   "tab.optional": "オプション",

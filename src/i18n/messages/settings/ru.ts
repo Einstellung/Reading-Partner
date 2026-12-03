@@ -4,6 +4,7 @@ import type en from "./en";
 export default {
   title: "Настройки",
   done: "Готово",
+  back: "Назад",
   "tab.account": "ИИ и синхронизация",
   "tab.features": "Функции",
   "tab.optional": "Дополнительно",
