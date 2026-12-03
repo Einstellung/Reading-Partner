@@ -85,7 +85,10 @@ export default function PhoneReaderBar(props: {
         data-reader-chrome="top"
         aria-hidden={hidden || undefined}
         className={cn(
-          "absolute inset-x-0 top-0 z-5 flex items-center gap-1 bg-background/95 py-1 backdrop-blur-md transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
+          "absolute inset-x-0 top-0 z-5 flex items-center gap-1 py-1 transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
+          // In a call the page starts below Lumen's circle, so nothing runs under
+          // the bar: it stands on the page's own paper, with no band of its own.
+          !callRowExtension && "bg-background/95 backdrop-blur-md",
           hidden && "pointer-events-none -translate-y-full",
         )}
         style={{
