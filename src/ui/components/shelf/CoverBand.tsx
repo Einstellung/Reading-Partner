@@ -9,23 +9,58 @@
 // loading state.
 
 import { COVER_BOX } from "./cardStyles";
+import type { FileRef } from "../../../platform/app/topics";
+import { displayFileTitle } from "./file-title";
 import {
   COVER_ASPECT,
   coverGridTemplate,
-  coverInitial,
+  placeholderTone,
   tileStyle,
   type CoverTile,
 } from "./topic-shelf";
-import { useCovers } from "./useCovers";
+import { useBookAuthor, useCovers } from "./useCovers";
 
-// The placeholder a book with no cover gets: its whole cell in the tinted
-// second rank with the title's first letter set into the corner.
-const PLACEHOLDER =
-  "flex h-full w-full items-start justify-start overflow-hidden bg-secondary p-2 text-lg leading-none font-medium text-secondary-foreground";
+// The cover a book with no cover gets: set like a plain cloth binding, the
+// title in the display face at the top, the author at the foot over a short
+// rule. Its ground is a soft wash of one of the palette's earth tones (the
+// prep rails' five, styles.css) mixed into the card, picked by the file's name
+// (topic-shelf.ts placeholderTone); the rule is the tone itself. Sizes are in
+// container units so the same cover reads in a 2x2 cell and on a book card.
+const PLACEHOLDER_TONE: readonly { ground: string; rule: string }[] = [
+  { ground: "bg-[color-mix(in_srgb,var(--rail-3)_16%,var(--card))]", rule: "bg-[var(--rail-3)]" },
+  { ground: "bg-[color-mix(in_srgb,var(--rail-4)_14%,var(--card))]", rule: "bg-[var(--rail-4)]" },
+  { ground: "bg-[color-mix(in_srgb,var(--rail-1)_16%,var(--card))]", rule: "bg-[var(--rail-1)]" },
+  { ground: "bg-[color-mix(in_srgb,var(--rail-5)_14%,var(--card))]", rule: "bg-[var(--rail-5)]" },
+  { ground: "bg-[color-mix(in_srgb,var(--rail-2)_12%,var(--card))]", rule: "bg-[var(--rail-2)]" },
+];
+
+function PlaceholderCover({ file }: { file: FileRef }) {
+  const author = useBookAuthor(file);
+  const tone = PLACEHOLDER_TONE[placeholderTone(file.name)];
+  return (
+    <span className="@container block h-full w-full">
+      <span
+        className={`flex h-full w-full flex-col justify-between overflow-hidden p-[10cqi] ${tone.ground}`}
+      >
+        <span className="line-clamp-5 font-display text-[clamp(10px,12cqi,24px)] leading-[1.15] font-semibold break-words text-foreground">
+          {displayFileTitle(file.name)}
+        </span>
+        <span className="block">
+          <span className={`mb-[5cqi] block h-px w-[22%] ${tone.rule}`} />
+          {author && (
+            <span className="block truncate text-[clamp(8px,7cqi,13px)] leading-tight text-muted-foreground">
+              {author}
+            </span>
+          )}
+        </span>
+      </span>
+    </span>
+  );
+}
 
 // `revision` is passed through to useCovers: a host that has just put a book on
 // the device bumps it and the band asks for that cover again. `fallback` is an
-// image for a book that turns out to have no cover, in place of the initial: a
+// image for a book that turns out to have no cover, in place of the set cover: a
 // topic volume, whose cover the home draws from what its card knows.
 export default function CoverBand({
   tiles,
@@ -74,7 +109,7 @@ export default function CoverBand({
             {url === undefined ? (
               <span className="block h-full w-full animate-pulse bg-muted" />
             ) : url === null ? (
-              <span className={PLACEHOLDER}>{coverInitial(tile.file.name)}</span>
+              <PlaceholderCover file={tile.file} />
             ) : (
               <img
                 src={url}

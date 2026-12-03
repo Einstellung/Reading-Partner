@@ -9,7 +9,6 @@ import type { FileRef, Topic } from "../../../../src/platform/app/topics";
 import {
   COVER_ASPECT,
   coverGridTemplate,
-  coverInitial,
   coverTiles,
   fileCountLabel,
   MAX_COVERS,
@@ -17,8 +16,9 @@ import {
   shelfOrder,
   singleCoverTile,
   tileStyle,
-  TOPIC_GRID_COLUMNS_CLASS,
-  TOPIC_GRID_STEPS,
+  placeholderTone,
+  PLACEHOLDER_TONES,
+  SHELF_GRID_COLUMNS,
 } from "../../../../src/ui/components/shelf/topic-shelf";
 
 function file(name: string, addedAt: number, lastOpenedAt?: number): FileRef {
@@ -34,12 +34,9 @@ function topic(name: string, files: FileRef[], createdAt = 0): Topic {
   return { id: name, name, createdAt, files };
 }
 
-test("the grid class string is the same table the numbers come from", () => {
-  expect(TOPIC_GRID_COLUMNS_CLASS).toBe("grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5");
-  // A class Tailwind can only find by reading it: no interpolation anywhere.
-  for (const step of TOPIC_GRID_STEPS) {
-    expect(step.className).toContain(`grid-cols-${step.columns}`);
-  }
+test("the shelf grid is sized from its column, not the viewport", () => {
+  expect(SHELF_GRID_COLUMNS).toContain("auto-fill");
+  expect(SHELF_GRID_COLUMNS).not.toMatch(/\b(sm|md|lg|xl):/);
 });
 
 test("the shelf lists the newest topic first", () => {
@@ -135,13 +132,12 @@ test("the count label carries the empty case and the plural", () => {
   expect(fileCountLabel(2)).toBe("2 files");
 });
 
-test("the placeholder initial drops the extension and keeps the script", () => {
-  expect(coverInitial("attention.pdf")).toBe("A");
-  expect(coverInitial("读书分享准备.pdf")).toBe("读");
-  expect(coverInitial("v2.final.pdf")).toBe("V");
-  // A file whose name is nothing but an extension, and an astral first letter.
-  expect(coverInitial(".pdf")).toBe("?");
-  expect(coverInitial("𝕏 notes.pdf")).toBe("𝕏");
+test("a book with no cover keeps its tone, and the tones spread", () => {
+  expect(placeholderTone("Moby-Dick.pdf")).toBe(placeholderTone("Moby-Dick.pdf"));
+  const names = ["a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.pdf", "f.pdf", "读书分享准备.pdf", "𝕏 notes.pdf"];
+  const tones = names.map(placeholderTone);
+  for (const tone of tones) expect(tone >= 0 && tone < PLACEHOLDER_TONES).toBe(true);
+  expect(new Set(tones).size).toBeGreaterThan(2);
 });
 
 test("the shelf line counts the questions and the books behind them", () => {

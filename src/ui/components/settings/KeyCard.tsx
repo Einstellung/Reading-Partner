@@ -64,8 +64,8 @@ export default function KeyCard({
     <Button
       key={id}
       type="button"
-      size="chip"
-      variant={id === selected ? "default" : "outline"}
+      size="chip-capsule"
+      variant={id === selected ? "soft-selected" : "soft"}
       aria-pressed={id === selected}
       onClick={() => setPicked(id)}
     >

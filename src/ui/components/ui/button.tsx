@@ -57,6 +57,14 @@ const buttonVariants = cva(
         // Colour stays at the call site: these read as links in running text and
         // take the colour of whatever they sit in.
         link: "border-0 bg-transparent",
+        // The soft control (VISUAL rule 2): a light fill one step off the
+        // ground and no border. What a page's own action and an unpicked chip
+        // are: nothing on a page is a black block.
+        soft: "border-0 bg-muted text-foreground can-hover:enabled:hover:bg-muted-strong",
+        // The picked one in a row of soft chips: a soft tint of the accent
+        // rather than ink, so the choice shows without a heavy block.
+        "soft-selected":
+          "border-0 bg-accent-line/22 font-medium text-accent-line can-hover:enabled:hover:bg-accent-line/28",
         // Voice chat with the companion (companion/DoorChat.tsx): the blue of his light,
         // greyed where a call cannot start, and the dark end that replaces it
         // during a call (also the hang-up on his body).
@@ -75,6 +83,10 @@ const buttonVariants = cva(
         chip: "rounded-lg px-2.5 py-1 text-[13px] coarse:min-h-[44px]",
         // info's calls to action and the buttons on the home cards.
         lg: "rounded-lg px-4 py-2 text-[14px] coarse:min-h-[44px]",
+        // The soft capsule: a page header's action, a card's sign-in.
+        capsule: "h-9 rounded-full px-4 text-[14px] coarse:h-11 coarse:px-5",
+        // A chip in a row of choices, as a capsule.
+        "chip-capsule": "h-8 rounded-full px-3.5 text-[13px] coarse:h-11 coarse:px-4",
         // A footnote row in a transcript (the aside receipt): packed tight
         // enough that a run of them reads as one block, and set in the
         // transcript's own scale so it stays smaller than the prose above it

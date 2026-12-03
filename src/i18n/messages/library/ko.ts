@@ -43,7 +43,7 @@ const ko: Translation<typeof en> = {
   "topics.eyebrow": "내 주제",
   "topics.title": "주제",
   "topics.blurb": "주제란 하나의 질문과, 그것을 위해 읽는 책들입니다.",
-  "topics.newTopicButton": "+ 새 주제",
+  "topics.newTopicButton": "새 주제",
   "topics.emptyTitle": "책장이 아직 비어 있습니다",
   "topics.emptyBlurb": "주제란 하나의 질문과, 그것을 위해 읽는 책들입니다. 먼저 질문을 정하고, PDF는 나중에 추가하세요.",
   "topics.emptyAction": "새 주제",
@@ -68,7 +68,7 @@ const ko: Translation<typeof en> = {
   "materials.deleteBookAction": "삭제",
 
   "screen.backToTopics": "‹ 모든 주제",
-  "screen.addBook": "+ 책 추가",
+  "screen.addBook": "책 추가",
   "screen.backToTopicLabel": "주제로 돌아가기",
   "screen.deleteBookFailed": "책을 삭제할 수 없습니다",
   "screen.removeArticleFailed": "기사를 삭제할 수 없습니다",

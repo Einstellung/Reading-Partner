@@ -10,29 +10,15 @@
 import { sortedFiles, type FileRef, type Topic } from "../../../platform/app/topics";
 import { t } from "../../../i18n";
 
-// The grid's one source of truth. The class names are literal because Tailwind
-// finds classes by scanning source text: a name built at runtime is a name that
-// never gets generated. `columns` is the same decision written as a number, so
-// the breakpoints can be asserted rather than eyeballed.
-export interface GridStep {
-  // Viewport width, in CSS pixels, from which this step applies.
-  minWidth: number;
-  columns: number;
-  className: string;
-}
-
-// A cover is the whole card, so a column is only as wide as it needs to be for
-// a cover to be legible — around 240px, which is three across an iPad in
-// portrait and four in landscape. The screen is a shelf: several rows of books
-// at once, not a row and a half of framed pictures.
-export const TOPIC_GRID_STEPS: readonly GridStep[] = [
-  { minWidth: 0, columns: 2, className: "grid-cols-2" },
-  { minWidth: 768, columns: 3, className: "md:grid-cols-3" },
-  { minWidth: 1024, columns: 4, className: "lg:grid-cols-4" },
-  { minWidth: 1280, columns: 5, className: "xl:grid-cols-5" },
-];
-
-export const TOPIC_GRID_COLUMNS_CLASS = TOPIC_GRID_STEPS.map((s) => s.className).join(" ");
+// The shelf grid's columns, on every library page (home, topics, one topic).
+// Sized from the column the grid sits in, not the viewport: the sidebar takes a
+// different share of the window on each device, so a viewport breakpoint gives
+// a landscape iPad more columns of smaller covers than a portrait one. A cover
+// is at least 200px wide, which is three across the page column on an iPad
+// either way round; the second bound keeps two across on a window too narrow
+// for that. Literal, because Tailwind finds classes by reading source text.
+export const SHELF_GRID_COLUMNS =
+  "grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]";
 
 // Newest topic first, the order listTopics already returns them in, restated
 // here so the screen does not depend on who loaded the list. Name breaks a tie
@@ -136,14 +122,20 @@ export function fileCountLabel(count: number): string {
   return t("library.count.files", { count });
 }
 
-// What a cover with no image shows. The extension is dropped because every file
-// here is a PDF and "P" on every spine says nothing; the first character is
-// taken by code point so a CJK title or an emoji survives, and uppercased only
-// where a case exists.
-export function coverInitial(fileName: string): string {
-  const stem = fileName.replace(/\.[^./\\]+$/, "").trim();
-  const first = [...stem][0];
-  return first ? first.toUpperCase() : "?";
+// How many tones a cover with no image can be set in (CoverBand.tsx).
+export const PLACEHOLDER_TONES = 5;
+
+// Which tone a cover with no image is set in: the same book always gets the
+// same one, so it is recognisable from one visit to the next, and neighbours on
+// a shelf usually differ.
+export function placeholderTone(fileName: string): number {
+  // FNV-1a, then murmur3's finaliser so the low bits the modulo reads are
+  // mixed: names that differ in one letter ("Vol 1", "Vol 2") land apart.
+  let h = 0x811c9dc5;
+  for (const ch of fileName) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) % PLACEHOLDER_TONES;
 }
 
 // The line under "Topics": how many questions are on the shelf and how many

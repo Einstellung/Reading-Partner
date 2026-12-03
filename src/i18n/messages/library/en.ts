@@ -53,7 +53,7 @@ export default {
   "topics.eyebrow": "Your topics",
   "topics.title": "Topics",
   "topics.blurb": "A topic is one question and the books you read against it.",
-  "topics.newTopicButton": "+ New topic",
+  "topics.newTopicButton": "New topic",
   "topics.emptyTitle": "Nothing on the shelf yet",
   "topics.emptyBlurb":
     "A topic is one question and the books you read against it. Name the question first; the PDFs go in after.",
@@ -84,7 +84,7 @@ export default {
 
   // The topic screen's own chrome (LibraryScreen).
   "screen.backToTopics": "‹ All topics",
-  "screen.addBook": "+ Add book",
+  "screen.addBook": "Add book",
   "screen.backToTopicLabel": "Back to the topic",
   "screen.deleteBookFailed": "Could not delete the book",
   "screen.removeArticleFailed": "Could not remove the article",

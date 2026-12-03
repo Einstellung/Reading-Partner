@@ -149,13 +149,13 @@ export default function OAuthCard({
           {ios ? (
             // No loopback on iOS: the code flow is the primary action.
             mode === "idle" && (
-              <Button type="button" disabled={busy} onClick={startDevice}>
+              <Button type="button" variant="soft" size="capsule" className="self-start" disabled={busy} onClick={startDevice}>
                 {busy ? t("settings.oauth.opening") : signInLabel}
               </Button>
             )
           ) : (
             <>
-              <Button type="button" disabled={busy} onClick={signIn}>
+              <Button type="button" variant="soft" size="capsule" className="self-start" disabled={busy} onClick={signIn}>
                 {busy ? t("settings.oauth.completeInBrowser") : signInLabel}
               </Button>
               {mode === "idle" && (

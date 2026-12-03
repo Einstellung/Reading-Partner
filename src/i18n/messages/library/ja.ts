@@ -43,7 +43,7 @@ const ja: Translation<typeof en> = {
   "topics.eyebrow": "あなたのトピック",
   "topics.title": "トピック",
   "topics.blurb": "トピックとは一つの問いと、それに対して読む本のことです。",
-  "topics.newTopicButton": "+ 新しいトピック",
+  "topics.newTopicButton": "新しいトピック",
   "topics.emptyTitle": "棚はまだ空です",
   "topics.emptyBlurb": "トピックとは一つの問いと、それに対して読む本のことです。まず問いを決め、PDFはあとから追加します。",
   "topics.emptyAction": "新しいトピック",
@@ -68,7 +68,7 @@ const ja: Translation<typeof en> = {
   "materials.deleteBookAction": "削除",
 
   "screen.backToTopics": "‹ すべてのトピック",
-  "screen.addBook": "+ 本を追加",
+  "screen.addBook": "本を追加",
   "screen.backToTopicLabel": "トピックに戻る",
   "screen.deleteBookFailed": "本を削除できませんでした",
   "screen.removeArticleFailed": "記事を削除できませんでした",

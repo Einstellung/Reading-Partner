@@ -69,13 +69,18 @@ export const ADD_CARD_BOX = "flex w-full aspect-[3/4] flex-col items-center just
 
 // The grid. Every card is the same size — one cover shape and one label height —
 // so rows line up without anything being stretched to fit. The column count is
-// in topic-shelf.ts, which is where the numbers behind it are.
+// at the call site: SHELF_GRID_COLUMNS (topic-shelf.ts) beside the sidebar,
+// two across on the phone.
 export const LIBRARY_GRID = "grid list-none m-0 p-0 gap-x-4 gap-y-6";
 
-// The page a grid sits on. The safe-area padding is the design's own gutter
-// wherever there is no inset (styles.css takes the larger of the two), so this
-// column never has to know which device it is on.
-export const LIBRARY_PAGE = "w-[min(1180px,100%)] mx-auto pt-8 pb-safe-10 pl-safe-6 pr-safe-6";
+// The column every page beside the sidebar is set in: home, the topics, one
+// topic. One width and one pair of side margins, so the page's left edge and
+// its axis do not move from one page to the next: 32px sides on a portrait
+// tablet, 40px on a landscape one, 800px of content at most.
+export const PAGE_COLUMN = "mx-auto w-full max-w-[880px] px-8 lg:px-10";
+
+// The page a grid sits on.
+export const LIBRARY_PAGE = `${PAGE_COLUMN} pt-8 pb-safe-10`;
 
 // The header of a library page (docs/53): an eyebrow, the page's name in the
 // display face, one line of counts, and at the right the one thing the page
@@ -84,11 +89,12 @@ export const PAGE_HEADER = "flex items-end gap-4";
 export const PAGE_HEADER_TEXT = "min-w-0 flex-1";
 export const PAGE_EYEBROW =
   "block text-[11px] font-medium tracking-[0.14em] uppercase text-faint-foreground";
-export const PAGE_TITLE = "mx-0 mt-1.5 mb-0 font-display text-[30px] leading-tight font-semibold";
+// The same size home's title is set in.
+export const PAGE_TITLE = "mx-0 mt-1 mb-0 font-display text-[26px] leading-tight font-semibold text-foreground";
 export const PAGE_SUB = "mx-0 mt-1.5 mb-0 text-[13px] text-muted-foreground";
-// The header's own button: solid ink, 40px, and never shrinking under a long
-// title beside it.
-export const HEADER_ACTION = "h-10 flex-none";
+// The header's own button is a soft capsule (Button variant="soft"
+// size="capsule") and never shrinks under a long title beside it.
+export const HEADER_ACTION = "flex-none";
 
 // The documents that are rows instead of cards: an article has no cover, so a
 // grid of blank tiles would say less than a line of text (docs/67). Both lists in

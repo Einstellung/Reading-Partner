@@ -70,7 +70,9 @@
     /* The green, and the only token that carries it. It draws lines and marks
        and nothing with area: the active tab's 2px underline, a progress fill, a
        text link, an arrow, a chevron, the focus ring, the AI sparkle, the orb.
-       A fill wider than a few pixels is either --primary or a neutral. */
+       A fill wider than a few pixels is either --primary or a neutral; the
+       one exception is a soft wash of it under the picked chip in a row of
+       soft chips (ui/button.tsx "soft-selected"). */
     --accent-line: #52664e;
 
     /* The prep timeline's pot rails (meals/MealsTimeline.tsx): one colour per
