@@ -13,15 +13,16 @@
 // The rows made here are for drawing only. The conversation the model is sent
 // and the file the day is written to are the hook's own rows, never these.
 
-import { BOX_CARD_DISMISS_OP, BOX_CARD_FOLLOW_OP, type BoxItemCard } from "../../../box/card";
+import { BOX_CARD_DISMISS_OP, BOX_CARD_FOLLOW_OP, BOX_CARD_ID_PREFIX, type BoxItemCard } from "../../../box/card";
+import { boxCardContextText } from "../../../box/card-context";
 import type { BoxItem } from "../../../box/types";
+import type { ThreadMessage as StoredMessage } from "../../../platform/app/threads";
 import { intakeIdOfItem } from "../../../reading/ingest/intake-box";
-import { cardRow, messageToParts } from "../chat/chatParts";
+import { cardRow, messageToParts, toPersistedCardPart } from "../chat/chatParts";
 import type { ThreadMessage } from "../chat/types";
 import { staysUntilDecided } from "./box-jump";
-
-/** The prefix a box card's id carries, so the host can tell its gestures apart. */
-export const BOX_CARD_ID_PREFIX = "box:";
+import { boxCardContext } from "./box-context";
+import type { BoxItems } from "./use-box-items";
 
 export function boxCardId(itemId: string): string {
   return `${BOX_CARD_ID_PREFIX}${itemId}`;
@@ -55,13 +56,14 @@ export function timelineItems(
 ): BoxItem[] {
   if (!today) return [];
   const drawn = intakesDrawn(messages);
+  const delivered = new Set(deliveredBoxItems(messages).map((item) => item.id));
   const hiddenBoxes = new Set<string>();
   for (const item of items) {
     const intakeId = intakeIdOfItem(item);
     if (intakeId !== null && drawn.has(intakeId)) hiddenBoxes.add(item.boxId);
   }
   return items
-    .filter((item) => !hiddenBoxes.has(item.boxId))
+    .filter((item) => !hiddenBoxes.has(item.boxId) && !delivered.has(item.id))
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 }
 
@@ -115,7 +117,8 @@ export function withLessonBoxCards(
   items: readonly BoxItem[],
   titles: Readonly<Record<string, string>>,
 ): ThreadMessage[] {
-  if (items.length === 0) return messages as ThreadMessage[];
+  const fresh = timelineItems(items, messages, true);
+  if (!fresh.length) return messages as ThreadMessage[];
   let at = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i].role === "user" && messages[i].readingHere) {
@@ -125,75 +128,61 @@ export function withLessonBoxCards(
   }
   if (at < 0) return messages as ThreadMessage[];
   const ts = messages[at].ts;
-  const cards = [...items]
-    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-    .map((item) => cardRow(boxCardId(item.id), boxCardPayload(item, titles), ts));
+  const cards = fresh.map((item) => cardRow(boxCardId(item.id), boxCardPayload(item, titles), ts));
   return [...messages.slice(0, at + 1), ...cards, ...messages.slice(at + 1)];
 }
 
-export interface BoxDelivery {
-  /** The last real message at the time of the tap, including a reply in progress. */
-  after: ThreadMessage | undefined;
-  at: number;
-  items: BoxItem[];
-  titles: Readonly<Record<string, string>>;
-}
-
-/** Take the unread items that this conversation has not already received. */
-export function boxDelivery(
+/** The stored card rows, carrying the context the model replays next turn. */
+export function boxDeliveryRows(
   messages: readonly ThreadMessage[],
-  items: readonly BoxItem[],
-  titles: Readonly<Record<string, string>>,
-  delivered: ReadonlySet<string>,
-  at: number,
-): BoxDelivery | null {
-  const fresh = timelineItems(items, messages, true).filter((item) => !delivered.has(item.id));
-  return fresh.length ? { after: messages[messages.length - 1], at, items: fresh, titles } : null;
+  box: BoxItems,
+  now: number,
+): { item: BoxItem; message: StoredMessage }[] {
+  let at = messages.reduce((latest, row) => Math.max(latest, row.ts + 1), now);
+  return timelineItems(box.items, messages, true).map((item) => {
+    const id = boxCardId(item.id);
+    const payload = boxCardPayload(item, box.titles);
+    return {
+      item,
+      message: {
+        id,
+        role: "ai",
+        ts: at++,
+        insertByTime: true,
+        text: boxCardContextText(box.contexts[item.id] ?? boxCardContext(item, payload.bookTitle ?? undefined)),
+        parts: [toPersistedCardPart(id, payload)],
+      },
+    };
+  });
 }
 
-/** Move existing box rows to their delivery position, which later messages can follow. */
-export function withBoxDeliveries(
-  rows: ThreadMessage[],
-  deliveries: readonly BoxDelivery[],
-  delivered: ReadonlySet<string>,
-  dismissed: ReadonlySet<string>,
-): ThreadMessage[] {
-  if (deliveries.length === 0) return rows;
-  const visible = rows.filter((row) => {
-    const part = row.parts?.length === 1 ? row.parts[0] : undefined;
-    return part?.type !== "card" || part.card.kind !== "box-item" || !delivered.has(part.card.item.id);
+function boxPart(row: ThreadMessage) {
+  const part = row.parts?.length === 1 ? row.parts[0] : undefined;
+  return part?.type === "card" && part.card.kind === "box-item" ? { ...part, card: part.card } : null;
+}
+
+export function deliveredBoxItems(rows: readonly ThreadMessage[]): BoxItem[] {
+  return rows.flatMap((row) => {
+    const part = boxPart(row);
+    return part && row.id === part.id ? [part.card.item] : [];
   });
-  const insertions = new Map<number, ThreadMessage[]>();
-  for (const delivery of deliveries) {
-    let insert = delivery.after ? visible.lastIndexOf(delivery.after) + 1 : 0;
-    if (insert === 0 && delivery.after) {
-      const { role, ts } = delivery.after;
-      // Streaming replaces row objects as the text grows. Match the message again
-      // without depending on its current text or streaming status.
-      for (let i = visible.length - 1; i >= 0; i--) {
-        if (visible[i].role !== role || visible[i].ts !== ts) continue;
-        insert = i + 1;
-        break;
-      }
-    }
-    if (insert === 0) {
-      const later = visible.findIndex((row) => row.ts > delivery.at);
-      insert = later < 0 ? visible.length : later;
-    }
-    const cards = insertions.get(insert) ?? [];
-    for (const item of delivery.items) {
-      if (!dismissed.has(item.id)) {
-        cards.push(cardRow(boxCardId(item.id), boxCardPayload(item, delivery.titles), delivery.at));
-      }
-    }
-    insertions.set(insert, cards);
-  }
-  const out: ThreadMessage[] = [];
-  for (const [index, row] of visible.entries()) {
-    out.push(...(insertions.get(index) ?? []), row);
-  }
-  out.push(...(insertions.get(visible.length) ?? []));
-  return out;
+}
+
+/** Dismissed cards leave the display. A lesson can make its own cards actionable. */
+export function visibleBoxRows(
+  rows: ThreadMessage[],
+  dismissed: ReadonlySet<string>,
+  canFollow?: (item: BoxItem) => boolean,
+): ThreadMessage[] {
+  if (dismissed.size === 0 && !canFollow) return rows;
+  return rows.flatMap((row) => {
+    const part = boxPart(row);
+    if (!part) return [row];
+    const { item } = part.card;
+    if (dismissed.has(item.id)) return [];
+    if (!canFollow?.(item)) return [row];
+    return [{ ...row, parts: [{ ...part, card: { ...part.card, canFollow: true } }] }];
+  });
 }
 
 /** What a gesture on a box card asks for, or null for another card or an item gone from the box. */

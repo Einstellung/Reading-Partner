@@ -28,10 +28,9 @@
 // The call is built here and held for the life of the shell (use-voice-call.ts),
 // so it outlives every screen it is carried across.
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import type { BoxItem } from "../../../box/types";
 import { useT } from "../../../i18n";
 import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/haptics";
 import { hasNativeSpeech } from "../../../platform/app/platform";
@@ -45,13 +44,11 @@ import { Button } from "../ui/button";
 import { OVERLAY_Z, useBottomSheetOpen } from "../ui/overlay";
 import { CallResultCard } from "./CallResultCard";
 import { Companion, CompanionCase } from "./Companion";
-import type { CompanionJumpTargets } from "./CompanionCorner";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
 import { LumenCallScreen, Grip, type GripHandlers } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
-import { doorFocusKey, type DoorFocus, type Place } from "./box-jump";
-import { dismissBoxItem, followBoxItem, registerDoorOpener } from "./box-follow";
+import { doorFocusKey } from "./box-jump";
 import { expandedHeadLayout } from "./call-screen-layout";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
@@ -79,7 +76,6 @@ import {
 	type ReaderChatPage,
 	type WideStage,
 } from "./lumen-stage";
-import { openLessonDoor } from "../../../reading/session/lesson-entry";
 import {
 	PHONE_KEY_EDGE_PX,
 	PHONE_KEY_TOP_PX,
@@ -91,14 +87,9 @@ import {
 } from "./phone-row";
 import { useBoxItems } from "./use-box-items";
 import type { ChatBoxTap } from "./use-chat-box";
-import { doorDate } from "../../../soul/door";
 import { voiceDestination, voiceDestinationKey, type ReaderVoiceConversation } from "./voice-destination";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
-
-interface DoorOpen {
-	date?: string;
-	focus?: DoorFocus;
-}
+import { useLumenBox } from "./use-lumen-box";
 
 const SAFE_TOP = "env(safe-area-inset-top)";
 const SAFE_LEFT = "env(safe-area-inset-left)";
@@ -125,7 +116,8 @@ export function LumenTop({
 	readerControlsVisible = false,
 	readerCallTarget,
 	onReaderChatTap,
-	targets,
+	onOpenDocument,
+	renderInSettings,
 }: {
 	shell: "phone" | "desktop";
 	/** The logo's switch, per device (corner-pref.ts). Hidden draws nothing but a call already up. */
@@ -143,7 +135,9 @@ export function LumenTop({
 	/** The right side of the reader bar, before Book AI and More. */
 	readerCallTarget?: HTMLDivElement | null;
 	onReaderChatTap?: ChatBoxTap;
-	targets: CompanionJumpTargets;
+	onOpenDocument?: (doc: IntakeOpenDocument) => void | Promise<void>;
+	/** Render the controls as descendants of the Settings dialog's focus scope. */
+	renderInSettings?: (content: ReactNode, shown: boolean, chatOpen: boolean) => ReactNode;
 }) {
 	const t = useT();
 	const companionName = useCompanionName();
@@ -153,9 +147,13 @@ export function LumenTop({
 
 	const box = useBoxItems();
 	const count = box.items.length;
-	const [note, setNote] = useState<string | null>(null);
-
-	const [door, setDoor] = useState<DoorOpen | null>(null);
+	const { door, doorBoxTap, closeDoor, tap: tapBox, followIntake } = useLumenBox({
+		box,
+		bookId: openBookId,
+		inReader: inReader && openBookId !== null,
+		readerChatOpen: readerChatPage !== undefined,
+		onReaderChatTap,
+	});
 	const demoReaderVoice = import.meta.env.VITE_DEMO === "1";
 	const destination = voiceDestination(demoReaderVoice ? openBookId : null, door, readerVoiceConversation);
 	const destinationKey = voiceDestinationKey(destination);
@@ -166,7 +164,6 @@ export function LumenTop({
 	const [voiceNote, setVoiceNote] = useState<string | null>(null);
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
-	const doorBoxTap = useRef<ChatBoxTap | null>(null);
 	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
@@ -174,7 +171,8 @@ export function LumenTop({
 	const pageUp = page !== undefined;
 	const wide: WideStage = wideStage(full, pageUp);
 	const stage = asPhone ? phoneStage : wide;
-	const readerBar = inReader && door === null;
+	const inSettings = !!renderInSettings;
+	const readerBar = inReader && !inSettings && door === null;
 	const form = asPhone ? null : wideForm(wide, readerBar);
 	const readerWants = useReaderWantsLumen();
 
@@ -187,15 +185,6 @@ export function LumenTop({
 		if (!asPhone) return;
 		return () => phoneLumen.set({ atTop: false, live: false });
 	}, [asPhone]);
-
-	const openDoor = useCallback(() => {
-		setNote(null);
-		setDoor((open) => open ?? { date: doorDate() });
-	}, []);
-	const closeDoor = useCallback(() => setDoor(null), []);
-	const openDoorOn = useCallback((date: string, focus?: DoorFocus) => setDoor({ date, ...(focus ? { focus } : {}) }), []);
-	// The lesson's box cards (App.tsx) open this conversation through the same door.
-	useEffect(() => registerDoorOpener(openDoorOn), [openDoorOn]);
 
 	// A call that ends puts every size back.
 	useEffect(() => {
@@ -247,13 +236,8 @@ export function LumenTop({
 
 	const tap = () => {
 		const action = asPhone ? phoneTap(live, inReader, phoneStage, pageUp) : wideTap(inReader, wide);
-		if (action === "chat-tap") {
-			const tapChat = door ? doorBoxTap.current : onReaderChatTap;
-			tapChat?.(box);
-		} else if (action === "reader-tap") {
-			if (!openLessonDoor()) openDoor();
-		} else if (action === "open-door") openDoor();
-		else if (action === "grow") setPhoneStage(growPhone);
+		if (action === "grow") setPhoneStage(growPhone);
+		else if (action !== "none") tapBox();
 	};
 
 	// Escape on the desktop: the whole screen back to the page, the door's page
@@ -264,7 +248,7 @@ export function LumenTop({
 	const doorRef = useRef(door);
 	doorRef.current = door;
 	useEffect(() => {
-		if (asPhone) return;
+		if (asPhone && !inSettings) return;
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.repeat) return;
 			const step = escapeStep(fullRef.current, doorRef.current !== null);
@@ -276,7 +260,7 @@ export function LumenTop({
 		};
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);
-	}, [asPhone, closeDoor]);
+	}, [asPhone, closeDoor, inSettings]);
 
 	// A screen with no bar moves down to leave Lumen standing free his room
 	// (App.tsx reads the property on the column beside the sidebar).
@@ -325,25 +309,16 @@ export function LumenTop({
 		},
 	};
 
-	const place_ = useMemo<Place>(
-		() => ({ shell: asPhone ? "phone" : "desktop", inReader, openBookId }),
-		[asPhone, inReader, openBookId],
-	);
-	const follow = useCallback(
-		(item: BoxItem) => followBoxItem(item, place_, { targets, leaveDoor: closeDoor, openDoor: openDoorOn, say: setNote }),
-		[place_, targets, closeDoor, openDoorOn],
-	);
-	const dismiss = useCallback((item: BoxItem) => dismissBoxItem(item), []);
 	const doorBox = useMemo<DoorBox>(
-		() => ({ items: box.items, titles: box.titles, onFollow: (item) => void follow(item), onDismiss: dismiss, note }),
-		[box, follow, dismiss, note],
+		() => ({ items: box.items, titles: box.titles, onFollow: followIntake }),
+		[box, followIntake],
 	);
 	const openDocument = useCallback(
 		(doc: IntakeOpenDocument) => {
 			closeDoor();
-			void targets.openDocument?.(doc);
+			void onOpenDocument?.(doc);
 		},
-		[targets, closeDoor],
+		[onOpenDocument, closeDoor],
 	);
 
 	const doorChat = door && (
@@ -354,11 +329,13 @@ export function LumenTop({
 			!asPhone && "[&>[role=dialog]>.bg-chat-surface>div.h-14:first-child]:min-h-20",
 		)}>
 			<DoorChat
-				key={`${door.date ?? "today"}:${doorFocusKey(door.focus)}`}
+				key={`${door.date}:${doorFocusKey(door.focus)}`}
 				form={asPhone ? "sheet" : "page"}
 				lumenRow={asPhone && (shown || live)}
-				{...(door.date ? { date: door.date } : {})}
+				date={door.date}
 				{...(door.focus ? { focus: door.focus } : {})}
+				initialBox={door.initialBox}
+				inSettings={inSettings}
 				box={doorBox}
 				boxTapRef={doorBoxTap}
 				onOpenDocument={openDocument}
@@ -430,7 +407,7 @@ export function LumenTop({
 		</Button>
 	);
 
-	if (!shown && !live) return doorChat;
+	if (!shown && !live) return renderInSettings ? renderInSettings(doorChat, false, door !== null) : doorChat;
 
 	const callControls = (
 		<div
@@ -482,9 +459,9 @@ export function LumenTop({
 	);
 
 	// A fullscreen dialog owns its focus scope (docs/pitfall/746).
-	return (
+	const content = (
 		<div
-			className="contents [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible"
+			className="contents [body:has([data-slot=dialog-full-screen-content][data-state=open]:not([data-lumen-settings]))_&]:invisible"
 			style={big ? expandedHeadLayout(expandedStage, asPhone, keyboard?.covered) as CSSProperties : undefined}
 		>
 			{doorChat}
@@ -536,7 +513,7 @@ export function LumenTop({
 							size="icon-touch"
 							aria-label={caseLabel(count)}
 							aria-haspopup="dialog"
-							onClick={openDoor}
+							onClick={tapBox}
 							className={cn(
 								"pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full",
 								inBar ? "right-[calc(100%-2px)]" : "right-[calc(100%-3px)]",
@@ -574,4 +551,5 @@ export function LumenTop({
 			{inBar ? readerCallTarget && createPortal(callControls, readerCallTarget) : callControls}
 		</div>
 	);
+	return renderInSettings ? renderInSettings(content, !hidden, door !== null) : content;
 }

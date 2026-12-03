@@ -6,8 +6,8 @@
 // is door-sheet.ts.
 //
 // The box is in here (2026-10-15): today's conversation draws every item still
-// in the box as a card among its rows. Those rows are drawn, never sent and
-// never written — the hook's own rows are what the model and the file see.
+// in the box as a preview among its rows. Cards delivered by Lumen become
+// part of the conversation.
 //
 // Two forms, by shell. On the phone it is the whole screen, risen from the
 // bottom and pulled back down by its top bar, and the companion stands down while it is
@@ -60,12 +60,13 @@ import { fullPadding, panelPadding } from "./door-panel";
 import { sheetCloses, sheetOffset } from "./door-sheet";
 import { PHONE_ROW_PX } from "./phone-row";
 import { boxCardGesture, timelineItems, withBoxCards } from "./box-timeline";
-import { doorFocusSelector, type DoorFocus } from "./box-jump";
+import { doorFocusSelector, staysUntilDecided, type DoorFocus } from "./box-jump";
 import companionIcon from "./companion-icon.webp";
 import type { IntakeOpenDocument } from "./intake-view";
 import { useCompanionName } from "../base/use-companion-name";
 import { useDoorChat } from "./use-door-chat";
 import { useChatBox, type ChatBoxTap } from "./use-chat-box";
+import type { BoxItems } from "./use-box-items";
 import { voiceOffLine, voicePhaseLine, type VoiceEntry } from "./door-voice";
 import type { SessionPhase } from "../../../soul/voice/voice-session";
 
@@ -75,9 +76,6 @@ export interface DoorBox {
 	items: BoxItem[];
 	titles: Record<string, string>;
 	onFollow(item: BoxItem): void;
-	onDismiss(item: BoxItem): void;
-	/** One line about the last card followed, when it could not be followed here. */
-	note: string | null;
 }
 
 /** Voice chat with the companion, as the corner holds it (CompanionCorner). */
@@ -106,6 +104,8 @@ export function DoorChat({
 	focus,
 	box,
 	boxTapRef,
+	initialBox,
+	inSettings = false,
 	onOpenDocument,
 	voice,
 	lumenRow = false,
@@ -119,6 +119,8 @@ export function DoorChat({
 	onToggleFull?: () => void;
 	box?: DoorBox;
 	boxTapRef?: MutableRefObject<ChatBoxTap | null>;
+	initialBox?: BoxItems;
+	inSettings?: boolean;
 	/** How far the corner stands above its usual place (use-corner-drag.ts). */
 	liftPx?: number;
 	/** The corner is docked at the left edge, and the panel stands there with it. */
@@ -144,15 +146,19 @@ export function DoorChat({
 	// is that day as it was.
 	const [today] = useState(() => !date || date === doorDate());
 	const rows = useMemo(
-		() => (box ? withBoxCards(chat.messages, timelineItems(box.items, chat.messages, today), box.titles) : chat.messages),
+		() => (box ? withBoxCards(chat.messages, timelineItems(box.items.filter(staysUntilDecided), chat.messages, today), box.titles) : chat.messages),
 		[box, chat.messages, today],
 	);
-	const chatBox = useChatBox(chat.stickKey, chat.messages, rows);
+	const chatBox = useChatBox(chat.thread, chat.messages, rows);
 	useLayoutEffect(() => {
 		if (!boxTapRef) return;
 		boxTapRef.current = chatBox.tap;
 		return () => { boxTapRef.current = null; };
 	}, [boxTapRef, chatBox.tap]);
+	const receivedInitialBox = useRef(false);
+	useEffect(() => {
+		if (initialBox && !receivedInitialBox.current && chatBox.tap(initialBox)) receivedInitialBox.current = true;
+	}, [initialBox, chatBox.tap]);
 	const chatAction = chat.onCardAction;
 	const onCardAction = (cardId: string, action: CardAction) => {
 		const gesture = boxCardGesture(cardId, action, chatBox.items) ?? boxCardGesture(cardId, action, box?.items ?? []);
@@ -161,10 +167,7 @@ export function DoorChat({
 			return;
 		}
 		if (gesture.kind === "follow") box.onFollow(gesture.item);
-		else {
-			chatBox.dismiss(gesture.item.id);
-			box.onDismiss(gesture.item);
-		}
+		else chatBox.dismiss(gesture.item);
 	};
 
 	// The sheet's pull: a finger on its top bar drags it down, and lets it go
@@ -310,7 +313,6 @@ export function DoorChat({
 			<div className="flex items-center pl-1.5" style={{ height: PHONE_ROW_PX }}>
 				{closeKey}
 			</div>
-			{box?.note && <p className="m-0 px-3.5 pb-1.5 text-[12px] text-muted-foreground">{box.note}</p>}
 		</div>
 	);
 	const header = form === "sheet" && lumenRow ? rowHeader : (
@@ -342,7 +344,6 @@ export function DoorChat({
 			)}
 			{closeKey}
 			</div>
-			{box?.note && <p className="m-0 px-3.5 pb-1.5 text-[12px] text-muted-foreground">{box.note}</p>}
 		</div>
 	);
 
@@ -383,11 +384,11 @@ export function DoorChat({
 					role="dialog"
 					aria-label={t("shell.door.title", { name: companionName })}
 					className={cn(
-						"absolute inset-0 flex flex-col bg-chat-surface p-safe motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						"inset-0 flex flex-col bg-chat-surface p-safe motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						inSettings ? "fixed" : "absolute",
 						OVERLAY_Z.floating,
 					)}
 				>
-					{box?.note && <p className="m-0 px-14 pt-3 text-[12px] text-muted-foreground">{box.note}</p>}
 					{view}
 				</div>
 			</OverlaySurface>
@@ -403,7 +404,8 @@ export function DoorChat({
 					role="dialog"
 					aria-label={t("shell.door.title", { name: companionName })}
 					className={cn(
-						"absolute inset-0 motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300",
+						"inset-0 motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300",
+						inSettings ? "fixed" : "absolute",
 						OVERLAY_Z.floating,
 					)}
 				>

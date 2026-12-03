@@ -635,7 +635,8 @@ export function useLessonCall(book: LessonBook): LessonCall {
       setThreadId(id);
       setMessages(thread ? thread.messages.map(rehydrateMessage) : []);
       unlisten = listenToThread(bookId, id, (message, update) => {
-        if (!message.voice) return;
+        if (!message.voice && !message.insertByTime) return;
+        if (message.insertByTime) lastTsRef.current = Math.max(lastTsRef.current, message.ts);
         const row = rehydrateMessage(message);
         setMessages((previous) => update ? withUpdatedRow(previous, row) : withArrivedRow(previous, row));
       });

@@ -44,9 +44,9 @@ function Screen({ page }: { page: "home" | "book" | ReaderChatPage }) {
 				shell="desktop"
 				shown
 				inReader={inReader}
+				openBookId={inReader ? "book" : null}
 				readerChatPage={page === "lesson" || page === "thread" ? page : undefined}
 				readerCallTarget={readerCallTarget}
-				targets={{ goToMeals: () => {} }}
 			/>
 		</>
 	);

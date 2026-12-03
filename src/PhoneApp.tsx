@@ -6,7 +6,7 @@
 // Back has one definition, `goBack`, and three things reach it: the top bar
 // button on every screen, the left-edge swipe, and the Android system button.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { bindSystemBack } from "./platform/app/back-button";
 import { listTopics, onFiledElsewhere, type Topic } from "./platform/app/topics";
 import { listLibraryEntries, type LibraryEntry } from "./platform/app/library";
@@ -27,11 +27,9 @@ import { useMealsHost } from "./ui/components/meals/use-meals-host";
 import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
-import { followBoxItem } from "./ui/components/companion/box-follow";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
-import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
-import type { BoxItem } from "./box/types";
+import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
 import { LumenRowContext, PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
@@ -43,7 +41,7 @@ import PhoneReader from "./ui/components/phone/reader/PhoneReader";
 import PhoneLessonScreen from "./ui/components/phone/lesson/PhoneLessonScreen";
 import PhoneLessonIntroSheet from "./ui/components/phone/lesson/PhoneLessonIntroSheet";
 import PhoneShelf, { type PhoneBookOpen } from "./ui/components/phone/PhoneShelf";
-import { continueReading, conversationDoor } from "./ui/components/phone/shelf-list";
+import { continueReading } from "./ui/components/phone/shelf-list";
 import {
   back,
   backIsAvailable,
@@ -292,28 +290,9 @@ export default function PhoneApp({
     },
     [device?.lessonIntroSeen, enterLesson],
   );
-  const companionTargets = useMemo<CompanionJumpTargets>(() => ({
-    goToMeals: () => onNavigate("meals"),
-    openBookConversation: (bookId, threadId) => {
-      for (const topic of topics ?? []) {
-        const file = topic.files.find((one) => one.hash === bookId);
-        if (!file) continue;
-        const entry = entries[bookId];
-        const book = { bookId, name: entry?.title || file.name, topicId: topic.id, path: file.path };
-        if (conversationDoor(entry?.format) === "lesson") openLesson(book);
-        else openReader({ ...book, threadId });
-        return;
-      }
-    },
-    openDocument: (doc) =>
-      openReader({ bookId: doc.hash, name: doc.title, topicId: doc.topicId, path: doc.path }),
-  }), [onNavigate, topics, entries, openLesson, openReader]);
-  const followReaderBoxItem = useCallback((item: BoxItem) => {
-    void followBoxItem(item, { shell: "phone", inReader: true, openBookId: inReader ? base.bookId : base.kind === "lesson" ? base.bookId : null }, {
-      targets: companionTargets,
-      say: (line) => { if (line) pushToast("info", line); },
-    });
-  }, [base, inReader, companionTargets, pushToast]);
+  const openIntakeDocument = useCallback((doc: IntakeOpenDocument) =>
+    openReader({ bookId: doc.hash, name: doc.title, topicId: doc.topicId, path: doc.path }),
+  [openReader]);
   const startLesson = useCallback(() => {
     const book = lessonIntro;
     setLessonIntro(null);
@@ -362,6 +341,19 @@ export default function PhoneApp({
   useEffect(
     () => registerPlaces(shellPlaces({ goToScreen: onNavigate }, PHONE_PLACES)),
     [onNavigate],
+  );
+
+  const settingsDialog = (lumen?: ReactNode, lumenShown?: boolean, lumenChatOpen?: boolean) => (
+    <SettingsDialog
+      settings={settings}
+      onSettingsChange={applySettings}
+      device={device}
+      onDeviceChange={applyDevice}
+      onClose={goBack}
+      lumen={lumen}
+      lumenShown={lumenShown}
+      lumenChatOpen={lumenChatOpen}
+    />
   );
 
   return (
@@ -479,7 +471,6 @@ export default function PhoneApp({
               onOverlayChange={onOverlayChange}
               onNotice={pushToast}
               boxTapRef={readerBoxTap}
-              onFollowBoxItem={followReaderBoxItem}
               onVoiceConversation={setReaderVoiceConversation}
               {...(canOpenIn ? { onOpenIn: () => handOver(base.bookId, base.name) } : {})}
             />
@@ -501,7 +492,6 @@ export default function PhoneApp({
               onOverlayChange={onOverlayChange}
               onBack={goBack}
               boxTapRef={readerBoxTap}
-              onFollowBoxItem={followReaderBoxItem}
               onVoiceConversation={setReaderVoiceConversation}
               {...(openedBook.threadId ? { threadId: openedBook.threadId } : {})}
               onSwitchBook={(bookId, name) => {
@@ -537,23 +527,10 @@ export default function PhoneApp({
             : {})}
         />
 
-        {showSettings && (
-          <SettingsDialog
-            settings={settings}
-            onSettingsChange={applySettings}
-            device={device}
-            onDeviceChange={applyDevice}
-            onClose={goBack}
-          />
-        )}
+        {showSettings && !gates.companion && settingsDialog()}
       </div>
 
-      {/* The companion, bottom right, on every screen this shell draws (docs/68). A card
-          born over a book opens that book's conversation: a paper's lesson, an
-          EPUB's thread over its page (companion/box-jump.ts). One born in the
-          coach or a retell cannot jump here and says so. Typing to the companion opens a chat of its own here,
-          which draws cards like every other chat, so it gets the card table
-          too. */}
+      {/* Lumen keeps the call and door conversation across screens. */}
       {gates.companion && (
       <CardRegistryProvider>
       <LumenTop
@@ -562,12 +539,13 @@ export default function PhoneApp({
         inReader={base.kind === "reader" || base.kind === "lesson"}
         openBookId={!showSettings && (base.kind === "reader" || base.kind === "lesson") ? base.bookId : null}
         bookTitle={base.kind === "reader" || base.kind === "lesson" ? base.name : null}
-        readerChatPage={demoPdfLesson || (base.kind === "reader" && overlayOpen) ? "lesson" : undefined}
+        readerChatPage={!showSettings && (demoPdfLesson || (base.kind === "reader" && overlayOpen)) ? "lesson" : undefined}
         readerVoiceConversation={showSettings ? undefined : readerVoiceConversation}
         readerControlsVisible={demoPdfLesson}
-        onReaderChatTap={(box) => readerBoxTap.current?.(box)}
-        stoodDown={base.kind === "lesson" && !demoPdfLesson}
-        targets={companionTargets}
+        onReaderChatTap={(box) => readerBoxTap.current?.(box) ?? false}
+        stoodDown={!showSettings && base.kind === "lesson" && !demoPdfLesson}
+        onOpenDocument={openIntakeDocument}
+        renderInSettings={showSettings ? settingsDialog : undefined}
       />
       </CardRegistryProvider>
       )}

@@ -22,6 +22,7 @@ export interface ThreadMessage {
 	// drew itself and on messages written before ids existed.
 	id?: string;
 	voice?: true;
+	insertByTime?: true;
 	voicePreview?: true;
 	// The run this line of the soul's answers, when it answers one rather than
 	// the reader (platform/app/threads.ts). Carried through rehydration.

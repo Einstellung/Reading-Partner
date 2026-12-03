@@ -38,7 +38,11 @@ export default function PhoneBookLesson(props: {
   const t = useT();
   const { lesson } = props;
   const call = lesson.call;
-  const chatBox = useReaderChatBox(call?.threadId ?? "", call?.messages ?? [], props);
+  const chatBox = useReaderChatBox(call ? {
+    key: props.bookId,
+    threadId: call.threadId,
+    ensure: () => lesson.ensureAsideRecord(call),
+  } : undefined, call?.messages ?? [], props);
   if (!call) return null;
 
   const quote = props.quote?.replace(/\s+/g, " ").trim() || null;

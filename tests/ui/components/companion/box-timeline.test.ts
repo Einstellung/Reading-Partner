@@ -10,14 +10,15 @@ import {
   boxCardGesture,
   boxCardId,
   boxCardPayload,
-  boxDelivery,
+  boxDeliveryRows,
+  deliveredBoxItems,
   itemIdOfBoxCard,
   timelineItems,
   withBoxCards,
-  withBoxDeliveries,
+  visibleBoxRows,
   withLessonBoxCards,
 } from "../../../../src/ui/components/companion/box-timeline";
-import { cardRow } from "../../../../src/ui/components/chat/chatParts";
+import { cardRow, rehydrateMessage } from "../../../../src/ui/components/chat/chatParts";
 import type { ThreadMessage } from "../../../../src/ui/components/chat/types";
 
 function item(id: string, over: Partial<BoxItem> = {}): BoxItem {
@@ -122,34 +123,28 @@ test("a gesture on a box card names its item; other cards and gone items are not
   expect(boxCardGesture(boxCardId("a"), { kind: "navigate" }, items)).toBeNull();
 });
 
-test("a tap moves the unread cards to the end of the current page and preserves their order", () => {
+test("a delivery appends unread cards after the conversation in arrival order", () => {
   const rows = [say(100, "passage", { readingHere: here }), say(200)];
   const items = [item("late", { createdAt: 80 }), item("early", { createdAt: 50 })];
-  const delivery = boxDelivery(rows, items, { b1: "The original book" }, new Set(), 250)!;
-  const delivered = new Set(["early", "late"]);
-  for (const shown of [rows, withBoxCards(rows, items, {}), withLessonBoxCards(rows, items, {})]) {
-    const appended = withBoxDeliveries(shown, [delivery], delivered, new Set());
-    expect(ids(appended)).toEqual([100, 200, boxCardId("early"), boxCardId("late")]);
-    expect(appended[2].parts?.[0]).toMatchObject({ card: { kind: "box-item", bookTitle: "The original book" } });
-  }
-  expect(boxDelivery(rows, items, {}, delivered, 260)).toBeNull();
-  expect(boxDelivery(rows, [], {}, new Set(), 260)).toBeNull();
-});
+  const box = { items, titles: { b1: "The original book" }, contexts: {} };
+  const delivery = boxDeliveryRows(rows, box, 190);
+  expect(delivery.map(({ message }) => message.ts)).toEqual([201, 202]);
+  const appended = [...rows, ...delivery.map(({ message }) => rehydrateMessage(message))];
+  expect(ids(appended)).toEqual([100, 200, boxCardId("early"), boxCardId("late")]);
+  expect(appended[2].parts?.[0]).toMatchObject({ card: { kind: "box-item", bookTitle: "The original book" } });
+  expect(deliveredBoxItems(appended).map((one) => one.id)).toEqual(["early", "late"]);
+  expect(boxDeliveryRows(appended, box, 260)).toEqual([]);
+  expect(withBoxCards(appended, timelineItems(items, appended, true), box.titles)).toBe(appended);
+  expect(withLessonBoxCards(appended, items, box.titles)).toBe(appended);
 
-test("seen cards stay at the tap's position as the reply settles and the reader sends again", () => {
-  const working = say(200, "working", { role: "ai", streaming: true });
-  const existing = [say(100), working];
-  const delivery = boxDelivery(existing, [item("a")], {}, new Set(), 300)!;
-  const settled = { ...working, text: "Complete reply", streaming: false };
-  const rows = [existing[0], settled, say(400)];
-  const delivered = new Set(["a"]);
-  expect(ids(withBoxDeliveries(rows, [delivery], delivered, new Set()))).toEqual([100, 200, boxCardId("a"), 400]);
-  expect(withBoxDeliveries(rows, [delivery], delivered, delivered)).toEqual(rows);
+  const dismissed = visibleBoxRows(appended, new Set(["early"]), (one) => one.id === "late");
+  expect(ids(dismissed)).toEqual([100, 200, boxCardId("late")]);
+  expect(dismissed[2].parts?.[0]).toMatchObject({ card: { canFollow: true } });
 });
 
 test("a tap excludes an intake already drawn in the real conversation and its folded items", () => {
   const intake = item("i", { kind: "link-intake", body: "intake-1", boxId: "run-1" });
   const foldedItem = item("folded", { boxId: "run-1" });
   const rows = [cardRow("intake-card", { kind: "link-intake", intakeId: "intake-1" }, 90)];
-  expect(boxDelivery(rows, [intake, foldedItem], {}, new Set(), 200)).toBeNull();
+  expect(boxDeliveryRows(rows, { items: [intake, foldedItem], titles: {}, contexts: {} }, 200)).toEqual([]);
 });

@@ -57,8 +57,9 @@ interface Held {
 
 export default function PhoneLesson(props: LessonViewProps) {
   const t = useT();
-  const chatBox = useReaderChatBox(props.threadId ?? "", props.messages, props, props.onCardAction);
   const { bookId, threadId, ensureVoiceThread, onSend, onVoiceConversation } = props;
+  const chatBox = useReaderChatBox(threadId ? { key: bookId, threadId, ensure: ensureVoiceThread } : undefined,
+    props.messages, props, props.onCardAction);
   const voiceKind = props.aside ? "aside" : "lesson";
   useLayoutEffect(() => {
     if (!onVoiceConversation || !threadId) return;

@@ -1094,3 +1094,11 @@ test("a settled voice line lands at its original time and a correction uses its 
     "typed earlier", "spoken correction", "typed later",
   ]);
 });
+
+test("a turn that lands after a delivered card writes its earlier reply above the card", () => {
+  store.createBook("book1", "t1");
+  store.append("book1", "t1", { role: "user", text: "question", ts: 10 });
+  store.append("book1", "t1", { role: "ai", id: "card", text: "card context", ts: 30, insertByTime: true });
+  store.append("book1", "t1", { role: "ai", text: "answer", ts: 20 });
+  expect(store.get("book1", "t1")?.messages.map(({ text }) => text)).toEqual(["question", "answer", "card context"]);
+});

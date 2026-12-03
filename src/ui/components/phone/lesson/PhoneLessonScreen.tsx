@@ -81,7 +81,7 @@ export default function PhoneLessonScreen(props: LessonBindings & {
     topicId: props.topicId,
     topicName: props.topicName,
   };
-  const { boxTapRef, onFollowBoxItem, onVoiceConversation } = props;
+  const { boxTapRef, onVoiceConversation } = props;
 
   if (open) {
     return (
@@ -93,7 +93,6 @@ export default function PhoneLessonScreen(props: LessonBindings & {
         span={open.span}
         onBack={leave}
         boxTapRef={boxTapRef}
-        onFollowBoxItem={onFollowBoxItem}
         onVoiceConversation={onVoiceConversation}
       />
     );
@@ -108,7 +107,6 @@ export default function PhoneLessonScreen(props: LessonBindings & {
       messages={call.messages}
       threadId={call.threadId}
       boxTapRef={boxTapRef}
-      onFollowBoxItem={onFollowBoxItem}
       onVoiceConversation={onVoiceConversation}
       streaming={call.streaming}
       onSend={call.send}
@@ -149,7 +147,6 @@ function PhoneLessonAside(props: LessonBindings & { book: LessonBook; span: stri
       messages={call.messages}
       threadId={call.threadId || props.book.threadId}
       boxTapRef={props.boxTapRef}
-      onFollowBoxItem={props.onFollowBoxItem}
       onVoiceConversation={props.onVoiceConversation}
       ensureVoiceThread={props.book.ensureThread}
       streaming={call.streaming}

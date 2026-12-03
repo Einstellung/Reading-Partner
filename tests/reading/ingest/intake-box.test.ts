@@ -14,7 +14,7 @@ import {
   intakeIdOfItem,
 } from "../../../src/reading/ingest/intake-box";
 import { chooseIntakeTopic, startTopicIntake } from "../../../src/reading/ingest/topic-intake";
-import { planItemJump, stateAfterFollow, staysUntilDecided } from "../../../src/ui/components/companion/box-jump";
+import { intakeBoxDestination, stateAfterFollow, staysUntilDecided } from "../../../src/ui/components/companion/box-jump";
 import { cardsHere } from "../../../src/ui/components/companion/box-cards";
 import { mapDisk } from "../../support/map-disk";
 import { memoryIntakes } from "./intake-fixtures";
@@ -62,9 +62,9 @@ test("following it opens the door conversation of its day at the card, and leave
   const box = createBoxStore(mapDisk());
   const s = await started(box);
   const [item] = await box.open(UNSEEN);
-  expect(planItemJump(item, { shell: "phone", inReader: false, openBookId: null })).toEqual({
-    steps: [{ step: "open-door-chat", date: "2026-10-08", focus: { intakeId: s.intakeId } }],
-    unreachable: null,
+  expect(intakeBoxDestination(item)).toEqual({
+    date: "2026-10-08",
+    focus: { intakeId: s.intakeId },
   });
   expect(staysUntilDecided(item)).toBe(true);
   expect(stateAfterFollow(item)).toBeNull();

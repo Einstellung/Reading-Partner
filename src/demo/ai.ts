@@ -4,6 +4,7 @@
 // and the rest) on the seeded books exactly as it would for a live model.
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type TranscriptContext } from "@earendil-works/pi-ai";
 import { providers } from "../ai/providers";
+import { readBoxCardContext } from "../box/card-context";
 import { replyStep, type ScenarioReplies } from "./scenario";
 
 interface Message {
@@ -30,6 +31,25 @@ export function turnPosition(messages: readonly Message[]): { userText: string; 
   return { userText: last >= 0 ? textOf(messages[last].content) : "", step };
 }
 
+/** The demo can discuss the delivered card using the same replayed transcript as a real model. */
+export function demoBoxAnswer(messages: readonly Message[], userText: string): string | null {
+  const lastUser = messages.map((message) => message.role).lastIndexOf("user");
+  for (let i = lastUser - 1; i >= 0 && messages[i].role !== "user"; i--) {
+    const card = readBoxCardContext(textOf(messages[i].content));
+    if (!card) continue;
+    if (!/(?:这[张个]|卡片|盒子|睁(?:开|眼)|\bcard\b|\bbox\b|\beyes?\b)/i.test(userText) && !userText.includes(card.title)) return null;
+    const where = card.book ? `出自《${card.book}》${card.page ? `第 ${card.page} 页` : ""}。` : "";
+    const reply = [`你问的是「${card.title}」${where ? `，${where}` : "。"}`];
+    if (card.body) reply.push(card.body);
+    if (card.passage) reply.push(`原文是「${card.passage.replace(/\s+/g, " ")}」。`);
+    if (card.passage?.includes("the dull yellow eye")) {
+      reply.push("眼睛先睁开，维克多就从观察自己作品的人变成了被造物注视的人。呼吸和抽动证明它活了，那一眼则让这件事突然变得可怕。");
+    }
+    return reply.join("\n\n");
+  }
+  return null;
+}
+
 // The voice call answers from its own script (voice.ts) while a call is up.
 let voiceAnswer: ((userText: string) => string | null) | null = null;
 export function setVoiceAnswer(answer: typeof voiceAnswer): void {
@@ -44,6 +64,8 @@ export function installDemoAi(replies: ScenarioReplies): void {
   });
   const answer = (context: TranscriptContext) => {
     const { userText, step } = turnPosition(context.messages ?? []);
+    const box = step === 0 ? demoBoxAnswer(context.messages ?? [], userText) : null;
+    if (box) return fauxAssistantMessage(fauxText(box));
     const voiceFront = getCurrentTools(context.messages).some((tool) => tool.name === "read_out");
     const spoken = step === 0 && voiceFront ? voiceAnswer?.(userText) : null;
     if (spoken) return fauxAssistantMessage(fauxText(spoken));

@@ -69,17 +69,19 @@ export { resolveFromFile as resolveBookThread };
 // The door a shell's Lumen press tries first. The reader on screen registers
 // its entry while a book is open; the press calls openLessonDoor() and falls
 // back to Lumen's own conversation when it answers false (no book open).
-let lessonDoor: (() => void) | null = null;
+type LessonDoor = () => void | LessonEntryResult | Promise<void | LessonEntryResult>;
+let lessonDoor: LessonDoor | null = null;
 
-export function registerLessonDoor(door: (() => void) | null): () => void {
+export function registerLessonDoor(door: LessonDoor | null): () => void {
   lessonDoor = door;
   return () => {
     if (lessonDoor === door) lessonDoor = null;
   };
 }
 
-export function openLessonDoor(): boolean {
+export function openLessonDoor(after?: (result: void | LessonEntryResult) => void): boolean {
   if (!lessonDoor) return false;
-  lessonDoor();
+  const result = lessonDoor();
+  if (after) void Promise.resolve(result).then(after, () => after("cancelled"));
   return true;
 }

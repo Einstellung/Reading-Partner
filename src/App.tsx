@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   isPageMark,
   type Annotation,
@@ -32,8 +32,6 @@ import { getThread, type ThreadMessage } from "./platform/app/threads";
 import { DEFAULT_SETTINGS, type Settings } from "./platform/app/settings";
 import { buildGlossary } from "./ai/voice";
 import { defaultModelTakesImages } from "./ai";
-import { loadTalkOutline } from "./reading/talk";
-import { loadRetell } from "./reading/retell";
 import { prepKind, type Citation } from "./reading/prep";
 import { usePrep } from "./reading/prep/papers/use-prep";
 import { usePrepTrigger } from "./reading/session/use-prep-trigger";
@@ -111,19 +109,20 @@ import type { ReaderShell } from "./reading/session/shell";
 import { keepReadingPosition } from "./reading/reading-position";
 import { Button } from "./ui/components/ui/button";
 import { OVERLAY_Z } from "./ui/components/ui/overlay";
-import LibraryScreen, { type StudyOpen } from "./ui/components/library/LibraryScreen";
+import LibraryScreen from "./ui/components/library/LibraryScreen";
 import Toast, { useToasts } from "./ui/components/common/Toast";
 import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
-import { dismissBoxItem, followBoxItem, markBoxItemTold } from "./ui/components/companion/box-follow";
+import { followBoxIntake } from "./ui/components/companion/box-follow";
+import type { BoxItem } from "./box/types";
+import { threadHome } from "./reading/session/documents";
 import { lessonBoxCitation } from "./ui/components/companion/box-jump";
 import { useBoxItems } from "./ui/components/companion/use-box-items";
 import { useChatBox } from "./ui/components/companion/use-chat-box";
 import { visibleReaderVoiceConversation } from "./ui/components/companion/voice-destination";
-import type { CompanionJumpTargets } from "./ui/components/companion/CompanionCorner";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
@@ -244,9 +243,6 @@ export default function App() {
   // has twenty books, a moment before their most recent one appears in its place.
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
-  // A coaching conversation or a retell a box card asked for (LibraryScreen opens it).
-  const [studyOpen, setStudyOpen] = useState<StudyOpen | null>(null);
-  const clearStudyOpen = useCallback(() => setStudyOpen(null), []);
 
   // The launch layer in front of the library, only meaningful when not in the
   // reader.
@@ -380,8 +376,6 @@ export default function App() {
   // The meals line (docs/73) is this device's Meals experiment
   // (platform/experiments). settings.meals is no longer read.
   const mealsOn = gates.meals;
-  const mealsOnRef = useRef(mealsOn);
-  mealsOnRef.current = mealsOn;
   // A screen whose line was switched off while it was showing goes to Today.
   useEffect(() => {
     const reached = reachableScreen(homeScreen, { meals: mealsOn });
@@ -522,8 +516,6 @@ export default function App() {
   // written above the callback it reaches, so reading it late keeps its identity
   // stable and its declaration where it belongs.
   const openAsideThreadRef = useRef<(threadId: string) => void>(() => {});
-  // Where a box card in the lesson leads: companionTargets, written further down.
-  const boxTargetsRef = useRef<CompanionJumpTargets | null>(null);
   // Same reason, for the switch between the book and a supplement: a clicked
   // citation may name one, and onCitation is written above the door.
   const openDocumentRef = useRef<(id: string, name: string) => Promise<void>>(async () => {});
@@ -716,31 +708,37 @@ export default function App() {
         : (call?.messages ?? []),
     [call, lessonBox],
   );
-  const chatBox = useChatBox(call?.threadId ?? "", call?.messages ?? [], lessonRows);
-  const { items: deliveredBoxItems, dismiss: dismissDeliveredBox } = chatBox;
+  const inLesson = isBookLesson(call);
+  const lessonCitation = useCallback((item: BoxItem) =>
+    inLesson ? lessonBoxCitation(item.origin, docIdRef.current, annsRef.current) : null,
+  [annsRef, inLesson]);
+  const canFollowBoxItem = useCallback((item: BoxItem) => lessonCitation(item) !== null, [lessonCitation]);
+  const callHome = threadHome(call, { bookId: bookIdRef.current, docId: docIdRef.current });
+  const chatBox = useChatBox(call && callHome ? {
+    key: callHome,
+    threadId: call.threadId,
+    ensure: () => ensureAsideRecord(call),
+  } : undefined, call?.messages ?? [], lessonRows, inLesson ? canFollowBoxItem : undefined);
+  const { items: deliveredBoxItems, dismiss: dismissDeliveredBox, tap: deliverBoxItems } = chatBox;
   const onCardAction = useCallback((cardId: string, action: CardAction) => {
     const delivered = boxCardGesture(cardId, action, deliveredBoxItems);
     const box = delivered ?? boxCardGesture(cardId, action, lessonBoxRef.current.items);
     if (box) {
       if (box.kind === "dismiss") {
-        dismissDeliveredBox(box.item.id);
-        dismissBoxItem(box.item);
+        dismissDeliveredBox(box.item);
         return;
       }
-      const citation = delivered ? null : lessonBoxCitation(box.item.origin, docIdRef.current, annsRef.current);
+      const citation = lessonCitation(box.item);
       if (citation) {
+        if (!delivered) deliverBoxItems({ ...lessonBoxRef.current, items: [box.item] });
         onCitation(citation);
-        markBoxItemTold(box.item);
-      } else if (boxTargetsRef.current) {
-        const place = { shell: "desktop" as const, inReader: true, openBookId: bookIdRef.current };
-        void followBoxItem(box.item, place, { targets: boxTargetsRef.current });
-      }
+      } else followBoxIntake(box.item);
       return;
     }
     if (action.kind !== "navigate") return;
     if (action.to === "aside" && action.arg) openAsideThreadRef.current(action.arg);
     if (action.to === "book" && action.arg) void openBookRef.current(action.arg);
-  }, [annsRef, onCitation, deliveredBoxItems, dismissDeliveredBox]);
+  }, [onCitation, deliveredBoxItems, deliverBoxItems, dismissDeliveredBox, lessonCitation]);
 
   // AI observations are a topic-level thing and show in the topic's sidebar
   // (ui/components/library/topic/ObservationSection.tsx, docs/31); the reader has
@@ -1124,7 +1122,7 @@ export default function App() {
     // (ui/components/chat/call/enter-lesson.ts). Lumen pressed over the page
     // comes here too (registerLessonDoor below).
     const stats = statsRef.current;
-    void enterLesson(
+    return enterLesson(
       {
         bookId,
         pageIndex: stats ? stats.pageIndex : null,
@@ -1279,62 +1277,23 @@ export default function App() {
   // prep run, its call and the conversation outlive the screen being shown.
   const mealsHost = useMealsHost({ enabled: mealsOn, screen: inReader ? null : homeScreen, onNavigate: setHomeScreen });
 
-  // What a card in the companion's column can reach in this shell (companion/box-jump.ts
-  // decides which of these a given card needs, and in what order).
-  const companionTargets = useMemo(
-    () => ({
-      openBook: async (bookId: string) => {
-        for (const topic of topics ?? []) {
-          const file = topic.files.find((one) => one.hash === bookId);
-          if (file) {
-            await openFile(file, topic.id);
-            return;
-          }
-        }
-      },
-      goToPage: (page: number) => viewRef.current?.navigate({ pageIndex: page - 1 }),
-      openThread: (bookId: string, threadId: string) => {
-        const thread = getThread(bookId, threadId);
-        if (thread) reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
-      },
-      openAnnotation: openThreadForAnnotation,
-      goToMeals: () => {
-        if (inReader) closeReader();
-        setHomeScreen(reachableScreen("meals", { meals: mealsOnRef.current }));
-      },
-      // A talk's coaching and a retell are drawn in their topic, read off the
-      // thing itself; one that has gone since opens nothing.
-      openCoach: async (outlineId: string) => {
-        const topicId = (await loadTalkOutline(outlineId).catch(() => null))?.topicId;
-        if (!topicId) return;
-        if (inReader) closeReader();
-        setActiveTopicId(topicId);
-        setHomeScreen("library");
-        setStudyOpen({ kind: "coach", topicId, id: outlineId });
-      },
-      openRetell: async (retellId: string) => {
-        const topicId = (await loadRetell(retellId).catch(() => null))?.topicId;
-        if (!topicId) return;
-        if (inReader) closeReader();
-        setActiveTopicId(topicId);
-        setHomeScreen("library");
-        setStudyOpen({ kind: "retell", topicId, id: retellId });
-      },
-      // An intake card's 「打开阅读」: the document was attached a moment ago,
-      // so the shelf is read fresh rather than out of the state above.
-      openDocument: async (doc: { hash: string; topicId: string }) => {
-        const topic = (await listTopics()).find((one) => one.id === doc.topicId);
-        const file = topic?.files.find((one) => one.hash === doc.hash);
-        if (file) await openFile(file, doc.topicId);
-      },
-    }),
-    [topics, openFile, reopenThreadCall, openThreadForAnnotation, inReader, closeReader],
-  );
+  const openShelfBook = useCallback(async (bookId: string) => {
+    for (const topic of topics ?? []) {
+      const file = topic.files.find((one) => one.hash === bookId);
+      if (file) {
+        await openFile(file, topic.id);
+        return;
+      }
+    }
+  }, [topics, openFile]);
+  openBookRef.current = openShelfBook;
 
-  // The same shelf lookup a receipt's book link needs. One way in, so a card and
-  // a receipt cannot open a book two different ways.
-  openBookRef.current = companionTargets.openBook;
-  boxTargetsRef.current = companionTargets;
+  // An intake attaches the document before the shelf has refreshed.
+  const openIntakeDocument = useCallback(async (doc: { hash: string; topicId: string }) => {
+    const topic = (await listTopics()).find((one) => one.id === doc.topicId);
+    const file = topic?.files.find((one) => one.hash === doc.hash);
+    if (file) await openFile(file, doc.topicId);
+  }, [openFile]);
 
   const readerVoiceThread = visibleReaderVoiceConversation(
     call,
@@ -1475,6 +1434,19 @@ export default function App() {
   // chip (QuoteCheckContext). One check per book text, so its cache empties
   // whenever the text changes.
   const verifyQuote = useMemo<QuoteCheck>(() => createQuoteCheck(fulltext), [fulltext]);
+
+  const readerSettingsDialog = (lumen?: ReactNode, lumenShown?: boolean, lumenChatOpen?: boolean) => (
+    <SettingsDialog
+      settings={settings}
+      onSettingsChange={applySettings}
+      device={device}
+      onDeviceChange={applyDevice}
+      onClose={() => setReaderSettings(false)}
+      lumen={lumen}
+      lumenShown={lumenShown}
+      lumenChatOpen={lumenChatOpen}
+    />
+  );
 
   return (
     <CardRegistryProvider>
@@ -1701,8 +1673,6 @@ export default function App() {
                 onTopicsChanged={refreshTopics}
                 onSay={(line) => pushToast("error", line)}
                 onTell={(line) => pushToast("info", line)}
-                open={studyOpen}
-                onOpened={clearStudyOpen}
               />
             </ComposerSlotContext.Provider>
           )}
@@ -1915,24 +1885,17 @@ export default function App() {
         shown={companionPlacement.shown}
         inReader={inReader}
         bookTitle={title ?? null}
-        readerChatPage={readerVoiceThread && !showGuidance ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
+        readerChatPage={readerVoiceThread && !readerSettings && !showGuidance ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
         readerVoiceConversation={readerSettings || showGuidance ? undefined : readerVoiceConversation}
         readerCallTarget={readerCallTarget}
         onReaderChatTap={chatBox.tap}
         openBookId={readerSettings ? null : bookIdRef.current}
-        targets={companionTargets}
+        onOpenDocument={openIntakeDocument}
+        renderInSettings={readerSettings ? readerSettingsDialog : undefined}
       />
       )}
 
-      {readerSettings && (
-        <SettingsDialog
-          settings={settings}
-          onSettingsChange={applySettings}
-          device={device}
-          onDeviceChange={applyDevice}
-          onClose={() => setReaderSettings(false)}
-        />
-      )}
+      {readerSettings && !gates.companion && readerSettingsDialog()}
     </KeyboardShell>
     </QuoteCheckContext.Provider>
     </FigureContext.Provider>

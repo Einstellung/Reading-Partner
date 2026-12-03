@@ -10,12 +10,14 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { UNSEEN, appBox } from "../../../box";
+import type { BoxCardContext } from "../../../box/card-context";
 import type { BoxItem } from "../../../box/types";
 import { getLibraryEntry } from "../../../platform/app/library";
 import { TICK_MS } from "../../../platform/sync";
 import { readIntake } from "../../../reading/ingest/topic-intake";
 import { displayFileTitle } from "../shelf/file-title";
 import { bookIdsIn, cardsHere } from "./box-cards";
+import { loadBoxCardContext } from "./box-context";
 import { shownBoxItems } from "./box-jump";
 import { useExperiment } from "../common/use-experiment";
 
@@ -26,13 +28,15 @@ export interface BoxItems {
   items: BoxItem[];
   /** Book id → the shelf's name for it. */
   titles: Record<string, string>;
+  contexts: Readonly<Record<string, BoxCardContext>>;
 }
 
 export function useBoxItems(): BoxItems {
-  const [state, setState] = useState<BoxItems>({ items: [], titles: {} });
+  const [state, setState] = useState<BoxItems>({ items: [], titles: {}, contexts: {} });
   useEffect(() => {
     let alive = true;
     const named = new Map<string, string>();
+    const contexts = new Map<string, Promise<BoxCardContext>>();
     let last = "";
     const read = () => {
       void appBox()
@@ -50,7 +54,17 @@ export function useBoxItems(): BoxItems {
           const signature = `${items.map((item) => `${item.id}@${item.revision}`).join(",")}|${named.size}`;
           if (signature === last) return;
           last = signature;
-          setState({ items, titles: Object.fromEntries(named) });
+          const entries = await Promise.all(items.map(async (item) => {
+            const bookTitle = item.origin.place === "book" ? named.get(item.origin.bookId) : undefined;
+            let context = contexts.get(item.id);
+            if (!context) {
+              context = loadBoxCardContext(item, bookTitle);
+              contexts.set(item.id, context);
+            }
+            return [item.id, await context] as const;
+          }));
+          if (!alive || last !== signature) return;
+          setState({ items, titles: Object.fromEntries(named), contexts: Object.fromEntries(entries) });
         })
         .catch(() => {});
     };

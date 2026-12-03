@@ -230,7 +230,7 @@ export function useBookLesson(args: BookLessonArgs) {
     const id = bookIdRef.current;
     if (!id) return;
     const stats = statsRef.current;
-    void enterLesson(
+    return enterLesson(
       {
         bookId: id,
         pageIndex: stats ? stats.pageIndex : null,

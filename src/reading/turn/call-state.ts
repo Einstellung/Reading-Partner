@@ -31,6 +31,7 @@ export interface CallRow {
   // written before ids existed, which is why that action is the only reader.
   id?: string;
   voice?: true;
+  insertByTime?: true;
   // The run this row of the soul's answers, when it answers one rather than
   // the reader: a delegated run delivered back into the turn (docs/72). Stored
   // with the message, unlike every display-only flag below it.
@@ -176,7 +177,7 @@ function sameRow(a: CallRow, b: CallRow): boolean {
  * was: a streamed token re-renders the row it went into and nothing else.
  */
 export function mergeTurnRows<M extends CallRow>(prev: readonly M[], next: readonly M[]): M[] {
-  const before = new Map(prev.filter((m) => !m.voice).map((m) => [`${m.role}:${m.ts}`, m]));
+  const before = new Map(prev.filter((m) => !m.voice && !m.insertByTime).map((m) => [`${m.role}:${m.ts}`, m]));
   return next.map((m) => {
     const was = before.get(`${m.role}:${m.ts}`);
     return was && sameRow(was, m) ? was : m;
@@ -188,9 +189,9 @@ export function insertSpokenRow<M extends Pick<CallRow, "ts">>(rows: M[], line: 
   return at < 0 ? [...rows, line] : [...rows.slice(0, at), line, ...rows.slice(at)];
 }
 
-export function keepSpokenRows<M extends CallRow>(previous: readonly M[], next: M[]): M[] {
+export function keepExternalRows<M extends CallRow>(previous: readonly M[], next: M[]): M[] {
   return previous.reduce((rows, line) => {
-    if (!line.voice || rows.some((row) => row.id === line.id)) return rows;
+    if ((!line.voice && !line.insertByTime) || rows.some((row) => row.id === line.id)) return rows;
     return insertSpokenRow(rows, line);
   }, next);
 }
@@ -201,7 +202,7 @@ export function keepSpokenRows<M extends CallRow>(previous: readonly M[], next: 
 export function withTurnRows<M extends CallRow>(messages: readonly M[], after: number, rows: readonly M[]): M[] {
   const before = messages.filter((m) => m.ts <= after);
   const turn = messages.filter((m) => m.ts > after);
-  return keepSpokenRows(turn, [...before, ...mergeTurnRows(turn, rows)]);
+  return keepExternalRows(turn, [...before, ...mergeTurnRows(turn, rows)]);
 }
 
 export function callReducer<M extends CallRow>(
@@ -283,8 +284,8 @@ export function callReducer<M extends CallRow>(
       // drawn row's role and stamp, and are the same row.
       const { id, role, ts } = action.row;
       if (id !== undefined && state.messages.some((m) => m.id === id)) return state;
-      if (!action.row.voice && state.messages.some((m) => m.id === undefined && m.role === role && m.ts === ts)) return state;
-      return { ...state, messages: action.row.voice
+      if (!action.row.voice && !action.row.insertByTime && state.messages.some((m) => m.id === undefined && m.role === role && m.ts === ts)) return state;
+      return { ...state, messages: (action.row.voice || action.row.insertByTime)
         ? insertSpokenRow(state.messages, action.row)
         : [...state.messages, action.row] };
     }

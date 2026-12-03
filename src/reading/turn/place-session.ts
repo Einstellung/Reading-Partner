@@ -44,7 +44,7 @@ import {
   type BookTurnEnd,
   type DrivenBookTurn,
 } from "./book-turn-rows";
-import { keepSpokenRows, mergeTurnRows, type CallRow } from "./call-state";
+import { keepExternalRows, mergeTurnRows, type CallRow } from "./call-state";
 import { holdDetached, holdStarting, releaseDetached } from "./detached-turns";
 import type { PlaceTurnRequest, StallOptions } from "./durable-turn";
 
@@ -173,11 +173,11 @@ export function withPlaceTurnRows<M extends CallRow>(
   keep: (m: M) => boolean = () => false,
 ): M[] {
   // A row the turn draws is drawn there, not also above it: a voice call's line under a turn that landed after it.
-  const drawn = (m: M) => !m.voice && m.ts <= after && rows.some((r) => r.role === m.role && r.ts === m.ts);
+  const drawn = (m: M) => !m.voice && !m.insertByTime && m.ts <= after && rows.some((r) => r.role === m.role && r.ts === m.ts);
   const before = messages.filter((m) => m.ts <= after && !drawn(m));
   const turn = messages.filter((m) => m.ts > after);
-  const kept = turn.filter((m) => !m.voice && keep(m) && !rows.some((r) => r.role === m.role && r.ts === m.ts));
-  return keepSpokenRows(turn, [...before, ...kept, ...mergeTurnRows(turn, rows)]);
+  const kept = turn.filter((m) => !m.voice && !m.insertByTime && keep(m) && !rows.some((r) => r.role === m.role && r.ts === m.ts));
+  return keepExternalRows(turn, [...before, ...kept, ...mergeTurnRows(turn, rows)]);
 }
 
 export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {

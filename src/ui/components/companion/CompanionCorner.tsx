@@ -58,8 +58,6 @@ import {
 	type PointerEvent,
 } from "react";
 
-import { appBox } from "../../../box";
-import type { BoxItem } from "../../../box/types";
 import { useT } from "../../../i18n";
 import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/haptics";
 import { hasNativeSpeech } from "../../../platform/app/platform";
@@ -84,23 +82,11 @@ import { IconEnd } from "../base/icons";
 import { Button } from "../ui/button";
 import { useCaseMotion } from "./use-case-motion";
 import { useCornerDrag } from "./use-corner-drag";
-import { doorFocusKey, planItemJump, stateAfterFollow, staysUntilDecided, type DoorFocus, type Place, type Shell } from "./box-jump";
+import { doorFocusKey, type DoorFocus } from "./box-jump";
+import { followBoxIntake } from "./box-follow";
 import type { IntakeOpenDocument } from "./intake-view";
 
-/** What the shell can do about a card, in the shell's own terms. */
-export interface CompanionJumpTargets {
-	/** Desktop only: open a book in the reader. On the phone a book's conversation opens in one step (openBookConversation). */
-	openBook?: (bookId: string) => void | Promise<void>;
-	goToPage?: (page: number) => void;
-	openThread?: (bookId: string, threadId: string) => void;
-	openAnnotation?: (annotationId: string) => void;
-	goToMeals: () => void;
-	/** Phone only: a book's conversation, in the lesson or over the page. */
-	openBookConversation?: (bookId: string, threadId: string) => void | Promise<void>;
-	/** Desktop only: a talk's coaching and a retell, in their topic. */
-	openCoach?: (outlineId: string) => void | Promise<void>;
-	openRetell?: (retellId: string) => void | Promise<void>;
-	/** A document an intake card filed (its 「打开阅读」), opened in this shell's reader. */
+interface CompanionTargets {
 	openDocument?: (doc: IntakeOpenDocument) => void | Promise<void>;
 }
 
@@ -116,10 +102,10 @@ export function CompanionCorner({
 	liftPx = 0,
 	inReader = false,
 	stoodDown = false,
-	openBookId = null,
 	targets,
 }: {
-	shell: Shell;
+	shell: "desktop" | "phone";
+	inReader?: boolean;
 	/** The logo's switch, per device (corner-pref.ts). Hidden draws nothing. */
 	shown: boolean;
 	/**
@@ -135,9 +121,7 @@ export function CompanionCorner({
 	 * invisible and not unmounted, so nothing replays.
 	 */
 	stoodDown?: boolean;
-	inReader?: boolean;
-	openBookId?: string | null;
-	targets: CompanionJumpTargets;
+	targets: CompanionTargets;
 }) {
 	// Which edge the corner is docked at and how high, from this device's own
 	// slot; `liftPx` is the composer's claim on the bottom edge and only wins
@@ -153,7 +137,6 @@ export function CompanionCorner({
 	// it and the conversation draws it.
 	const box = useBoxItems();
 	const count = box.items.length;
-	const [note, setNote] = useState<string | null>(null);
 	// The case's own life: pulled out when the count first rises, put back
 	// when the box empties, and where it is drawn on every frame in between
 	// (use-case-motion.ts).
@@ -184,13 +167,11 @@ export function CompanionCorner({
 	liveRef.current = live;
 
 	const openDoor = useCallback(() => {
-		setNote(null);
 		setDoor((open) => open ?? {});
 	}, []);
 	const closeDoor = useCallback(() => {
 		setDoor(null);
 		setFull(false);
-		setNote(null);
 	}, []);
 
 	// Voice chat, from the door's button: the call starts and the conversation
@@ -260,76 +241,20 @@ export function CompanionCorner({
 		},
 	};
 
-	const place = useMemo<Place>(
-		() => ({ shell, inReader, openBookId }),
-		[shell, inReader, openBookId],
-	);
 
 	// Awaited step by step, not fired off together: opening a book is the one
 	// step with a wait in it, and the page and the thread after it are both
 	// inside the book being opened. A card that goes back to a door
 	// conversation reopens the conversation at that day and row; any other
 	// takes the conversation down, since what it goes to is under it.
-	const follow = useCallback(
-		async (item: BoxItem) => {
-			const jump = planItemJump(item, place);
-			if (jump.unreachable) {
-				setNote(jump.unreachable);
-				return;
-			}
-			setNote(null);
-			if (!jump.steps.some((step) => step.step === "open-door-chat")) closeDoor();
-			for (const step of jump.steps) {
-				switch (step.step) {
-					case "open-book":
-						await targets.openBook?.(step.bookId);
-						break;
-					case "go-to-page":
-						targets.goToPage?.(step.page);
-						break;
-					case "open-thread":
-						targets.openThread?.(step.bookId, step.threadId);
-						break;
-					case "open-annotation":
-						targets.openAnnotation?.(step.annotationId);
-						break;
-					case "go-to-meals":
-						targets.goToMeals();
-						break;
-					case "open-book-conversation":
-						await targets.openBookConversation?.(step.bookId, step.threadId);
-						break;
-					case "open-coach":
-						await targets.openCoach?.(step.outlineId);
-						break;
-					case "open-retell":
-						await targets.openRetell?.(step.retellId);
-						break;
-					case "open-door-chat":
-						setDoor({ date: step.date, ...(step.focus ? { focus: step.focus } : {}) });
-						break;
-				}
-			}
-			const next = stateAfterFollow(item);
-			if (next) void appBox().setState(item.id, next);
-		},
-		[place, targets, closeDoor],
-	);
-
-	const dismiss = useCallback((item: BoxItem) => {
-		if (staysUntilDecided(item)) return;
-		void appBox().setState(item.id, "dismissed");
-	}, []);
-
+	const openIntake = useCallback((date: string, focus: DoorFocus) => setDoor({ date, focus }), []);
 	const doorBox = useMemo<DoorBox>(
 		() => ({
 			items: box.items,
 			titles: box.titles,
-			onFollow: (item) => void follow(item),
-			onDismiss: dismiss,
-			note,
+			onFollow: (item) => followBoxIntake(item, openIntake),
 		}),
-		[box, follow, dismiss, note],
+		[box, openIntake],
 	);
 
 	const openDocument = useCallback(

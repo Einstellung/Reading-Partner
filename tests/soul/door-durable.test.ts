@@ -260,3 +260,10 @@ test("cards raised during a turn stay above its rows", () => {
   );
   expect(out.map((r) => r.ts)).toEqual([1000, 1500, 1001]);
 });
+
+test("box cards delivered during a turn stay below its earlier reply", () => {
+  const card: CallRow = { id: "card", role: "ai", text: "card context", ts: 1500, insertByTime: true };
+  const reply: CallRow = { role: "ai", text: "Filed it.", ts: 1001 };
+  const screen: CallRow[] = [LINE, { ...reply, text: "", streaming: true }, card];
+  expect(withPlaceTurnRows(screen, 1000, [reply], (row) => row === card)).toEqual([LINE, reply, card]);
+});

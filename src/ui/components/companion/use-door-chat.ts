@@ -152,6 +152,7 @@ export function useDoorChat(options: DoorChatOptions = {}): DoorChat {
       // timestamp is skipped. A later version of one pulled from another device
       // replaces it where it stands. Heard from here on (door-arrivals.ts).
       const unlisten = listenToThread(key, id, (message, update) => {
+        if (message.insertByTime) lastTsRef.current = Math.max(lastTsRef.current, message.ts);
         const row = rehydrateMessage(message);
         setMessages((prev) => (update ? withUpdatedRow(prev, row) : withArrivedRow(prev, row)));
       });

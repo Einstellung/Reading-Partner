@@ -30,7 +30,7 @@ function remembered(): string | null {
 }
 
 const keepsVoiceScenarioFile = (path: string) =>
-  threadFileKey(path) !== null || /^annotations-[^/]+\.json$/.test(path);
+  threadFileKey(path) !== null || /^annotations-[^/]+\.json$/.test(path) || /^box\/[^/]+\.json$/.test(path);
 
 function keepVoiceScenarioConversations() {
   // The device preview has several independent copies of the app in one tab.

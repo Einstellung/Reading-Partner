@@ -12,6 +12,7 @@
 // scroll lock to fight over either).
 
 import { useT } from "../../i18n";
+import type { ReactNode } from "react";
 import { cn } from "./lib/utils";
 import { SettingsBody, type SettingsBodyProps } from "./SettingsView";
 import { Button } from "./ui/button";
@@ -20,8 +21,11 @@ import { OVERLAY_SAFE } from "./ui/overlay";
 
 export default function SettingsDialog({
   onClose,
+  lumen,
+  lumenShown,
+  lumenChatOpen,
   ...body
-}: SettingsBodyProps & { onClose: () => void }) {
+}: SettingsBodyProps & { onClose: () => void; lumen?: ReactNode; lumenShown?: boolean; lumenChatOpen?: boolean }) {
   const t = useT();
   return (
     <Dialog
@@ -30,13 +34,14 @@ export default function SettingsDialog({
         if (!next) onClose();
       }}
     >
-      <DialogFullScreenContent aria-describedby={undefined}>
+      <DialogFullScreenContent aria-describedby={undefined} data-lumen-settings={lumen ? "" : undefined}>
         {/* The page is fixed, so the shell's safe-area padding does not reach
             it and the title row would sit under the notch (docs/pitfall/74).
             OVERLAY_SAFE.fullscreen is that inset, on the column rather than on
             the page, so the white still runs to the edge of the screen. */}
         <div
-          className={cn(OVERLAY_SAFE.fullscreen, "mx-auto flex w-[min(860px,100%)] flex-col")}
+          className={cn(OVERLAY_SAFE.fullscreen, "mx-auto flex w-[min(860px,100%)] flex-col", lumenShown && "mt-16")}
+          ref={(column) => { if (column) column.inert = !!lumenChatOpen; }}
         >
           {/* A title bar rather than a title and a stray button: the rule under
               it is what makes Done belong to the heading it sits a page-width
@@ -57,6 +62,7 @@ export default function SettingsDialog({
 
           <SettingsBody {...body} />
         </div>
+        {lumen}
       </DialogFullScreenContent>
     </Dialog>
   );

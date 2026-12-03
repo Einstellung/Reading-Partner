@@ -153,8 +153,8 @@ describe("wide forms", () => {
 test("the lesson door runs the last door registered and falls back without one", () => {
 	expect(openLessonDoor()).toBe(false);
 	let hits = 0;
-	const off = registerLessonDoor(() => hits++);
-	const stale = registerLessonDoor(() => (hits += 10));
+	const off = registerLessonDoor(() => { hits++; });
+	const stale = registerLessonDoor(() => { hits += 10; });
 	off();
 	expect(openLessonDoor()).toBe(true);
 	expect(hits).toBe(10);

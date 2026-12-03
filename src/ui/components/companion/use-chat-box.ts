@@ -2,97 +2,114 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { appBox } from "../../../box";
 import { isExit, type BoxItem } from "../../../box/types";
-import type { CardActionHandler } from "../chat/chatParts";
+import { appendMessage, flushThreads, getThread } from "../../../platform/app/threads";
+import type { CallThread } from "../../../soul/voice/live/call-transcript";
+import { rehydrateMessage, type CardActionHandler } from "../chat/chatParts";
 import type { ThreadMessage } from "../chat/types";
-import { dismissBoxItem, markBoxItemTold } from "./box-follow";
-import { boxCardGesture, boxDelivery, withBoxDeliveries, type BoxDelivery } from "./box-timeline";
+import { dismissBoxItem, followBoxIntake, markBoxItemTold } from "./box-follow";
+import { boxCardGesture, boxDeliveryRows, deliveredBoxItems, visibleBoxRows } from "./box-timeline";
+import { staysUntilDecided } from "./box-jump";
 import type { BoxItems } from "./use-box-items";
 
-export type ChatBoxTap = (box: BoxItems) => void;
+export type ChatBoxTap = (box: BoxItems) => boolean;
 
 export interface ReaderBoxBinding {
   boxTapRef?: { current: ChatBoxTap | null };
-  onFollowBoxItem?: (item: BoxItem) => void;
 }
 
-interface DeliveryState {
-  key: string;
-  groups: BoxDelivery[];
-  delivered: ReadonlySet<string>;
-  dismissed: ReadonlySet<string>;
-}
+type BoxThread = CallThread & { ensure?(): void };
+const deliveredInThisProcess = new Set<string>();
 
-/** The conversation's display-only history of box cards delivered by Lumen's head. */
-export function useChatBox(key: string, messages: ThreadMessage[], rows = messages) {
-  const [state, setState] = useState<DeliveryState | null>(null);
-  // A second tap can happen before either React or the box subscription redraws.
-  const latest = useRef<DeliveryState | null>(null);
+/** Read, append and dismiss box cards in the same thread as the conversation's other rows. */
+export function useChatBox(
+  thread: BoxThread | undefined,
+  messages: ThreadMessage[],
+  rows = messages,
+  canFollow?: (item: BoxItem) => boolean,
+) {
+  const key = thread?.key;
+  const threadId = thread?.threadId;
+  const ensure = thread?.ensure;
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  const [revealed, setRevealed] = useState<{ key: string; threadId: string }>();
+  const items = useMemo(() => deliveredBoxItems(messages), [messages]);
+  const itemIds = JSON.stringify(items.map((item) => item.id));
   const composer = useRef<(() => void) | null>(null);
-  const active = state?.key === key ? state : null;
 
-  const dismiss = useCallback((id: string) => {
-    const before = latest.current;
-    if (!before || before.key !== key || !before.delivered.has(id) || before.dismissed.has(id)) return;
-    const next = { ...before, dismissed: new Set([...before.dismissed, id]) };
-    latest.current = next;
-    setState(next);
-  }, [key]);
+  const hide = useCallback((id: string) => {
+    setDismissed((previous) => previous.has(id) ? previous : new Set([...previous, id]));
+  }, []);
 
-  useEffect(() => appBox().subscribe((item) => {
-    if (isExit(item.state)) dismiss(item.id);
-  }), [dismiss]);
+  useEffect(() => {
+    let active = true;
+    const ids = JSON.parse(itemIds) as string[];
+    const stop = appBox().subscribe((item) => {
+      if (isExit(item.state)) hide(item.id);
+    });
+    for (const id of ids) {
+      void appBox().get(id).then((item) => {
+        if (active && item && isExit(item.state)) hide(id);
+      }).catch((error) => console.warn("could not read the box card's state", error));
+    }
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [itemIds, hide]);
+
+  const dismiss = useCallback((item: BoxItem) => {
+    if (staysUntilDecided(item)) return;
+    hide(item.id);
+    dismissBoxItem(item);
+  }, [hide]);
 
   const tap: ChatBoxTap = useCallback((box) => {
-    const current = latest.current;
-    const before = current?.key === key ? current : null;
-    const delivered = before?.delivered ?? new Set<string>();
-    const group = boxDelivery(messages, box.items, box.titles, delivered, Date.now());
-    if (!group) {
+    if (!key || !threadId) return false;
+    if (box.items.length) ensure?.();
+    const held = getThread(key, threadId);
+    const delivery = held ? boxDeliveryRows(
+      [...messages, ...held.messages.map(rehydrateMessage)],
+      { ...box, items: box.items.filter((item) => !deliveredInThisProcess.has(item.id)) },
+      Date.now(),
+    ) : [];
+    if (!delivery.length) {
       composer.current?.();
-      return;
+      return true;
     }
-    const next: DeliveryState = {
-      key,
-      groups: [...(before?.groups ?? []), group],
-      delivered: new Set([...delivered, ...group.items.map((item) => item.id)]),
-      dismissed: before?.dismissed ?? new Set(),
-    };
-    latest.current = next;
-    setState(next);
-    for (const item of group.items) markBoxItemTold(item);
-  }, [key, messages]);
+    const added = delivery.filter(({ message }) => appendMessage(key, threadId, message) !== undefined);
+    if (added.length) {
+      for (const { item } of added) if (!staysUntilDecided(item)) deliveredInThisProcess.add(item.id);
+      setRevealed({ key, threadId });
+      void flushThreads().then(() => Promise.all(added.map(({ item }) => markBoxItemTold(item))))
+        .catch((error) => console.warn("could not finish delivering box cards", error));
+    }
+    return true;
+  }, [key, threadId, ensure, messages]);
 
-  const attachedRows = useMemo(
-    () => active ? withBoxDeliveries(rows, active.groups, active.delivered, active.dismissed) : rows,
-    [active, rows],
-  );
-  const attachedItems = useMemo(
-    () => active?.groups.flatMap((group) => group.items.filter((item) => !active.dismissed.has(item.id))) ?? [],
-    [active],
-  );
+  const visible = useMemo(() => visibleBoxRows(rows, dismissed, canFollow), [rows, dismissed, canFollow]);
   return {
-    messages: attachedRows,
-    items: attachedItems,
+    messages: visible,
+    items,
     dismiss,
     tap,
     focusComposerRef: composer,
-    revealLatest: active ? active.groups[active.groups.length - 1] : undefined,
+    revealLatest: revealed?.key === key && revealed?.threadId === threadId ? revealed : undefined,
   };
 }
 
 export function useReaderChatBox(
-  key: string,
+  thread: BoxThread | undefined,
   messages: ThreadMessage[],
-  { boxTapRef, onFollowBoxItem }: ReaderBoxBinding,
+  { boxTapRef }: ReaderBoxBinding,
   fallback?: CardActionHandler,
 ) {
-  const chat = useChatBox(key, messages);
+  const chat = useChatBox(thread, messages);
   const { tap, items, dismiss } = chat;
   useLayoutEffect(() => {
-    if (!boxTapRef || !key) return;
+    if (!boxTapRef || !thread?.threadId) return;
     boxTapRef.current = tap;
     return () => { boxTapRef.current = null; };
-  }, [boxTapRef, key, tap]);
+  }, [boxTapRef, thread?.threadId, tap]);
 
   const onCardAction = useCallback<CardActionHandler>((id, action) => {
     const gesture = boxCardGesture(id, action, items);
@@ -100,11 +117,8 @@ export function useReaderChatBox(
       fallback?.(id, action);
       return;
     }
-    if (gesture.kind === "follow") onFollowBoxItem?.(gesture.item);
-    else {
-      dismiss(gesture.item.id);
-      dismissBoxItem(gesture.item);
-    }
-  }, [dismiss, fallback, items, onFollowBoxItem]);
+    if (gesture.kind === "follow") followBoxIntake(gesture.item);
+    else dismiss(gesture.item);
+  }, [dismiss, fallback, items]);
   return { ...chat, onCardAction };
 }

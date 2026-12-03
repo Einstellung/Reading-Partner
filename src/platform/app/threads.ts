@@ -119,6 +119,9 @@ export interface ThreadMessage {
   ts: number;
   // A settled spoken line can land after a typed line that began later.
   voice?: true;
+  // A row inserted while another turn is in progress keeps its timestamp
+  // position when that turn's earlier rows are eventually written.
+  insertByTime?: true;
   // Filenames of attached images under images/threads/<threadId>/, e.g.
   // "1720000000000-0.png". Kept out of the thread JSON body so the file stays
   // small (same reasoning as image annotations: base64 inline bloats the JSON); the base64 is read
@@ -986,7 +989,9 @@ export function createThreadStore(io: ThreadIo): ThreadStore {
       // id keeps it (a resend, a test); the stored object is a copy, so nothing
       // the caller still holds is mutated behind its back.
       const stored = message.id ? message : { id: newThreadMessageId(), ...message };
-      const next = stored.voice ? thread.messages.findIndex((row) => row.ts > stored.ts) : -1;
+      const next = thread.messages.findIndex((row) =>
+        row.ts > stored.ts && (stored.voice || stored.insertByTime || row.insertByTime),
+      );
       if (next < 0) thread.messages.push(stored);
       else thread.messages.splice(next, 0, stored);
       entry.gen++;
