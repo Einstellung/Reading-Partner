@@ -863,3 +863,12 @@ export function IconMicOff({ size = 16 }: IconProps) {
 		</svg>
 	);
 }
+
+// A thin plus: the glyph on a soft capsule that adds something.
+export function IconPlus({ size = 16 }: IconProps) {
+	return (
+		<svg {...svgProps(size)}>
+			<path d="M10 4.5v11M4.5 10h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+		</svg>
+	);
+}

@@ -63,7 +63,7 @@ const ru: Translation<typeof en> = {
   "topics.eyebrow": "Ваши темы",
   "topics.title": "Темы",
   "topics.blurb": "Тема — это один вопрос и книги, которые вы читаете, чтобы на него ответить.",
-  "topics.newTopicButton": "+ Новая тема",
+  "topics.newTopicButton": "Новая тема",
   "topics.emptyTitle": "На полке пока пусто",
   "topics.emptyBlurb": "Тема — это один вопрос и книги, которые вы читаете, чтобы на него ответить. Сначала определите вопрос; PDF добавляются потом.",
   "topics.emptyAction": "Новая тема",
@@ -88,7 +88,7 @@ const ru: Translation<typeof en> = {
   "materials.deleteBookAction": "Удалить",
 
   "screen.backToTopics": "‹ Все темы",
-  "screen.addBook": "+ Добавить книгу",
+  "screen.addBook": "Добавить книгу",
   "screen.backToTopicLabel": "Назад к теме",
   "screen.deleteBookFailed": "Не удалось удалить книгу",
   "screen.removeArticleFailed": "Не удалось убрать статью",

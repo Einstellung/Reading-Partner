@@ -48,7 +48,7 @@ export default function ApiKeyField({
           value={key}
           onChange={(e) => setKey(e.target.value)}
         />
-        <Button type="button" variant="outline" disabled={busy || !key.trim()} onClick={saveKey}>
+        <Button type="button" variant="soft" size="capsule" className="h-auto flex-none" disabled={busy || !key.trim()} onClick={saveKey}>
           {t("settings.save")}
         </Button>
         {configured && (

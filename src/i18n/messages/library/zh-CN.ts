@@ -43,7 +43,7 @@ const zhCN: Translation<typeof en> = {
   "topics.eyebrow": "你的主题",
   "topics.title": "主题",
   "topics.blurb": "一个主题就是一个问题，以及你为它读的那些书。",
-  "topics.newTopicButton": "+ 新建主题",
+  "topics.newTopicButton": "新建主题",
   "topics.emptyTitle": "书架上还空着",
   "topics.emptyBlurb": "一个主题就是一个问题，以及你为它读的那些书。先定下问题，PDF 之后再加进来。",
   "topics.emptyAction": "新建主题",
@@ -68,7 +68,7 @@ const zhCN: Translation<typeof en> = {
   "materials.deleteBookAction": "删除",
 
   "screen.backToTopics": "‹ 所有主题",
-  "screen.addBook": "+ 添加书",
+  "screen.addBook": "添加书",
   "screen.backToTopicLabel": "返回主题",
   "screen.deleteBookFailed": "无法删除这本书",
   "screen.removeArticleFailed": "无法移除这篇文章",

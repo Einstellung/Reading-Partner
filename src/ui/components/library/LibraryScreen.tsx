@@ -44,6 +44,7 @@ import MaterialFigureScope from "../common/MaterialFigureScope";
 import RehearsalScreen from "../rehearsal/RehearsalScreen";
 import type { Rehearsal } from "../../../reading/rehearsal";
 import { Button } from "../ui/button";
+import { IconPlus } from "../base/icons";
 import BookCard from "../shelf/BookCard";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import { canMoveFile, moveFailedLine, movedLine, moveTargets } from "../shelf/move-to";
@@ -52,10 +53,12 @@ import {
   HEADER_ACTION,
   LIBRARY_GRID,
   LIBRARY_PAGE,
+  PAGE_COLUMN,
   PAGE_EYEBROW,
   PAGE_HEADER,
   PAGE_HEADER_TEXT,
   PAGE_SUB,
+  PAGE_TAB_RULE,
   PAGE_TITLE,
 } from "../shelf/cardStyles";
 import { displayFileTitle, type BookMeta } from "../shelf/file-title";
@@ -67,7 +70,7 @@ import TopicCard from "../shelf/TopicCard";
 import NameDialog from "../common/NameDialog";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
 import TopicDeleteDialog from "./TopicDeleteDialog";
-import { shelfHeaderLine, shelfOrder, TOPIC_GRID_COLUMNS_CLASS } from "../shelf/topic-shelf";
+import { SHELF_GRID_COLUMNS, shelfHeaderLine, shelfOrder } from "../shelf/topic-shelf";
 import ObservationSection from "./topic/ObservationSection";
 import RehearsalSection from "./topic/RehearsalSection";
 import RetellSection from "./topic/RetellSection";
@@ -75,7 +78,7 @@ import TopicNav from "./topic/TopicNav";
 import { topicHeaderLine } from "./topic/topic-header";
 import { DEFAULT_SECTION, type TopicSection } from "../base/topic-nav";
 
-const GRID = `${LIBRARY_GRID} ${TOPIC_GRID_COLUMNS_CLASS}`;
+const GRID = `${LIBRARY_GRID} ${SHELF_GRID_COLUMNS}`;
 
 export default function LibraryScreen(props: {
   topics: Topic[];
@@ -259,8 +262,10 @@ export default function LibraryScreen(props: {
   if (activeTopic) {
     return (
       <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
-        <div className="flex-none border-b border-border-subtle px-6 pt-6">
-          <div className="mx-auto w-[min(1180px,100%)]">
+        <div className="flex-none pt-8">
+          {/* Home's column, so the page's edge and axis stay put from Today to
+              the topics to one topic. The tabs' rule is the column's width. */}
+          <div className={PAGE_COLUMN}>
             <div className={PAGE_HEADER}>
               <div className={PAGE_HEADER_TEXT}>
                 <Button
@@ -271,10 +276,8 @@ export default function LibraryScreen(props: {
                 >
                   {t("library.screen.backToTopics")}
                 </Button>
-                <h1 className="mx-0 mt-1.5 mb-0 font-display text-[22px] font-bold">
-                  {activeTopic.name}
-                </h1>
-                <p className="mx-0 mt-1.5 mb-0 text-[13px] text-muted-foreground">
+                <h1 className={PAGE_TITLE}>{activeTopic.name}</h1>
+                <p className={PAGE_SUB}>
                   {topicHeaderLine(activeTopic, meta, new Date())}
                 </p>
               </div>
@@ -282,12 +285,13 @@ export default function LibraryScreen(props: {
                   a book to, and a button that acts on a section you cannot see
                   is a button in the wrong place. */}
               {section === "materials" && (
-                <Button className={HEADER_ACTION} onClick={props.onAddFile}>
+                <Button variant="soft" size="capsule" className={HEADER_ACTION} onClick={props.onAddFile}>
+                  <IconPlus size={16} />
                   {t("library.screen.addBook")}
                 </Button>
               )}
             </div>
-            <div className="mt-3">
+            <div className={`mt-3 ${PAGE_TAB_RULE}`}>
               <TopicNav
                 section={section}
                 onSelect={(next) => {
@@ -432,7 +436,7 @@ function EmptyState(props: { title: string; blurb: string; action: string; onAct
       <EmptyShelf />
       <p className="mt-7 mb-0 text-[17px] font-medium">{props.title}</p>
       <p className="mt-2 mb-0 text-sm text-muted-foreground">{props.blurb}</p>
-      <Button size="lg" className="mt-6" onClick={props.onAction}>
+      <Button variant="soft" size="capsule" className="mt-6" onClick={props.onAction}>
         {props.action}
       </Button>
     </div>
@@ -468,7 +472,8 @@ function TopicLibrary(props: {
         {/* An empty shelf makes its topic from the empty state's own button,
             which is the only thing on the page. */}
         {topics.length > 0 && (
-          <Button className={HEADER_ACTION} onClick={() => setCreating(true)}>
+          <Button variant="soft" size="capsule" className={HEADER_ACTION} onClick={() => setCreating(true)}>
+            <IconPlus size={16} />
             {t("library.topics.newTopicButton")}
           </Button>
         )}

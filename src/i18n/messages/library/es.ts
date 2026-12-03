@@ -43,7 +43,7 @@ const es: Translation<typeof en> = {
   "topics.eyebrow": "Tus temas",
   "topics.title": "Temas",
   "topics.blurb": "Un tema es una pregunta y los libros que lees para responderla.",
-  "topics.newTopicButton": "+ Nuevo tema",
+  "topics.newTopicButton": "Nuevo tema",
   "topics.emptyTitle": "El estante todavía está vacío",
   "topics.emptyBlurb":
     "Un tema es una pregunta y los libros que lees para responderla. Define primero la pregunta; los PDF se añaden después.",
@@ -70,7 +70,7 @@ const es: Translation<typeof en> = {
   "materials.deleteBookAction": "Eliminar",
 
   "screen.backToTopics": "‹ Todos los temas",
-  "screen.addBook": "+ Añadir libro",
+  "screen.addBook": "Añadir libro",
   "screen.backToTopicLabel": "Volver al tema",
   "screen.deleteBookFailed": "No se pudo eliminar el libro",
   "screen.removeArticleFailed": "No se pudo quitar el artículo",

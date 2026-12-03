@@ -15,16 +15,15 @@ import AddCard from "./AddCard";
 import CoverBand from "./CoverBand";
 import NameDialog from "../common/NameDialog";
 import TopicCard from "./TopicCard";
-import { LIBRARY_GRID } from "./cardStyles";
+import { LIBRARY_GRID, PAGE_COLUMN } from "./cardStyles";
 import { readBookMeta } from "./book-meta";
 import { displayFileTitle, readingProgress, type BookMeta } from "./file-title";
-import { shelfOrder, singleCoverTile } from "./topic-shelf";
+import { SHELF_GRID_COLUMNS, shelfOrder, singleCoverTile } from "./topic-shelf";
 import { continueMetaLine, todayDateLine } from "./today";
 import { useT } from "../../../i18n";
 
-// The column the page is set in. 32px top and bottom; 40px sides on a landscape
-// tablet, 32 on a portrait one, where the sidebar has already taken 52px.
-const PAGE = "mx-auto w-full max-w-[880px] px-8 py-8 lg:px-10";
+// The column every page beside the sidebar is set in, 32px top and bottom.
+const PAGE = `${PAGE_COLUMN} py-8`;
 const CARD =
   "rounded-2xl border border-border-soft bg-card p-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)]";
 // The card when it is the button: the shelf card's pointer and its deepening
@@ -77,7 +76,7 @@ export function Vestibule({
             {t("shell.vestibule.allTopics")}
           </Button>
         </div>
-        <ul className={`${LIBRARY_GRID} mt-3 grid-cols-3 lg:grid-cols-5`}>
+        <ul className={`${LIBRARY_GRID} mt-3 ${SHELF_GRID_COLUMNS}`}>
           {shelf.map((topic) => (
             <TopicCard
               key={topic.id}

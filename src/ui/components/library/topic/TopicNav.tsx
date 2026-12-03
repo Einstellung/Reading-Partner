@@ -15,6 +15,7 @@ import { IconBooks, IconObservations, IconRehearse, IconRetell } from "../../bas
 import { useT } from "../../../../i18n";
 import { Button } from "../../ui/button";
 import { TOPIC_SECTIONS, type TopicSection } from "../../base/topic-nav";
+import { PAGE_TAB, PAGE_TAB_ACTIVE, PAGE_TAB_ROW } from "../../shelf/cardStyles";
 
 const ICONS: Record<TopicSection, (p: { size?: number }) => JSX.Element> = {
   materials: IconBooks,
@@ -23,12 +24,9 @@ const ICONS: Record<TopicSection, (p: { size?: number }) => JSX.Element> = {
   observations: IconObservations,
 };
 
-// h-11 is the 44px touch target; the underline is the tab, so the row carries no
-// fill and nothing moves when the active one changes.
-const TAB =
-  "h-11 flex-none gap-2 rounded-none border-b-2 border-transparent px-3 text-[14px] " +
-  "font-medium text-muted-foreground";
-const TAB_ACTIVE = "border-accent-line text-foreground";
+// The tab's look is the page tab's (shelf/cardStyles.ts), which settings wears too.
+const TAB = PAGE_TAB;
+const TAB_ACTIVE = PAGE_TAB_ACTIVE;
 
 type SectionLabelKey =
   | "library.section.materials"
@@ -51,7 +49,7 @@ export default function TopicNav(props: {
   return (
     // Scrolls within its own band on a narrow window rather than wrapping to a
     // second line, which would move everything under it.
-    <nav aria-label={t("library.section.navLabel")} className="-mb-px flex gap-0.5 overflow-x-auto">
+    <nav aria-label={t("library.section.navLabel")} className={PAGE_TAB_ROW}>
       {TOPIC_SECTIONS.map(({ id }) => {
         const Icon = ICONS[id];
         const label = t(SECTION_LABEL_KEY[id]);
