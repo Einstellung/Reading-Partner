@@ -105,7 +105,6 @@ export default {
   "saved.keptArticles": "保存した記事",
 
   "call.preparing": "準備中…",
-  "call.preparingProgress": "準備中 {done}/{total}",
   "call.pageRange": "p.{first}-{last}",
   "call.page": "p.{page}",
   "call.pageBadge": "p.{page}",

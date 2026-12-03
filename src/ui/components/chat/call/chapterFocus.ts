@@ -1,7 +1,6 @@
-// The status line above a book-level conversation (docs/09). Two things share
-// it, because they are the same question — what does the AI have right now:
-// which chapter the conversation has settled on, and how far this book's
-// preparation has got. Pure, so the wording is testable without a renderer.
+// The chapter line above a book-level conversation (docs/09): which chapter the
+// conversation has settled on. Pure, so the wording is testable without a
+// renderer.
 
 import { t as globalT, type Translate } from "../../../../i18n";
 
@@ -34,19 +33,4 @@ export function chapterFocusLabel(focus: ChapterFocus, t: Translate = globalT): 
   if (!chapter) return null;
   const pages = pageRange(focus.firstPage, focus.lastPage, t);
   return pages ? `${chapter} · ${pages}` : chapter;
-}
-
-// How far preparation has got, as the line says it. The caller passes this only
-// while a run is going, so there is no "finished" wording to write: a line that
-// says nothing about preparation means nothing is being prepared.
-//
-// Say "Preparing…" until there is progress to report, even when the total is
-// already known.
-export function prepProgressLabel(
-  prep: { done: number; total: number } | null | undefined,
-  t: Translate = globalT,
-): string | null {
-  if (!prep) return null;
-  if (prep.done <= 0 || prep.total <= 0) return t("chat.call.preparing");
-  return t("chat.call.preparingProgress", { done: prep.done, total: prep.total });
 }

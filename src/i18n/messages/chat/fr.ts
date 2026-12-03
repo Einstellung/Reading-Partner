@@ -105,7 +105,6 @@ export default {
   "saved.keptArticles": "Articles enregistrés",
 
   "call.preparing": "Préparation…",
-  "call.preparingProgress": "Préparation {done}/{total}",
   "call.pageRange": "p. {first}-{last}",
   "call.page": "p. {page}",
   "call.pageBadge": "p. {page}",
