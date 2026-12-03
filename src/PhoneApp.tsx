@@ -30,10 +30,11 @@ import { LumenTop } from "./ui/components/companion/LumenTop";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
-import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, RowBackContext, phoneRowBack, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import { cn } from "./ui/components/lib/utils";
 import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import SettingsButton from "./ui/components/common/SettingsButton";
+import PhoneBackButton from "./ui/components/common/PhoneBackButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
@@ -168,6 +169,8 @@ export default function PhoneApp({
   // Who draws Lumen's row on this screen (companion/phone-row.ts).
   const lumenAtTop = lumen.atTop && gates.companion;
   const rowUse = demoPdfLesson && lumenAtTop ? "inset" : phoneRowUse(base.kind, lumenAtTop);
+  // The screen's way back stands in the row's left slot, and the screen draws no header row under it.
+  const rowBack = phoneRowBack(base.kind, rowUse);
   // The same start-up as App: both settings files, the provider list, the
   // sync-health verdict, and the store error hooks. This phone is always a
   // reader, so nothing device.json says here changes what it collects — it is
@@ -385,7 +388,8 @@ export default function PhoneApp({
             and card stand over the screen without moving it. */}
         {rowUse === "inset" && (
           <div
-            className="flex flex-none items-start"
+            // Over the lesson the row is the conversation's paper, with no seam under it.
+            className={cn("flex flex-none items-start", base.kind === "lesson" && "bg-chat-surface")}
             style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
           >
             {/* On Lumen's call card the key stands over it, as Muse's menu key does. */}
@@ -394,9 +398,18 @@ export default function PhoneApp({
                 <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />
               </div>
             )}
+            {rowBack && (
+              <div className={cn(lumen.card && cn("relative", OVERLAY_Z.floatingTop))}>
+                <PhoneBackButton
+                  label={base.kind === "lesson" ? t("phone.lessonBar.backToShelf") : t("meals.back")}
+                  onClick={goBack}
+                />
+              </div>
+            )}
           </div>
         )}
         <LumenRowContext.Provider value={rowUse === "own"}>
+        <RowBackContext.Provider value={rowBack}>
         <main className="relative min-h-0 flex-1">
           {/* The chat card table.
               chat/ reads it from a context, so it never imports the domains that
@@ -518,6 +531,7 @@ export default function PhoneApp({
           </ComposerSlotContext.Provider>
           </CardRegistryProvider>
         </main>
+        </RowBackContext.Provider>
         </LumenRowContext.Provider>
 
         <Toast toasts={toasts} onDismiss={dismissToast} />

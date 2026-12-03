@@ -16,6 +16,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../../../i18n";
 import CallView from "../../chat/call/CallView";
 import { useReaderChatBox } from "../../companion/use-chat-box";
+import { useRowBack } from "../../companion/phone-row";
+import { IconShareOut } from "../../base/icons";
 import { useShellKeyboard } from "../../common/useKeyboardInset";
 import { CitationModeContext } from "../../markdown/Markdown";
 import { Button } from "../../ui/button";
@@ -57,6 +59,7 @@ interface Held {
 
 export default function PhoneLesson(props: LessonViewProps) {
   const t = useT();
+  const rowBack = useRowBack();
   const { bookId, threadId, ensureVoiceThread, onSend, onVoiceConversation } = props;
   const chatBox = useReaderChatBox(threadId ? { key: bookId, threadId, ensure: ensureVoiceThread } : undefined,
     props.messages, props, props.onCardAction);
@@ -158,12 +161,16 @@ export default function PhoneLesson(props: LessonViewProps) {
     </>
   ) : (
     <>
-      <PhoneLessonBar
-        title={props.title}
-        onBack={props.onBack}
-        onChapters={() => setChaptersOpen(true)}
-        onOpenIn={props.onOpenIn}
-      />
+      {/* Under Lumen's row the way back is in his row, and the outline and the
+          door to another app are chips over the composer. */}
+      {!rowBack && (
+        <PhoneLessonBar
+          title={props.title}
+          onBack={props.onBack}
+          onChapters={() => setChaptersOpen(true)}
+          onOpenIn={props.onOpenIn}
+        />
+      )}
       {line && (
         <div className="flex flex-none items-center gap-1.5 px-4 py-1.5 text-[12px] text-muted-foreground">
           <span className="h-1.5 w-1.5 flex-none rounded-full bg-accent-line" />
@@ -179,21 +186,43 @@ export default function PhoneLesson(props: LessonViewProps) {
   // A phone on its side with the keyboard up has no room for them either: they
   // go with the bar (CallView), for the composer and a line of the lesson.
   const cramped = useShellKeyboard()?.cramped ?? false;
+  const chipClass = "rounded-full";
   const chips = props.aside || cramped ? undefined : (
     <div className="mb-2 flex flex-wrap gap-2">
+      {rowBack && (
+        <Button variant="outline" size="lg" className={chipClass} onClick={() => setChaptersOpen(true)}>
+          {t("phone.readerBar.outline")}
+        </Button>
+      )}
       {lessonChips().map((chip) => (
         <Button
           key={chip.label}
           variant="outline"
           size="lg"
-          className="rounded-full"
+          className={chipClass}
           onClick={() => props.onSend(chip.text)}
         >
           {chip.label}
         </Button>
       ))}
+      {rowBack && props.onOpenIn && (
+        <Button
+          variant="outline"
+          size="lg"
+          className={chipClass}
+          title={t("phone.lessonBar.openIn")}
+          aria-label={t("phone.lessonBar.openIn")}
+          onClick={props.onOpenIn}
+        >
+          <IconShareOut size={18} />
+        </Button>
+      )}
     </div>
   );
+  // The paper's name, which the bar carried: the first line of the transcript.
+  const lead = rowBack && !props.aside ? (
+    <p className="m-0 mb-3 truncate text-center font-display text-[13px] text-muted-foreground">{props.title}</p>
+  ) : undefined;
 
   return (
     // Citations in this shell are quotations, not jumps: the phone never draws
@@ -232,6 +261,7 @@ export default function PhoneLesson(props: LessonViewProps) {
         stickKey={props.aside ? `aside-${props.bookId}` : `lesson-${props.bookId}`}
         aside={props.aside}
         header={header}
+        {...(lead ? { lead } : {})}
         {...(chips ? { footer: chips } : {})}
         onCardAction={chatBox.onCardAction}
       />

@@ -10,6 +10,7 @@ import { useT } from "../../../i18n";
 import { Button } from "../ui/button";
 import { IconSparkle } from "../base/icons";
 import { cn } from "../lib/utils";
+import { useRowBack } from "../companion/phone-row";
 import type { MealCells } from "../../../meals/nutrition/solve";
 import { cellMarks, cellsAriaLabel } from "../../../meals/screen/screen-lines";
 import type { TargetsSummary } from "../../../meals/screen/view";
@@ -74,6 +75,30 @@ export function MealsHeader({
   children?: React.ReactNode;
 }) {
   const t = useT();
+  // Under Lumen's row on the phone the way back is in his row (phone-row.ts):
+  // no bar, the title and the Ask chip are the page's first lines.
+  const rowBack = useRowBack();
+  if (rowBack) {
+    return (
+      <>
+        <div className="mb-4 pt-1">
+          <h1 className="m-0 flex items-baseline gap-2 font-display text-[22px] font-semibold leading-tight text-foreground">
+            <span className="min-w-0 truncate">{title}</span>
+            {weekday && <span className="flex-none text-[14px] font-normal text-faint-foreground">{weekday}</span>}
+          </h1>
+          {note && <p className="m-0 mt-1 text-[13px] font-medium tabular-nums text-accent-line">{note}</p>}
+          {askLabel && onAsk && (
+            <Button variant="secondary" size="chip" className="mt-3" onClick={onAsk} title={askLabel}>
+              <IconSparkle size={14} /> <span className="whitespace-nowrap">{askLabel}</span>
+            </Button>
+          )}
+        </div>
+        {children && (
+          <div className="sticky top-0 z-10 -mx-4 mb-4 bg-background/85 px-4 py-1.5 backdrop-blur">{children}</div>
+        )}
+      </>
+    );
+  }
   const bar = (
     <>
       {onBack && (

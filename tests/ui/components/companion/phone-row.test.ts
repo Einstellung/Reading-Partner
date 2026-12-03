@@ -6,6 +6,7 @@ import {
 	PHONE_TOUCH_PX,
 	phoneHeadShown,
 	phoneLumen,
+	phoneRowBack,
 	phoneRowUse,
 } from "../../../../src/ui/components/companion/phone-row";
 
@@ -29,6 +30,21 @@ describe("phoneRowUse", () => {
 		for (const kind of ["home", "meals", "meals-day", "meals-recipe", "settings"]) {
 			expect(phoneRowUse(kind, true)).toBe("inset");
 		}
+	});
+});
+
+describe("phoneRowBack", () => {
+	test("home's slot is Settings, not a back", () => {
+		expect(phoneRowBack("home", "inset")).toBe(false);
+	});
+	test("the other screens under the shell's row leave by its back key", () => {
+		for (const kind of ["meals", "meals-day", "meals-prep", "lesson"]) {
+			expect(phoneRowBack(kind, "inset")).toBe(true);
+		}
+	});
+	test("screens without the shell's row keep their own back", () => {
+		expect(phoneRowBack("meals", "none")).toBe(false);
+		expect(phoneRowBack("topic", "own")).toBe(false);
 	});
 });
 

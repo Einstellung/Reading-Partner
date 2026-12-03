@@ -267,9 +267,10 @@ test("Learn puts the book's lesson over the reader, and the reader stays mounted
     "Ask me to teach you part of this book…",
   );
   expect(lesson?.textContent).toContain("Still reading through this book");
-  // No dictation, no hang-up: the bar's back is the way out.
+  // No dictation, no hang-up, no title row: the reader bar's back key, in Lumen's row, is the way out.
   expect(lesson?.querySelector('[aria-label="Close"]')).toBeNull();
-  expect(lesson?.querySelector('[aria-label="Back to the page"]')).not.toBeNull();
+  expect(lesson?.querySelector('[aria-label="Back to the page"]')).toBeNull();
+  expect(container.querySelector('header[data-reader-chrome="top"] [aria-label="Back to the page"]')).not.toBeNull();
   // The column was not unmounted to make room.
   expect(getByTestId("pane")).not.toBeNull();
   expect(paneMounts).toBe(mountsBefore + 1);

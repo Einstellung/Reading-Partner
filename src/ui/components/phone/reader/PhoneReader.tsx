@@ -467,6 +467,8 @@ export default function PhoneReader(props: {
         covered={covered}
         lumenRow={lumen.atTop}
         overCard={lumen.card}
+        lessonUp={lesson.onScreen}
+        onCloseLesson={lesson.back}
       />
 
 
