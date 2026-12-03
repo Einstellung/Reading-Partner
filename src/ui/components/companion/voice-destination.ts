@@ -36,6 +36,13 @@ export function voiceDestination(
   return bookId ? { place: "book", bookId, ...(conversation ? { conversation } : {}) } : { place: "door" };
 }
 
+/** Keep the phone's default door conversation on the same day as its voice transcript. */
+export function phoneCallDestination(destination: CallDestination, startedOn: string | null): CallDestination {
+  return destination.place === "door" && destination.date === undefined && startedOn
+    ? { place: "door", date: startedOn }
+    : destination;
+}
+
 export function voiceDestinationKey(destination: CallDestination): string {
   if (destination.place === "door") return doorKey(destination.date ?? doorDate());
   const { bookId, conversation } = destination;

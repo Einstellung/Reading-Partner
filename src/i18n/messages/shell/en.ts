@@ -59,7 +59,7 @@ export default {
   "companion.filedMark": "Mark conversation",
   "companion.mute": "Mute",
   "companion.unmute": "Unmute",
-  "companion.grip": "Drag to resize",
+  "companion.grip": "Drag up to shrink",
 
   // Typing to the companion: the day's conversation at the door (companion/DoorChat.tsx).
   "door.title": "{name}",

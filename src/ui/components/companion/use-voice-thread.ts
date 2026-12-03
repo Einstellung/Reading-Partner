@@ -3,12 +3,11 @@ import { getThread, onThreadMessage } from "../../../platform/app/threads";
 import type { CallThread } from "../../../soul/voice/live/call-transcript";
 import { rehydrateMessage } from "../chat/chatParts";
 import type { ThreadMessage } from "../chat/types";
-import { useVoiceRows } from "../chat/voice-rows";
 import { resolveVoiceThread } from "./voice-destination";
 
 const EMPTY: ThreadMessage[] = [];
 
-export function useVoiceBookThread(bookId: string, conversation?: CallThread): ThreadMessage[] {
+export function useVoiceBookThread(bookId: string, conversation?: CallThread) {
   const threadKey = conversation?.key;
   const threadId = conversation?.threadId;
   const [state, setState] = useState<{ thread: CallThread; messages: ThreadMessage[] } | null>(null);
@@ -37,5 +36,5 @@ export function useVoiceBookThread(bookId: string, conversation?: CallThread): T
 
   const visible = state?.thread.key === (threadKey ?? bookId) &&
     (threadId === undefined || state.thread.threadId === threadId) ? state : null;
-  return useVoiceRows(visible?.messages ?? EMPTY, visible?.thread);
+  return { thread: visible?.thread, messages: visible?.messages ?? EMPTY };
 }

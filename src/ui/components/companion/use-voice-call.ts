@@ -41,6 +41,8 @@ export type { VoiceCallView };
  * component that draws it (ui/components/companion).
  */
 export interface VoiceCallState extends VoiceCallView {
+  /** Default door date for a call started from Lumen. */
+  startedOn: string | null;
   attention: Attention;
   /** A result the reader asked to see during the call (docs/companion/136 show). */
   card: FrontCard | null;
@@ -50,6 +52,7 @@ export interface VoiceCallState extends VoiceCallView {
 export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   const { inReader = false, destination } = opts;
   const [phase, setPhase] = useState<SessionPhase>("idle");
+  const [startedOn, setStartedOn] = useState<string | null>(null);
   const [error, setError] = useState<VoiceCallError | null>(null);
   const [card, setCard] = useState<FrontCard | null>(null);
   const [running, setRunning] = useState(0);
@@ -137,6 +140,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
           setError({ reason: "start-failed", message: NO_VOICE_CALL });
           return;
         }
+        setStartedOn(build ? null : date);
         callRef.current = call;
         unsubsRef.current = [
           call.subscribePhase(setPhase),
@@ -154,6 +158,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
         await call.start();
       } catch (e) {
         drop();
+        setStartedOn(null);
         setError({
           reason: "start-failed",
           message: e instanceof Error ? e.message : String(e),
@@ -169,6 +174,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   const stop = useCallback(() => {
     const call = drop();
     setPhase("idle");
+    setStartedOn(null);
     setRunning(0);
     setError(null);
     void call?.stop().catch(() => {});
@@ -186,7 +192,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     };
   }, [drop]);
 
-  return { phase, error, start, stop, subscribeLevel, subscribeEnvelope, attention, card, dismissCard };
+  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, card, dismissCard };
 }
 
 /**

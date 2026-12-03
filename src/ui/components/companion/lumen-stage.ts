@@ -2,43 +2,20 @@
 // call key and Escape mean at each size the call can be drawn at. No React;
 // LumenTop.tsx draws whatever this says.
 //
-// The phone has four sizes in a call: small at the top, a 130px circle, the
-// top half with the transcript under it, and the whole screen. The iPad and
-// the desktop have three: small at the top, the conversation's own full page
-// (the reader's chat-main, or the door conversation), and the whole screen.
-// The page is the shell's, so the wide stage is read off whether a page is up
-// and whether Lumen fills the screen, not held here.
+// On the phone a tap opens the half-screen conversation from the small head.
+// At half size, a tap goes to the conversation and an upward drag shrinks the
+// head. The iPad and desktop keep the small head, the conversation's own page,
+// and the whole screen. Their stage follows the page and full-screen state.
 
-export type PhoneStage = "small" | "mid" | "half" | "full";
+export type PhoneStage = "small" | "half";
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
 
-export const PHONE_STAGES: readonly PhoneStage[] = ["small", "mid", "half", "full"];
+const DRAG_SLOP_PX = 12;
 
-/** A tap on the avatar grows the phone call one size; the whole screen is the last. */
-export function growPhone(stage: PhoneStage): PhoneStage {
-	return PHONE_STAGES[Math.min(PHONE_STAGES.indexOf(stage) + 1, PHONE_STAGES.length - 1)];
-}
-
-/** The shrink button: one size back. */
-export function shrinkPhone(stage: PhoneStage): PhoneStage {
-	return PHONE_STAGES[Math.max(PHONE_STAGES.indexOf(stage) - 1, 0)];
-}
-
-/** How far a drag on the grip travels for one size. */
-export const DRAG_STEP_PX = 80;
-/** Shorter than this and the grip was tapped, not dragged. */
-export const DRAG_SLOP_PX = 12;
-
-/**
- * Where a drag on the grip lands: down grows, up shrinks, one size per
- * DRAG_STEP_PX past the slop, clamped at both ends.
- */
-export function stageAfterDrag(stage: PhoneStage, dy: number): PhoneStage {
-	if (Math.abs(dy) < DRAG_SLOP_PX) return stage;
-	const steps = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / DRAG_STEP_PX));
-	const at = Math.min(Math.max(PHONE_STAGES.indexOf(stage) + steps, 0), PHONE_STAGES.length - 1);
-	return PHONE_STAGES[at];
+/** A deliberate upward drag collapses the phone call. */
+export function phoneDragShrinks(dy: number): boolean {
+	return dy <= -DRAG_SLOP_PX;
 }
 
 /** The wide stage, from what the shell has up. */
@@ -52,15 +29,14 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
  * - `chat-tap`: show unread box cards or focus the open conversation's composer.
  * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
- * - `grow`: the phone call gets bigger.
+ * - `grow`: open the half-screen phone call.
  */
 export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "grow" | "none";
 
 export function phoneTap(live: boolean, inReader: boolean, stage: PhoneStage, chatOpen: boolean): LumenTap {
-	if (stage === "full") return "none";
+	if (live) return stage === "small" ? "grow" : "chat-tap";
 	if (chatOpen) return "chat-tap";
-	if (!live) return inReader ? "reader-tap" : "open-door";
-	return "grow";
+	return inReader ? "reader-tap" : "open-door";
 }
 
 export function wideTap(inReader: boolean, stage: WideStage): LumenTap {
@@ -111,7 +87,6 @@ export const COMPACT_HEAD_PX = 28;
 export const BAR_HEIGHT_PX = 44;
 export const BAR_HEAD_TOP_PX = (BAR_HEIGHT_PX - COMPACT_HEAD_PX) / 2;
 export const AVATAR_PX = 36;
-export const CIRCLE_AVATAR_PX = 130;
 
 /** The avatar row and name pill, followed by the page's content. */
 export const FREE_ROOM_PX = 76;

@@ -51,8 +51,8 @@ describe("over a book", () => {
 		expect(phoneKeyShown({ ...base, live: true })).toBe(false);
 		expect(phoneKeyShown({ ...base, live: true, readerWants: true })).toBe(true);
 	});
-	test("grown, the pill is back", () => {
-		expect(phoneKeyShown({ ...base, live: true, stage: "mid" })).toBe(true);
+	test("the call controls are visible in the half-screen call", () => {
+		expect(phoneKeyShown({ ...base, live: true, stage: "half" })).toBe(true);
 	});
 	test("off the book both are always up", () => {
 		const off = { ...base, inReader: false };

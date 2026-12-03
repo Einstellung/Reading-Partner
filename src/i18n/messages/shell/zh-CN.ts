@@ -44,7 +44,7 @@ export default {
   "companion.filedMark": "划线对话",
   "companion.mute": "静音",
   "companion.unmute": "取消静音",
-  "companion.grip": "拖动切换大小",
+  "companion.grip": "向上拖动收起",
 
   // Typing to the companion: the day's conversation at the door (companion/DoorChat.tsx).
   "door.title": "{name}",

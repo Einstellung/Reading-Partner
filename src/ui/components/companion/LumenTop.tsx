@@ -18,12 +18,11 @@
 // pill under his head says so, and for a moment after it starts or the
 // conversation shown changes, where what is said is filed.
 //
-// Sizes in a call: on the phone small, a 130px circle, the top half over the
-// transcript, the whole screen; outside an open conversation a tap on him
-// grows one size and the grip drags between sizes. On the iPad and the desktop small, the conversation's page,
-// the whole screen; Escape steps back one. One head moves between all of them:
-// its box is resized and moved with a transition, so a size change is one
-// continuous motion and not a swap.
+// On the phone a tap on the small head opens the half-screen conversation.
+// At half size a tap delivers box cards or focuses the composer, and the
+// shrink button or an upward drag returns to small. On the iPad and desktop
+// the sizes are small, the conversation's page, and the whole screen.
+// Escape steps back one size. The same head animates between sizes.
 //
 // The call is built here and held for the life of the shell (use-voice-call.ts),
 // so it outlives every screen it is carried across.
@@ -46,16 +45,15 @@ import { CallResultCard } from "./CallResultCard";
 import { Companion, CompanionCase } from "./Companion";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
-import { LumenCallScreen, Grip, type GripHandlers } from "./LumenCallScreen";
+import { LumenCallScreen, type GripHandlers } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
-import { expandedHeadLayout } from "./call-screen-layout";
+import { phoneCallLayout, wideCallLayout } from "./call-screen-layout";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
 import {
 	AVATAR_PX,
 	BAR_HEAD_TOP_PX,
-	CIRCLE_AVATAR_PX,
 	COMPACT_HEAD_PX,
 	FILED_MS,
 	FREE_ROOM_PX,
@@ -63,11 +61,9 @@ import {
 	escapeStep,
 	keepsFreeRoom,
 	modalityAfter,
-	growPhone,
+	phoneDragShrinks,
 	phoneTap,
 	pillLine,
-	shrinkPhone,
-	stageAfterDrag,
 	wideForm,
 	wideStage,
 	wideTap,
@@ -85,9 +81,9 @@ import {
 	phoneLumen,
 	useReaderWantsLumen,
 } from "./phone-row";
-import { useBoxItems } from "./use-box-items";
+import { useBoxItems, type BoxItems } from "./use-box-items";
 import type { ChatBoxTap } from "./use-chat-box";
-import { voiceDestination, voiceDestinationKey, type ReaderVoiceConversation } from "./voice-destination";
+import { phoneCallDestination, voiceDestination, voiceDestinationKey, type ReaderVoiceConversation } from "./voice-destination";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 import { useLumenBox } from "./use-lumen-box";
 
@@ -102,7 +98,6 @@ const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[
 
 const FIGURE_SMALL = { "--companion-figure-inset": "-1px" } as CSSProperties;
 const FIGURE_COMPACT = { "--companion-figure-inset": "-2px" } as CSSProperties;
-const FIGURE_CIRCLE = { "--companion-figure-inset": "1px" } as CSSProperties;
 
 export function LumenTop({
 	shell,
@@ -165,12 +160,15 @@ export function LumenTop({
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
 	const [phoneStage, setPhoneStage] = useState<PhoneStage>("small");
+	const phoneBoxTap = useRef<ChatBoxTap | null>(null);
+	const pendingPhoneBox = useRef<BoxItems | null>(null);
 	const [full, setFull] = useState(false);
 	const [muted, setMuted] = useState(false);
 	const page = door === null ? readerChatPage : "door";
 	const pageUp = page !== undefined;
 	const wide: WideStage = wideStage(full, pageUp);
-	const stage = asPhone ? phoneStage : wide;
+	const half = asPhone && live && phoneStage === "half";
+	const wideFull = !asPhone && wide === "full";
 	const inSettings = !!renderInSettings;
 	const readerBar = inReader && !inSettings && door === null;
 	const form = asPhone ? null : wideForm(wide, readerBar);
@@ -193,6 +191,15 @@ export function LumenTop({
 		setFull(false);
 		setMuted(false);
 	}, [live]);
+
+	useEffect(() => {
+		if (!half) pendingPhoneBox.current = null;
+	}, [half]);
+
+	// Following a box card can bring its original door conversation forward.
+	useEffect(() => {
+		if (door?.focus) setPhoneStage("small");
+	}, [door]);
 
 	useEffect(() => {
 		if (!voiceNote) return;
@@ -236,8 +243,10 @@ export function LumenTop({
 
 	const tap = () => {
 		const action = asPhone ? phoneTap(live, inReader, phoneStage, pageUp) : wideTap(inReader, wide);
-		if (action === "grow") setPhoneStage(growPhone);
-		else if (action !== "none") tapBox();
+		if (action === "grow") setPhoneStage("half");
+		else if (half) {
+			if (!phoneBoxTap.current?.(box, true)) pendingPhoneBox.current = box;
+		} else if (action !== "none") tapBox();
 	};
 
 	// Escape on the desktop: the whole screen back to the page, the door's page
@@ -288,7 +297,7 @@ export function LumenTop({
 		};
 	}, []);
 
-	// The grip: a drag down grows, up shrinks, a tap does nothing (lumen-stage.ts).
+	// The half-screen grip collapses on an upward drag.
 	const gripFrom = useRef<number | null>(null);
 	const grip: GripHandlers = {
 		onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -302,7 +311,7 @@ export function LumenTop({
 		onPointerUp: (event: PointerEvent<HTMLElement>) => {
 			const from = gripFrom.current;
 			gripFrom.current = null;
-			if (from !== null) setPhoneStage((now) => stageAfterDrag(now, event.clientY - from));
+			if (from !== null && phoneDragShrinks(event.clientY - from)) setPhoneStage("small");
 		},
 		onPointerCancel: () => {
 			gripFrom.current = null;
@@ -320,12 +329,14 @@ export function LumenTop({
 		},
 		[onOpenDocument, closeDoor],
 	);
+	const openCallDocument = (doc: IntakeOpenDocument) => {
+		setPhoneStage("small");
+		openDocument(doc);
+	};
 
 	const doorChat = door && (
 		<div className={cn(
 			"contents",
-			// Match the header only when it is drawn, leaving the transcript's size alone with a cramped keyboard.
-			asPhone && live && stage === "mid" && "[&>[role=dialog]>div>.bg-chat-surface>div.touch-none:first-child]:min-h-48",
 			!asPhone && "[&>[role=dialog]>.bg-chat-surface>div.h-14:first-child]:min-h-20",
 		)}>
 			<DoorChat
@@ -345,24 +356,21 @@ export function LumenTop({
 		</div>
 	);
 	const inBar = form === "bar";
-	const mid = stage === "mid";
-	const half = stage === "half";
-	const big = half || stage === "full";
-	const expandedStage = half ? "half" : "full";
+	const big = half || wideFull;
+	const portraitLayout = half ? phoneCallLayout(keyboard?.covered) : wideFull ? wideCallLayout(keyboard?.covered) : undefined;
 	const overSheet = sheet && !big && !pageUp;
 	const phoneHead = { inReader: readerBar, readerWants: readerWants || readerControlsVisible, live, stage: phoneStage };
 	const hidden = overSheet || stoodDown || (big && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneKeyShown(phoneHead));
-	const hasCluster = !mid && !big;
-	const headSize = inBar ? COMPACT_HEAD_PX : mid ? CIRCLE_AVATAR_PX : PHONE_TOUCH_PX;
+	const headSize = inBar ? COMPACT_HEAD_PX : PHONE_TOUCH_PX;
 	const rowTop = asPhone ? PHONE_KEY_TOP_PX : 10;
-	const headTop = inBar ? BAR_HEAD_TOP_PX : mid ? 12 : rowTop;
+	const headTop = inBar ? BAR_HEAD_TOP_PX : rowTop;
 	const headWidth = big ? "var(--call-portrait-width)" : headSize;
 	const headHeight = big ? "var(--call-portrait-height)" : headSize;
-	const figureStyle = mid ? FIGURE_CIRCLE : inBar ? FIGURE_COMPACT : FIGURE_SMALL;
+	const figureStyle = inBar ? FIGURE_COMPACT : FIGURE_SMALL;
 	const shownCount = badgeCount(count);
 	const canExpand = form !== null && canExpandWideCall(live, wide, form);
-	const canShrink = live && (asPhone ? phoneStage !== "small" : stage === "full");
+	const canShrink = live && big;
 
 	const pill = (
 		<div
@@ -397,7 +405,7 @@ export function LumenTop({
 			aria-label={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 			title={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 			onClick={() => {
-				if (asPhone) setPhoneStage(shrinkPhone);
+				if (asPhone) setPhoneStage("small");
 				else if (!expanded && wide === "small") tap();
 				else setFull(!expanded);
 			}}
@@ -463,14 +471,23 @@ export function LumenTop({
 	const content = (
 		<div
 			className="contents [body:has([data-slot=dialog-full-screen-content][data-state=open]:not([data-lumen-settings]))_&]:invisible"
-			style={big ? expandedHeadLayout(expandedStage, asPhone, keyboard?.covered) as CSSProperties : undefined}
+			style={portraitLayout as CSSProperties | undefined}
 		>
 			{doorChat}
-			{live && big && (
-				<LumenCallScreen destination={destination} stage={expandedStage} phone={asPhone} grip={grip} placeholder={t("shell.door.placeholder", { name: companionName })} />
+			{half && (
+				<LumenCallScreen
+					destination={phoneCallDestination(destination, call.startedOn)}
+					phone
+					grip={grip}
+					placeholder={t("shell.door.placeholder", { name: companionName })}
+					boxTapRef={phoneBoxTap}
+					pendingBox={pendingPhoneBox}
+					onOpenDocument={openCallDocument}
+				/>
 			)}
+			{live && wideFull && <LumenCallScreen destination={destination} phone={false} />}
 
-			{/* Keep one avatar mounted as it moves between the row, circle and portrait. */}
+			{/* Keep the avatar mounted during its size transition. */}
 			<div
 				className={cn(
 					"pointer-events-none left-1/2 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[top] motion-safe:duration-300",
@@ -481,33 +498,27 @@ export function LumenTop({
 				style={{ ...figureStyle, top: big ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px)` }}
 			>
 				<div className="relative">
-					<div
-						className={cn(
-							"relative motion-safe:transition-[width,height] motion-safe:duration-300",
-							mid && "rounded-full bg-[radial-gradient(circle,var(--popover)_28%,transparent_72%)] shadow-[0_8px_32px_rgb(37_41_34/0.06)]",
-						)}
-						style={{ width: headWidth, height: headHeight }}
-					>
+					<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
 						<Companion
 							handle={handle}
 							attention={call.attention}
 							still={inReader && !live}
 							label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
-							aria-haspopup="dialog"
-							aria-expanded={pageUp}
+							aria-haspopup={half ? undefined : "dialog"}
+							aria-expanded={asPhone && live ? half : pageUp}
 							onActivate={tap}
 							data-lumen="head"
 							data-modality={modality}
-							tabIndex={stage === "full" ? -1 : undefined}
+							tabIndex={wideFull ? -1 : undefined}
 							portrait={big}
 							className={cn(
 								"h-full w-full touch-none select-none outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none",
-								stage !== "full" && "pointer-events-auto",
-								hasCluster && "rounded-full motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]",
+								!wideFull && "pointer-events-auto",
+								!big && "rounded-full motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]",
 							)}
 						/>
 					</div>
-					{shownCount !== null && hasCluster && (
+					{shownCount !== null && !big && (
 						<Button
 							type="button"
 							variant="link"
@@ -531,7 +542,6 @@ export function LumenTop({
 					{inBar && pill}
 				</div>
 				{!inBar && pill}
-				{asPhone && live && mid && <Grip handlers={grip} label={t("shell.companion.grip")} />}
 				{!big && call.card && (
 					<div className="pointer-events-auto mt-2"><CallResultCard card={call.card} onClose={call.dismissCard} /></div>
 				)}
