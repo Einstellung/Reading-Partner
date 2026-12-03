@@ -11,7 +11,7 @@
 // fetched when it is tapped, and a file the desk has not imported yet says that
 // instead of pretending to be either (shelf-list.ts).
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useT, type Translate } from "../../../i18n";
 import { libraryHas, type LibraryEntry } from "../../../platform/app/library";
@@ -23,7 +23,6 @@ import { loadChapterTable } from "../../../reading/lecture/live";
 import { importEpub, uploadImported } from "../../../reading/session/import-book";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
 import PhoneBackButton from "../common/PhoneBackButton";
-import { PHONE_CHROME_LABEL } from "../common/phone-chrome";
 import TopicDeleteDialog from "../library/TopicDeleteDialog";
 import AddCard from "../shelf/AddCard";
 import CoverBand from "../shelf/CoverBand";
@@ -134,14 +133,13 @@ function Header(props: {
   sub: string;
   onBack: () => void;
   backLabel: string;
-  action?: ReactNode;
 }) {
   const lumenRow = useLumenRow();
   const { card } = usePhoneLumen();
   const back = <PhoneBackButton label={props.backLabel} onClick={props.onBack} />;
   if (lumenRow) {
-    // The back button shares Lumen's row (companion/phone-row.ts), and the
-    // action, which would stand under the call key there, goes beside the title.
+    // The back button shares Lumen's row (companion/phone-row.ts). Nothing
+    // stands beside the title: adding is the grid's last tile.
     return (
       <div className="flex-none pb-3">
         <div
@@ -151,41 +149,19 @@ function Header(props: {
           {/* On Lumen's call card the key stands over it. */}
           <div className={cn(card && cn("relative", OVERLAY_Z.floatingTop))}>{back}</div>
         </div>
-        <div className="flex items-end justify-between gap-3 px-4">
-          <div className="min-w-0">
-            <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
-            <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
-          </div>
-          {props.action}
+        <div className="min-w-0 px-4">
+          <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
+          <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
         </div>
       </div>
     );
   }
   return (
     <div className="flex-none px-4 pt-3 pb-3">
-      {/* The row keeps the button's height when there is no button, so the
-          title under it does not move when the last topic goes. */}
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        {back}
-        {props.action}
-      </div>
+      <div className="flex min-h-11 items-center">{back}</div>
       <h1 className="mx-0 mt-1 mb-0 font-display text-[20px] font-semibold">{props.title}</h1>
       <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
     </div>
-  );
-}
-
-function HeaderAction(props: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
-  return (
-    <Button
-      variant="link"
-      size="sm"
-      className="group flex-none rounded-full p-0 text-muted-foreground"
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      <span className={PHONE_CHROME_LABEL}>{props.children}</span>
-    </Button>
   );
 }
 
@@ -293,13 +269,6 @@ function TopicList(props: {
         sub={props.topics === null ? "…" : topicLine(t, topics)}
         backLabel={t("phone.shelf.backHome")}
         onBack={props.onBack}
-        action={
-          topics.length > 0 && (
-            <HeaderAction onClick={startNaming}>
-              {t("phone.shelf.newTopic")}
-            </HeaderAction>
-          )
-        }
       />
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-safe-6">
         {props.topics !== null && topics.length === 0 ? (
@@ -326,6 +295,9 @@ function TopicList(props: {
                 </button>
               </li>
             ))}
+            {/* Making a topic is the grid's last tile, not a key in the header:
+                the top of the phone belongs to Lumen's row. */}
+            <AddCard label={t("phone.shelf.newTopic")} onClick={startNaming} />
           </ul>
         )}
       </div>
