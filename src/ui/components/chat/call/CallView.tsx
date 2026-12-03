@@ -101,6 +101,10 @@ interface CallViewProps {
 	replaceComposer?: ReactNode;
 	// A ReadingPipCard for the top-right corner of the built-in header.
 	cornerCard?: ReactNode;
+	// The host's bar above carries the close, the delete and the way back (the
+	// iPad and desktop reader bar): the built-in header keeps only the chapter
+	// line, and is not drawn without one.
+	hostBar?: boolean;
 }
 
 export default function CallView({
@@ -134,6 +138,7 @@ export default function CallView({
 	beside,
 	replaceComposer,
 	cornerCard,
+	hostBar = false,
 }: CallViewProps) {
 	const messages = useVoiceRows(storedRows, voiceThread);
 	const empty = messages.length === 0;
@@ -187,11 +192,12 @@ export default function CallView({
 			{!cramped && header}
 
 			{/* The built-in header holds the controls and chapter line above the transcript. */}
-			{!header && !cramped && (
+			{!header && !cramped && !(hostBar && (aside || !chapterFocus)) && (
 			<div
 				data-call-header
 				className="relative grid min-h-14 flex-none grid-cols-2 items-start gap-x-2 px-3 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] sm:px-4"
 			>
+			{!hostBar && (
 			<div className="col-start-1 row-start-1 flex min-h-12 items-center gap-2">
 				{/* An aside's one control is the way back to the lesson it came out
 				    of. What it was opened on is not quoted beside it: a reader can
@@ -221,6 +227,7 @@ export default function CallView({
 					</>
 				)}
 			</div>
+			)}
 			{/* An aside never carries a chapter focus of its own — it reads its
 			    parent's — so this slot is the non-aside's alone. */}
 			{!aside && chapterFocus && (
@@ -231,7 +238,7 @@ export default function CallView({
 			{/* The card can expand into the space to the right of the scaled
 			    conversation, with a 0.75rem gap on each side. Otherwise it fits
 			    inside this header as a compact return control. */}
-			{cornerCard && (
+			{cornerCard && !hostBar && (
 				<div className="pointer-events-none absolute right-3 top-1 z-10 @container/reading-pip flex h-12 w-[max(12rem,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem))] max-w-[calc(50%-1rem)] items-center justify-end sm:right-4 sm:max-w-[calc(25%-1rem)]">
 					{cornerCard}
 				</div>
@@ -245,7 +252,7 @@ export default function CallView({
 						{emptyTitle}
 					</h1>
 				)}
-				<div hidden={empty} className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped ? 'pt-4' : 'pt-2'}`}>
+				<div hidden={empty} className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped || hostBar ? 'pt-4' : 'pt-2'}`}>
 					<MessageList
 						messages={messages}
 						historyPending={historyPending}

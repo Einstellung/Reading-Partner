@@ -1,5 +1,8 @@
 // The reader's top bar: navigation on the left, the annotation rack and page
 // indicator in the middle, the call controls, AI entry and "More" on the right.
+// While a conversation fills the page under it, the bar is that conversation's:
+// the sidebar key and one way back to the page on the left, the call controls
+// and the delete on the right, and none of the reading tools.
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
@@ -27,6 +30,15 @@ import { hasTouchInput, rackOmits } from "./reader-tool";
 import { Button } from "../ui/button";
 import companionIcon from "../companion/companion-icon.webp";
 import { Separator } from "../ui/separator";
+import DeleteThreadButton from "../chat/call/DeleteThreadButton";
+
+// The conversation on the page under the bar (App's chat-main view).
+export interface ReaderBarConversation {
+  // The one way out: back to the page, or for an aside back to its lesson.
+  back: { label: string; detail?: string | null; onClick: () => void };
+  // Absent = this conversation offers no delete.
+  onDelete?: () => void;
+}
 
 // The companion's row in the overflow menu wears the companion's own face: the hand-drawn
 // water drop on a transparent ground, strokes thickened so they hold up at
@@ -71,10 +83,11 @@ export default function ReaderTopBar(props: {
   companionAvailable?: boolean;
   // Lumen owns the voice session and mounts its controls here over the book.
   callControlsRef?: Ref<HTMLDivElement>;
+  conversation?: ReaderBarConversation | null;
 }) {
   const t = useT();
   const companionName = useCompanionName();
-  const { view, stats, sidebarOpen, gate } = props;
+  const { view, stats, sidebarOpen, gate, conversation } = props;
   // Read once: the pointers a device has do not change under a reading session.
   const omit = useMemo(
     () => rackOmits(hasTouchInput(typeof window === "undefined" ? undefined : window)),
@@ -155,35 +168,58 @@ export default function ReaderTopBar(props: {
             aria-pressed={sidebarOpen}
             onClick={props.onToggleSidebar}
           >
-            <IconSidebar size={18} />
             {/* Background-work dot: prep/notes generating while the drawer is
-                shut (docs: iPad adaptation). */}
-            {props.sidebarBusy && (
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
-            )}
+                shut (docs: iPad adaptation). Pinned to the glyph, not the
+                hit area, which on a touch screen is the bar's full height. */}
+            <span className="relative flex">
+              <IconSidebar size={18} />
+              {props.sidebarBusy && (
+                <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
+              )}
+            </span>
           </Button>
-          {/* Library: full label from sm up, back-chevron only on a phone,
-              where every pixel of center width counts. */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2"
-            title={t("reader.top.backToLibrary")}
-            aria-label={t("reader.top.backToLibrary")}
-            onClick={props.onCloseReader}
-          >
-            <span aria-hidden className="sm:hidden">‹</span>
-            <span className="hidden sm:inline">‹ {t("reader.top.library")}</span>
-          </Button>
-          {/* No title breadcrumb: the book is open in front of the reader, so
-              its name carries no information and the width is better spent on
-              the tool group (tight on a phone). */}
-          {props.status && (
-            <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
+          {conversation ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="w-auto flex-none gap-1.5 px-2 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px]"
+              title={conversation.back.label}
+              aria-label={conversation.back.label}
+              onClick={conversation.back.onClick}
+            >
+              <span aria-hidden>‹</span>
+              <span>{conversation.back.label}</span>
+              {conversation.back.detail && (
+                <span className="text-faint-foreground [font-variant-numeric:tabular-nums]">{conversation.back.detail}</span>
+              )}
+            </Button>
+          ) : (
+            <>
+              {/* Library: full label from sm up, back-chevron only on a phone,
+                  where every pixel of center width counts. */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2"
+                title={t("reader.top.backToLibrary")}
+                aria-label={t("reader.top.backToLibrary")}
+                onClick={props.onCloseReader}
+              >
+                <span aria-hidden className="sm:hidden">‹</span>
+                <span className="hidden sm:inline">‹ {t("reader.top.library")}</span>
+              </Button>
+              {/* No title breadcrumb: the book is open in front of the reader, so
+                  its name carries no information and the width is better spent on
+                  the tool group (tight on a phone). */}
+              {props.status && (
+                <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
+              )}
+            </>
           )}
         </div>
 
         {/* Leave the middle clear for Lumen. The tools can scroll on narrow bars. */}
+        {!conversation && (
         <div className={cn("flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:gap-2", !props.companionShown && "sm:justify-center")}>
           <PenToolbar
             orientation="horizontal"
@@ -200,24 +236,31 @@ export default function ReaderTopBar(props: {
             )}
           </span>
         </div>
+        )}
       </div>
 
       <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 min-[900px]:gap-1">
         {props.callControlsRef && (
           <div ref={props.callControlsRef} className="empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
         )}
-        <Button
-            variant="ghost"
-            size="icon"
-            className="flex-none text-muted-foreground"
-            disabled={gate.bookThread !== null}
-            title={gate.bookThread ?? BOOK_THREAD}
-            aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
-            onClick={props.onOpenBookThread}
-          >
-            <IconBookSparkle size={20} />
-          </Button>
-        <MoreMenu items={moreItems} alert={props.settingsAlert} />
+        {conversation ? (
+          conversation.onDelete && <DeleteThreadButton onDelete={conversation.onDelete} bar />
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="flex-none text-muted-foreground"
+              disabled={gate.bookThread !== null}
+              title={gate.bookThread ?? BOOK_THREAD}
+              aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
+              onClick={props.onOpenBookThread}
+            >
+              <IconBookSparkle size={20} />
+            </Button>
+            <MoreMenu items={moreItems} alert={props.settingsAlert} />
+          </>
+        )}
       </div>
     </>
   );

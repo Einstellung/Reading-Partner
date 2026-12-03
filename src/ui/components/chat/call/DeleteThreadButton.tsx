@@ -29,23 +29,27 @@ import { IconTrash } from '../../base/icons';
 interface DeleteThreadButtonProps {
 	onDelete(): void;
 	conversation?: boolean;
+	// In the reader's top bar, drawn like the bar's other icons.
+	bar?: boolean;
 }
 
-export default function DeleteThreadButton({ onDelete, conversation = false }: DeleteThreadButtonProps) {
+export default function DeleteThreadButton({ onDelete, conversation = false, bar = false }: DeleteThreadButtonProps) {
 	const t = useT();
 	return (
 		<AlertDialog>
 			<AlertDialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size={conversation ? 'badge' : 'icon'}
+					size={conversation && !bar ? 'badge' : 'icon'}
 					title={t('chat.call.deleteConversation')}
 					aria-label={t('chat.call.deleteConversation')}
-					className={conversation
+					className={bar
+						? 'flex-none text-muted-foreground'
+						: conversation
 						? 'h-9 w-9 bg-background text-muted-foreground shadow-[0_2px_12px_rgb(0_0_0/0.05)] active:bg-muted'
 						: 'h-6 w-6 text-neutral-400 can-hover:hover:bg-destructive/10 can-hover:hover:text-destructive'}
 				>
-					<IconTrash size={conversation ? 18 : 15} />
+					<IconTrash size={conversation || bar ? 18 : 15} />
 				</Button>
 			</AlertDialogTrigger>
 			<AlertDialogContent>

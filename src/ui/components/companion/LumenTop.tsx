@@ -14,7 +14,8 @@
 // and the desktop and the whole screen on the phone.
 //
 // The call key becomes a pill with hang-up and microphone controls stacked
-// outside the reader bar and side by side inside it. During a call the
+// outside the reader bar and side by side inside it, where the expand key
+// joins the same capsule. During a call the
 // pill under his head says so, and for a moment after it starts or the
 // conversation shown changes, where what is said is filed.
 //
@@ -94,6 +95,9 @@ const SAFE_RIGHT = "env(safe-area-inset-right)";
 const VOICE_NOTE_MS = 4000;
 const SOFT_SURFACE = "rounded-full bg-popover shadow-[0_3px_16px_rgb(37_41_34/0.08)]";
 const CALL_SURFACE = "relative isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-popover before:shadow-[0_3px_16px_rgb(37_41_34/0.09)] coarse:before:inset-1";
+// In the reader's 44px bar: one soft capsule of the bar's height holding the
+// expand, hang-up and microphone, or the call key alone, with no shadow.
+const BAR_CAPSULE = "relative isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-secondary coarse:before:inset-y-1";
 const CALL_BUTTON = "text-muted-foreground can-hover:hover:bg-muted/65 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring";
 const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[1.4]";
 
@@ -403,7 +407,7 @@ export function LumenTop({
 		</div>
 	);
 
-	const sizeKey = (expanded: boolean) => (
+	const sizeKey = (expanded: boolean, inCapsule = false) => (
 		<Button
 			type="button"
 			variant="ghost"
@@ -416,7 +420,7 @@ export function LumenTop({
 				else setFull(!expanded);
 			}}
 			data-lumen={expanded ? "shrink" : "expand"}
-			className={cn(CALL_SURFACE, CALL_BUTTON)}
+			className={inCapsule ? CALL_BUTTON : cn(CALL_SURFACE, CALL_BUTTON)}
 		>
 			{expanded ? <IconShrink size={16} /> : <IconExpand size={16} />}
 		</Button>
@@ -428,13 +432,13 @@ export function LumenTop({
 		<div
 			className={cn(
 				"flex items-center",
-				inBar ? "gap-0.5 min-[900px]:gap-1" : cn("fixed gap-1", OVERLAY_Z.floatingTop),
+				!inBar && cn("fixed gap-1", OVERLAY_Z.floatingTop),
 				keyHidden && "invisible",
 			)}
 			style={inBar ? undefined : { top: `calc(${SAFE_TOP} + ${rowTop}px)`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px)` }}
 		>
-			{inBar && canExpand && sizeKey(false)}
-			<div data-lumen="capsule" className={cn(CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
+			<div data-lumen="capsule" className={cn(inBar ? BAR_CAPSULE : CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
+				{inBar && canExpand && sizeKey(false, true)}
 				{live ? (
 					<>
 						<Button type="button" variant="ghost" size="float" aria-label={t("shell.companion.hangUp")} title={t("shell.companion.hangUp")} onClick={endCall} data-lumen="end" className={cn(CALL_BUTTON, "text-destructive")}>
