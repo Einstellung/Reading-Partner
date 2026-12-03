@@ -52,7 +52,8 @@ import { Button } from "../ui/button";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
-import { PHONE_CALL_PILL_CLEAR_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
+import { PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, useLumenRow, usePhoneLumen } from "../companion/phone-row";
+import { PHONE_CIRCLE_MOTION } from "../companion/call-screen-layout";
 import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
@@ -135,7 +136,7 @@ function Header(props: {
   action?: ReactNode;
 }) {
   const lumenRow = useLumenRow();
-  const { live } = usePhoneLumen();
+  const { room } = usePhoneLumen();
   const back = (
     <Button
       variant="link"
@@ -155,13 +156,13 @@ function Header(props: {
     // action, which would stand under the call key there, goes beside the title.
     return (
       <div className="flex-none pb-3">
-        <div className="flex items-center" style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX }}>
+        <div
+          className={cn("flex items-start motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
+          style={{ height: room, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
+        >
           {back}
         </div>
-        <div
-          className="flex items-end justify-between gap-3 px-4"
-          style={live ? { paddingRight: PHONE_CALL_PILL_CLEAR_PX } : undefined}
-        >
+        <div className="flex items-end justify-between gap-3 px-4">
           <div className="min-w-0">
             <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
             <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>

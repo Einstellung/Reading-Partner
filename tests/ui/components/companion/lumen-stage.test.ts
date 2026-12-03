@@ -7,7 +7,6 @@ import {
 	canExpandWideCall,
 	keepsFreeRoom,
 	modalityAfter,
-	phoneDragShrinks,
 	phoneTap,
 	wideForm,
 	pillLine,
@@ -17,32 +16,22 @@ import {
 import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
 import { revealSplit, transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
-describe("phone stages", () => {
-	test("the small head opens half and the half-screen head delivers to the chat", () => {
+describe("phone taps", () => {
+	test("in a call a tap opens the call's conversation, or delivers to the one open", () => {
 		for (const inReader of [false, true]) {
-			for (const chatOpen of [false, true]) {
-				expect(phoneTap(true, inReader, "small", chatOpen)).toBe("grow");
-				expect(phoneTap(true, inReader, "half", chatOpen)).toBe("chat-tap");
-			}
+			expect(phoneTap(true, inReader, false)).toBe("open-call");
+			expect(phoneTap(true, inReader, true)).toBe("chat-tap");
 		}
 	});
 
-	test("the grip only shrinks on an upward drag past the slop", () => {
-		expect(phoneDragShrinks(0)).toBe(false);
-		expect(phoneDragShrinks(90)).toBe(false);
-		expect(phoneDragShrinks(-11)).toBe(false);
-		expect(phoneDragShrinks(-12)).toBe(true);
-		expect(phoneDragShrinks(-90)).toBe(true);
-	});
-
 	test("outside a call the tap opens the lesson or the door", () => {
-		expect(phoneTap(false, true, "small", false)).toBe("reader-tap");
-		expect(phoneTap(false, false, "small", false)).toBe("open-door");
+		expect(phoneTap(false, true, false)).toBe("reader-tap");
+		expect(phoneTap(false, false, false)).toBe("open-door");
 	});
 
 	test("outside a call the lesson and door sheets handle the tap when open", () => {
-		expect(phoneTap(false, true, "small", true)).toBe("chat-tap");
-		expect(phoneTap(false, false, "small", true)).toBe("chat-tap");
+		expect(phoneTap(false, true, true)).toBe("chat-tap");
+		expect(phoneTap(false, false, true)).toBe("chat-tap");
 	});
 });
 

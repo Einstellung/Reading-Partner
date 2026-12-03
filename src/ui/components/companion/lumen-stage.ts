@@ -1,22 +1,13 @@
-// Lumen at the top of the screen (2026-12 redesign): what a tap, a drag, the
-// call key and Escape mean at each size the call can be drawn at. No React;
-// LumenTop.tsx draws whatever this says.
+// Lumen at the top of the screen (2026-12 redesign): taps, Escape and the
+// pill's second line. LumenTop.tsx draws him.
 //
-// On the phone a tap opens the half-screen conversation from the small head.
-// At half size, a tap goes to the conversation and an upward drag shrinks the
-// head. The iPad and desktop keep the small head, the conversation's own page,
-// and the whole screen. Their stage follows the page and full-screen state.
+// On the phone a call grows the head into a haloed circle until hang-up. The
+// page stays as it was; a tap on the circle opens the call's conversation
+// under him. The iPad and desktop keep the small head, the conversation's own
+// page and the whole screen.
 
-export type PhoneStage = "small" | "half";
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
-
-const DRAG_SLOP_PX = 12;
-
-/** A deliberate upward drag collapses the phone call. */
-export function phoneDragShrinks(dy: number): boolean {
-	return dy <= -DRAG_SLOP_PX;
-}
 
 /** The wide stage, from what the shell has up. */
 export function wideStage(full: boolean, pageUp: boolean): WideStage {
@@ -29,13 +20,13 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
  * - `chat-tap`: show unread box cards or focus the open conversation's composer.
  * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
- * - `grow`: open the half-screen phone call.
+ * - `open-call`: the phone call's conversation, over the page, with the box's cards.
  */
-export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "grow" | "none";
+export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "open-call" | "none";
 
-export function phoneTap(live: boolean, inReader: boolean, stage: PhoneStage, chatOpen: boolean): LumenTap {
-	if (live) return stage === "small" ? "grow" : "chat-tap";
+export function phoneTap(live: boolean, inReader: boolean, chatOpen: boolean): LumenTap {
 	if (chatOpen) return "chat-tap";
+	if (live) return "open-call";
 	return inReader ? "reader-tap" : "open-door";
 }
 

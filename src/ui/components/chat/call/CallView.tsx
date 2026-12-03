@@ -91,6 +91,10 @@ interface CallViewProps {
 	// hang-up under a bar would be a second, quieter way out of a screen that
 	// already has a back. Absent = the corner controls, unchanged.
 	header?: ReactNode;
+	// Scroll room above the first row, in px, for what stands over the top of
+	// the list (the phone's call circle). Rows scroll under it, and the oldest
+	// can be scrolled out from under it.
+	topRoom?: number;
 	// A strip directly above the composer, in both the empty state and the full
 	// one: the lesson's two standing chips. Absent = nothing there.
 	footer?: ReactNode;
@@ -134,6 +138,7 @@ export default function CallView({
 	stickKey,
 	revealLatest,
 	header,
+	topRoom,
 	footer,
 	beside,
 	replaceComposer,
@@ -256,7 +261,9 @@ export default function CallView({
 				    under it (the lesson's chips, the composer), and the arrow floats
 				    on that edge, in room the list leaves at its end. */}
 				<div hidden={empty} className="relative flex min-h-0 flex-1 flex-col">
-					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped || hostBar ? 'pt-4' : 'pt-2'}`}>
+					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped || hostBar ? 'pt-4' : 'pt-2'}`}
+						style={topRoom ? { paddingTop: topRoom } : undefined}
+					>
 						<MessageList
 							messages={messages}
 							historyPending={historyPending}

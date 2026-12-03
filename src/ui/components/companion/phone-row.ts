@@ -10,8 +10,6 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-import type { PhoneStage } from "./lumen-stage";
-
 /** The row holds the avatar and its two-line name pill. */
 export const PHONE_ROW_PX = 80;
 
@@ -20,10 +18,6 @@ export const PHONE_TOUCH_PX = 44;
 /** The call key's top: a 44px key centred in the row. */
 export const PHONE_KEY_TOP_PX = (PHONE_ROW_PX - PHONE_TOUCH_PX) / 2;
 export const PHONE_KEY_EDGE_PX = 12;
-
-export const PHONE_CALL_PILL_TOP_PX = PHONE_KEY_TOP_PX;
-export const PHONE_CALL_PILL_BOTTOM_PX = PHONE_CALL_PILL_TOP_PX + 2 * PHONE_TOUCH_PX;
-export const PHONE_CALL_PILL_CLEAR_PX = PHONE_KEY_EDGE_PX + PHONE_TOUCH_PX + 8;
 
 /**
  * How a screen makes room for the row: "own" screens draw it as the first row
@@ -47,28 +41,17 @@ export interface PhoneHeadInput {
 	/** The reading screen has its bars or its lesson up. */
 	readerWants: boolean;
 	live: boolean;
-	stage: PhoneStage;
 }
 
-/** Over a book Lumen goes away with the bars, and stays (small) for a call. */
+/** Over a book the row follows the bars and stays reachable during a call. */
 export function phoneHeadShown({ inReader, readerWants, live }: PhoneHeadInput): boolean {
 	if (!inReader) return true;
 	return readerWants || live;
 }
 
-/**
- * The call key, and in a call its pill. Over a book with the bars away a small
- * call is voice only: the pill comes back with the bars or once he is grown.
- */
-export function phoneKeyShown({ inReader, readerWants, live, stage }: PhoneHeadInput): boolean {
-	if (!inReader) return true;
-	if (readerWants) return true;
-	return live && stage !== "small";
-}
-
-/** The page moves under the row for a call, so the row covers no line of it. */
-export function readerTopInset(live: boolean, lumenAtTop: boolean): number {
-	return live && lumenAtTop ? PHONE_ROW_PX : 0;
+/** The page moves under Lumen's call circle for a call, so he covers no line of it. */
+export function readerTopInset({ live, atTop, room }: PhoneLumenState): number {
+	return live && atTop ? room : 0;
 }
 
 // --- shared values -------------------------------------------------------
@@ -100,10 +83,12 @@ export interface PhoneLumenState {
 	/** Lumen is drawn at the top (shown, or a call holds him up). */
 	atTop: boolean;
 	live: boolean;
+	/** Where his row, or in a call his circle and name pill, ends: the screen under him starts there. */
+	room: number;
 }
 
-const IDLE: PhoneLumenState = { atTop: false, live: false };
-export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live);
+const IDLE: PhoneLumenState = { atTop: false, live: false, room: PHONE_ROW_PX };
+export const phoneLumen = value<PhoneLumenState>(IDLE, (a, b) => a.atTop === b.atTop && a.live === b.live && a.room === b.room);
 export const readerWantsLumen = value(false);
 
 export function usePhoneLumen(): PhoneLumenState {

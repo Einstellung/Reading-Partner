@@ -1,13 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-	PHONE_CALL_PILL_BOTTOM_PX,
-	PHONE_CALL_PILL_TOP_PX,
 	PHONE_KEY_TOP_PX,
 	PHONE_ROW_PX,
 	PHONE_TOUCH_PX,
 	phoneHeadShown,
-	phoneKeyShown,
 	phoneLumen,
 	phoneRowUse,
 	readerTopInset,
@@ -37,43 +34,30 @@ describe("phoneRowUse", () => {
 });
 
 describe("over a book", () => {
-	const base = { inReader: true, readerWants: false, live: false, stage: "small" as const };
+	const base = { inReader: true, readerWants: false, live: false };
 	test("Lumen goes away with the bars", () => {
 		expect(phoneHeadShown(base)).toBe(false);
-		expect(phoneKeyShown(base)).toBe(false);
 	});
 	test("the bars or the lesson bring him and the call key up", () => {
 		expect(phoneHeadShown({ ...base, readerWants: true })).toBe(true);
-		expect(phoneKeyShown({ ...base, readerWants: true })).toBe(true);
 	});
-	test("a small call keeps him and leaves the pill to the bars", () => {
+	test("a call keeps the row visible with the bars away", () => {
 		expect(phoneHeadShown({ ...base, live: true })).toBe(true);
-		expect(phoneKeyShown({ ...base, live: true })).toBe(false);
-		expect(phoneKeyShown({ ...base, live: true, readerWants: true })).toBe(true);
-	});
-	test("the call controls are visible in the half-screen call", () => {
-		expect(phoneKeyShown({ ...base, live: true, stage: "half" })).toBe(true);
 	});
 	test("off the book both are always up", () => {
 		const off = { ...base, inReader: false };
 		expect(phoneHeadShown(off)).toBe(true);
-		expect(phoneKeyShown(off)).toBe(true);
 	});
 });
 
-test("a call moves the page under the row, and only a call", () => {
-	expect(readerTopInset(true, true)).toBe(PHONE_ROW_PX);
-	expect(readerTopInset(false, true)).toBe(0);
-	expect(readerTopInset(true, false)).toBe(0);
+test("a call moves the page under Lumen's circle, and only a call", () => {
+	expect(readerTopInset({ atTop: true, live: true, room: 217 })).toBe(217);
+	expect(readerTopInset({ atTop: true, live: false, room: PHONE_ROW_PX })).toBe(0);
+	expect(readerTopInset({ atTop: false, live: true, room: 217 })).toBe(0);
 });
 
 test("the call key is centred in the avatar row", () => {
 	expect(PHONE_KEY_TOP_PX * 2 + PHONE_TOUCH_PX).toBe(PHONE_ROW_PX);
-});
-
-test("the vertical pill keeps the hang-up key in the call key's spot", () => {
-	expect(PHONE_CALL_PILL_TOP_PX).toBe(PHONE_KEY_TOP_PX);
-	expect(PHONE_CALL_PILL_BOTTOM_PX).toBe(PHONE_KEY_TOP_PX + 2 * PHONE_TOUCH_PX);
 });
 
 test("the shared value tells its listeners only of a change", () => {
@@ -81,11 +65,11 @@ test("the shared value tells its listeners only of a change", () => {
 	const stop = phoneLumen.subscribe(() => {
 		calls += 1;
 	});
-	phoneLumen.set({ atTop: true, live: false });
-	phoneLumen.set({ atTop: true, live: false });
-	phoneLumen.set({ atTop: true, live: true });
+	phoneLumen.set({ atTop: true, live: false, room: PHONE_ROW_PX });
+	phoneLumen.set({ atTop: true, live: false, room: PHONE_ROW_PX });
+	phoneLumen.set({ atTop: true, live: true, room: 217 });
 	stop();
-	phoneLumen.set({ atTop: false, live: false });
+	phoneLumen.set({ atTop: false, live: false, room: PHONE_ROW_PX });
 	expect(calls).toBe(2);
-	expect(phoneLumen.get()).toEqual({ atTop: false, live: false });
+	expect(phoneLumen.get()).toEqual({ atTop: false, live: false, room: PHONE_ROW_PX });
 });
