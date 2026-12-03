@@ -49,7 +49,7 @@ import { ErrorLine } from "./ErrorLine";
 import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
-import { PHONE_PORTRAIT_MOTION, phoneCallLayout, wideCallLayout } from "./call-screen-layout";
+import { PHONE_ART_INSET_PX, PHONE_PORTRAIT_MOTION, phoneCallLayout, wideCallLayout } from "./call-screen-layout";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
 import {
@@ -94,7 +94,7 @@ const CALL_SURFACE = "relative isolate before:pointer-events-none before:absolut
 const CALL_BUTTON = "text-muted-foreground can-hover:hover:bg-muted/65 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring";
 const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[1.4]";
 
-const FIGURE_SMALL = { "--companion-figure-inset": "-1px" } as CSSProperties;
+const FIGURE_SMALL = { "--companion-figure-inset": `-${PHONE_ART_INSET_PX}px` } as CSSProperties;
 const FIGURE_COMPACT = { "--companion-figure-inset": "-2px" } as CSSProperties;
 
 export function LumenTop({
@@ -537,7 +537,7 @@ export function LumenTop({
 			style={{ ...FIGURE_SMALL, top: SAFE_TOP }}
 		>
 			<div
-				className={cn("relative overflow-clip motion-safe:transition-[height] [mask-image:linear-gradient(black_78%,transparent)]", PHONE_PORTRAIT_MOTION)}
+				className={cn("relative overflow-clip motion-safe:transition-[height] [mask-image:linear-gradient(black_87%,transparent)]", PHONE_PORTRAIT_MOTION)}
 				style={{ height: heroHeight }}
 			>
 				<div
