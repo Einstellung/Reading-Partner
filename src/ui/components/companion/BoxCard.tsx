@@ -2,6 +2,7 @@
 // put there, drawn as a card and not as something the companion said. One cover line
 // over where it came from. The pinned intake and a same-book lesson passage
 // have actions. A sideways swipe or the × dismisses other cards.
+// The card sits centred in the conversation column, on the companion's axis.
 
 import { useRef, useState } from "react";
 
@@ -39,7 +40,7 @@ export function BoxCard({ payload, dispatch }: CardComponentProps<BoxItemCard>) 
 
 	return (
 		<div
-			className="group relative w-full max-w-md"
+			className="group relative mx-auto w-full max-w-md"
 			data-box-item={item.id}
 			onPointerDown={(event) => {
 				from.current = { x: event.clientX, y: event.clientY, touch: event.pointerType !== "mouse" };
