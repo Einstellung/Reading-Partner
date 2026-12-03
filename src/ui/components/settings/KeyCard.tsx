@@ -114,7 +114,9 @@ export default function KeyCard({
           />
           <Button
             type="button"
-            variant="outline"
+            variant="soft"
+            size="capsule"
+            className="h-auto flex-none"
             disabled={busy || !selected || !key.trim()}
             onClick={save}
           >

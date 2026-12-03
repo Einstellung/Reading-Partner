@@ -184,7 +184,7 @@ export default function OAuthCard({
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                 />
-                <Button type="button" variant="outline" disabled={busy || !code.trim()} onClick={submitCode}>
+                <Button type="button" variant="soft" size="capsule" className="h-auto flex-none" disabled={busy || !code.trim()} onClick={submitCode}>
                   {t("settings.oauth.submit")}
                 </Button>
               </div>

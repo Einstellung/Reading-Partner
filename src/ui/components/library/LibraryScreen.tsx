@@ -58,6 +58,7 @@ import {
   PAGE_HEADER,
   PAGE_HEADER_TEXT,
   PAGE_SUB,
+  PAGE_TAB_RULE,
   PAGE_TITLE,
 } from "../shelf/cardStyles";
 import { displayFileTitle, type BookMeta } from "../shelf/file-title";
@@ -290,7 +291,7 @@ export default function LibraryScreen(props: {
                 </Button>
               )}
             </div>
-            <div className="mt-3 border-b border-border-subtle">
+            <div className={`mt-3 ${PAGE_TAB_RULE}`}>
               <TopicNav
                 section={section}
                 onSelect={(next) => {

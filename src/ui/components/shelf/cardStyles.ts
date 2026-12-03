@@ -96,6 +96,18 @@ export const PAGE_SUB = "mx-0 mt-1.5 mb-0 text-[13px] text-muted-foreground";
 // size="capsule") and never shrinks under a long title beside it.
 export const HEADER_ACTION = "flex-none";
 
+// A page's own sections as a row of tabs under its header (one topic's four,
+// settings' four): an underline on the column's rule, no fill, so nothing
+// moves when the active one changes. h-11 is the 44px touch target. The row
+// sits in PAGE_TAB_RULE and overlaps it by a pixel so the underline replaces
+// the rule rather than sitting on it.
+export const PAGE_TAB_RULE = "border-b border-border-subtle";
+export const PAGE_TAB_ROW = "-mb-px flex gap-0.5 overflow-x-auto";
+export const PAGE_TAB =
+  "h-11 flex-none gap-2 rounded-none border-0 border-b-2 border-transparent px-3 text-[14px] " +
+  "font-medium text-muted-foreground";
+export const PAGE_TAB_ACTIVE = "border-accent-line text-foreground";
+
 // The documents that are rows instead of cards: an article has no cover, so a
 // grid of blank tiles would say less than a line of text (docs/67). Both lists in
 // a topic's Materials section wear these — the topic's own articles and the older

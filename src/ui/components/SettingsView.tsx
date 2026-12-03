@@ -13,11 +13,13 @@
 // and the reader still use: neither of them has a sidebar to show a page
 // beside.
 //
-// The sub-nav is breakpoints, not two components: a 200px column of rows from
-// `lg` up, a scrollable row of chips below it, and both shapes are the same
-// four triggers. Radix's `orientation` is a prop and cannot follow a media
-// query, so it stays vertical — that decides which arrow keys walk the strip,
-// and the wide shape is the one with a keyboard on it.
+// Two shapes of the sub-nav. The page is set in home's column (PAGE_COLUMN), so
+// its left edge and axis do not move from Today to the topics to settings, and
+// its four sections are the same underline tabs a topic's are. The dialog keeps
+// its own: a 200px column of rows from `lg` up, a scrollable row of chips below
+// it. Radix's `orientation` is a prop and cannot follow a media query, so it
+// stays vertical — that decides which arrow keys walk the strip, and the wide
+// shape is the one with a keyboard on it.
 
 import { useEffect, useState } from "react";
 
@@ -32,6 +34,14 @@ import ExperimentsPanel from "./settings/ExperimentsPanel";
 import { currentPlatform } from "../../platform/app/platform";
 import { experimentsFor } from "../../platform/experiments/registry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import {
+  PAGE_COLUMN,
+  PAGE_EYEBROW,
+  PAGE_TAB,
+  PAGE_TAB_ROW,
+  PAGE_TAB_RULE,
+  PAGE_TITLE,
+} from "./shelf/cardStyles";
 
 export interface SettingsBodyProps {
   settings: Settings;
@@ -43,12 +53,8 @@ export interface SettingsBodyProps {
   onDeviceChange: (next: DeviceSettings) => void;
 }
 
-// The column the page is set in, the same measurements as Today's (Vestibule):
-// 32px top and bottom, 40px sides on a landscape tablet and 32 on a portrait
-// one, where the sidebar has already taken 52px. No max width on the whole
-// page — the cards column carries its own.
-const PAGE = "w-full px-8 py-8 lg:px-10";
-const EYEBROW = "text-[11px] font-medium uppercase tracking-wider text-muted-foreground";
+// Home's column and its 32px top and bottom.
+const PAGE = `${PAGE_COLUMN} py-8`;
 
 // The sub-nav. Wide: a 200px column of rows. Narrow: a row of chips that
 // scrolls sideways rather than wrapping, so the cards keep the top of the page.
@@ -68,6 +74,13 @@ const SUBNAV_ROW =
   "data-[state=active]:bg-secondary data-[state=active]:font-medium " +
   "data-[state=active]:text-secondary-foreground data-[state=active]:shadow-none";
 
+// The page's tabs: the topic's underline tabs, with the primitive's pill fill
+// and its active white block taken off.
+const PAGE_TABS = `${PAGE_TAB_ROW} h-auto w-full justify-start rounded-none bg-transparent p-0`;
+const PAGE_TAB_TRIGGER =
+  `${PAGE_TAB} min-h-0 py-0 coarse:min-h-0 data-[state=active]:border-accent-line ` +
+  "data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
+
 // Experiments is the fifth, and only where this platform has an entry for it
 // (platform/experiments/registry.ts).
 const BASE_TABS = ["account", "features", "optional"] as const;
@@ -81,17 +94,16 @@ export default function SettingsView(props: SettingsBodyProps) {
   return (
     <div className="absolute inset-0 overflow-y-auto bg-background">
       <div className={PAGE}>
-        <div className={EYEBROW}>{t("settings.title")}</div>
-        <h1 className="mb-6 mt-1 font-display text-[30px] font-semibold text-foreground">
-          {t("settings.title")}
-        </h1>
-        <SettingsBody {...props} />
+        <div className={PAGE_EYEBROW}>Reading Partner</div>
+        <h1 className={PAGE_TITLE}>{t("settings.title")}</h1>
+        <SettingsBody {...props} nav="page" />
       </div>
     </div>
   );
 }
 
-// The sub-nav and the cards, in both forms of the page. The version line sits
+// The sub-nav and the cards, in both forms of the page: `nav="page"` on the
+// page, the default in the dialog. The version line sits
 // under the cards rather than under the whole thing: it belongs to the column
 // it follows.
 export function SettingsBody({
@@ -99,24 +111,33 @@ export function SettingsBody({
   onSettingsChange,
   device,
   onDeviceChange,
-}: SettingsBodyProps) {
+  nav = "dialog",
+}: SettingsBodyProps & { nav?: "page" | "dialog" }) {
   const t = useT();
   const tabs = settingsTabs(currentPlatform());
+  const page = nav === "page";
+  const list = (
+    <TabsList className={page ? PAGE_TABS : SUBNAV}>
+      {tabs.map((tab) => (
+        <TabsTrigger key={tab} value={tab} className={page ? PAGE_TAB_TRIGGER : SUBNAV_ROW}>
+          {t(`settings.tab.${tab}`)}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
   return (
     <Tabs
       defaultValue="account"
       orientation="vertical"
-      className="flex-col items-stretch gap-4 lg:flex-row lg:items-start lg:gap-8"
+      className={
+        page
+          ? "flex-col items-stretch gap-6"
+          : "flex-col items-stretch gap-4 lg:flex-row lg:items-start lg:gap-8"
+      }
     >
-      <TabsList className={SUBNAV}>
-        {tabs.map((tab) => (
-          <TabsTrigger key={tab} value={tab} className={SUBNAV_ROW}>
-            {t(`settings.tab.${tab}`)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      {page ? <div className={`mt-3 ${PAGE_TAB_RULE}`}>{list}</div> : list}
 
-      <div className="min-w-0 max-w-[720px] flex-1">
+      <div className={page ? "min-w-0" : "min-w-0 max-w-[720px] flex-1"}>
         <TabsContent value="account">
           <AccountPanel settings={settings} onSettingsChange={onSettingsChange} />
         </TabsContent>
