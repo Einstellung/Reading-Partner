@@ -117,6 +117,7 @@ import AppSidebar from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
 import { followBoxIntake } from "./ui/components/companion/box-follow";
+import { leaveDoor } from "./ui/components/companion/door-leave";
 import type { BoxItem } from "./box/types";
 import { threadHome } from "./reading/session/documents";
 import { lessonBoxCitation } from "./ui/components/companion/box-jump";
@@ -1497,12 +1498,18 @@ export default function App() {
           <AppSidebar
             active={activeNavFor(homeScreen)}
             onSelect={(id) => {
+              // Lumen's conversation stands in the column beside the sidebar;
+              // a row is a way out of it, as its close was.
+              leaveDoor();
               // Topics from inside a topic goes back to the shelf: the item is
               // already lit, so the only thing left for it to mean is "up".
               if (id === "topics" && homeScreen === "library") setActiveTopicId(null);
               setHomeScreen(screenForNav(id));
             }}
-            onOpenSettings={openSettings}
+            onOpenSettings={() => {
+              leaveDoor();
+              openSettings();
+            }}
             settingsAlert={syncReport.alert !== "none"}
             collapsed={shellSidebarCollapsed}
             onToggleCollapsed={toggleShellSidebar}

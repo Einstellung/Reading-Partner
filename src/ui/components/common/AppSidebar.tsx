@@ -11,6 +11,8 @@
 // widths, the label rules and the stored choice are in base/shell-sidebar.ts.
 // This file renders them and binds the events.
 
+import { useRef } from "react";
+
 import appIcon from "../../assets/app-icon.png";
 import { useT } from "../../../i18n";
 import { companionToggleTitle } from "../base/companion-toggle";
@@ -28,6 +30,7 @@ import {
   sidebarWordmarkClass,
 } from "../base/shell-sidebar";
 import { Button } from "../ui/button";
+import { useSidebarEdge } from "../base/sidebar-edge";
 
 const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
   today: IconToday,
@@ -108,6 +111,8 @@ export default function AppSidebar(props: {
   const t = useT();
   const companionName = useCompanionName();
   const collapsed = props.collapsed;
+  const navRef = useRef<HTMLElement | null>(null);
+  useSidebarEdge(navRef);
   const toggle = (
     <Button
       type="button"
@@ -130,7 +135,7 @@ export default function AppSidebar(props: {
   );
 
   return (
-    <nav aria-label={t("shell.sidebar.sections")} className={sidebarNavClass(collapsed)}>
+    <nav ref={navRef} aria-label={t("shell.sidebar.sections")} className={sidebarNavClass(collapsed)}>
       <div className={sidebarWordmarkClass(collapsed)}>
         {/* While the companion experiment is off the wordmark is only a
             wordmark: there is no companion for it to show or hide. */}

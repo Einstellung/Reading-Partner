@@ -35,6 +35,7 @@ import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/hap
 import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
 import { IconExpand, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
+import { COLUMN_CENTRE, sidebarEdge } from "../base/sidebar-edge";
 import { useCompanionName } from "../base/use-companion-name";
 import { useShellKeyboard } from "../common/useKeyboardInset";
 import { cn } from "../lib/utils";
@@ -343,6 +344,7 @@ export function LumenTop({
 				key={`${door.date}:${doorFocusKey(door.focus)}`}
 				form={asPhone ? "sheet" : "page"}
 				lumenRow={asPhone && (shown || live)}
+				besideSidebar={!asPhone && !inReader}
 				date={door.date}
 				{...(door.focus ? { focus: door.focus } : {})}
 				initialBox={door.initialBox}
@@ -371,6 +373,10 @@ export function LumenTop({
 	const shownCount = badgeCount(count);
 	const canExpand = form !== null && canExpandWideCall(live, wide, form);
 	const canShrink = live && big;
+
+	// Beside the sidebar he stands on the column's centre line, over the
+	// screen or the conversation in it, not the window's (base/sidebar-edge.ts).
+	const columnAxis = asPhone || big ? undefined : { left: COLUMN_CENTRE };
 
 	const pill = (
 		<div
@@ -495,7 +501,7 @@ export function LumenTop({
 					hidden && "invisible",
 					OVERLAY_Z.floatingTop,
 				)}
-				style={{ ...figureStyle, top: big ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px)` }}
+				style={{ ...figureStyle, top: big ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px)`, ...columnAxis }}
 			>
 				<div className="relative">
 					<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
@@ -553,7 +559,7 @@ export function LumenTop({
 			{(canShrink || (canExpand && !inBar)) && (
 				<div
 					className={cn("fixed", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
-					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, left: `calc(${SAFE_LEFT} + ${big ? PHONE_KEY_EDGE_PX : 62}px)` }}
+					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, left: big ? `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` : `calc(${sidebarEdge(`calc(${SAFE_LEFT} + 50px)`)} + ${PHONE_KEY_EDGE_PX}px)` }}
 				>
 					{sizeKey(canShrink)}
 				</div>
