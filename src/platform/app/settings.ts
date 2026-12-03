@@ -154,20 +154,16 @@ export interface Settings {
   // briefing does the same work it did before anyone opens this setting.
   briefingScreenThinking: ThinkingSetting;
   briefingThinking: ThinkingSetting;
-  // Voice-input STT endpoint (docs/15). Per device, like the provider above: the
-  // key lives in credentials.json, which does not sync, and a host from one
-  // device is the wrong host for another device's key. null falls back to the
-  // built-in SiliconFlow SenseVoice defaults (see src/ai/voice/config.ts).
-  sttApiBase: string | null;
-  sttModel: string | null;
   // Which language the phone's on-device dictation listens for (docs/15). A
   // setting rather than the device's own language, because cross-language
   // decoding is total rather than degraded (docs/33): a Chinese sentence spoken
   // into the en-US model comes back as plausible English words, not as bad
   // Chinese, and this reader's phone is en-US while they talk to the AI in
-  // Chinese. Defaults to zh-CN for that reason. Desktop ignores it — that path
-  // records a WAV and ships it to an STT host, which detects the language
-  // itself.
+  // Chinese. Defaults to zh-CN for that reason.
+  //
+  // sttApiBase and sttModel used to be here for desktop cloud STT (docs/15)
+  // and were retired when that path was removed; old values in existing files
+  // ride through load/save as unknown keys.
   dictationLocale: DictationLocale;
   // Language the AI writes its user-facing output in. "auto" mirrors the user's
   // own language; every other value pins output to that language.
@@ -225,8 +221,6 @@ export const DEFAULT_SETTINGS: Settings = {
   prepThinking: "medium",
   briefingScreenThinking: "low",
   briefingThinking: "medium",
-  sttApiBase: null,
-  sttModel: null,
   dictationLocale: "zh-CN",
   aiLanguage: "auto",
   meals: false,
@@ -255,16 +249,14 @@ const DEFAULTS = DEFAULT_SETTINGS;
 
 // The settings that live in device.json rather than settings.json (docs/36).
 // The rule: a setting that only works together with a credential that does not
-// sync is the device's. The provider and its models go with the provider
-// credential; the STT host and model go with the STT key.
+// sync is the device's: the provider and its models go with the provider
+// credential.
 export const DEVICE_SETTING_KEYS = [
   "defaultProviderId",
   "defaultModelId",
   "everydayModelId",
   "voiceFrontModelId",
   "voiceFrontThinking",
-  "sttApiBase",
-  "sttModel",
 ] as const;
 export type DeviceSettingKey = (typeof DEVICE_SETTING_KEYS)[number];
 export type DeviceBoundSettings = Pick<Settings, DeviceSettingKey>;

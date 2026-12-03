@@ -67,6 +67,7 @@ struct ConversationEvent: Encodable {
     var utterance: UInt64? = nil
     var cut: SpeechCut? = nil
     var range: SpeechRange? = nil
+    var uncertain: [UncertainSpan]? = nil
     /// The `envelope` kind's own four. `sentence` is the index within the turn,
     /// `startsInMs` how long after this event the sentence is heard, `windowMs`
     /// what one value covers and `values` the 0..1 shape itself.
@@ -102,6 +103,7 @@ final class ConversationRun {
         let text: String
         let startMs: Double?
         let endMs: Double?
+        let uncertain: [UncertainSpan]
 
         /// Whether any of this result falls inside the turn. A result with no
         /// range is taken to belong to whatever turn is asking. The slack covers
@@ -711,10 +713,12 @@ final class ConversationRun {
     /// hangover — cannot be the next turn's, which has not been spoken yet.
     private func settleLocked(_ window: TurnWindow) -> Settled {
         var parts: [String] = []
+        var uncertainSpans: [UncertainSpan] = []
         var dropped = 0
         for segment in finals {
             if segment.overlaps(window) {
                 parts.append(segment.text)
+                uncertainSpans.append(contentsOf: segment.uncertain)
             } else {
                 dropped += 1
             }
@@ -722,6 +726,7 @@ final class ConversationRun {
         finals = []
         if let hypothesis = tail, hypothesis.overlaps(window) {
             parts.append(hypothesis.text)
+            uncertainSpans.append(contentsOf: hypothesis.uncertain)
             tail = nil
         }
         let text = parts.reduce("", Recogniser.joinSpeech)
@@ -729,7 +734,11 @@ final class ConversationRun {
         open = nil
         return Settled(
             event: ConversationEvent(
-                kind: "speech-end", turn: window.number, text: text, silentMs: window.silentMs),
+                kind: "speech-end",
+                turn: window.number,
+                text: text,
+                silentMs: window.silentMs,
+                uncertain: uncertainSpans.isEmpty ? nil : uncertainSpans),
             refusal: window.refusal, dropped: dropped)
     }
 
@@ -767,7 +776,10 @@ final class ConversationRun {
     private func handle(_ result: SpeechTranscriber.Result) {
         let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
         let segment = Segment(
-            text: text, startMs: Self.ms(result.range.start), endMs: Self.ms(result.range.end))
+            text: text,
+            startMs: Self.ms(result.range.start),
+            endMs: Self.ms(result.range.end),
+            uncertain: Recogniser.lowConfidenceSpans(in: result.text))
         NSLog("RP-CALL %@ %d chars", result.isFinal ? "final" : "volatile", text.count)
 
         // Decided under the lock, sent after it.
@@ -786,6 +798,9 @@ final class ConversationRun {
                 var event = ConversationEvent(kind: "final", turn: last.number, text: text)
                 if let start = segment.startMs, let end = segment.endMs {
                     event.range = SpeechRange(startMs: start, endMs: end)
+                }
+                if !segment.uncertain.isEmpty {
+                    event.uncertain = segment.uncertain
                 }
                 late = event
             } else {

@@ -32,6 +32,8 @@ export const FRONT_DUTY = [
   "Back-channel with a word or two at most.",
   "The delegate task is read by someone who cannot hear this call: say what to answer and what counts as an answer. " +
     "Use kind \"think\" unless another kind plainly fits.",
+  "A line ending with [ASR low-confidence: ...] lists spans the speech recognizer was unsure of; " +
+    "infer the likely intended proper noun or phrase from context without commenting on the tag.",
 ].join("\n");
 
 /**

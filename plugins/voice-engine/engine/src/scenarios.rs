@@ -404,7 +404,7 @@ fn f5_missing_files_refuse_the_call_as_ios_refuses_a_failed_start() {
     std::fs::create_dir_all(&dir).unwrap();
     let paths = ModelPaths::in_dir(&dir);
     assert_eq!(paths.missing().len(), 5);
-    let err = dev.engine.open(&paths, Threads::default()).unwrap_err();
+    let err = dev.engine.open(&paths, Threads::default(), &[]).unwrap_err();
     assert_eq!(err, NOT_DOWNLOADED);
     let events = dev.events.all();
     assert_eq!(events.len(), 1);
@@ -532,6 +532,20 @@ fn f8_a_microphone_that_stalls_still_ends_the_turn_on_the_ticker() {
     assert!(end.silent_ms.unwrap() >= 2500.0);
 }
 
+#[test]
+fn f9_short_intra_word_gaps_do_not_submit_asr() {
+    let (mut dev, asr) = fake_call(|_| 0.9);
+    dev.idle(300);
+    // speech(3) places 100 ms gaps between words: under ASR_ONSET_SILENCE_MS (150 ms),
+    // so only the final pause past 150 ms submits one ASR job.
+    dev.feed(&speech(3));
+    dev.idle(1200);
+    dev.events.wait_for(WAIT, |e| count(e, "speech-end") > 0);
+    let (_, end) = conversation(&dev.events.all()).pop().unwrap();
+    assert_eq!(end.text.as_deref(), Some("one two three"));
+    assert_eq!(asr.counts(), (1, 0, 0));
+}
+
 // --- Real models ------------------------------------------------------------
 
 /// The download directory's layout under `VOICE_MODELS`, or None.
@@ -571,7 +585,7 @@ fn real_models_on_kokoro_clips() {
     let mut dev = VirtualDevice::new();
 
     // R1: one sentence, one turn.
-    dev.engine.open(&paths, Threads::default()).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
     dev.idle(300);
     dev.feed(&clip("one"));
     dev.idle(1500);
@@ -586,7 +600,7 @@ fn real_models_on_kokoro_clips() {
     // R2: 然后， judged unfinished; the rest follows 700 ms later. The models
     // are kept: the second open only starts a call.
     let mark = dev.events.all().len();
-    dev.engine.open(&paths, Threads::default()).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
     dev.idle(300);
     dev.feed(&clip("then"));
     dev.idle(700);
@@ -602,7 +616,7 @@ fn real_models_on_kokoro_clips() {
 
     // R3: 等一下 over the voice: duck, stop, the cut at the playhead.
     let mark = dev.events.all().len();
-    dev.engine.open(&paths, Threads::default()).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
     let layout = speak(&dev, 1, &[(1000, 10), (2000, 20), (1000, 8)]);
     dev.idle(2200);
     dev.feed(&clip("wait"));
@@ -620,7 +634,7 @@ fn real_models_on_kokoro_clips() {
 
     // R4: 啊 for 160 ms over the voice: a duck and a resume, the voice plays on.
     let mark = dev.events.all().len();
-    dev.engine.open(&paths, Threads::default()).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
     speak(&dev, 2, &[(1500, 10), (1500, 10)]);
     dev.idle(2200);
     dev.feed(&clip("ah"));

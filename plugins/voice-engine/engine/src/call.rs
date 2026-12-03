@@ -4,8 +4,9 @@
 //
 // A turn, as the A-onset run measured it:
 //
-//   1. On the first frame after the turn's last voiced one, a recognition job
-//      starts on the turn's audio from 0.25 s before its first voiced frame.
+//   1. After ASR_ONSET_SILENCE_MS of silence past the turn's last voiced frame,
+//      a recognition job starts on the turn's audio from 0.25 s before its
+//      first voiced frame (suppressing churn on brief intra-word pauses).
 //   2. At 250 ms of silence the machine pauses and Smart Turn is asked.
 //   3. On `end` (Smart Turn's yes, or the hangover) the turn waits for that
 //      job's text and `speech-end` carries it. There is no `final`.
@@ -57,6 +58,9 @@ const RATE: f64 = vad::RATE as f64;
 const FRAME: usize = vad::FRAME;
 /// Step 1's audio starts this far before the turn's first voiced frame.
 const ASR_PREROLL: u64 = vad::RATE as u64 / 4;
+/// Wait this long after the last voiced frame before starting speculative ASR,
+/// avoiding wasted audio encodings on brief intra-sentence pauses.
+const ASR_ONSET_SILENCE_MS: f64 = 150.0;
 /// Smart Turn's (NeuralFront.prerollMs).
 const SMART_TURN_PREROLL: u64 = vad::RATE as u64 / 5;
 /// The trailing level the gate reads (pitfall 652): 100 ms.
@@ -105,6 +109,7 @@ pub type Waiter = Box<dyn FnOnce() -> Result<Option<String>, String> + Send>;
 pub trait Recognise: Send + Sync {
     fn submit(&self, pcm: Vec<f32>) -> Waiter;
     fn cancel(&self);
+    fn set_context(&self, _terms: &[String]) {}
 }
 
 impl Recognise for asr::Recogniser {
@@ -114,6 +119,9 @@ impl Recognise for asr::Recogniser {
     }
     fn cancel(&self) {
         asr::Recogniser::cancel(self)
+    }
+    fn set_context(&self, terms: &[String]) {
+        asr::Recogniser::set_context(self, terms)
     }
 }
 
@@ -233,7 +241,7 @@ struct Call {
     number: u64,
     duck_start: u64,
     open: Option<OpenTurn>,
-    prev_loud: bool,
+    asr_submitted: bool,
     last_step_ms: f64,
     last_level_ms: f64,
     recogniser: Arc<dyn Recognise>,
@@ -342,18 +350,27 @@ impl Engine {
     /// A failure is `state failed` and the error (`NOT_DOWNLOADED` for a
     /// missing file), which the main process refuses `start_conversation`
     /// with, as ConversationRun's start does.
-    pub fn open(&self, paths: &ModelPaths, threads: Threads) -> Result<(), String> {
+    pub fn open(&self, paths: &ModelPaths, threads: Threads, contextual_strings: &[String]) -> Result<(), String> {
         self.shared.end_call("released");
         if !paths.missing().is_empty() {
             return Err(self.fail(NOT_DOWNLOADED));
         }
-        let kept = self.shared.state.lock().unwrap().loaded.as_ref() == Some(paths);
-        if kept {
+        let existing_recogniser = {
+            let st = self.shared.state.lock().unwrap();
+            if st.loaded.as_ref() == Some(paths) {
+                st.recogniser.clone()
+            } else {
+                None
+            }
+        };
+        if let Some(recogniser) = existing_recogniser {
+            recogniser.set_context(contextual_strings);
             return self.shared.begin_call();
         }
         let vad = vad::Silero::load(&paths.silero).map_err(|e| self.fail(&e))?;
         let end = smart_turn::SmartTurn::load(&paths.smart_turn, threads.smart_turn).map_err(|e| self.fail(&e))?;
         let recogniser = Arc::new(asr::Recogniser::spawn(&paths.asr_model, &paths.asr_mmproj, threads.asr));
+        recogniser.set_context(contextual_strings);
         self.ensure_kokoro(&paths.kokoro_model, threads.kokoro);
         self.shared.install(Listeners { vad: Box::new(vad), end_of_turn: Box::new(end), recogniser });
         self.shared.state.lock().unwrap().loaded = Some(paths.clone());
@@ -761,7 +778,7 @@ impl Shared {
             number: 0,
             duck_start: 0,
             open: None,
-            prev_loud: false,
+            asr_submitted: false,
             last_step_ms: now_ms,
             last_level_ms: f64::NEG_INFINITY,
             recogniser,
@@ -853,15 +870,8 @@ impl Shared {
 
         // Steps 1 and 4, for a turn already on the floor.
         if let Some(open) = &call.open {
-            if !loud && call.prev_loud {
-                let pcm = front.slice(open.start.saturating_sub(ASR_PREROLL), end);
-                if call.ending.is_empty() {
-                    call.job = Some((open.number, call.recogniser.submit(pcm)));
-                } else {
-                    call.job = None;
-                    call.deferred = Some((open.number, pcm));
-                }
-            } else if loud && !call.prev_loud {
+            if loud {
+                call.asr_submitted = false;
                 if call.deferred.as_ref().is_some_and(|d| d.0 == open.number) {
                     call.deferred = None;
                 }
@@ -869,9 +879,17 @@ impl Shared {
                     call.recogniser.cancel();
                     call.job = None;
                 }
+            } else if !call.asr_submitted && at_ms - snap.last_voice_ms >= ASR_ONSET_SILENCE_MS {
+                call.asr_submitted = true;
+                let pcm = front.slice(open.start.saturating_sub(ASR_PREROLL), end);
+                if call.ending.is_empty() {
+                    call.job = Some((open.number, call.recogniser.submit(pcm)));
+                } else {
+                    call.job = None;
+                    call.deferred = Some((open.number, pcm));
+                }
             }
         }
-        call.prev_loud = loud;
 
         if let Some(frame_db) = frame_db {
             if at_ms - call.last_level_ms >= LEVEL_INTERVAL_MS {
@@ -937,7 +955,7 @@ impl Shared {
                 let Some(call) = st.call.as_mut() else { return };
                 call.number += 1;
                 call.open = Some(OpenTurn { number: call.number, start: call.duck_start, refusal });
-                call.prev_loud = true;
+                call.asr_submitted = false;
                 let mut e = ConversationEvent::new("speech-stop", call.number);
                 if let Some(c) = cut.filter(|c| c.index >= 0) {
                     e.cut = Some(SpeechCut {

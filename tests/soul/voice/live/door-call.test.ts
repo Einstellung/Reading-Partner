@@ -4,7 +4,12 @@
 import { expect, test } from "bun:test";
 
 import { callTranscriptWriter } from "../../../../src/soul/voice/live/call-transcript";
-import { doorCallPlace, doorCallSpec, doorCallThreads } from "../../../../src/soul/voice/live/door-call";
+import {
+  doorCallContextualStrings,
+  doorCallPlace,
+  doorCallSpec,
+  doorCallThreads,
+} from "../../../../src/soul/voice/live/door-call";
 
 test("the front is told the call is at the door, and that a book is open where one is", () => {
   const plain = doorCallPlace({});
@@ -51,6 +56,36 @@ test("the screen's hooks ride along only when given", () => {
   const bare = doorCallSpec({ date: "2026-10-20" }, open);
   expect("onShow" in bare).toBe(false);
   expect("onRunning" in bare).toBe(false);
+  expect(bare.contextualStrings).toEqual([]);
+  expect(
+    doorCallSpec({ date: "2026-10-20", contextualStrings: ["Transformer"] }, open).contextualStrings,
+  ).toEqual(["Transformer"]);
   const onRunning = () => {};
   expect(doorCallSpec({ date: "2026-10-20", onRunning }, open).onRunning).toBe(onRunning);
+});
+
+test("doorCallContextualStrings gathers outline terms and tolerates fulltext failures", async () => {
+  const terms = await doorCallContextualStrings(
+    {
+      contextualStrings: ["Lumen"],
+      openBookId: "book-1",
+      bookTitle: "Attention Is All You Need",
+    },
+    async () => ({
+      outline: [{ title: "Self-Attention" }, { title: "Multi-Head Attention" }],
+    }),
+  );
+  expect(terms).toEqual(["Lumen", "Attention Is All You Need", "Self-Attention", "Multi-Head Attention"]);
+
+  const fallback = await doorCallContextualStrings(
+    {
+      contextualStrings: ["Lumen"],
+      openBookId: "book-2",
+      bookTitle: "Zero Shot",
+    },
+    async () => {
+      throw new Error("disk read error");
+    },
+  );
+  expect(fallback).toEqual(["Lumen", "Zero Shot"]);
 });

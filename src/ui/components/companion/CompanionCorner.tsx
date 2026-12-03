@@ -117,6 +117,7 @@ export function CompanionCorner({
 	inReader = false,
 	stoodDown = false,
 	openBookId = null,
+	bookTitle = null,
 	targets,
 }: {
 	shell: Shell;
@@ -137,6 +138,7 @@ export function CompanionCorner({
 	stoodDown?: boolean;
 	inReader?: boolean;
 	openBookId?: string | null;
+	bookTitle?: string | null;
 	targets: CompanionJumpTargets;
 }) {
 	// Which edge the corner is docked at and how high, from this device's own
@@ -162,7 +164,7 @@ export function CompanionCorner({
 	// Built unconditionally and held for the life of the shell. A call that
 	// belonged to the screen would die the moment the reader walked away from
 	// it, and there would be no way to hang up from where they landed.
-	const call = useVoiceCall({ inReader });
+	const call = useVoiceCall({ inReader, openBookId, bookTitle });
 	const live = call.phase !== "idle";
 	// A host that cannot speak has no call to have — the whole audio path is
 	// native (docs/33). There the door's voice button is grey. Read through the

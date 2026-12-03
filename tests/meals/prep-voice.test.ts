@@ -17,6 +17,7 @@ import {
   dueSentence,
   prepCallPlace,
   prepCardView,
+  prepGlossaryTerms,
   prepId,
   prepInput,
   prepStepList,
@@ -311,4 +312,14 @@ test("the page's voice line: off without voice, idle after a hang-up, in a call"
   expect(prepVoiceState(false, false)).toBe("off");
   expect(prepVoiceState(true, false)).toBe("idle");
   expect(prepVoiceState(true, true)).toBe("in-call");
+});
+
+test("prepGlossaryTerms collects unique pot names, device labels, and non-program steps in priority order", () => {
+  const terms = prepGlossaryTerms(view(runOnStep2(), 12));
+  expect(terms[0]).toBe("chili");
+  expect(terms).toContain("Counter");
+  expect(terms).toContain("Stove");
+  expect(terms).toContain("Chop the onion and the peppers");
+  expect(new Set(terms).size).toBe(terms.length);
+  expect(terms.some((term) => term.toLowerCase().includes("pack"))).toBe(false);
 });

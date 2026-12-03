@@ -224,7 +224,13 @@ impl Default for Threads {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ToEngine {
     /// Load what is not loaded and start a call: `Done` or `Error`.
-    Open { id: u64, files: ModelFiles, threads: Threads },
+    Open {
+        id: u64,
+        files: ModelFiles,
+        threads: Threads,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        contextual_strings: Vec<String>,
+    },
     /// Hang up and let the microphone go; the models stay. `Done`.
     Close { id: u64 },
     /// One phoneme string through Kokoro (`model`, loaded here if no `Open`
@@ -368,6 +374,7 @@ mod tests {
                 kokoro_model: "/m/k".into(),
             },
             threads: Threads::default(),
+            contextual_strings: Vec::new(),
         };
         assert_eq!(
             to_value(&open).unwrap(),
@@ -375,6 +382,22 @@ mod tests {
                    "files": {"silero": "/m/s", "smartTurn": "/m/t", "asrModel": "/m/a", "asrMmproj": "/m/p", "kokoroModel": "/m/k"},
                    "threads": {"smartTurn": 2, "asr": 4, "kokoro": 4}})
         );
+        let with_ctx = ToEngine::Open {
+            id: 2,
+            files: ModelFiles {
+                silero: "/m/s".into(),
+                smart_turn: "/m/t".into(),
+                asr_model: "/m/a".into(),
+                asr_mmproj: "/m/p".into(),
+                kokoro_model: "/m/k".into(),
+            },
+            threads: Threads::default(),
+            contextual_strings: vec!["Transformer".into(), "注意力".into()],
+        };
+        let with_ctx_json = to_value(&with_ctx).unwrap();
+        assert_eq!(with_ctx_json["contextualStrings"], json!(["Transformer", "注意力"]));
+        let back_open: ToEngine = serde_json::from_value(with_ctx_json).unwrap();
+        assert_eq!(back_open, with_ctx);
         let stop = ToEngine::StopSpeaking { id: 9, reason: "interrupted".into() };
         assert_eq!(to_value(&stop).unwrap(), json!({"type": "stopSpeaking", "id": 9, "reason": "interrupted"}));
         let enq: ToEngine = serde_json::from_value(json!({"type": "enqueue", "id": 2, "utterance": 1, "index": 0,

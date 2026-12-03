@@ -27,7 +27,7 @@ use crate::host::{AudioHost, Clock};
 /// What `Open` and `Synthesize` run on. `OnDisk` is the device's; the tests
 /// put fake models behind the same socket.
 pub trait Models: Send + Sync + 'static {
-    fn open(&self, engine: &Engine, paths: &ModelPaths, threads: Threads) -> Result<(), String>;
+    fn open(&self, engine: &Engine, paths: &ModelPaths, threads: Threads, contextual_strings: &[String]) -> Result<(), String>;
     fn synthesize(
         &self,
         engine: &Engine,
@@ -42,8 +42,8 @@ pub trait Models: Send + Sync + 'static {
 pub struct OnDisk;
 
 impl Models for OnDisk {
-    fn open(&self, engine: &Engine, paths: &ModelPaths, threads: Threads) -> Result<(), String> {
-        engine.open(paths, threads)
+    fn open(&self, engine: &Engine, paths: &ModelPaths, threads: Threads, contextual_strings: &[String]) -> Result<(), String> {
+        engine.open(paths, threads, contextual_strings)
     }
 
     fn synthesize(
@@ -215,8 +215,8 @@ impl Server {
     /// `Open`, `Close` and `Synthesize`, on a worker.
     fn slow(&self, msg: ToEngine, out: &Queue) {
         match msg {
-            ToEngine::Open { id, files, threads } => {
-                let answer = self.models.open(&self.engine, &ModelPaths::from(&files), threads.into());
+            ToEngine::Open { id, files, threads, contextual_strings } => {
+                let answer = self.models.open(&self.engine, &ModelPaths::from(&files), threads.into(), &contextual_strings);
                 send(out, done_or_error(id, answer));
             }
             ToEngine::Close { id } => {
@@ -361,6 +361,7 @@ mod tests {
     struct Fake {
         gate: Mutex<bool>,
         open: Condvar,
+        contexts: Mutex<Vec<Vec<String>>>,
     }
     impl Fake {
         fn release(&self) {
@@ -369,7 +370,8 @@ mod tests {
         }
     }
     impl Models for Fake {
-        fn open(&self, engine: &Engine, _: &ModelPaths, _: Threads) -> Result<(), String> {
+        fn open(&self, engine: &Engine, _: &ModelPaths, _: Threads, contextual_strings: &[String]) -> Result<(), String> {
+            self.contexts.lock().unwrap().push(contextual_strings.to_vec());
             engine.open_with(Listeners {
                 vad: Box::new(Quiet),
                 end_of_turn: Box::new(Done),
@@ -438,7 +440,16 @@ mod tests {
     #[test]
     fn opened_comes_before_the_open_s_answer_and_a_stop_does_not_wait_for_synthesis() {
         let (_server, fake, mut main, _device) = rig();
-        put(&mut main, &ToEngine::Open { id: 1, files: files(), threads: wire::Threads::default() }, None);
+        put(
+            &mut main,
+            &ToEngine::Open {
+                id: 1,
+                files: files(),
+                threads: wire::Threads::default(),
+                contextual_strings: vec!["Transformer".into(), "注意力".into()],
+            },
+            None,
+        );
         let (first, _) = take(&mut main);
         match first {
             ToMain::Event { event } => {
@@ -447,6 +458,7 @@ mod tests {
             other => panic!("expected the opened event first, got {other:?}"),
         }
         assert_eq!(take(&mut main).0, ToMain::Done { id: 1 });
+        assert_eq!(*fake.contexts.lock().unwrap(), vec![vec!["Transformer".to_string(), "注意力".to_string()]]);
 
         // A synthesis held up in the model; a stop behind it is answered.
         let synth = ToEngine::Synthesize { id: 2, model: "/k".into(), phonemes: "abcd".into(), style: vec![0.0; 256], speed: 1.0 };
@@ -479,7 +491,7 @@ mod tests {
     #[test]
     fn a_connection_that_ends_hangs_up_and_the_next_one_is_served() {
         let (server, _fake, mut main, device) = rig();
-        put(&mut main, &ToEngine::Open { id: 1, files: files(), threads: wire::Threads::default() }, None);
+        put(&mut main, &ToEngine::Open { id: 1, files: files(), threads: wire::Threads::default(), contextual_strings: Vec::new() }, None);
         while !matches!(take(&mut main).0, ToMain::Done { id: 1 }) {}
         assert_eq!(device.host.open(), Some(true));
         drop(main);

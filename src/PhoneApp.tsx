@@ -503,6 +503,9 @@ export default function PhoneApp({
         shell="phone"
         shown={companion.shown}
         liftPx={companion.liftPx}
+        inReader={inReader}
+        openBookId={inReader ? (openedBook?.bookId ?? null) : base.kind === "lesson" ? base.bookId : null}
+        bookTitle={inReader ? (openedBook?.name ?? null) : base.kind === "lesson" ? base.name : null}
         // The lesson's replies are read and held where the lifted corner
         // would stand, so the companion stands down for that screen (docs/74).
         stoodDown={base.kind === "lesson"}
