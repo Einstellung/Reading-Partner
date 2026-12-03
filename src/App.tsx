@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  isPageMark,
   type Annotation,
   type MarkPen,
   type ReaderSelection,
@@ -73,13 +72,11 @@ import CallBubble from "./ui/components/chat/call/CallBubble";
 import CallView from "./ui/components/chat/call/CallView";
 import { KeyboardShell } from "./ui/components/common/KeyboardShell";
 import type { ChatMarkHost } from "./ui/components/chat/ChatMarkLayer";
-import ReadingPipCard from "./ui/components/chat/call/ReadingPipCard";
 import ChatPipCard from "./ui/components/chat/call/ChatPipCard";
 import SettingsDialog from "./ui/components/SettingsDialog";
 import SettingsView from "./ui/components/SettingsView";
 import { isBookLesson, levelGate, toolInCall, type CallRow } from "./reading/turn/call-state";
 import { asideReturnable } from "./reading/aside";
-import { markExcerpt } from "./reading/turn/reopen";
 import { asideIntents, bookTextNotice, bookTextState, openingIntents } from "./reading/intents";
 import type { ReadingTurnContext } from "./reading/desk";
 import { registerLessonDoor } from "./reading/session/lesson-entry";
@@ -1486,6 +1483,25 @@ export default function App() {
             onToggleCompanion={toggleCompanion}
             companionAvailable={gates.companion}
             callControlsRef={setReaderCallTarget}
+            conversation={
+              call?.view === "chat-main"
+                ? {
+                    // An aside's way out is its lesson; any other conversation's
+                    // is the page, at its mark (the corner card's two steps).
+                    back: call.aside && asideBack
+                      ? { label: t("phone.lesson.backToLesson"), onClick: asideBack }
+                      : {
+                          label: t("chat.call.backToReading"),
+                          detail: stats?.pageLabel ? t("chat.call.pageBadge", { page: stats.pageLabel }) : null,
+                          onClick: () => {
+                            onPositionClick();
+                            swapToReading();
+                          },
+                        },
+                    ...(call.aside ? {} : { onDelete: deleteOpenThread }),
+                  }
+                : null
+            }
             onOpenBookThread={openBookThread}
             onOpenSettings={openSettings}
             settingsAlert={syncReport.alert !== "none"}
@@ -1768,34 +1784,6 @@ export default function App() {
               voiceThread={readerVoiceThread}
               focusComposerRef={chatBox.focusComposerRef}
               revealLatest={chatBox.revealLatest}
-              cornerCard={(() => {
-                // Only page marks belong in a preview of the reading position.
-                const anchoring = annsRef.current.get(call.annotationId);
-                const excerpt = (isPageMark(anchoring) ? markExcerpt(anchoring) : "") || null;
-                return (
-                  <ReadingPipCard
-                    title={title ?? ""}
-                    badge={
-                      stats?.pageLabel ? (
-                        <span className="shrink-0 text-[11px] text-faint-foreground">
-                          {t("chat.call.pageBadge", { page: stats.pageLabel })}
-                        </span>
-                      ) : undefined
-                    }
-                    body={
-                      excerpt ? (
-                        <span className="line-clamp-3 text-[12px] italic leading-snug text-faint-foreground">
-                          “{excerpt}”
-                        </span>
-                      ) : undefined
-                    }
-                    onClick={() => {
-                      onPositionClick();
-                      swapToReading();
-                    }}
-                  />
-                );
-              })()}
               onSend={sendCallMessage}
               onHangUp={endCall}
               onDelete={deleteOpenThread}
@@ -1854,6 +1842,7 @@ export default function App() {
               emptyNote={callNote}
               voice={callVoice}
               stickKey={call.threadId}
+              hostBar
               // The lesson's two standing chips (docs/74), on the book's
               // thread and not on an aside off it.
               footer={call.isBook && !call.aside ? <LessonChips onSend={sendCallMessage} /> : undefined}

@@ -85,3 +85,22 @@ test("a call that is not an aside keeps the hang-up, the delete and the focus li
   cleanup();
   expect(trash(draw({}))).toBe(false);
 });
+
+// Under the iPad and desktop reader bar the bar is the conversation's: it holds
+// the way back and the delete, and the view draws only the chapter line.
+test("a conversation under the host's bar leaves its doors to the bar", () => {
+  const root = draw({
+    hostBar: true,
+    onDelete: () => {},
+    chapterFocus: { chapter: "Chapter 3", firstPage: 64, lastPage: 107 },
+    cornerCard: createElement("span", null, "corner card"),
+  });
+
+  expect(closeBtn(root)).toBe(false);
+  expect(trash(root)).toBe(false);
+  expect(root.textContent).not.toContain("corner card");
+  expect(root.textContent).toContain("Chapter 3 · p.64-107");
+
+  cleanup();
+  expect(draw({ hostBar: true }).querySelector("[data-call-header]")).toBeNull();
+});
