@@ -109,7 +109,6 @@ export default {
   // The chrome around a call (chat/call/): the focus line, the corner card
   // that goes back to the page, and the delete control.
   "call.preparing": "Preparing…",
-  "call.preparingProgress": "Preparing {done}/{total}",
   "call.pageRange": "p.{first}-{last}",
   "call.page": "p.{page}",
   "call.pageBadge": "p. {page}",

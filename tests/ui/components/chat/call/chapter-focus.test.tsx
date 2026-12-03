@@ -1,8 +1,8 @@
 // The status line above a conversation (docs/09): the wording it composes, and
 // that the row is absent — not empty — when it has nothing to say. The pills that
 // used to sit in this slot were a mode switch; this is a statement of what the AI
-// is holding, with one control on it. Two things share the row, the chapter focus
-// and how far preparation has got, and either one alone draws it. Run: bun test.
+// is holding, with one control on it. A running preparation adds a quiet hint
+// beside the chapter, never a count and never a row of its own. Run: bun test.
 
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import ChapterFocusBar from "../../../../../src/ui/components/chat/call/ChapterFocusBar";
-import { chapterFocusLabel, prepProgressLabel } from "../../../../../src/ui/components/chat/call/chapterFocus";
+import { chapterFocusLabel } from "../../../../../src/ui/components/chat/call/chapterFocus";
 
 test("names the chapter and its page range", () => {
   expect(
@@ -36,44 +36,25 @@ test("no chapter is no line", () => {
   expect(chapterFocusLabel({ chapter: "   " })).toBeNull();
 });
 
-test("the row renders nothing at all with neither a focus nor a run", () => {
+test("the row renders nothing at all without a focus", () => {
   expect(renderToStaticMarkup(<ChapterFocusBar />)).toBe("");
   expect(renderToStaticMarkup(<ChapterFocusBar firstPage={64} lastPage={107} />)).toBe("");
-  expect(renderToStaticMarkup(<ChapterFocusBar prep={null} />)).toBe("");
 });
 
-// Preparation runs on the book and can be going long before any chapter is in
-// focus — the entry starts it on a book the reader has never marked — so the
-// count alone has to be able to draw the row.
-test("a run with no chapter focus still draws the row", () => {
-  const html = renderToStaticMarkup(<ChapterFocusBar prep={{ done: 5, total: 12 }} />);
-  expect(html).toContain("Preparing 5/12");
-  expect(html).not.toContain("<button");
-  expect(html).not.toContain("·");
+// A count read like debug output, and a hint on a line of its own read like
+// one too. With no chapter, a run says nothing here; the sidebar has it.
+test("a run with no chapter focus draws nothing", () => {
+  expect(renderToStaticMarkup(<ChapterFocusBar preparing />)).toBe("");
 });
 
-test("a focus and a run share one row", () => {
+test("a run beside a focus is a quiet hint with no count", () => {
   const html = renderToStaticMarkup(
-    <ChapterFocusBar chapter="Chapter 3" firstPage={64} lastPage={107} prep={{ done: 5, total: 12 }} />,
+    <ChapterFocusBar chapter="Chapter 3" firstPage={64} lastPage={107} preparing />,
   );
   expect(html).toContain("Chapter 3 · p.64-107");
-  expect(html).toContain("· Preparing 5/12");
-});
-
-test("the count reads in whole items, and says so before it knows how many", () => {
-  expect(prepProgressLabel({ done: 5, total: 12 })).toBe("Preparing 5/12");
-  expect(prepProgressLabel({ done: 12, total: 12 })).toBe("Preparing 12/12");
-  expect(prepProgressLabel({ done: 0, total: 31 })).toBe("Preparing…");
-  // The planning phase: a run has started and has no list yet. Silence here
-  // would make the line show up a minute after the reader triggered it.
-  expect(prepProgressLabel({ done: 0, total: 0 })).toBe("Preparing…");
-});
-
-// Nothing running is nothing said. There is no finished wording, because the
-// caller stops passing a progress the moment the run stops.
-test("no run is no words about preparation", () => {
-  expect(prepProgressLabel(null)).toBeNull();
-  expect(prepProgressLabel(undefined)).toBeNull();
+  expect(html).toContain("· Preparing…");
+  expect(html).not.toMatch(/\d+\/\d+/);
+  expect(renderToStaticMarkup(<ChapterFocusBar chapter="Chapter 3" />)).not.toContain("Preparing");
 });
 
 test("the focus is stated, and clearing it is the only control offered", () => {

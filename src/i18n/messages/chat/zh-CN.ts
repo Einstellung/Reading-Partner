@@ -105,7 +105,6 @@ export default {
   "saved.keptArticles": "收藏的文章",
 
   "call.preparing": "准备中…",
-  "call.preparingProgress": "准备中 {done}/{total}",
   "call.pageRange": "第 {first}-{last} 页",
   "call.page": "第 {page} 页",
   "call.pageBadge": "第 {page} 页",

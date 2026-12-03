@@ -252,18 +252,25 @@ export default function CallView({
 						{emptyTitle}
 					</h1>
 				)}
-				<div hidden={empty} className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped || hostBar ? 'pt-4' : 'pt-2'}`}>
-					<MessageList
-						messages={messages}
-						historyPending={historyPending}
-						size="lg"
-						conversation
-						className="mx-auto max-w-[calc(48rem*var(--chat-scale,1))] pb-6"
-						onCardAction={onCardAction}
-						marks={marks}
-						stickKey={stickKey}
-						revealLatest={revealLatest}
-					/>
+				{/* The transcript fades out over its bottom edge into what stands
+				    under it (the lesson's chips, the composer), and the arrow floats
+				    on that edge, in room the list leaves at its end. */}
+				<div hidden={empty} className="relative flex min-h-0 flex-1 flex-col">
+					<div className={`min-h-0 flex-1 overflow-y-auto px-4 ${header || cramped || hostBar ? 'pt-4' : 'pt-2'}`}>
+						<MessageList
+							messages={messages}
+							historyPending={historyPending}
+							size="lg"
+							conversation
+							arrowRoom
+							className="mx-auto max-w-[calc(48rem*var(--chat-scale,1))]"
+							onCardAction={onCardAction}
+							marks={marks}
+							stickKey={stickKey}
+							revealLatest={revealLatest}
+						/>
+					</div>
+					<div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-chat-surface from-45%" />
 				</div>
 				{/* The keyboard covers the space kept for the thumb and home indicator. */}
 				<div

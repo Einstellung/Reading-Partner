@@ -105,7 +105,6 @@ export default {
   "saved.keptArticles": "Сохранённые статьи",
 
   "call.preparing": "Подготовка…",
-  "call.preparingProgress": "Подготовка {done}/{total}",
   "call.pageRange": "с. {first}-{last}",
   "call.page": "с. {page}",
   "call.pageBadge": "с. {page}",

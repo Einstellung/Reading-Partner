@@ -409,6 +409,7 @@ export function MessageList({
 	historyPending = false,
 	revealLatest,
 	marks,
+	arrowRoom = false,
 }: {
 	messages: ThreadMessage[];
 	size?: 'sm' | 'lg';
@@ -432,6 +433,11 @@ export function MessageList({
 	// the open book's — the info chat, the retell — where a reply is not the book
 	// continued and nothing is drawn on it.
 	marks?: ChatMarkHost | null;
+	// Room at the end of the list for the arrow, so near the bottom it floats
+	// below the newest row instead of on it. The host then gives the list no
+	// bottom padding of its own: the arrow's holder has to be the last thing in
+	// the scroll for it to sit on the viewport's bottom edge.
+	arrowRoom?: boolean;
 }) {
 	const t = useT();
 	const listRef = useRef<HTMLDivElement>(null);
@@ -521,6 +527,7 @@ export function MessageList({
 				    transcript's own scroller, above the composer and moving with the
 				    keyboard shell — and centred on the column. It pulls back over
 				    the list's gap so it adds no space of its own. */}
+				{arrowRoom && <div aria-hidden className="h-11 shrink-0" />}
 				<div className={'pointer-events-none sticky bottom-0 z-10 h-0 shrink-0 ' + gapPull(size)}>
 					{below && (
 						<Button

@@ -105,7 +105,6 @@ export default {
   "saved.keptArticles": "저장한 글",
 
   "call.preparing": "준비 중…",
-  "call.preparingProgress": "준비 중 {done}/{total}",
   "call.pageRange": "p.{first}-{last}",
   "call.page": "p.{page}",
   "call.pageBadge": "p.{page}",

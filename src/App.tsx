@@ -405,7 +405,6 @@ export default function App() {
     snapshot: prepSnap,
     panel: prepPanelProps,
     pipelineRef,
-    progress: paperPrepProgress,
     start: startPaperPrep,
     setSelectedSlug: setSelectedPrepSlug,
     reset: resetPrep,
@@ -749,7 +748,6 @@ export default function App() {
   const {
     snapshot: spineSnap,
     panel: spinePanelProps,
-    progress: chapterPrepProgress,
     start: startChapterPrep,
     reset: resetChapterSpine,
     resume: resumeChapterSpine,
@@ -1256,16 +1254,6 @@ export default function App() {
   // Background work the drawer would show if open (either half of prep): the
   // toggle carries a status dot so progress is visible while the drawer is shut.
   const sidebarBusy = !!(prepSnap?.running || spineSnap?.running);
-
-  // What the status line above a conversation says about preparation (docs/09).
-  // Only while a run is actually going: the line is a report on work in flight,
-  // and a finished run has nothing to say there. Whichever half is running is
-  // the one this document got — they are never both.
-  const prepLineProgress = spineSnap?.running
-    ? chapterPrepProgress
-    : prepSnap?.running
-      ? paperPrepProgress
-      : null;
 
   const inReader = !!title;
   // Lumen pressed over the page opens this book's lesson, not Lumen's own
@@ -1801,7 +1789,7 @@ export default function App() {
                 call.aside
                   ? null
                   : call.isBook && latestReadingHere(call.messages)
-                    ? { chapter: readingHereFocus(latestReadingHere(call.messages)!), prep: prepLineProgress }
+                    ? { chapter: readingHereFocus(latestReadingHere(call.messages)!), preparing: sidebarBusy }
                     : {
                       // The chapter as the book names it: `number` is parsed
                       // out of the title, so the title already carries it.
@@ -1816,7 +1804,7 @@ export default function App() {
                             onClear: () => setFocusChapter(null),
                           }
                         : {}),
-                      prep: prepLineProgress,
+                      preparing: sidebarBusy,
                     }
               }
               aside={call.aside ? { onBack: asideBack } : undefined}
