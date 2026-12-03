@@ -15,6 +15,7 @@ import {
   createDuePrompter,
   prepCallPlace,
   prepFinished,
+  prepGlossaryTerms,
   prepInput,
   prepVoiceState,
   type PrepVoiceState,
@@ -89,6 +90,10 @@ export function usePrepVoice(opts: PrepVoiceOptions): PrepVoice {
         return now ? prepCallPlace(timelineView(prepInput(now, clock()))) : null;
       },
       tools: () => (read() ? tools : []),
+      glossary: () => {
+        const now = read();
+        return now ? prepGlossaryTerms(timelineView(prepInput(now, clock()))) : [];
+      },
     });
   }, [active, clock]);
 

@@ -30,6 +30,9 @@ export interface VoiceCallOptions {
   /** Whether the reader has a book open behind the corner: the door call's front is told so. */
   inReader?: boolean;
   destination?: () => CallDestination;
+  /** The book open behind the call, whose title and outline bias recognition (door-call.ts). */
+  openBookId?: string | null;
+  bookTitle?: string | null;
 }
 
 
@@ -50,7 +53,7 @@ export interface VoiceCallState extends VoiceCallView {
 }
 
 export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
-  const { inReader = false, destination } = opts;
+  const { inReader = false, destination, openBookId = null, bookTitle = null } = opts;
   const [phase, setPhase] = useState<SessionPhase>("idle");
   const [startedOn, setStartedOn] = useState<string | null>(null);
   const [error, setError] = useState<VoiceCallError | null>(null);
@@ -73,8 +76,8 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   // The latest options, read at start time: a call is started from a gesture,
   // not from a render, and rebuilding the callbacks per render would churn the
   // orb's props for no reason.
-  const optsRef = useRef({ inReader, destination });
-  optsRef.current = { inReader, destination };
+  const optsRef = useRef({ inReader, destination, openBookId, bookTitle });
+  optsRef.current = { inReader, destination, openBookId, bookTitle };
 
   const subscribeLevel = useCallback((cb: (level: number) => void) => {
     levelCbs.current.add(cb);
@@ -128,6 +131,8 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
           : await createDoorVoiceCall({
               date,
               inReader: optsRef.current.inReader,
+              openBookId: optsRef.current.openBookId,
+              bookTitle: optsRef.current.bookTitle,
               ...(optsRef.current.destination ? {
                 transcriptTarget: async () => {
                   const destination = optsRef.current.destination?.() ?? { place: "door" };

@@ -1,7 +1,7 @@
-// The composer's voice-input default (src/ui/components/chat/Composer.tsx, composer-voice.ts). Voice is a base
-// capability: the mic renders unless a caller explicitly opts out, or the host
-// cannot record. Covered two ways — the pure prop resolver, and a static render
-// that proves the mic button is actually in (or out of) the DOM. Run: bun test.
+// The composer's voice-input default (src/ui/components/chat/Composer.tsx, composer-voice.ts).
+// Voice input is on-device dictation only: desktop shows no mic button, and
+// iOS shows the voice toggle unless a caller explicitly opts out with voice={false}.
+// Run: bun test.
 
 import { beforeEach, expect, spyOn, test } from "bun:test";
 import * as os from "@tauri-apps/plugin-os";
@@ -9,49 +9,46 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Composer } from "../../../src/ui/components/chat/Composer";
 import { resolveComposerVoice } from "../../../src/ui/components/chat/composer-voice";
 
-// The render tests stand in for a desktop host: capture is a Rust command
-// compiled `#[cfg(desktop)]`, and without the plugin the composer would rightly
-// hide the mic (see hasNativeRecorder). This says nothing about the prop rules,
-// which the resolver tests cover directly.
-//
-// A spy rather than mock.module: the preload takes it back down between cases,
-// so this file cannot decide what platform the files after it run on
-// (docs/pitfall/171, 119).
+let host: os.Platform = "ios";
+
 beforeEach(() => {
-  spyOn(os, "platform").mockImplementation(() => "linux");
+  host = "ios";
+  spyOn(os, "platform").mockImplementation(() => host);
 });
 
-// The mic button's title/aria-label; its presence in the markup means the mic
-// rendered.
-const MIC = "Hold to talk";
+const SWITCH_LABEL = "Switch to voice";
 
-test("resolveComposerVoice: mic is on by default, glossary defaults empty", () => {
+test("resolveComposerVoice: enabled by default on capable hosts, glossary defaults empty", () => {
   expect(resolveComposerVoice(undefined, true)).toEqual({ glossary: "" });
 });
 
-test("resolveComposerVoice: an enrichment object keeps the mic on and carries the glossary", () => {
+test("resolveComposerVoice: an enrichment object keeps voice on and carries the glossary", () => {
   expect(resolveComposerVoice({ glossary: "Attention Is All You Need" }, true)).toEqual({
     glossary: "Attention Is All You Need",
   });
 });
 
-test("resolveComposerVoice: only voice={false} disables the mic", () => {
+test("resolveComposerVoice: only voice={false} disables voice input", () => {
   expect(resolveComposerVoice(false, true)).toBeNull();
 });
 
-test("resolveComposerVoice: a host with no recorder hides the mic whatever the prop says", () => {
+test("resolveComposerVoice: a host without on-device dictation returns null whatever the prop says", () => {
   expect(resolveComposerVoice(undefined, false)).toBeNull();
   expect(resolveComposerVoice({ glossary: "CD-LAM" }, false)).toBeNull();
 });
 
-test("Composer renders the mic by default with no voice prop", () => {
+test("Composer renders the voice switch on iOS by default with no voice prop", () => {
+  host = "ios";
   const html = renderToStaticMarkup(<Composer onSend={() => {}} placeholder="Ask…" />);
-  expect(html).toContain(MIC);
+  expect(html).toContain(SWITCH_LABEL);
 });
 
-test("Composer hides the mic when explicitly disabled with voice={false}", () => {
-  const html = renderToStaticMarkup(
-    <Composer onSend={() => {}} placeholder="Ask…" voice={false} />,
-  );
-  expect(html).not.toContain(MIC);
+test("Composer hides the voice switch on desktop and when disabled with voice={false}", () => {
+  host = "linux";
+  expect(renderToStaticMarkup(<Composer onSend={() => {}} placeholder="Ask…" />)).not.toContain(SWITCH_LABEL);
+
+  host = "ios";
+  expect(
+    renderToStaticMarkup(<Composer onSend={() => {}} placeholder="Ask…" voice={false} />),
+  ).not.toContain(SWITCH_LABEL);
 });

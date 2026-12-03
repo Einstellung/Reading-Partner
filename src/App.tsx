@@ -1873,6 +1873,7 @@ export default function App() {
         readerCallTarget={readerCallTarget}
         onReaderChatTap={chatBox.tap}
         openBookId={readerSettings ? null : bookIdRef.current}
+        callBook={inReader ? { id: bookIdRef.current, title } : null}
         onOpenDocument={openIntakeDocument}
         renderInSettings={readerSettings ? readerSettingsDialog : undefined}
       />

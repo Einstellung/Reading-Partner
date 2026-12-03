@@ -17,19 +17,10 @@ export interface Utterance {
 
 export interface TranscriptSource {
   start(onUtterance: (u: Utterance) => void): Promise<void>;
-  // Close the segment being recorded and send it. A source that records and
-  // uploads (the desktop, segmented-source.ts) has to break the recording up
-  // somewhere: what comes back from STT is one block of text with no timings
-  // inside it (docs/44), so an hour recorded in one piece is an hour of upload
-  // waited for at the end. A source that transcribes as the speech happens —
-  // iOS on-device, where every final already carries its own host timestamp —
-  // has nothing to cut, and does nothing.
-  //
-  // Nothing outside a source calls this any more: the note the reader talks from
-  // turns no pages (docs/44), which leaves segmented-source.ts cutting on its
-  // own ceiling and nothing else.
-  //
-  // Void and never rejects, so a caller does not have to await a cut.
+  // Close the segment being recorded and send it, or no-op when the source
+  // transcribes as the speech happens (iOS on-device, where every final already
+  // carries its own host timestamp). Void and never rejects, so a caller does
+  // not have to await a cut.
   cut(): void;
   stop(): Promise<void>;
 }

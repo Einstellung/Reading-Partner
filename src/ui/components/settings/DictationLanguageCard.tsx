@@ -9,13 +9,6 @@ import { ChoiceField, FieldGrid } from "./ChoiceField";
 
 // Which language the phone listens for when you hold the bar and talk (docs/15).
 //
-// Its own card rather than a field in VoiceInputCard, because the two are
-// different features that never both work on one machine. That card configures
-// the desktop path — an API key, a model and a base URL for an STT host that
-// detects the language itself. This one configures the phone path, which runs on
-// the device, has no key, and has to be told the language up front. Merging them
-// would put three dead fields on a phone and one dead field on a desktop.
-//
 // There is no "follow the device". docs/33 measured that cross-language decoding
 // is total rather than degraded, and the reader this was built for has an en-US
 // phone and speaks Chinese to the AI: following the device gave eleven holds of

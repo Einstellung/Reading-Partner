@@ -10,7 +10,10 @@
 // Hanging up starts nothing, the same as closing the door's text conversation
 // (use-door-chat.ts): no distillation pass is tied to either.
 
+import { glossaryTerms } from "../../../ai/voice/glossary";
+import { getFulltext } from "../../../fulltext/store";
 import { doorKey, openDoorThread } from "../../door";
+import { mergeContextualStrings } from "../glossary-repair";
 import type { VoiceCall } from "../voice-call";
 import { createLiveCall, type LiveCallHooks, type LiveCallSpec } from "./call";
 import type { CallThread } from "./call-transcript";
@@ -21,6 +24,12 @@ export interface DoorCallOptions extends LiveCallHooks {
   /** Whether the reader has a book open behind the corner. */
   inReader?: boolean;
   transcriptTarget?: LiveCallSpec["transcriptTarget"];
+  /** Caller-supplied proper nouns to bias recognition towards. */
+  contextualStrings?: string[];
+  /** Currently open book id, used to load outline headings as contextualStrings. */
+  openBookId?: string | null;
+  /** Currently open book title, used when fulltext is not yet cached or absent. */
+  bookTitle?: string | null;
 }
 
 const AT_DOOR = "At the door: today's conversation with the reader.";
@@ -43,7 +52,7 @@ export function doorCallSpec(
   openThread: (date: string) => Promise<{ id: string }> = openDoorThread,
 ): LiveCallSpec {
   return {
-    contextualStrings: [],
+    contextualStrings: opts.contextualStrings ?? [],
     place: doorCallPlace(opts),
     deliverTo: { place: "door", date: opts.date },
     threads: async () => doorCallThreads(opts.date, (await openThread(opts.date)).id),
@@ -53,7 +62,23 @@ export function doorCallSpec(
   };
 }
 
+/** Build deduplicated contextualStrings from the open book's title/outline and caller terms. */
+export async function doorCallContextualStrings(
+  opts: Pick<DoorCallOptions, "contextualStrings" | "openBookId" | "bookTitle">,
+  readFulltext: (hash: string) => Promise<{ outline?: { title: string }[] } | null> = getFulltext,
+): Promise<string[]> {
+  let bookTerms: string[] = [];
+  if (opts.openBookId) {
+    const ft = await readFulltext(opts.openBookId).catch(() => null);
+    bookTerms = glossaryTerms({ title: opts.bookTitle, outline: ft?.outline });
+  } else if (opts.bookTitle) {
+    bookTerms = glossaryTerms({ title: opts.bookTitle });
+  }
+  return mergeContextualStrings(opts.contextualStrings, bookTerms);
+}
+
 /** The door's call, wired to the device. Null where there is no plugin to hold one. */
 export async function createDoorVoiceCall(opts: DoorCallOptions): Promise<VoiceCall | null> {
-  return createLiveCall(doorCallSpec(opts));
+  const contextualStrings = await doorCallContextualStrings(opts);
+  return createLiveCall(doorCallSpec({ ...opts, contextualStrings }));
 }

@@ -553,6 +553,7 @@ export default function PhoneApp({
         shown={companion.shown}
         inReader={base.kind === "reader" || base.kind === "lesson"}
         openBookId={!showSettings && (base.kind === "reader" || base.kind === "lesson") ? base.bookId : null}
+        callBook={base.kind === "reader" || base.kind === "lesson" ? { id: base.bookId, title: base.name } : null}
         readerChatPage={!showSettings && (demoPdfLesson || (base.kind === "reader" && overlayOpen)) ? "lesson" : undefined}
         readerVoiceConversation={showSettings ? undefined : readerVoiceConversation}
         readerControlsVisible={demoPdfLesson}

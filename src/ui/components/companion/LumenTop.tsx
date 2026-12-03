@@ -117,6 +117,7 @@ export function LumenTop({
 	inReader = false,
 	stoodDown = false,
 	openBookId = null,
+	callBook = null,
 	readerChatPage,
 	readerVoiceConversation,
 	readerControlsVisible = false,
@@ -133,6 +134,11 @@ export function LumenTop({
 	/** A screen that wants Lumen out of the way while it is up (the phone's PDF lesson, docs/74). */
 	stoodDown?: boolean;
 	openBookId?: string | null;
+	/**
+	 * The book open in the reader or lesson, still set while Settings covers it:
+	 * its title and outline bias the call's recognition (soul/voice/live/door-call.ts).
+	 */
+	callBook?: { id: string | null; title: string | null } | null;
 	/** The kind of reader conversation on screen. */
 	readerChatPage?: ReaderChatPage;
 	readerVoiceConversation?: ReaderVoiceConversation;
@@ -163,7 +169,12 @@ export function LumenTop({
 	const demoReaderVoice = import.meta.env.VITE_DEMO === "1";
 	const destination = useMemo(() => voiceDestination(demoReaderVoice ? openBookId : null, door, readerVoiceConversation),
 		[demoReaderVoice, openBookId, door, readerVoiceConversation]);
-	const call = useVoiceCall({ inReader, destination: () => destination });
+	const call = useVoiceCall({
+		inReader,
+		destination: () => destination,
+		openBookId: callBook?.id ?? null,
+		bookTitle: callBook?.title ?? null,
+	});
 	const live = call.phase !== "idle";
 	const speaks = useSyncExternalStore(subscribeVoiceCapability, hasNativeSpeech);
 	const handle = voiceCallHandle(call);

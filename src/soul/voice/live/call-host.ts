@@ -27,6 +27,8 @@ export interface CallExtra {
   /** Lines for the front's place section; null adds nothing this turn. */
   place(): string | null;
   tools(): readonly AgentTool[];
+  /** Optional dynamic glossary terms for repair and call contextualStrings. */
+  glossary?: () => readonly string[];
 }
 
 let host: CallHost | null = null;

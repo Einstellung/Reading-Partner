@@ -72,7 +72,7 @@ for i in range(0, len(x) - 511, 512):
 src = dl / "src"
 sys.path.insert(0, str(src))
 code = (src / "inference.py").read_text().replace(
-    '"smart-turn-v3.1.onnx"', repr(str(dl / "models/smart-turn-v3.2-gpu.onnx")))
+    '"smart-turn-v3.1.onnx"', repr(str(dl / "models/smart-turn-v3.2-cpu.onnx")))
 code = code.split('if __name__ == "__main__":')[0]
 ns = {"__name__": "smart_turn_inference"}
 exec(compile(code, str(src / "inference.py"), "exec"), ns)
