@@ -30,7 +30,7 @@ import { LumenTop } from "./ui/components/companion/LumenTop";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
-import { LumenRowContext, PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
+import { LumenRowContext, PHONE_CIRCLE_ROOM_PX, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, phoneRowUse, usePhoneLumen } from "./ui/components/companion/phone-row";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -147,10 +147,16 @@ export default function PhoneApp({
   // stable, and the flag is what arms the gesture and the Android button when
   // the stack itself is at its floor.
   const dismissOverlayRef = useRef<(() => void) | null>(null);
+  const dismissLumenChat = useRef<(() => void) | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [lumenChatOpen, setLumenChatOpen] = useState(false);
   const onOverlayChange = useCallback((dismiss: (() => void) | null) => {
     dismissOverlayRef.current = dismiss;
     setOverlayOpen(!!dismiss);
+  }, []);
+  const onLumenChatChange = useCallback((dismiss: (() => void) | null) => {
+    dismissLumenChat.current = dismiss;
+    setLumenChatOpen(!!dismiss);
   }, []);
 
   const base = baseScreen(stack);
@@ -189,6 +195,10 @@ export default function PhoneApp({
   const stackRef = useRef(stack);
   stackRef.current = stack;
   const goBack = useCallback(() => {
+    if (dismissLumenChat.current) {
+      dismissLumenChat.current();
+      return;
+    }
     switch (resolveBack(stackRef.current, dismissOverlayRef.current !== null)) {
       case "dismissOverlay":
         dismissOverlayRef.current?.();
@@ -233,7 +243,7 @@ export default function PhoneApp({
     if (!inReader) void refreshShelf();
   }, [inReader, refreshShelf]);
 
-  const backable = backIsAvailable(stack, overlayOpen);
+  const backable = backIsAvailable(stack, overlayOpen || lumenChatOpen);
   useEffect(() => {
     if (!backable) return;
     return bindSystemBack(goBack);
@@ -372,10 +382,11 @@ export default function PhoneApp({
             call key stand in it from LumenTop, which is fixed. */}
         {rowUse === "inset" && (
           <div
-            className="flex flex-none items-center"
+            className={lumen.live ? "flex flex-none items-start" : "flex flex-none items-center"}
             style={{
-              height: base.kind === "home" || !lumen.live ? PHONE_ROW_PX : PHONE_CALL_PILL_BOTTOM_PX,
+              height: lumen.live ? PHONE_CIRCLE_ROOM_PX : PHONE_ROW_PX,
               paddingInline: PHONE_KEY_EDGE_PX,
+              paddingTop: lumen.live ? PHONE_KEY_TOP_PX : undefined,
             }}
           >
             {base.kind === "home" && <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} />}
@@ -545,6 +556,9 @@ export default function PhoneApp({
         onReaderChatTap={(box, opening) => readerBoxTap.current?.(box, opening) ?? false}
         stoodDown={!showSettings && base.kind === "lesson" && !demoPdfLesson}
         onOpenDocument={openIntakeDocument}
+        phoneCallLeft={!showSettings && base.kind === "home" ? <SettingsButton alert={syncReport.alert !== "none"} onClick={openSettings} /> : undefined}
+        onPhoneCallBack={goBack}
+        onPhoneChatChange={onLumenChatChange}
         renderInSettings={showSettings ? settingsDialog : undefined}
       />
       </CardRegistryProvider>

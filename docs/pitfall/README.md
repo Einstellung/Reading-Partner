@@ -396,6 +396,7 @@
 
 ## 浮层与 shadcn 原语
 
+- [758-live-caption-can-be-outside-the-chat-viewport](./overlay/758-live-caption-can-be-outside-the-chat-viewport.md) — 手机划线通话的字幕可能在滚动区外，`isVisible()` 仍通过。跟随转写至挂断保存完毕，并量字幕与滚动区域的可见交集。
 - [755-react-18-drops-boolean-inert](./overlay/755-react-18-drops-boolean-inert.md) — React 18 丢掉 JSX 的布尔值 `inert`，对话下面的设置内容仍可交互。用 DOM ref 设置 `HTMLElement.inert`。
 - [746-a-portal-is-outside-a-dialogs-react-tree](./overlay/746-a-portal-is-outside-a-dialogs-react-tree.md) — 外壳控件 portal 到全屏模态的 DOM 内，点按钮仍会关闭模态。Radix 用 React 捕获事件判断点在里面还是外面，模态内的控件应由模态直接渲染。
 - [740-a-fixed-card-breakpoint-misses-chat-zoom](./overlay/740-a-fixed-card-breakpoint-misses-chat-zoom.md) — 1440px 下阅读卡在 1 倍对话字号时和正文并排，放到 1.8 倍后同一张卡会压正文。用按缩放后的正文剩余宽度计算的容器查询，放不下整张卡就在页头显示紧凑卡

@@ -30,6 +30,7 @@ interface CallViewProps {
 	messages: ThreadMessage[];
 	historyPending?: boolean;
 	voiceThread?: CallThread;
+	followLatest?: boolean;
 	onSend(text: string): void;
 	onHangUp(): void;
 	// Delete this conversation (and, for a mark-anchored thread, its mark). Absent
@@ -129,6 +130,7 @@ export default function CallView({
 	scalable = true,
 	stickKey,
 	revealLatest,
+	followLatest,
 	header,
 	footer,
 	beside,
@@ -256,6 +258,7 @@ export default function CallView({
 						marks={marks}
 						stickKey={stickKey}
 						revealLatest={revealLatest}
+						followLatest={followLatest}
 					/>
 				</div>
 				{/* The keyboard covers the space kept for the thumb and home indicator. */}

@@ -23,7 +23,7 @@ import {
   PrepSlugContext,
   QuoteCheckContext,
 } from "../../markdown/Markdown";
-import { PHONE_ROW_PX } from "../../companion/phone-row";
+import { PHONE_CIRCLE_ROOM_PX, PHONE_ROW_PX, usePhoneLumen } from "../../companion/phone-row";
 import { useReaderChatBox, type ReaderBoxBinding } from "../../companion/use-chat-box";
 import { Button } from "../../ui/button";
 import type { BookLesson } from "./use-book-lesson";
@@ -36,6 +36,7 @@ export default function PhoneBookLesson(props: {
   quote: string | null;
 } & ReaderBoxBinding) {
   const t = useT();
+  const { live, followTranscript } = usePhoneLumen();
   const { lesson } = props;
   const call = lesson.call;
   const chatBox = useReaderChatBox(call ? {
@@ -107,12 +108,13 @@ export default function PhoneBookLesson(props: {
         data-lesson-stage
         className="absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-chat-surface shadow-[0_-8px_30px_rgba(0,0,0,0.14)]"
         // Clear of Lumen's row above it (companion/phone-row.ts).
-        style={{ height: `min(85%, calc(100% - ${PHONE_ROW_PX}px))` }}
+        style={{ height: `min(85%, calc(100% - ${live ? PHONE_CIRCLE_ROOM_PX : PHONE_ROW_PX}px))` }}
         aria-label={t("phone.bookLesson.ariaLabel")}
       >
         <CallView
           messages={chatBox.messages}
           voiceThread={{ key: props.bookId, threadId: call.threadId }}
+          followLatest={followTranscript}
           focusComposerRef={chatBox.focusComposerRef}
           revealLatest={chatBox.revealLatest}
           onCardAction={chatBox.onCardAction}

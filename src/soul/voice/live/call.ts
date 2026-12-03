@@ -49,8 +49,8 @@ export interface LiveCallSpec extends LiveCallHooks {
    * every turn (the door's, with a brief open: door-call.ts).
    */
   place: string | (() => string | Promise<string>);
-  /** The opening note the call is kicked with, in the recogniser's language; voiceOpeningKickoff by default. */
-  kickoff?: (locale: string) => string;
+  /** The opening note in the recogniser's language, or null to listen first. */
+  kickoff?: ((locale: string) => string) | null;
   /** Where the back half answers a run handed off from this call. */
   deliverTo: BoxOrigin;
   /**
@@ -136,7 +136,7 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
       } : {}),
     },
     front,
-    kickoff: (spec.kickoff ?? voiceOpeningKickoff)(locale),
+    kickoff: spec.kickoff === null ? null : (spec.kickoff ?? voiceOpeningKickoff)(locale),
   });
   const report = () => spec.onRunning?.(front.list().filter((row) => row.status === "running").length);
   // Open from the first phase past idle until it falls back to idle or the call

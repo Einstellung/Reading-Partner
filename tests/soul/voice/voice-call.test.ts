@@ -63,7 +63,7 @@ class Harness {
     }
   >();
 
-  constructor() {
+  constructor(kickoff?: string | null) {
     const bridge: ConversationSource = {
       start: async (onEvent) => {
         this.calls.push({ command: "start" });
@@ -122,7 +122,7 @@ class Harness {
       },
     };
 
-    this.call = createVoiceCall({ bridge, model, transcript });
+    this.call = createVoiceCall({ bridge, model, transcript, kickoff });
     this.call.subscribeLevel((v) => this.levels.push(v));
     this.call.subscribeActivity((e) => this.activity.push(e));
   }
@@ -239,6 +239,17 @@ test("the greeting is kicked once, however many state events arrive", async () =
   await h.open();
   await h.emit({ kind: "state", turn: 0, running: true, reason: "opened" });
   expect(h.asked).toHaveLength(1);
+});
+
+test("a call that listens first answers the reader without a synthetic greeting", async () => {
+  const h = new Harness(null);
+  await h.open();
+  expect(h.call.snapshot().phase).toBe("listening");
+  expect(h.asked).toEqual([]);
+
+  await h.emit({ kind: "speech-end", turn: 1, text: "Read with me.", silentMs: 700 });
+  expect(h.call.snapshot().phase).toBe("thinking");
+  expect(h.asked).toEqual([{ turn: 1, text: "Read with me." }]);
 });
 
 test("the greeting is asked for in the language the call listens in", () => {

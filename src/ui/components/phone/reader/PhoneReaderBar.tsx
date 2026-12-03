@@ -20,7 +20,7 @@ import type { LessonDot } from "../../../../reading/session/lesson-dot";
 import { IconBookSparkle, IconChevronRight, IconOutline, IconTextSize } from "../../base/icons";
 import { useComposerSlot } from "../../chat/call/composer-slot";
 import { PHONE_CHROME_ICON, PHONE_CHROME_SURFACE } from "../../common/phone-chrome";
-import { PHONE_CALL_PILL_BOTTOM_PX, PHONE_KEY_EDGE_PX, PHONE_ROW_PX } from "../../companion/phone-row";
+import { PHONE_KEY_EDGE_PX, PHONE_ROW_PX } from "../../companion/phone-row";
 import { cn } from "../../lib/utils";
 import { readerPageText } from "../../reader/reader-page-text";
 import { Button } from "../../ui/button";
@@ -56,7 +56,7 @@ export default function PhoneReaderBar(props: {
   const position = props.status ?? pageText.blocks;
   const hidden = !props.shown;
   const cornerSlot = useComposerSlot();
-  const callPillExtension = props.topInset ? PHONE_CALL_PILL_BOTTOM_PX - PHONE_ROW_PX : 0;
+  const callRowExtension = props.topInset ? props.topInset - PHONE_ROW_PX : 0;
 
   return (
     <>
@@ -90,8 +90,8 @@ export default function PhoneReaderBar(props: {
         )}
         style={{
           paddingInline: PHONE_KEY_EDGE_PX,
-          height: props.lumenRow ? PHONE_ROW_PX + callPillExtension : undefined,
-          paddingBottom: props.lumenRow ? 4 + callPillExtension : undefined,
+          height: props.lumenRow ? PHONE_ROW_PX + callRowExtension : undefined,
+          paddingBottom: props.lumenRow ? 4 + callRowExtension : undefined,
         }}
       >
         <Button

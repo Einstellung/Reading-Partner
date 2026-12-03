@@ -25,11 +25,13 @@ import { attentionWithScan, backgroundScan } from "./background-scan";
 import { useAttention } from "./use-attention";
 import { resolveVoiceThread, type CallDestination } from "./voice-destination";
 import type { Attention } from "./companion-motion";
+import { phoneStage, type PhoneStage } from "./lumen-stage";
 
 export interface VoiceCallOptions {
   /** Whether the reader has a book open behind the corner: the door call's front is told so. */
   inReader?: boolean;
   destination?: () => CallDestination;
+  listenFirst?: boolean;
 }
 
 
@@ -43,6 +45,9 @@ export type { VoiceCallView };
 export interface VoiceCallState extends VoiceCallView {
   /** Default door date for a call started from Lumen. */
   startedOn: string | null;
+  startedAt: number;
+  savingTranscript: boolean;
+  phonePortrait: PhoneStage;
   attention: Attention;
   /** A result the reader asked to see during the call (docs/companion/136 show). */
   card: FrontCard | null;
@@ -50,9 +55,12 @@ export interface VoiceCallState extends VoiceCallView {
 }
 
 export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
-  const { inReader = false, destination } = opts;
+  const { inReader = false, destination, listenFirst = false } = opts;
   const [phase, setPhase] = useState<SessionPhase>("idle");
+  const [phonePortrait, setPhonePortrait] = useState<PhoneStage>("idle");
   const [startedOn, setStartedOn] = useState<string | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
+  const [pendingTranscriptSaves, setPendingTranscriptSaves] = useState(0);
   const [error, setError] = useState<VoiceCallError | null>(null);
   const [card, setCard] = useState<FrontCard | null>(null);
   const [running, setRunning] = useState(0);
@@ -73,8 +81,13 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   // The latest options, read at start time: a call is started from a gesture,
   // not from a render, and rebuilding the callbacks per render would churn the
   // orb's props for no reason.
-  const optsRef = useRef({ inReader, destination });
-  optsRef.current = { inReader, destination };
+  const optsRef = useRef({ inReader, destination, listenFirst });
+  optsRef.current = { inReader, destination, listenFirst };
+
+  const showPhase = useCallback((next: SessionPhase) => {
+    setPhase(next);
+    setPhonePortrait((previous) => phoneStage(previous, next));
+  }, []);
 
   const subscribeLevel = useCallback((cb: (level: number) => void) => {
     levelCbs.current.add(cb);
@@ -128,6 +141,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
           : await createDoorVoiceCall({
               date,
               inReader: optsRef.current.inReader,
+              listenFirst: optsRef.current.listenFirst,
               ...(optsRef.current.destination ? {
                 transcriptTarget: async () => {
                   const destination = optsRef.current.destination?.() ?? { place: "door" };
@@ -141,9 +155,10 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
           return;
         }
         setStartedOn(build ? null : date);
+        setStartedAt(Date.now());
         callRef.current = call;
         unsubsRef.current = [
-          call.subscribePhase(setPhase),
+          call.subscribePhase(showPhase),
           call.subscribeError(setError),
           call.subscribeLevel((v) => {
             for (const cb of levelCbs.current) cb(v);
@@ -158,6 +173,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
         await call.start();
       } catch (e) {
         drop();
+        showPhase("idle");
         setStartedOn(null);
         setError({
           reason: "start-failed",
@@ -167,18 +183,23 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
         startingRef.current = false;
       }
     })();
-  }, [drop]);
+  }, [drop, showPhase]);
   const start = useCallback(() => startWith(), [startWith]);
   useEffect(() => registerCallHost({ start: startWith }), [startWith]);
 
   const stop = useCallback(() => {
     const call = drop();
-    setPhase("idle");
+    showPhase("idle");
     setStartedOn(null);
     setRunning(0);
     setError(null);
-    void call?.stop().catch(() => {});
-  }, [drop]);
+    if (!call) return;
+    const tracksPhoneTranscript = optsRef.current.listenFirst;
+    if (tracksPhoneTranscript) setPendingTranscriptSaves((count) => count + 1);
+    void call.stop().catch(() => {}).finally(() => {
+      if (tracksPhoneTranscript) setPendingTranscriptSaves((count) => count - 1);
+    });
+  }, [drop, showPhase]);
 
   // The call is the orb's, and the orb going away ends it. Foreground-only v1:
   // nothing survives the component (docs/33 "分期").
@@ -192,7 +213,10 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     };
   }, [drop]);
 
-  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, card, dismissCard };
+  return {
+    phase, startedOn, startedAt, savingTranscript: pendingTranscriptSaves > 0,
+    phonePortrait, error, start, stop, subscribeLevel, subscribeEnvelope, attention, card, dismissCard,
+  };
 }
 
 /**

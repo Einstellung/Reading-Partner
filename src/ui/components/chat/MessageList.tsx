@@ -17,7 +17,7 @@ import { IconArrowDown, IconCheck, IconCopy } from '../base/icons';
 import { Markdown } from '../markdown/Markdown';
 import { useFlickerProbe } from '../common/useFlickerProbe';
 import { scrollMemory } from '../common/scroll-memory';
-import { jumpToLatest, releaseOpening, stickToBottom } from '../common/stick-to-bottom';
+import { jumpToLatest, releaseOpening, setFollowingLatest, stickToBottom } from '../common/stick-to-bottom';
 import { conversationChanged, type ListSnapshot } from './list-change';
 import { copyText } from '../common/clipboard';
 import type { ThreadMessage } from './types';
@@ -408,6 +408,7 @@ export function MessageList({
 	stickKey,
 	historyPending = false,
 	revealLatest,
+	followLatest = false,
 	marks,
 }: {
 	messages: ThreadMessage[];
@@ -428,6 +429,7 @@ export function MessageList({
 	// Wait for the conversation's saved rows before its initial scroll placement.
 	historyPending?: boolean;
 	revealLatest?: object;
+	followLatest?: boolean;
 	// The two pens on these replies (docs/09). Absent on every chat that is not
 	// the open book's — the info chat, the retell — where a reply is not the book
 	// continued and nothing is drawn on it.
@@ -446,6 +448,9 @@ export function MessageList({
 			onBelow: setBelow,
 		});
 	}, [stickKey, historyPending]);
+	useLayoutEffect(() => {
+		if (listRef.current) setFollowingLatest(listRef.current, followLatest);
+	}, [stickKey, historyPending, followLatest]);
 
 	// Once the conversation changes, new rows and growing replies keep the scroll
 	// position where it is. The late answer to a turn already in history can

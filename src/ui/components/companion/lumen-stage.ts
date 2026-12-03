@@ -1,21 +1,27 @@
-// Lumen at the top of the screen (2026-12 redesign): what a tap, a drag, the
-// call key and Escape mean at each size the call can be drawn at. No React;
-// LumenTop.tsx draws whatever this says.
+// Lumen at the top of the screen (2026-12 redesign): portrait stages, taps
+// and Escape. LumenTop.tsx draws the stages.
 //
-// On the phone a tap opens the half-screen conversation from the small head.
-// At half size, a tap goes to the conversation and an upward drag shrinks the
-// head. The iPad and desktop keep the small head, the conversation's own page,
-// and the whole screen. Their stage follows the page and full-screen state.
+// On the phone the call opens with a circle. The first spoken answer brings
+// up the bust and the conversation until the call ends. The iPad and desktop
+// keep the small head, the conversation's own page and the whole screen.
 
-export type PhoneStage = "small" | "half";
+import type { SessionPhase } from "../../../soul/voice/voice-session";
+import type { ThreadMessage } from "../chat/types";
+
+export type PhoneStage = "idle" | "circle" | "bust";
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
 
-const DRAG_SLOP_PX = 12;
+export function phoneStage(previous: PhoneStage, phase: SessionPhase): PhoneStage {
+	if (phase === "idle") return "idle";
+	return phase === "speaking" || previous === "bust" ? "bust" : "circle";
+}
 
-/** A deliberate upward drag collapses the phone call. */
-export function phoneDragShrinks(dy: number): boolean {
-	return dy <= -DRAG_SLOP_PX;
+/** The opening circle leaves the page in view, with only the new speech and delivered cards over it. */
+export function phoneCircleRows(rows: ThreadMessage[], startedAt: number): ThreadMessage[] {
+	return rows.filter((row) => row.ts >= startedAt && (
+		(row.role === "user" && row.voice) || row.parts?.some((part) => part.type === "card")
+	));
 }
 
 /** The wide stage, from what the shell has up. */
@@ -29,13 +35,11 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
  * - `chat-tap`: show unread box cards or focus the open conversation's composer.
  * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
- * - `grow`: open the half-screen phone call.
  */
-export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "grow" | "none";
+export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "none";
 
-export function phoneTap(live: boolean, inReader: boolean, stage: PhoneStage, chatOpen: boolean): LumenTap {
-	if (live) return stage === "small" ? "grow" : "chat-tap";
-	if (chatOpen) return "chat-tap";
+export function phoneTap(live: boolean, inReader: boolean, chatOpen: boolean): LumenTap {
+	if (live || chatOpen) return "chat-tap";
 	return inReader ? "reader-tap" : "open-door";
 }
 

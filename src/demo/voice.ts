@@ -11,7 +11,7 @@ import { allowDemoVoiceCall } from "../platform/app/voice-capability";
 
 type Event = Record<string, unknown> & { kind: string; turn: number };
 
-export function installDemoVoice(voice: ScenarioVoice): void {
+export function installDemoVoice(voice: ScenarioVoice, listenFirst: boolean): void {
   allowDemoVoiceCall();
   let channel: number | null = null;
   let index = 0;
@@ -82,6 +82,7 @@ export function installDemoVoice(voice: ScenarioVoice): void {
     turn = 0;
     cursor = 0;
     later(0, () => send({ kind: "state", turn: 0, running: true, reason: "opened" }));
+    if (listenFirst) userSpeaks();
     return null;
   });
   handleCommand("plugin:voice|stop_conversation", () => {

@@ -7,7 +7,8 @@ import {
 	canExpandWideCall,
 	keepsFreeRoom,
 	modalityAfter,
-	phoneDragShrinks,
+	phoneCircleRows,
+	phoneStage,
 	phoneTap,
 	wideForm,
 	pillLine,
@@ -18,31 +19,44 @@ import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/sess
 import { revealSplit, transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
 describe("phone stages", () => {
-	test("the small head opens half and the half-screen head delivers to the chat", () => {
+	test("the first spoken reply expands the circle through later turns until hang-up", () => {
+		expect(phoneStage("idle", "listening")).toBe("circle");
+		expect(phoneStage("circle", "thinking")).toBe("circle");
+		expect(phoneStage("circle", "speaking")).toBe("bust");
+		expect(phoneStage("bust", "listening")).toBe("bust");
+		expect(phoneStage("bust", "thinking")).toBe("bust");
+		expect(phoneStage("bust", "idle")).toBe("idle");
+		expect(phoneStage("circle", "idle")).toBe("idle");
+	});
+
+	test("tapping the avatar at any point in a call delivers to its conversation", () => {
 		for (const inReader of [false, true]) {
 			for (const chatOpen of [false, true]) {
-				expect(phoneTap(true, inReader, "small", chatOpen)).toBe("grow");
-				expect(phoneTap(true, inReader, "half", chatOpen)).toBe("chat-tap");
+				expect(phoneTap(true, inReader, chatOpen)).toBe("chat-tap");
 			}
 		}
 	});
 
-	test("the grip only shrinks on an upward drag past the slop", () => {
-		expect(phoneDragShrinks(0)).toBe(false);
-		expect(phoneDragShrinks(90)).toBe(false);
-		expect(phoneDragShrinks(-11)).toBe(false);
-		expect(phoneDragShrinks(-12)).toBe(true);
-		expect(phoneDragShrinks(-90)).toBe(true);
+	test("the circle over a page shows the current call's live and settled user captions", () => {
+		const live = { role: "user", text: "Can we", voice: true, voicePreview: true, ts: 120 } as const;
+		const settled = { role: "user", text: "Can we discuss the book?", voice: true, ts: 120 } as const;
+		const history = [
+			{ role: "user", text: "An earlier call", voice: true, ts: 50 },
+			{ role: "user", text: "A typed message", ts: 110 },
+			{ role: "ai", text: "A reply", voice: true, ts: 130 },
+		] as const;
+		expect(phoneCircleRows([...history, live], 100)).toEqual([live]);
+		expect(phoneCircleRows([...history, settled], 100)).toEqual([settled]);
 	});
 
 	test("outside a call the tap opens the lesson or the door", () => {
-		expect(phoneTap(false, true, "small", false)).toBe("reader-tap");
-		expect(phoneTap(false, false, "small", false)).toBe("open-door");
+		expect(phoneTap(false, true, false)).toBe("reader-tap");
+		expect(phoneTap(false, false, false)).toBe("open-door");
 	});
 
 	test("outside a call the lesson and door sheets handle the tap when open", () => {
-		expect(phoneTap(false, true, "small", true)).toBe("chat-tap");
-		expect(phoneTap(false, false, "small", true)).toBe("chat-tap");
+		expect(phoneTap(false, true, true)).toBe("chat-tap");
+		expect(phoneTap(false, false, true)).toBe("chat-tap");
 	});
 });
 
