@@ -32,7 +32,6 @@ export default {
   "savedList.empty": "まだ何も保存されていません。",
   "savedList.summaryOnly": "要約のみ",
 
-  "home.today": "今日",
   "home.briefingLabel": "今日のブリーフィング",
   "home.mealsLabel": "食事",
   "home.savedLabel": "保存済み",
@@ -66,7 +65,6 @@ export default {
   "shelf.createFailed": "トピックを作成できませんでした。",
   "shelf.importing": "インポート中…",
   "shelf.importEpub": "EPUBをインポート",
-  "shelf.import": "インポート",
   "shelf.nothingFiled": "ここにはまだ何もありません。",
   "shelf.lessonBadge": "レッスン",
   "shelf.downloadFailed": "この本をダウンロードできませんでした",

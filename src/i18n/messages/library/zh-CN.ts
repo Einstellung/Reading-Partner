@@ -67,7 +67,6 @@ const zhCN: Translation<typeof en> = {
     "删除这篇文章及其所有相关内容，在每台设备上都删除？你关于自己的笔记会保留。",
   "materials.deleteBookAction": "删除",
 
-  "screen.backToTopics": "‹ 所有主题",
   "screen.addBook": "添加书",
   "screen.backToTopicLabel": "返回主题",
   "screen.deleteBookFailed": "无法删除这本书",

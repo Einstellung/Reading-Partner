@@ -32,7 +32,6 @@ export default {
   "savedList.empty": "아직 저장한 것이 없습니다.",
   "savedList.summaryOnly": "요약만",
 
-  "home.today": "오늘",
   "home.briefingLabel": "오늘의 브리핑",
   "home.mealsLabel": "식사",
   "home.savedLabel": "저장한 항목",
@@ -66,7 +65,6 @@ export default {
   "shelf.createFailed": "주제를 만들지 못했습니다.",
   "shelf.importing": "가져오는 중…",
   "shelf.importEpub": "EPUB 가져오기",
-  "shelf.import": "가져오기",
   "shelf.nothingFiled": "아직 여기에 정리된 것이 없습니다.",
   "shelf.lessonBadge": "레슨",
   "shelf.downloadFailed": "이 책을 다운로드하지 못했습니다",

@@ -3,13 +3,7 @@
 // Run: bun test.
 
 import { expect, test } from "bun:test";
-import { continueMetaLine, todayDateLine } from "../../../../src/ui/components/shelf/today";
-
-test("the date line names the weekday and the day, and not the year", () => {
-  const line = todayDateLine(new Date(2026, 8, 5));
-  expect(line).toBe("Saturday, September 5");
-  expect(line).not.toContain("2026");
-});
+import { continueMetaLine } from "../../../../src/ui/components/shelf/today";
 
 test("the continue line is the topic, the page and the marks", () => {
   expect(continueMetaLine("agent loops", { page: 61, pages: 144, marks: 23 })).toBe(

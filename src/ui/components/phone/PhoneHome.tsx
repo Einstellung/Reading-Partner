@@ -7,8 +7,6 @@
 
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
-import { companionToggleTitle } from "../base/companion-toggle";
-import { useCompanionName } from "../base/use-companion-name";
 import type { EntryTileView } from "../../../meals/screen/batch-cook";
 import CoverBand from "../shelf/CoverBand";
 import {
@@ -51,9 +49,6 @@ export default function PhoneHome({
   onOpenMeals,
   mealsTile,
   onMealsTile,
-  companionShown,
-  onToggleCompanion,
-  companionAvailable = true,
 }: {
   // The topics, null while topics.json is being read.
   topics: Topic[] | null;
@@ -71,16 +66,8 @@ export default function PhoneHome({
   // being read, and what a tap on it does (ui/components/meals/use-meals-host.ts).
   mealsTile?: EntryTileView | null;
   onMealsTile?: () => void;
-  // The corner companion's switch (docs/68). The phone has no sidebar, so the
-  // app's own name on the home screen is what carries it.
-  companionShown: boolean;
-  onToggleCompanion: () => void;
-  // False while the companion experiment is off (platform/experiments): the
-  // name is a heading and toggles nothing.
-  companionAvailable?: boolean;
 }) {
   const t = useT();
-  const companionName = useCompanionName();
   const progress = useReadingProgress(continueBook?.file ?? null);
 
 
@@ -88,26 +75,9 @@ export default function PhoneHome({
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col px-4 py-6">
-      <h1 className="m-0 font-display text-[24px] font-semibold text-foreground">
-        {companionAvailable ? (
-          <button
-            type="button"
-            className="bg-transparent p-0 text-left font-display text-[24px] font-semibold text-foreground"
-            title={companionToggleTitle(companionShown, companionName)}
-            aria-label={companionToggleTitle(companionShown, companionName)}
-            aria-pressed={companionShown}
-            onClick={onToggleCompanion}
-          >
-            Reading Partner
-          </button>
-        ) : (
-          "Reading Partner"
-        )}
-      </h1>
-      <p className="m-0 mt-1 text-[14px] text-faint-foreground">{t("phone.home.today")}</p>
-
+      {/* No title: Lumen's row is the page's one header. */}
       {meals && (
-        <section className="mt-6">
+        <section>
           <div className="grid grid-cols-1 gap-3">
             {/* The batch cook's state (meals/screen/batch-cook.ts): plan one, the
                 prep ahead, or the next meal; a tap goes where the state says. */}
@@ -126,8 +96,7 @@ export default function PhoneHome({
         </section>
       )}
 
-
-      <section className="mt-7">
+      <section className={meals ? "mt-7" : undefined}>
         <h2 className={SECTION_LABEL}>{t("phone.home.libraryLabel")}</h2>
         {continueBook === undefined || topics === null ? (
           <CoverSkeleton />

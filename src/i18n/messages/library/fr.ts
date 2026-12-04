@@ -70,7 +70,6 @@ const fr: Translation<typeof en> = {
     "Supprimer cet article et tout ce qui s'y rapporte, sur tous les appareils ? Vos notes personnelles sont conservées.",
   "materials.deleteBookAction": "Supprimer",
 
-  "screen.backToTopics": "‹ Tous les sujets",
   "screen.addBook": "Ajouter un livre",
   "screen.backToTopicLabel": "Retour au sujet",
   "screen.deleteBookFailed": "Impossible de supprimer le livre",

@@ -83,7 +83,6 @@ export default {
   "materials.deleteBookAction": "Delete",
 
   // The topic screen's own chrome (LibraryScreen).
-  "screen.backToTopics": "‹ All topics",
   "screen.addBook": "Add book",
   "screen.backToTopicLabel": "Back to the topic",
   "screen.deleteBookFailed": "Could not delete the book",

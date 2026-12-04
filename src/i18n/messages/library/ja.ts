@@ -67,7 +67,6 @@ const ja: Translation<typeof en> = {
     "この記事とそれに関するすべてを、すべてのデバイスから削除しますか？自分についてのメモは残ります。",
   "materials.deleteBookAction": "削除",
 
-  "screen.backToTopics": "‹ すべてのトピック",
   "screen.addBook": "本を追加",
   "screen.backToTopicLabel": "トピックに戻る",
   "screen.deleteBookFailed": "本を削除できませんでした",

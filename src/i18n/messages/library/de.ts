@@ -68,7 +68,6 @@ const de: Translation<typeof en> = {
     "Diesen Artikel und alles dazu auf allen Geräten löschen? Deine eigenen Notizen bleiben erhalten.",
   "materials.deleteBookAction": "Löschen",
 
-  "screen.backToTopics": "‹ Alle Themen",
   "screen.addBook": "Buch hinzufügen",
   "screen.backToTopicLabel": "Zurück zum Thema",
   "screen.deleteBookFailed": "Das Buch konnte nicht gelöscht werden",

@@ -19,7 +19,7 @@ import { LIBRARY_GRID, PAGE_COLUMN } from "./cardStyles";
 import { readBookMeta } from "./book-meta";
 import { displayFileTitle, readingProgress, type BookMeta } from "./file-title";
 import { SHELF_GRID_COLUMNS, shelfOrder, singleCoverTile } from "./topic-shelf";
-import { continueMetaLine, todayDateLine } from "./today";
+import { continueMetaLine } from "./today";
 import { useT } from "../../../i18n";
 
 // The column every page beside the sidebar is set in, 32px top and bottom.
@@ -58,11 +58,10 @@ export function Vestibule({
 
   return (
     <div className={PAGE}>
-      <div className="text-[13px] text-muted-foreground">{todayDateLine(new Date())}</div>
-      <h1 className="mb-5 mt-1 font-display text-[26px] font-semibold text-foreground">{t("shell.vestibule.title")}</h1>
-
+      {/* Named for screen readers only: Lumen's row is the page's one visible
+          header, and the sidebar shows which page this is. */}
+      <h1 className="sr-only">{t("shell.vestibule.title")}</h1>
       <ContinueCard book={continueBook} onContinue={onContinue} onOpenLibrary={onOpenLibrary} />
-
 
       <div className="mt-6">
         <div className="flex items-baseline justify-between">

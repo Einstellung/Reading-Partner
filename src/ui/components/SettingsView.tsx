@@ -36,11 +36,9 @@ import { experimentsFor } from "../../platform/experiments/registry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import {
   PAGE_COLUMN,
-  PAGE_EYEBROW,
   PAGE_TAB,
   PAGE_TAB_ROW,
   PAGE_TAB_RULE,
-  PAGE_TITLE,
 } from "./shelf/cardStyles";
 
 export interface SettingsBodyProps {
@@ -94,8 +92,9 @@ export default function SettingsView(props: SettingsBodyProps) {
   return (
     <div className="absolute inset-0 overflow-y-auto bg-background">
       <div className={PAGE}>
-        <div className={PAGE_EYEBROW}>Reading Partner</div>
-        <h1 className={PAGE_TITLE}>{t("settings.title")}</h1>
+        {/* Named for screen readers only: Lumen's row is the page's one visible
+            header, and the sidebar shows which page this is. */}
+        <h1 className="sr-only">{t("settings.title")}</h1>
         <SettingsBody {...props} nav="page" />
       </div>
     </div>
@@ -135,7 +134,7 @@ export function SettingsBody({
           : "flex-col items-stretch gap-4 lg:flex-row lg:items-start lg:gap-8"
       }
     >
-      {page ? <div className={`mt-3 ${PAGE_TAB_RULE}`}>{list}</div> : list}
+      {page ? <div className={PAGE_TAB_RULE}>{list}</div> : list}
 
       <div className={page ? "min-w-0" : "min-w-0 max-w-[720px] flex-1"}>
         <TabsContent value="account">

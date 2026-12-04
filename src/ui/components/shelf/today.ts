@@ -5,13 +5,7 @@
 // knows (memory: no facts through the model).
 
 import type { BookMeta } from "./file-title";
-import { formatDateTime, t } from "../../../i18n";
-
-// The date above the heading, in the app's own language. No year: the screen is
-// called Today.
-export function todayDateLine(now: Date): string {
-  return formatDateTime(now, { weekday: "long", day: "numeric", month: "long" });
-}
+import { t } from "../../../i18n";
 
 // The line under a Continue reading title: which question the book is read
 // against, where the reader left off, and how much of it is marked. A book that
