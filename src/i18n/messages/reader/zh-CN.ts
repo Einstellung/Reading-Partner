@@ -29,7 +29,6 @@ export default {
   "top.closePanel": "关闭侧栏",
   "top.openPanel": "打开侧栏",
   "top.backToLibrary": "返回书架",
-  "top.library": "书架",
 
   "page.blocks": "{index} / {count}",
   "page.printed": "印刷页 {label}",

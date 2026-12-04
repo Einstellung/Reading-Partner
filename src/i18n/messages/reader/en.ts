@@ -36,7 +36,6 @@ export default {
   "top.closePanel": "Close panel",
   "top.openPanel": "Open panel",
   "top.backToLibrary": "Back to library",
-  "top.library": "Library",
 
   // The page indicator, and the More menu's zoom-reset item.
   "page.blocks": "{index} / {count}",

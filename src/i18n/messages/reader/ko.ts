@@ -29,7 +29,6 @@ export default {
   "top.closePanel": "패널 닫기",
   "top.openPanel": "패널 열기",
   "top.backToLibrary": "서재로 돌아가기",
-  "top.library": "서재",
 
   "page.blocks": "{index} / {count}",
   "page.printed": "인쇄 페이지 {label}",

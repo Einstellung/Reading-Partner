@@ -29,7 +29,6 @@ export default {
   "top.closePanel": "Fechar painel",
   "top.openPanel": "Abrir painel",
   "top.backToLibrary": "Voltar para a biblioteca",
-  "top.library": "Biblioteca",
 
   "page.blocks": "{index} / {count}",
   "page.printed": "página impressa {label}",
