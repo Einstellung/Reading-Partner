@@ -357,6 +357,7 @@ export default function App() {
   const settingsShowing = homeScreen === "settings";
   // Where Lumen stands on Today's hero (companion/home-lumen.ts).
   const homeLumen = useHomeLumenSlots();
+  const [doorOpen, setDoorOpen] = useState(false);
   const [readerSettings, setReaderSettings] = useState(false);
   // Where Escape and Done put the reader back. A ref, not state: nothing
   // renders it, and writing it must not re-render the screen it is leaving.
@@ -1632,7 +1633,7 @@ export default function App() {
         {/* Off the book Lumen stands free at the top centre; the screens start
             under him (companion/LumenTop.tsx sets the property). */}
         <div className={inReader ? "contents" : SHEET_CLASS}>
-        {!inReader && <ShellSidebarToggle collapsed={shellSidebarCollapsed} onToggle={toggleShellSidebar} />}
+        {!inReader && !doorOpen && <ShellSidebarToggle collapsed={shellSidebarCollapsed} onToggle={toggleShellSidebar} />}
         <div
           className={inReader ? "contents" : "absolute inset-x-0 bottom-0"}
           style={inReader ? undefined : { top: "max(var(--lumen-free-room, 0px), var(--shell-sheet-tools-room, 0px))" }}
@@ -1884,6 +1885,7 @@ export default function App() {
         openBookId={readerSettings ? null : bookIdRef.current}
         callBook={inReader ? { id: bookIdRef.current, title } : null}
         onOpenDocument={openIntakeDocument}
+        onDoorOpenChange={setDoorOpen}
         renderInSettings={readerSettings ? readerSettingsDialog : undefined}
         homeSlots={!inReader && homeScreen === "vestibule" ? homeLumen.slots : null}
       />

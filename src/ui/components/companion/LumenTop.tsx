@@ -133,6 +133,7 @@ export function LumenTop({
 	readerCallTarget,
 	onReaderChatTap,
 	onOpenDocument,
+	onDoorOpenChange,
 	onPhoneChatChange,
 	renderInSettings,
 	homeSlots = null,
@@ -157,6 +158,7 @@ export function LumenTop({
 	readerCallTarget?: HTMLDivElement | null;
 	onReaderChatTap?: ChatBoxTap;
 	onOpenDocument?: (doc: IntakeOpenDocument) => void | Promise<void>;
+	onDoorOpenChange?: (open: boolean) => void;
 	onPhoneChatChange?: (dismiss: (() => void) | null) => void;
 	/** Render the controls as descendants of the Settings dialog's focus scope. */
 	renderInSettings?: (content: ReactNode, shown: boolean, chatOpen: boolean) => ReactNode;
@@ -209,11 +211,18 @@ export function LumenTop({
 	const existingPhoneChat = door !== null || readerVoiceConversation !== undefined;
 	const phoneCallScreen = asPhone && door === null && callChat !== null;
 	const closeCallChat = useCallback(() => setCallChat(null), []);
+	const doorOpen = door !== null;
+	const dismissConversation = doorOpen ? closeDoor : phoneCallScreen ? closeCallChat : null;
 	useLayoutEffect(() => {
-		if (!onPhoneChatChange || !phoneCallScreen) return;
-		onPhoneChatChange(closeCallChat);
+		if (!onDoorOpenChange || !doorOpen) return;
+		onDoorOpenChange(true);
+		return () => onDoorOpenChange(false);
+	}, [doorOpen, onDoorOpenChange]);
+	useLayoutEffect(() => {
+		if (!onPhoneChatChange || !dismissConversation) return;
+		onPhoneChatChange(dismissConversation);
 		return () => onPhoneChatChange(null);
-	}, [closeCallChat, onPhoneChatChange, phoneCallScreen]);
+	}, [dismissConversation, onPhoneChatChange]);
 	const wide: WideStage = wideStage(full, pageUp);
 	const wideFull = !asPhone && wide === "full";
 	const inSettings = !!renderInSettings;
@@ -351,27 +360,22 @@ export function LumenTop({
 	};
 
 	const doorChat = door && (
-		<div className={cn(
-			"contents",
-			!asPhone && "[&>[role=dialog]>.bg-chat-surface>div.h-14:first-child]:min-h-20",
-		)}>
-			<DoorChat
-				key={`${door.date}:${doorFocusKey(door.focus)}`}
-				form={asPhone ? "sheet" : "page"}
-				lumenRow={asPhone && (shown || live)}
-				besideSidebar={!asPhone && !inReader}
-				phoneCallRoom={phoneCall ? (keyboard?.cramped ? 0 : phoneLayout.room) : undefined}
-				date={door.date}
-				{...(door.focus ? { focus: door.focus } : {})}
-				initialBox={door.initialBox}
-				revealInitialBox={door.revealInitialBox}
-				inSettings={inSettings}
-				box={doorBox}
-				boxTapRef={doorBoxTap}
-				onOpenDocument={openDocument}
-				onClose={closeDoor}
-			/>
-		</div>
+		<DoorChat
+			key={`${door.date}:${doorFocusKey(door.focus)}`}
+			form={asPhone ? "sheet" : "page"}
+			lumenRow={asPhone}
+			besideSidebar={!asPhone && !inReader}
+			phoneCallRoom={phoneCall ? (keyboard?.cramped ? 0 : phoneLayout.room) : undefined}
+			date={door.date}
+			{...(door.focus ? { focus: door.focus } : {})}
+			initialBox={door.initialBox}
+			revealInitialBox={door.revealInitialBox}
+			inSettings={inSettings}
+			box={doorBox}
+			boxTapRef={doorBoxTap}
+			onOpenDocument={openDocument}
+			onClose={closeDoor}
+		/>
 	);
 	const inBar = form === "bar";
 	const portraitLayout = wideFull ? wideCallLayout(keyboard?.covered) : undefined;
@@ -388,6 +392,7 @@ export function LumenTop({
 	const shownCount = badgeCount(count);
 	const canExpand = form !== null && canExpandWideCall(live, wide, form);
 	const canShrink = live && wideFull;
+	const rowKeyTop = `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`;
 
 	// Beside the sidebar he stands on the column's centre line, over the
 	// screen or the conversation in it, not the window's (base/sidebar-edge.ts).
@@ -427,7 +432,46 @@ export function LumenTop({
 		</Button>
 	);
 
-	if (!shown && !live) return renderInSettings ? renderInSettings(doorChat, false, door !== null) : doorChat;
+	const closeKey = !wideFull && dismissConversation && (
+		<div
+			className={cn("fixed", OVERLAY_Z.floatingTop)}
+			style={{
+				top: rowKeyTop,
+				left: `calc(${asPhone ? SAFE_LEFT : sidebarEdge(SAFE_LEFT)} + ${PHONE_KEY_EDGE_PX}px)`,
+			}}
+		>
+			<Button
+				type="button"
+				variant="ghost"
+				size="float"
+				aria-label={t("shell.door.close")}
+				title={t("shell.door.close")}
+				onClick={dismissConversation}
+				data-lumen="close"
+				className={cn(CALL_SURFACE, CALL_BUTTON)}
+			>
+				<IconClose size={18} />
+			</Button>
+		</div>
+	);
+
+	const phoneChat = phoneCallScreen && (
+		<LumenCallScreen
+			destination={live ? phoneDestination : callChat}
+			phone
+			live={live}
+			topRoom={phoneLayout.room}
+			muted={muted}
+			placeholder={t("shell.door.placeholder", { name: companionName })}
+			boxTapRef={phoneBoxTap}
+			pendingBox={pendingPhoneBox}
+			onOpenDocument={openCallDocument}
+		/>
+	);
+	if (!shown && !live) {
+		const conversation = dismissConversation && <>{doorChat}{phoneChat}{closeKey}</>;
+		return renderInSettings ? renderInSettings(conversation, false, !!dismissConversation) : conversation;
+	}
 
 	const callControls = (
 		<div
@@ -436,7 +480,7 @@ export function LumenTop({
 				!inBar && cn("fixed gap-1", OVERLAY_Z.floatingTop),
 				keyHidden && "invisible",
 			)}
-			style={inBar ? undefined : { top: `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px + ${SHEET_INSET})` }}
+			style={inBar ? undefined : { top: rowKeyTop, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px + ${SHEET_INSET})` }}
 		>
 			<div data-lumen="capsule" className={cn(!inBar && CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
 				{inBar && canExpand && sizeKey(false, true)}
@@ -458,6 +502,7 @@ export function LumenTop({
 						>
 							{muted ? <IconMicOff size={18} /> : <IconMic size={18} />}
 						</Button>
+						{canExpand && doorOpen && sizeKey(false, true)}
 						{asPhone && (
 							<Button
 								type="button"
@@ -489,24 +534,6 @@ export function LumenTop({
 					</Button>
 				)}
 			</div>
-		</div>
-	);
-	// The call's conversation, and the door's while his circle stands over its bar, close here.
-	const phoneLeft = (phoneCallScreen || (phoneCall && door !== null)) && (
-		<div
-			className={cn("fixed", OVERLAY_Z.floatingTop)}
-			style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, left: `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` }}
-		>
-			<Button
-				type="button"
-				variant="ghost"
-				size="float"
-				aria-label={t("shell.door.close")}
-				onClick={phoneCallScreen ? closeCallChat : closeDoor}
-				className={cn(CALL_SURFACE, CALL_BUTTON)}
-			>
-				<IconClose size={18} />
-			</Button>
 		</div>
 	);
 
@@ -678,19 +705,7 @@ export function LumenTop({
 			style={portraitLayout as CSSProperties | undefined}
 		>
 			{doorChat}
-			{phoneCallScreen && (
-				<LumenCallScreen
-					destination={live ? phoneDestination : callChat ?? phoneDestination}
-					phone
-					live={live}
-					topRoom={phoneLayout.room}
-					muted={muted}
-					placeholder={t("shell.door.placeholder", { name: companionName })}
-					boxTapRef={phoneBoxTap}
-					pendingBox={pendingPhoneBox}
-					onOpenDocument={openCallDocument}
-				/>
-			)}
+			{phoneChat}
 			{live && wideFull && <LumenCallScreen destination={destination} phone={false} />}
 
 			{asPhone ? phoneCircle : (
@@ -717,10 +732,10 @@ export function LumenTop({
 					{!wideFull && notices}
 				</div>
 			)}
-				{phoneLeft}
-				{homeSlots && homeLumen(homeSlots)}
+			{closeKey}
+			{homeSlots && homeLumen(homeSlots)}
 
-			{(canShrink || (canExpand && !inBar)) && (
+			{(canShrink || (canExpand && !inBar && !doorOpen)) && (
 				<div
 					className={cn("fixed", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
 					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`, left: wideFull ? `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` : `calc(${sidebarEdge(`calc(${SAFE_LEFT} + 50px)`)} + ${PHONE_KEY_EDGE_PX}px)` }}
