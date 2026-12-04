@@ -67,7 +67,6 @@ const ko: Translation<typeof en> = {
     "이 기사와 관련된 모든 것을 모든 기기에서 삭제할까요? 자신에 대한 메모는 남습니다.",
   "materials.deleteBookAction": "삭제",
 
-  "screen.backToTopics": "‹ 모든 주제",
   "screen.addBook": "책 추가",
   "screen.backToTopicLabel": "주제로 돌아가기",
   "screen.deleteBookFailed": "책을 삭제할 수 없습니다",

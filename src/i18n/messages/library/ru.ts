@@ -87,7 +87,6 @@ const ru: Translation<typeof en> = {
     "Удалить эту статью и всё, что с ней связано, на всех устройствах? Ваши собственные заметки сохранятся.",
   "materials.deleteBookAction": "Удалить",
 
-  "screen.backToTopics": "‹ Все темы",
   "screen.addBook": "Добавить книгу",
   "screen.backToTopicLabel": "Назад к теме",
   "screen.deleteBookFailed": "Не удалось удалить книгу",

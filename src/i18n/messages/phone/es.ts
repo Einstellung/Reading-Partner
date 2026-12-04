@@ -36,7 +36,6 @@ export default {
   "savedList.empty": "Todavía no has guardado nada.",
   "savedList.summaryOnly": "solo resumen",
 
-  "home.today": "Hoy",
   "home.briefingLabel": "El resumen de hoy",
   "home.mealsLabel": "Comidas",
   "home.savedLabel": "Guardados",
@@ -70,7 +69,6 @@ export default {
   "shelf.createFailed": "No se pudo crear el tema.",
   "shelf.importing": "Importando…",
   "shelf.importEpub": "Importar EPUB",
-  "shelf.import": "Importar",
   "shelf.nothingFiled": "Todavía no hay nada archivado aquí.",
   "shelf.lessonBadge": "Lección",
   "shelf.downloadFailed": "No se pudo descargar este libro",

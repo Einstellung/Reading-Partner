@@ -41,7 +41,6 @@ export default {
   "savedList.empty": "Пока ничего не сохранено.",
   "savedList.summaryOnly": "только сводка",
 
-  "home.today": "Сегодня",
   "home.briefingLabel": "Сегодняшняя сводка",
   "home.mealsLabel": "Питание",
   "home.savedLabel": "Сохранённое",
@@ -80,7 +79,6 @@ export default {
   "shelf.createFailed": "Не удалось создать тему.",
   "shelf.importing": "Импорт…",
   "shelf.importEpub": "Импортировать EPUB",
-  "shelf.import": "Импорт",
   "shelf.nothingFiled": "Здесь пока ничего нет.",
   "shelf.lessonBadge": "Урок",
   "shelf.downloadFailed": "Не удалось скачать эту книгу",

@@ -44,6 +44,7 @@ import MaterialFigureScope from "../common/MaterialFigureScope";
 import RehearsalScreen from "../rehearsal/RehearsalScreen";
 import type { Rehearsal } from "../../../reading/rehearsal";
 import { Button } from "../ui/button";
+import { cn } from "../lib/utils";
 import { IconPlus } from "../base/icons";
 import BookCard from "../shelf/BookCard";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
@@ -84,9 +85,6 @@ export default function LibraryScreen(props: {
   topics: Topic[];
   activeTopic: Topic | null;
   onOpenTopic: (topic: Topic) => void;
-  // Leave the open topic for the shelf. The list of topics and which one is
-  // active belong to App, which needs them for the reading context.
-  onCloseTopic: () => void;
   onAddFile: () => void;
   onOpenFile: (file: FileRef) => void;
   // A topic or file was created / renamed / deleted on disk: reload the list.
@@ -257,8 +255,9 @@ export default function LibraryScreen(props: {
     );
   }
 
-  // One topic: a header that does not scroll — the way back, the name, what is
-  // in it, and the four sections as tabs — over the section that does.
+  // One topic: a header that does not scroll — the name, what is in it, and the
+  // four sections as tabs — over the section that does. No way back in it: the
+  // sidebar's Topics is the way back, and Lumen's row is the page's top.
   if (activeTopic) {
     return (
       <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
@@ -266,20 +265,19 @@ export default function LibraryScreen(props: {
           {/* Home's column, so the page's edge and axis stay put from Today to
               the topics to one topic. The tabs' rule is the column's width. */}
           <div className={PAGE_COLUMN}>
-            <div className={PAGE_HEADER}>
-              <div className={PAGE_HEADER_TEXT}>
-                <Button
-                  variant="link"
-                  size="link"
-                  className="text-[13px] text-muted-foreground underline-offset-4 can-hover:hover:underline"
-                  onClick={props.onCloseTopic}
-                >
-                  {t("library.screen.backToTopics")}
-                </Button>
-                <h1 className={PAGE_TITLE}>{activeTopic.name}</h1>
-                <p className={PAGE_SUB}>
-                  {topicHeaderLine(activeTopic, meta, new Date())}
-                </p>
+            <h1 className={cn(PAGE_TITLE, "mt-0")}>{activeTopic.name}</h1>
+            <p className={PAGE_SUB}>
+              {topicHeaderLine(activeTopic, meta, new Date())}
+            </p>
+            <div className={`mt-3 flex items-center gap-4 ${PAGE_TAB_RULE}`}>
+              <div className="min-w-0 flex-1">
+                <TopicNav
+                  section={section}
+                  onSelect={(next) => {
+                    if (next === "observations") logEvent(activeTopic.id, "observations-open");
+                    setSection(next);
+                  }}
+                />
               </div>
               {/* Only on Materials: the other three sections have nothing to add
                   a book to, and a button that acts on a section you cannot see
@@ -290,15 +288,6 @@ export default function LibraryScreen(props: {
                   {t("library.screen.addBook")}
                 </Button>
               )}
-            </div>
-            <div className={`mt-3 ${PAGE_TAB_RULE}`}>
-              <TopicNav
-                section={section}
-                onSelect={(next) => {
-                  if (next === "observations") logEvent(activeTopic.id, "observations-open");
-                  setSection(next);
-                }}
-              />
             </div>
           </div>
         </div>

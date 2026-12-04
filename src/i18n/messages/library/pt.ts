@@ -68,7 +68,6 @@ const pt: Translation<typeof en> = {
     "Excluir este artigo e tudo relacionado a ele, em todos os dispositivos? Suas notas pessoais continuam salvas.",
   "materials.deleteBookAction": "Excluir",
 
-  "screen.backToTopics": "‹ Todos os temas",
   "screen.addBook": "Adicionar livro",
   "screen.backToTopicLabel": "Voltar ao tema",
   "screen.deleteBookFailed": "Não foi possível excluir o livro",

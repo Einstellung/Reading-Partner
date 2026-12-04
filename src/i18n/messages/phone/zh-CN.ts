@@ -32,7 +32,6 @@ export default {
   "savedList.empty": "还没有收藏。",
   "savedList.summaryOnly": "仅摘要",
 
-  "home.today": "今天",
   "home.briefingLabel": "今日简报",
   "home.mealsLabel": "三餐",
   "home.savedLabel": "收藏",
@@ -66,7 +65,6 @@ export default {
   "shelf.createFailed": "主题未能创建。",
   "shelf.importing": "正在导入…",
   "shelf.importEpub": "导入 EPUB",
-  "shelf.import": "导入",
   "shelf.nothingFiled": "这里还没有收录任何内容。",
   "shelf.lessonBadge": "课程",
   "shelf.downloadFailed": "这本书未能下载",

@@ -1678,7 +1678,6 @@ export default function App() {
                 topics={topics ?? []}
                 activeTopic={activeTopic}
                 onOpenTopic={(t) => setActiveTopicId(t.id)}
-                onCloseTopic={() => setActiveTopicId(null)}
                 onAddFile={addFile}
                 onOpenFile={openFile}
                 onTopicsChanged={refreshTopics}

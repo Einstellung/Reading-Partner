@@ -32,8 +32,6 @@ async function draw(over: Partial<Props> = {}) {
     onOpenLibrary: () => opened.push("library"),
     meals: true,
     onOpenMeals: () => opened.push("meals"),
-    companionShown: true,
-    onToggleCompanion: () => {},
     ...over,
   };
   let result!: ReturnType<typeof render>;

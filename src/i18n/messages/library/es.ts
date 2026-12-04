@@ -69,7 +69,6 @@ const es: Translation<typeof en> = {
     "¿Eliminar este artículo y todo lo relacionado con él, en todos los dispositivos? Tus notas sobre ti mismo se conservan.",
   "materials.deleteBookAction": "Eliminar",
 
-  "screen.backToTopics": "‹ Todos los temas",
   "screen.addBook": "Añadir libro",
   "screen.backToTopicLabel": "Volver al tema",
   "screen.deleteBookFailed": "No se pudo eliminar el libro",

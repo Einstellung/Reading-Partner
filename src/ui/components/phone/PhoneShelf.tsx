@@ -503,7 +503,7 @@ function TopicShelf(props: {
                         cover: the cover is artwork to all four edges
                         (shelf/cardStyles.ts). */}
                     {m.format === "pdf" && (
-                      <span className="flex-none rounded-sm border border-accent-line px-[5px] text-[10px] leading-[14px] font-medium tracking-[0.08em] text-accent-line uppercase">
+                      <span className="flex-none rounded-full bg-muted px-[6px] text-[10px] leading-[16px] font-medium tracking-[0.08em] text-accent-line uppercase">
                         {t("phone.shelf.lessonBadge")}
                       </span>
                     )}
@@ -519,7 +519,7 @@ function TopicShelf(props: {
           {/* Importing is the grid's last tile, not a key in the header:
               the top of the phone belongs to Lumen's row. */}
           <AddCard
-            label={importing ? t("phone.shelf.importing") : t("phone.shelf.import")}
+            label={importing ? t("phone.shelf.importing") : t("library.screen.addBook")}
             title={t("phone.shelf.importEpub")}
             disabled={importing}
             labelClassName={BOOK_LABEL}

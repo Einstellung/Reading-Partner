@@ -37,7 +37,7 @@ import SettingsButton from "./ui/components/common/SettingsButton";
 import PhoneBackButton from "./ui/components/common/PhoneBackButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
-import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
+import { useCompanionShown } from "./ui/components/companion/use-companion-shown";
 import { useExperimentGates } from "./ui/components/common/use-experiment";
 import { PullToAsk } from "./ui/components/phone/gesture/PullToAsk";
 import PhoneReader from "./ui/components/phone/reader/PhoneReader";
@@ -124,7 +124,6 @@ export default function PhoneApp({
   // lesson and the lesson's aside alike. On the screens that hold no
   // conversation nothing is measured and the corner keeps the corner.
   const { composerRef: composerSlot, placement: companion } = useCornerLift(companionShown, true);
-  const toggleCompanion = toggleCompanionShown;
   const { toasts, push: pushToast, dismiss: dismissToast } = useToasts();
   // The shelf (docs/70): the topics and the book registry. Null until they have
   // been read — the home card says nothing about a library nobody has listed.
@@ -434,9 +433,6 @@ export default function PhoneApp({
                 mealsTile={mealsHost.tile}
                 // Tapped before info-meals.json is read: the Meals page, which holds until it is.
                 onMealsTile={() => mealsHost.runAction(mealsHost.tile?.action ?? { kind: "meals" })}
-                companionShown={companionShown}
-                onToggleCompanion={toggleCompanion}
-                companionAvailable={gates.companion}
               />
             </div>
           )}
