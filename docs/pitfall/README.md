@@ -448,6 +448,7 @@
 - [737-outline-none-blanks-a-later-focus-visible-outline](./typography/737-outline-none-blanks-a-later-focus-visible-outline.md) — Tailwind v4 的 `outline-none` 把 `--tw-outline-style` 也设成 none，后面的 `focus-visible:outline-2` 读这个变量，环画不出来；用 `outline-hidden` 加 `focus-visible:outline-solid`
 - [130-an-arbitrary-font-size-brings-no-line-height](./typography/130-an-arbitrary-font-size-brings-no-line-height.md) — `text-sm` 编出 `font-size` 加 `line-height` 两条，`text-[任意值]` 只有 `font-size`，行距悄悄退回继承值；补的那条要无单位，`leading-5` 这种 rem 值不跟着字号走
 - [798-a-half-step-safe-padding-compiles-to-nothing](./typography/798-a-half-step-safe-padding-compiles-to-nothing.md) — `pb-safe-1.5` 这类半档不生成任何 CSS：`-safe-*` 那组 `@utility` 用 `--value(integer)`，只认整数档
+- [811-touch-hold-does-not-guarantee-active](./typography/811-touch-hold-does-not-guarantee-active.md) — Chromium 模拟触摸时 `pointerdown` 已到按钮，按住期间仍没匹配 `:active`；用主触摸指针事件记按压并在取消时清掉
 
 ## markdown 渲染
 

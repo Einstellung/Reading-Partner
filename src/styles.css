@@ -620,3 +620,38 @@ body {
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* home hero motion */
+:root {
+  --home-hero-spring: linear(0, 0.0188, 0.0666, 0.1326, 0.2089, 0.2896, 0.3704, 0.4485, 0.5219, 0.5895, 0.6506, 0.7052, 0.7533, 0.7952, 0.8314, 0.8623, 0.8885, 0.9105, 0.9289, 0.9441, 0.9565, 0.9667, 0.9748, 0.9814, 0.9865, 0.9906, 0.9937, 0.9961, 0.9978, 0.9991, 1.0001, 1.0007, 1.0011, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);
+}
+
+@property --home-lumen-eye {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes home-lumen-blink {
+  0%, 90%, 100% { --home-lumen-eye: 1; }
+  94% { --home-lumen-eye: 0.1; }
+}
+
+@keyframes home-lumen-breathe {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  45% { translate: 0 -2px; scale: 1.02 0.985; }
+}
+
+@keyframes home-lumen-say-in {
+  from { opacity: 0; transform: translateX(-10px) scale(0.92); }
+}
+
+@keyframes home-lumen-say-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+
+@keyframes home-hero-glow-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(30px, -16px) scale(1.06); }
+}
