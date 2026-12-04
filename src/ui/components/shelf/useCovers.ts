@@ -2,7 +2,7 @@
 // the render path.
 //
 // A path missing from the map is still being worked out; null is an answer (this
-// book has no cover) and a string is the image. Both library grids use it, so a
+// book is set in type) and a string is the image. Both library grids use it, so a
 // card never has to know where a cover comes from.
 //
 // The two hooks make the same request: one render answers for the picture and
@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FileRef } from "../../../platform/app/topics";
 import { bookCover } from "./cover-source";
+import { asksForCoverImage } from "./typeset-cover";
 
 export type Covers = Record<string, string | null>;
 
@@ -38,11 +39,13 @@ export function useCovers(
   useEffect(() => {
     let cancelled = false;
     // Cleared first, so a card reused for another topic never shows the
-    // previous one's covers.
-    setCovers({});
+    // previous one's covers. A PDF is set in type (typeset-cover.ts) and has
+    // no render to wait for, so its answer is in from the start.
+    const asked = files.filter(asksForCoverImage);
+    setCovers(Object.fromEntries(files.filter((f) => !asked.includes(f)).map((f) => [f.path, null])));
     // One request per cover rather than one Promise.all: a slow book must not
     // hold the others in their loading state.
-    for (const file of files) {
+    for (const file of asked) {
       void bookCover(file)
         .catch(() => null)
         .then((cover) => {

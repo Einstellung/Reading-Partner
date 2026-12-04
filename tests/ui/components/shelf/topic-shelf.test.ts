@@ -16,8 +16,6 @@ import {
   shelfOrder,
   singleCoverTile,
   tileStyle,
-  placeholderTone,
-  PLACEHOLDER_TONES,
   SHELF_GRID_COLUMNS,
 } from "../../../../src/ui/components/shelf/topic-shelf";
 
@@ -130,14 +128,6 @@ test("the count label carries the empty case and the plural", () => {
   expect(fileCountLabel(0)).toBe("No files");
   expect(fileCountLabel(1)).toBe("1 file");
   expect(fileCountLabel(2)).toBe("2 files");
-});
-
-test("a book with no cover keeps its tone, and the tones spread", () => {
-  expect(placeholderTone("Moby-Dick.pdf")).toBe(placeholderTone("Moby-Dick.pdf"));
-  const names = ["a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.pdf", "f.pdf", "读书分享准备.pdf", "𝕏 notes.pdf"];
-  const tones = names.map(placeholderTone);
-  for (const tone of tones) expect(tone >= 0 && tone < PLACEHOLDER_TONES).toBe(true);
-  expect(new Set(tones).size).toBeGreaterThan(2);
 });
 
 test("the shelf line counts the questions and the books behind them", () => {
