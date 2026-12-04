@@ -110,16 +110,19 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   });
   const fixed = spec.place;
   const place = typeof fixed === "string" ? () => fixed : fixed;
+  // One id for the whole call: the back half files its runs under it, and the
+  // front's requests carry it as their session (prompt cache, affinity).
+  const callId = crypto.randomUUID();
   const back = bindCallBack({
     backend: callBackend(),
-    callId: crypto.randomUUID(),
+    callId,
     deliverTo: spec.deliverTo,
     // `think` is the front's own kind and is offered here whatever the soul's catalogue lists.
     kinds: () => [THINK_KIND, ...delegableWorkerKinds().filter((k) => k !== THINK_KIND)],
   });
   const filler = nativeFiller();
   const front = createCascadeFront({
-    model: liveFrontModel(),
+    model: liveFrontModel(callId),
     backend: back,
     place,
     name,

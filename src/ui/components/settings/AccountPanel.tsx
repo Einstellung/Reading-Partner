@@ -37,6 +37,9 @@ import SyncCard from "./SyncCard";
 // following the chat model needs a value of its own; no provider id looks like
 // this one (ai/auth/provider-ids.ts).
 const SAME_AS_CHAT = "same-as-chat";
+// The voice call model dropdown's "unset" row: the provider's fast model
+// (soul/voice/front/model.ts FRONT_FAST_MODEL).
+const AUTO_FAST = "auto-fast";
 
 const THINKING_OPTIONS: ThinkingSetting[] = ["off", "low", "medium", "high"];
 const VOICE_FRONT_THINKING_OPTIONS: ThinkingSetting[] = ["off", "low"];
@@ -165,16 +168,16 @@ export default function AccountPanel({
             <FieldGrid>
               <ChoiceField
                 label={t("settings.account.model")}
-                value={settings.voiceFrontModelId ?? SAME_AS_CHAT}
+                value={settings.voiceFrontModelId ?? AUTO_FAST}
                 disabled={!settings.defaultProviderId || models.length === 0}
                 choices={[
-                  { value: SAME_AS_CHAT, label: t("settings.account.sameAsChat") },
+                  { value: AUTO_FAST, label: t("settings.account.voiceFrontAuto") },
                   ...models.map((m) => ({ value: m.id, label: modelChoiceLabel(m) })),
                 ]}
                 onChange={(v) =>
                   onSettingsChange({
                     ...settings,
-                    voiceFrontModelId: v === SAME_AS_CHAT ? null : v,
+                    voiceFrontModelId: v === AUTO_FAST ? null : v,
                   })
                 }
               />

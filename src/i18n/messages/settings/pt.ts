@@ -34,6 +34,7 @@ export default {
   "account.everydayHint":
     "O trabalho de rotina roda aqui em vez de no modelo acima: as refeições e o boletim noturno. Ninguém está esperando por ele, então um modelo mais barato não custa nada a você; quais tarefas pertencem a ele é o app que decide, não este ajuste. Ele usa o provedor acima.",
   "account.voiceFront": "Chamada de voz",
+  "account.voiceFrontAuto": "Automático (modelo rápido)",
   "account.voiceFrontHint":
     "A primeira resposta rápida de uma chamada de voz roda aqui, antes de qualquer trabalho em segundo plano. Um modelo rápido responde antes; deixe o raciocínio desligado, a menos que as respostas fiquem superficiais demais. Um provedor que não consegue desligar o raciocínio usa o nível mais baixo. Ele usa o provedor acima.",
   "account.thinking": "Raciocínio",
