@@ -110,7 +110,7 @@ import LibraryScreen from "./ui/components/library/LibraryScreen";
 import Toast, { useToasts } from "./ui/components/common/Toast";
 import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
-import AppSidebar from "./ui/components/common/AppSidebar";
+import AppSidebar, { ShellSidebarToggle } from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
 import { SHEET_CLASS, useShellSheet } from "./ui/components/base/shell-sheet";
@@ -1457,9 +1457,6 @@ export default function App() {
       {/* z-10: <main> is positioned, so without this it would paint over
           anything the header drops into the reader area.
           The tool group scrolls within its own band when the bar is too narrow. */}
-      {/* Only the reader has a header. Everywhere else the sidebar carries the
-          navigation and Settings, and the topic's name is on the topic's own
-          page (docs/51). */}
       {inReader && (
         <header className="relative z-10 flex h-11 flex-none items-center gap-1.5 bg-muted-faint px-2 shadow-[inset_0_-1px_var(--border)] sm:gap-2 sm:px-3">
           <ReaderTopBar
@@ -1523,7 +1520,6 @@ export default function App() {
             }}
             settingsAlert={syncReport.alert !== "none"}
             collapsed={shellSidebarCollapsed}
-            onToggleCollapsed={toggleShellSidebar}
             companionShown={companionShown}
             onToggleCompanion={toggleCompanion}
             update={appUpdateState}
@@ -1636,9 +1632,10 @@ export default function App() {
         {/* Off the book Lumen stands free at the top centre; the screens start
             under him (companion/LumenTop.tsx sets the property). */}
         <div className={inReader ? "contents" : SHEET_CLASS}>
+        {!inReader && <ShellSidebarToggle collapsed={shellSidebarCollapsed} onToggle={toggleShellSidebar} />}
         <div
           className={inReader ? "contents" : "absolute inset-x-0 bottom-0"}
-          style={inReader ? undefined : { top: "var(--lumen-free-room, 0px)" }}
+          style={inReader ? undefined : { top: "max(var(--lumen-free-room, 0px), var(--shell-sheet-tools-room, 0px))" }}
         >
           {!inReader && homeScreen === "vestibule" && (
             <div className="absolute inset-0 overflow-y-auto bg-page">

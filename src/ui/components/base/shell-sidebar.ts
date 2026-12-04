@@ -13,11 +13,6 @@ import { t } from "../../../i18n";
 import type { PrefStore } from "./pref-store";
 
 export const RAIL_WIDTH_PX = 52;
-// 224 and not 192: the wordmark row now ends in the 44px collapse toggle, and
-// the app's own name — about 116px of the display face at 14px — no longer fits
-// beside it in 192. The name being cut to "Reading Par…" is what the width has always been
-// chosen to avoid (docs/51), and the reader who does not want the 224 can now
-// take the rail instead.
 export const LABELLED_WIDTH_PX = 224;
 
 // The width rule, stated once. The class strings below encode the same thing in
@@ -82,7 +77,7 @@ const NAV_RAIL =
   "flex w-[3.25rem] flex-none flex-col items-center gap-0.5 overflow-y-auto px-1 py-4";
 
 export function sidebarNavClass(collapsed: boolean): string {
-  return collapsed ? NAV_RAIL : `${NAV_RAIL} lg:w-56 lg:items-stretch lg:px-2`;
+  return collapsed ? NAV_RAIL : `${NAV_RAIL} lg:w-56 lg:items-stretch lg:px-2 lg:pt-3`;
 }
 
 // One row, in both widths. h-11 is the 44px touch target either way; the rail is
@@ -103,23 +98,11 @@ export function sidebarLabelClass(collapsed: boolean): string {
 // the three destinations start where they do in the wide shape.
 export function sidebarWordmarkClass(collapsed: boolean): string {
   const rail = "mb-2 flex h-11 flex-none items-center justify-center";
-  // No right padding, and the space beside the icon is the name's own margin
-  // rather than a row gap: the toggle ends the row and brings its own 12px of
-  // button padding, so the name has 208 - 8 - 28 - 8 - 44 = 120px for its 116.
-  // The 8px inset also puts the icon's centre on the rows' icon centres.
-  return collapsed ? rail : `${rail} lg:justify-start lg:pl-2`;
+  return collapsed ? rail : `${rail} lg:mb-3 lg:justify-start lg:pl-3`;
 }
 
 export function sidebarNameClass(collapsed: boolean): string {
   return collapsed
     ? "hidden"
-    : "hidden truncate font-display text-[14px] font-semibold text-foreground lg:ml-2 lg:inline";
-}
-
-// The toggle: the last thing in the wordmark row when the column is labelled,
-// the first thing under the app icon when it is a rail. `max-lg:hidden` and not
-// a `lg:` variant of a display utility, because the button's own base class
-// already sets one and the later of two display rules would win by accident.
-export function sidebarToggleClass(collapsed: boolean): string {
-  return collapsed ? `${ROW_RAIL} max-lg:hidden` : `${ROW_RAIL} ml-auto max-lg:hidden`;
+    : "hidden truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground lg:ml-2.5 lg:inline";
 }

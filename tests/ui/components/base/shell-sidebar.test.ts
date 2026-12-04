@@ -16,7 +16,6 @@ import {
   sidebarNameClass,
   sidebarNavClass,
   sidebarRowClass,
-  sidebarToggleClass,
   sidebarWidthPx,
   sidebarWordmarkClass,
   writeSidebarCollapsed,
@@ -80,18 +79,6 @@ test("the class strings encode the same rule the widths do", () => {
   expect(sidebarNameClass(false)).toContain("lg:inline");
   expect(sidebarLabelClass(true)).toBe("hidden");
   expect(sidebarNameClass(true)).toBe("hidden");
-});
-
-// The one class the toggle needs in both shapes: it is hidden below `lg`, and
-// by a variant rather than by a display utility the button's own base class
-// would then be free to override.
-test("the toggle keeps its 44px box and leaves below lg", () => {
-  for (const collapsed of [true, false]) {
-    expect(sidebarToggleClass(collapsed)).toContain("h-11 w-11");
-    expect(sidebarToggleClass(collapsed)).toContain("max-lg:hidden");
-  }
-  expect(sidebarToggleClass(false)).toContain("ml-auto");
-  expect(sidebarToggleClass(true)).not.toContain("ml-auto");
 });
 
 test("the choice round-trips through one slot", () => {
