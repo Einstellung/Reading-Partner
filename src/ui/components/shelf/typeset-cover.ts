@@ -72,3 +72,30 @@ export function coverTitleLines(tile: Pick<CoverTile, "rowSpan">, tileCount: num
   const rows = tileCount >= 3 ? 2 : 1;
   return tile.rowSpan >= rows ? 5 : 4;
 }
+
+// The lang a cover title is set in. <html lang> is zh (it picks CJK glyphs), so
+// a Latin title has to say it is English or the browser will not hyphenate it,
+// and a long word in a narrow cell would be cut wherever it hits the edge.
+export function coverTitleLang(title: string): "en" | undefined {
+  return /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(title) ? undefined : "en";
+}
+
+// How large a cover title may be set, in cqi of its cell, so its longest Latin
+// word fits on one line. Firefox will not hyphenate a capitalised word, and the
+// rest of the clamp in CoverBand.tsx is sized for short words: a quarter cell on
+// the phone is about 85px, where "Frankenstein" at the clamp's 12.7px broke as
+// "Frankenste / in". About 80cqi of the cell is text and the serif's letters
+// average about 0.5em (measured on that word), so the word fits below
+// 155cqi / length. CJK breaks between any two characters and needs no cap;
+// undefined means none.
+export function coverTitleFitCqi(title: string): number | undefined {
+  const longest = Math.max(0, ...(title.match(/[A-Za-z\u00c0-\u024f'’-]+/g) ?? []).map((w) => w.length));
+  return longest > 8 ? Math.floor((155 / longest) * 10) / 10 : undefined;
+}
+
+// One size for every title on a card: the smallest cap any of them needs, so a
+// long word does not leave its cell's title visibly smaller than its neighbours'.
+export function cardTitleFitCqi(titles: string[]): number | undefined {
+  const fits = titles.map(coverTitleFitCqi).filter((f): f is number => f !== undefined);
+  return fits.length === 0 ? undefined : Math.min(...fits);
+}

@@ -6,6 +6,9 @@ import {
   COVER_TINTS,
   coverTint,
   coverTitleLines,
+  coverTitleLang,
+  coverTitleFitCqi,
+  cardTitleFitCqi,
 } from "../../../../src/ui/components/shelf/typeset-cover";
 import { coverTiles } from "../../../../src/ui/components/shelf/topic-shelf";
 
@@ -65,4 +68,23 @@ test("a full-height cell clamps the title to five lines and a half-height cell t
   expect(lines(2)).toEqual([5, 5]);
   expect(lines(3)).toEqual([5, 4, 4]);
   expect(lines(4)).toEqual([4, 4, 4, 4]);
+});
+
+test("a Latin cover title is marked English so it can hyphenate; a CJK one is left to the page", () => {
+  expect(coverTitleLang("Frankenstein")).toBe("en");
+  expect(coverTitleLang("A New Theory about Light and Colors")).toBe("en");
+  expect(coverTitleLang("光的波动说：从惠更斯到菲涅耳")).toBeUndefined();
+  expect(coverTitleLang("Notes：光学")).toBeUndefined();
+});
+
+test("a cover title's size is capped by its longest Latin word, and only a long one", () => {
+  expect(coverTitleFitCqi("Frankenstein")).toBe(12.9);
+  expect(coverTitleFitCqi("The Odyssey")).toBeUndefined();
+  expect(coverTitleFitCqi("Pride and Prejudice")).toBe(17.2);
+  expect(coverTitleFitCqi("光的波动说：从惠更斯到菲涅耳")).toBeUndefined();
+});
+
+test("a card sets all its titles at the smallest cap among them", () => {
+  expect(cardTitleFitCqi(["Frankenstein", "Pride and Prejudice", "Moby-Dick"])).toBe(12.9);
+  expect(cardTitleFitCqi(["The Odyssey", "光学"])).toBeUndefined();
 });

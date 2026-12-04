@@ -8,12 +8,13 @@
 // cell answers for itself, so one slow book does not hold the others in their
 // loading state.
 
+import type { CSSProperties } from "react";
 import { COVER_BOX } from "./cardStyles";
 import type { FileRef } from "../../../platform/app/topics";
 import { displayFileTitle } from "./file-title";
 import { cn } from "../lib/utils";
 import { COVER_ASPECT, coverGridTemplate, tileStyle, type CoverTile } from "./topic-shelf";
-import { cardTints, coverTitleLines, type CoverTint, type CoverTitlePlace } from "./typeset-cover";
+import { cardTints, cardTitleFitCqi, coverTitleLang, coverTitleLines, type CoverTint, type CoverTitlePlace } from "./typeset-cover";
 import { useCovers } from "./useCovers";
 
 // The cover a book with no cover image gets (typeset-cover.ts): a soft tint, a
@@ -30,7 +31,20 @@ const TINT: Record<CoverTint, string> = {
   forest: "bg-cover-forest text-cover-forest-ink",
 };
 
-function TypesetCover({ file, tint, place, lines }: { file: FileRef; tint: CoverTint; place: CoverTitlePlace; lines: 4 | 5 }) {
+function TypesetCover({
+  file,
+  tint,
+  place,
+  lines,
+  fit,
+}: {
+  file: FileRef;
+  tint: CoverTint;
+  place: CoverTitlePlace;
+  lines: 4 | 5;
+  fit: number | undefined;
+}) {
+  const title = displayFileTitle(file.name);
   return (
     <span className="@container block h-full w-full">
       <span
@@ -43,13 +57,15 @@ function TypesetCover({ file, tint, place, lines }: { file: FileRef; tint: Cover
             which is a long word's room in a quarter cell on the phone. */}
         <span className="mr-1 block h-px flex-none bg-current opacity-30" />
         <span
+          lang={coverTitleLang(title)}
+          style={fit === undefined ? undefined : ({ "--cover-title-fit": `${fit}cqi` } as CSSProperties)}
           className={cn(
-            "block font-display text-[clamp(11px,calc(8px+5.5cqi),21px)] leading-[1.18] font-normal [overflow-wrap:anywhere]",
+            "block font-display text-[min(clamp(11px,calc(8px+5.5cqi),21px),var(--cover-title-fit,100cqi))] leading-[1.18] font-normal hyphens-auto [overflow-wrap:anywhere]",
             place === "foot" ? "mt-auto" : "mt-[0.6em]",
             lines === 5 ? "line-clamp-5" : "line-clamp-4",
           )}
         >
-          {displayFileTitle(file.name)}
+          {title}
         </span>
       </span>
     </span>
@@ -77,6 +93,7 @@ export default function CoverBand({
   );
   const template = coverGridTemplate(tiles.length);
   const tints = cardTints(tiles.map((t) => t.file));
+  const fit = cardTitleFitCqi(tiles.map((t) => displayFileTitle(t.file.name)));
 
   if (tiles.length === 0) {
     // A topic with no files still gets a book-shaped space, so the card reads
@@ -115,6 +132,7 @@ export default function CoverBand({
                 tint={tints[i]}
                 place={titlePlace}
                 lines={coverTitleLines(tile, tiles.length)}
+                fit={fit}
               />
             ) : (
               <img
