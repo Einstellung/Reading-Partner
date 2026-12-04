@@ -1641,7 +1641,7 @@ export default function App() {
           style={inReader ? undefined : { top: "var(--lumen-free-room, 0px)" }}
         >
           {!inReader && homeScreen === "vestibule" && (
-            <div className="absolute inset-0 overflow-y-auto bg-background">
+            <div className="absolute inset-0 overflow-y-auto bg-page">
               <Vestibule
                 continueBook={(() => {
                   if (topics === null) return undefined;

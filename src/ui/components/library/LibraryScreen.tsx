@@ -260,7 +260,7 @@ export default function LibraryScreen(props: {
   // sidebar's Topics is the way back, and Lumen's row is the page's top.
   if (activeTopic) {
     return (
-      <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
+      <div className="absolute inset-0 flex min-h-0 flex-col bg-page">
         <div className="flex-none pt-8">
           {/* Home's column, so the page's edge and axis stay put from Today to
               the topics to one topic. The tabs' rule is the column's width. */}
@@ -376,7 +376,7 @@ export default function LibraryScreen(props: {
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col items-stretch justify-start gap-6 bg-background overflow-y-auto">
+    <div className="absolute inset-0 flex flex-col items-stretch justify-start gap-6 bg-page overflow-y-auto">
       <TopicLibrary
         topics={props.topics}
         onCreate={async (name) => {

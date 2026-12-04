@@ -83,7 +83,7 @@ export default function CoverBand({
     // rather than filled: a grey fill is what a cover on its way looks like.
     return (
       <span
-        className="block w-full border border-dashed border-border bg-background"
+        className="block w-full border border-dashed border-border bg-page"
         style={{ aspectRatio: COVER_ASPECT }}
       />
     );

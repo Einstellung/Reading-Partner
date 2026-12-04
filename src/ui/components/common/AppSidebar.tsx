@@ -42,7 +42,7 @@ const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
 // The active row is a pill of the sheet's paper on the ground, the page it
 // names cut from the same stuff. Depth and a medium label, not a hue.
 const ROW_ACTIVE =
-  "bg-background text-foreground shadow-[0_1px_2px_rgb(37_41_34/0.06)] can-hover:hover:bg-background";
+  "bg-sheet text-foreground shadow-[0_1px_2px_rgb(37_41_34/0.06)] can-hover:hover:bg-sheet";
 
 function Row(props: {
   label: string;

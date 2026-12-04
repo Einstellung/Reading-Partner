@@ -277,7 +277,7 @@ export default function RehearsalView({
     // ground and the paper tint reaches it (styles.css). The room looks at the
     // person talking, not at this: what is on screen is the note in their hand,
     // and a note is the surface the tint exists for.
-    <div className="absolute inset-0 flex flex-col bg-background">
+    <div className="absolute inset-0 flex flex-col bg-page">
       <div className="flex flex-none items-center gap-3 pb-2 pl-safe-3 pr-safe-3 pt-safe-2">
         <Button
           type="button"

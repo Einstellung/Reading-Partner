@@ -8,7 +8,7 @@
 // it, which is as tall as two lines of type and no taller.
 
 export const LIBRARY_CARD =
-  "block w-full cursor-pointer overflow-hidden rounded-lg bg-background p-0 text-left " +
+  "block w-full cursor-pointer overflow-hidden rounded-lg bg-page p-0 text-left " +
   "shadow-[0_1px_4px_rgba(0,0,0,0.14)] can-hover:hover:shadow-[0_2px_10px_rgba(0,0,0,0.20)]";
 
 // The covers: one grid cell each, with a 1px gap that shows the box's own
@@ -64,7 +64,7 @@ export const BOOK_PROGRESS_FILL = "absolute top-0 left-0 block h-full bg-accent-
 // whether it shares their row or sits on one of its own.
 export const ADD_CARD =
   "flex w-full cursor-pointer flex-col rounded-lg border-2 border-dashed border-border " +
-  "bg-background text-muted-foreground can-hover:hover:border-accent-line can-hover:hover:text-accent-line";
+  "bg-page text-muted-foreground can-hover:hover:border-accent-line can-hover:hover:text-accent-line";
 export const ADD_CARD_BOX = "flex w-full aspect-[3/4] flex-col items-center justify-center gap-2";
 
 // The grid. Every card is the same size — one cover shape and one label height —

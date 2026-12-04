@@ -165,9 +165,19 @@
     --desk: #edece5;
 
     /* The iPad and desktop shell (docs/51): the ground the sidebar stands on,
-       one step under --background, and the pages beside it sit on --background
-       as a sheet with rounded corners inset from the ground's edges. Not the
-       reader, which keeps its own bar and desk. */
+       and the pages beside it sit on --sheet with rounded corners inset from
+       the ground's edges. The sheet is the brightest surface in the window (pure
+       white by default) and the ground is one visible step under it; the
+       selected sidebar pill is cut from the sheet. Everything else keeps
+       --background, which is why --sheet is a token of its own and not a change
+       to that one. Not the reader, which keeps its own bar and desk. */
+    --sheet: #ffffff;
+
+    /* The fill of a page's own layer (Today, Topics, Settings, Meals), the thing
+       that paints the whole column. Off the shell it is --background, as it was;
+       the sheet column sets it to --sheet (base/shell-sheet.ts), so these layers
+       follow the sheet without the phone, which shares the Meals page, moving. */
+    --page: var(--background);
     --shell-ground: #efeee8;
 
     /* The warm light behind Today's hero, the book being read. Drawn as a wide
@@ -244,6 +254,7 @@
 
     --desk: #e8e2d3;
 
+    --sheet: #fcf8ee;
     --shell-ground: #ebe4d3;
     --hero-glow: #f1e1bd;
 
@@ -341,6 +352,8 @@
   --color-chat-bubble: var(--chat-bubble);
   --color-chat-code: var(--chat-code);
   --color-desk: var(--desk);
+  --color-sheet: var(--sheet);
+  --color-page: var(--page);
   --color-shell-ground: var(--shell-ground);
   --color-hero-glow: var(--hero-glow);
 

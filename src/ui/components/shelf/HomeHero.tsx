@@ -78,7 +78,7 @@ export function HomeHero({
           className={cn(
             "relative z-10 block aspect-[3/4] w-full rounded-[3px]",
             COVER_TILT,
-            book === undefined ? "animate-pulse bg-muted" : "border border-dashed border-border bg-background",
+            book === undefined ? "animate-pulse bg-muted" : "border border-dashed border-border bg-page",
           )}
           aria-hidden="true"
         />
@@ -167,13 +167,17 @@ export function HomeHero({
       </>
     );
 
-  // A faint warm light behind the cover and the figures.
+  // A faint warm light behind the cover and the figures. On the wide page the
+  // top 112px of it lies above the page's edge; the mask fades it in across that
+  // edge so it does not end in a line against the white sheet.
   const glow = (
     <div
       aria-hidden="true"
       className={cn(
         "pointer-events-none absolute -z-10 bg-[radial-gradient(closest-side,var(--color-hero-glow),transparent)]",
-        wide ? "inset-x-[12%] -top-28 h-[460px]" : "-top-10 -right-24 h-[380px] w-[120%]",
+        wide
+          ? "inset-x-[12%] -top-28 h-[460px] [mask-image:linear-gradient(to_bottom,transparent_24%,black_48%)]"
+          : "-top-10 -right-24 h-[380px] w-[120%]",
       )}
     />
   );

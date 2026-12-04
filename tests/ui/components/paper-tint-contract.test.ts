@@ -165,6 +165,21 @@ test("every tinted token is warmer and darker than the white it replaces", () =>
   }
 });
 
+// The shell's sheet is the brightest surface in the window and the ground the
+// sidebar stands on is a visible step under it, in both palettes. The step is
+// the channel sum, so 30 is about ten levels a channel: below that the sheet
+// stops reading as a surface.
+test("the shell sheet is the brightest surface and the ground is a visible step under it", () => {
+  const { base, paper } = paletteBlocks();
+  for (const block of [base, paper]) {
+    const sheet = brightness(hex(block, "--sheet"));
+    for (const token of ["--background", "--card", "--popover", "--chat-surface"]) {
+      expect(sheet).toBeGreaterThanOrEqual(brightness(hex(block, token)));
+    }
+    expect(sheet - brightness(hex(block, "--shell-ground"))).toBeGreaterThanOrEqual(30);
+  }
+});
+
 test("the page wash defaults to transparent at the root, not only under the tint", () => {
   const { base, paper } = paletteBlocks();
   // The reader reads this as `var(--page-wash, transparent)` from another

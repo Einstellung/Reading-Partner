@@ -1,5 +1,5 @@
 // The iPad and desktop shell's sheet (docs/51): off the book, the pages beside
-// the sidebar sit on --background as a sheet with rounded corners, inset from
+// the sidebar sit on --sheet as a sheet with rounded corners, inset from
 // the ground's top, right and bottom edges, and the sidebar stands on the
 // ground (--shell-ground) beside it. The reader keeps its own bar and desk.
 //
@@ -34,4 +34,4 @@ export function useShellSheet(drawn: boolean): void {
  * SHEET_INSET_PX, and the radius is SHEET_RADIUS_PX. The sidebar beside it
  * brings its own room on the left.
  */
-export const SHEET_CLASS = "relative min-w-0 flex-1 my-2 mr-2 overflow-hidden rounded-[22px] bg-background";
+export const SHEET_CLASS = "relative min-w-0 flex-1 my-2 mr-2 overflow-hidden rounded-[22px] bg-sheet [--page:var(--sheet)]";
