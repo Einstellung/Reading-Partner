@@ -78,7 +78,7 @@ export function HomeHero({
           aria-label={`${t("shell.vestibule.continueReading")}: ${book.title}`}
           onClick={onContinue}
         >
-          <CoverBand tiles={singleCoverTile(book.file)} />
+          <CoverBand tiles={singleCoverTile(book.file)} titlePlace="foot" />
         </button>
       ) : (
         <span
