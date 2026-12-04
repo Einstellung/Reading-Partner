@@ -1,5 +1,6 @@
-// The reader's top bar: navigation on the left, the annotation rack and page
-// indicator in the middle, the call controls, AI entry and "More" on the right.
+// The reader's top bar: navigation on the left, the annotation rack in the
+// middle, the call controls, AI entry and "More" on the right. The page number
+// is not here: it sits at the bottom of the reading view (ReaderPageLabel).
 // While a conversation fills the page under it, the bar is that conversation's:
 // the sidebar key and one way back to the page on the left, the call controls
 // and the delete on the right, and none of the reading tools.
@@ -15,6 +16,7 @@ import { useT } from "../../../i18n";
 import type { ToolType } from "./types";
 import {
   IconBookSparkle,
+  IconChevronRight,
   IconFitWidth,
   IconGear,
   IconPagedLayout,
@@ -23,13 +25,11 @@ import {
   IconZoomOut,
 } from "../base/icons";
 import MoreMenu, { type MoreItem } from "./MoreMenu";
-import { readerPageText } from "./reader-page-text";
 import { zoomResetLabel } from "./reader-zoom-keys";
 import PenToolbar from "./PenToolbar";
 import { hasTouchInput, rackOmits } from "./reader-tool";
 import { Button } from "../ui/button";
 import companionIcon from "../companion/companion-icon.webp";
-import { Separator } from "../ui/separator";
 import DeleteThreadButton from "../chat/call/DeleteThreadButton";
 
 // The conversation on the page under the bar (App's chat-main view).
@@ -95,7 +95,6 @@ export default function ReaderTopBar(props: {
   );
   const BOOK_THREAD = t("reader.top.learnBook");
 
-  const pageText = readerPageText(stats, t);
   const paged = stats?.layout === "paged";
 
   // The "More" overflow: low-frequency view controls collapsed out of the main
@@ -195,18 +194,17 @@ export default function ReaderTopBar(props: {
             </Button>
           ) : (
             <>
-              {/* Library: full label from sm up, back-chevron only on a phone,
-                  where every pixel of center width counts. */}
               <Button
                 variant="ghost"
                 size="icon"
-                className="w-auto flex-none gap-0 px-1 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px] sm:px-2"
+                className="flex-none text-muted-foreground"
                 title={t("reader.top.backToLibrary")}
                 aria-label={t("reader.top.backToLibrary")}
                 onClick={props.onCloseReader}
               >
-                <span aria-hidden className="sm:hidden">‹</span>
-                <span className="hidden sm:inline">‹ {t("reader.top.library")}</span>
+                <span aria-hidden className="flex [&_svg]:rotate-180">
+                  <IconChevronRight size={18} />
+                </span>
               </Button>
               {/* No title breadcrumb: the book is open in front of the reader, so
                   its name carries no information and the width is better spent on
@@ -228,13 +226,6 @@ export default function ReaderTopBar(props: {
             disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
             omit={omit}
           />
-          <Separator orientation="vertical" className="flex-none data-[orientation=vertical]:h-5" />
-          <span className="flex-none [font-variant-numeric:tabular-nums] text-[13px] text-muted-foreground whitespace-nowrap px-0.5">
-            {pageText.blocks}
-            {pageText.printed && (
-              <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
-            )}
-          </span>
         </div>
         )}
       </div>

@@ -14,8 +14,9 @@
 // and the desktop and the whole screen on the phone.
 //
 // The call key becomes a pill with hang-up and microphone controls stacked
-// outside the reader bar and side by side inside it, where the expand key
-// joins the same capsule. The pill under his head carries his name only.
+// outside the reader bar; inside it they stand side by side with the expand
+// key as plain icons. The pill under his head carries his name only. The
+// reader bar draws his head alone, with neither the pill nor the box's case.
 //
 // On the phone the call key grows the head in place into a haloed circle. The
 // capsule's third key toggles the circle with a half-screen card (Lumen whole
@@ -102,9 +103,6 @@ const SAFE_RIGHT = "env(safe-area-inset-right)";
 const VOICE_NOTE_MS = 4000;
 const SOFT_SURFACE = "rounded-full bg-popover shadow-[0_3px_16px_rgb(37_41_34/0.08)]";
 const CALL_SURFACE = "relative isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-popover before:shadow-[0_3px_16px_rgb(37_41_34/0.09)] coarse:before:inset-1";
-// In the reader's 44px bar: one soft capsule of the bar's height holding the
-// expand, hang-up and microphone, or the call key alone, with no shadow.
-const BAR_CAPSULE = "relative isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-secondary coarse:before:inset-y-1";
 const CALL_BUTTON = "text-muted-foreground can-hover:hover:bg-muted/65 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring";
 const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[1.4]";
 
@@ -385,17 +383,14 @@ export function LumenTop({
 			data-lumen="name"
 			className={cn(
 				SOFT_SURFACE,
-				"relative flex min-w-0 items-center px-2.5 py-1 text-center",
-				inBar
-					? "absolute left-full top-1/2 ml-1.5 max-w-36 -translate-y-1/2 flex-row gap-1"
-					: "max-w-[min(56vw,14rem)] flex-col",
+				"relative flex min-w-0 max-w-[min(56vw,14rem)] flex-col items-center px-2.5 py-1 text-center",
 				wideFull && "mt-[clamp(-0.25rem,calc(0.5rem_-_var(--call-portrait-width)*0.05),0.25rem)]",
-				!asPhone && !wideFull && !inBar && "-mt-2",
+				!asPhone && !wideFull && "-mt-2",
 				// Larger on the call circle, in Muse's proportion to it.
 				phoneCall && "px-3 py-1.5",
 			)}
 		>
-			<span className={cn("max-w-full shrink-0 truncate text-[11px] font-semibold leading-3 text-foreground", inBar && "max-w-20", phoneCall && "text-[13px] leading-4")}>{companionName}</span>
+			<span className={cn("max-w-full shrink-0 truncate text-[11px] font-semibold leading-3 text-foreground", phoneCall && "text-[13px] leading-4")}>{companionName}</span>
 		</div>
 	);
 
@@ -428,7 +423,7 @@ export function LumenTop({
 			)}
 			style={inBar ? undefined : { top: `calc(${SAFE_TOP} + ${rowTop}px)`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px)` }}
 		>
-			<div data-lumen="capsule" className={cn(inBar ? BAR_CAPSULE : CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
+			<div data-lumen="capsule" className={cn(!inBar && CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
 				{inBar && canExpand && sizeKey(false, true)}
 				{live ? (
 					<>
@@ -529,13 +524,12 @@ export function LumenTop({
 			aria-haspopup="dialog"
 			onClick={tap}
 			className={cn(
-				"pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full",
-				inBar ? "right-[calc(100%-2px)]" : "right-[calc(100%-3px)]",
+				"pointer-events-auto absolute top-1/2 right-[calc(100%-3px)] -translate-y-1/2 rounded-full",
 			)}
 		>
-			<span className="relative block" style={{ width: inBar ? COMPACT_HEAD_PX : AVATAR_PX, height: inBar ? COMPACT_HEAD_PX : AVATAR_PX }}>
+			<span className="relative block" style={{ width: AVATAR_PX, height: AVATAR_PX }}>
 				<CompanionCase />
-				<span className="pointer-events-none absolute -top-0.5 -left-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-line px-0.5 text-[10px] leading-none font-semibold text-primary-foreground">
+				<span className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent-line px-0.5 text-[9px] leading-none font-semibold text-primary-foreground">
 					{shownCount}
 				</span>
 			</span>
@@ -672,8 +666,8 @@ export function LumenTop({
 						<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
 							{avatar}
 						</div>
-						{!wideFull && caseButton}
-						{inBar && pill}
+						{/* The reader's bar draws his head alone: no case, no name. */}
+						{!wideFull && !inBar && caseButton}
 					</div>
 					{!inBar && pill}
 					{!wideFull && notices}

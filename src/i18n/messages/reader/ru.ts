@@ -29,7 +29,6 @@ export default {
   "top.closePanel": "Закрыть панель",
   "top.openPanel": "Открыть панель",
   "top.backToLibrary": "Назад в библиотеку",
-  "top.library": "Библиотека",
 
   "page.blocks": "{index} / {count}",
   "page.printed": "печатная страница {label}",

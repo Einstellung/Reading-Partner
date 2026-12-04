@@ -29,7 +29,6 @@ export default {
   "top.closePanel": "パネルを閉じる",
   "top.openPanel": "パネルを開く",
   "top.backToLibrary": "ライブラリに戻る",
-  "top.library": "ライブラリ",
 
   "page.blocks": "{index} / {count}",
   "page.printed": "印刷ページ {label}",
