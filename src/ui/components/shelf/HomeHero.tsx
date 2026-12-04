@@ -54,11 +54,11 @@ export function HomeHero({
   const figuresLabel = heroFiguresLabel(figures);
 
   const cover = (
-    <div className={cn("relative isolate flex-none", wide ? "w-[196px]" : "w-[150px]")}>
-      {/* Behind the cover: he peeks out from its right edge. */}
+    <div className={cn("relative isolate flex-none", wide ? "w-[212px]" : "w-[150px]")}>
+      {/* Behind the cover: his head and both eyes out past its right edge. */}
       <div
         ref={lumenRef}
-        className={cn("absolute z-0", wide ? "-right-[38px] top-[15%] size-16" : "-right-[32px] top-[14%] size-14")}
+        className={cn("absolute z-0", wide ? "-right-[78px] top-[5%] size-[120px]" : "-right-[64px] top-[3%] size-[100px]")}
       />
       {book ? (
         <button
@@ -86,7 +86,7 @@ export function HomeHero({
       {wide && (
         // Over the figures, anchored by its foot so a longer question grows up
         // into the air above the hero rather than down onto the date.
-        <div ref={bubbleRef} className="absolute bottom-[calc(100%-30px)] left-[calc(100%+36px)] z-20 w-[min(24rem,calc(100vw-28rem))]" />
+        <div ref={bubbleRef} className="absolute bottom-[calc(100%-22px)] left-[calc(100%+44px)] z-20 w-[min(24rem,calc(100vw-28rem))]" />
       )}
     </div>
   );
@@ -115,8 +115,11 @@ export function HomeHero({
             <span
               aria-hidden="true"
               className={cn(
-                "font-extrabold leading-[0.8] tracking-[-0.045em] text-foreground [font-variant-numeric:lining-nums_proportional-nums]",
-                wide ? "text-[124px]" : "text-[100px]",
+                "font-extrabold tracking-[-0.045em] text-foreground [font-variant-numeric:lining-nums_proportional-nums]",
+                // Size and leading in one class: a leading class before a size
+                // class is dropped by cn() (tailwind-merge), and the numeral
+                // would stand in a 1.5 line box.
+                wide ? "text-[124px]/[0.8]" : "text-[100px]/[0.8]",
               )}
             >
               {figures.page}
@@ -133,9 +136,9 @@ export function HomeHero({
         )}
         <h2
           className={cn(
-            "m-0 line-clamp-2 font-display font-medium leading-snug text-foreground",
+            "m-0 line-clamp-2 font-bold text-muted-foreground",
             figures.page !== null && (wide ? "mt-6" : "mt-5"),
-            wide ? "text-[21px]" : "text-[19px]",
+            wide ? "text-[20px]/[1.3]" : "text-[18px]/[1.3]",
           )}
         >
           {book.title}
@@ -170,7 +173,7 @@ export function HomeHero({
       aria-hidden="true"
       className={cn(
         "pointer-events-none absolute -z-10 bg-[radial-gradient(closest-side,var(--color-hero-glow),transparent)]",
-        wide ? "-top-28 left-[22%] h-[460px] w-[70%]" : "-top-10 -right-24 h-[380px] w-[120%]",
+        wide ? "inset-x-[12%] -top-28 h-[460px]" : "-top-10 -right-24 h-[380px] w-[120%]",
       )}
     />
   );
@@ -179,11 +182,12 @@ export function HomeHero({
     return (
       <section className="group/hero relative isolate pt-10" aria-label={t("shell.vestibule.continueReading")}>
         {glow}
-        {/* With a question in the bubble the figures sit under it, as in the
+        {/* The cover and the figures are one group, centred in the page. With a
+            question in the bubble the figures sit under it, as in the
             reference; without one they centre on the cover. */}
-        <div className="flex items-center gap-[60px] has-[[data-lumen=bubble]]:items-start">
+        <div className="flex items-center justify-center gap-[72px] has-[[data-lumen=bubble]]:items-start">
           {cover}
-          <div className="flex min-w-0 flex-1 flex-col items-start group-has-[[data-lumen=bubble]]/hero:pt-[74px]">
+          <div className="flex min-w-0 max-w-[24rem] flex-initial flex-col items-start group-has-[[data-lumen=bubble]]/hero:pt-[74px]">
             {eyebrow}
             <div className="mt-6 flex w-full flex-col items-start">{body}</div>
           </div>
@@ -198,7 +202,7 @@ export function HomeHero({
       {eyebrow}
       <div className="mt-5 flex items-start">
         {cover}
-        <div ref={bubbleRef} className="ml-[42px] mt-[40px] min-w-0 flex-1" />
+        <div ref={bubbleRef} className="ml-[74px] mt-[30px] min-w-0 flex-1" />
       </div>
       <div className="mt-8 flex flex-col">{body}</div>
     </section>

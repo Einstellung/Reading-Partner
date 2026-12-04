@@ -11,6 +11,8 @@ const SCENARIO_KEY = "demo.scenario";
 // Every scenario's data files, and every book, found at build time.
 const parts = import.meta.glob<unknown>("./scenarios/*/*.json", { import: "default" });
 const books = import.meta.glob<string>("./books/*", { query: "?url", import: "default" });
+// The page tables of the books a scenario has been reading (reading.json).
+const pages = import.meta.glob<unknown>("./pages/*.json", { import: "default" });
 
 async function partsOf(name: string): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
@@ -77,9 +79,13 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
     const res = await fetchLocal(await url());
     return new Uint8Array(await res.arrayBuffer());
   };
+  const pagesOf = async (key: string): Promise<unknown> => {
+    const load = pages[`./pages/${key}.json`];
+    return load ? load() : null;
+  };
   const { defaultModelFor } = await import("../ai/providers");
   const model = defaultModelFor("anthropic-api") ?? "demo-model";
-  for (const file of await seedFiles(scenario, bytesOf, Date.now(), model)) putFile(file.path, file.bytes);
+  for (const file of await seedFiles(scenario, bytesOf, pagesOf, Date.now(), model)) putFile(file.path, file.bytes);
 
   if (chosen === "lumen-voice") keepVoiceScenarioConversations();
 

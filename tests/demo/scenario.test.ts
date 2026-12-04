@@ -12,6 +12,12 @@ import { SCENARIO_PARTS, assembleScenario, pickScenarioName, replyStep } from ".
 import { bookIds, seedFiles } from "../../src/demo/seed";
 import { turnPosition } from "../../src/demo/ai";
 import { DEFAULT_SETTINGS } from "../../src/platform/app/settings";
+import { STATE_FILE, type ViewStateFile } from "../../src/platform/app/storage";
+import { fulltextFile } from "../../src/fulltext/store";
+import { FULLTEXT_VERSION, type Fulltext } from "../../src/fulltext/types";
+import { PAGINATION_VERSION } from "../../src/reading/epub/paginate";
+import { paginationFile, parsePagination } from "../../src/reading/epub/pagination-store";
+import { restoreTarget } from "../../src/reading/epub/reader-logic";
 
 const ROOT = join(import.meta.dir, "../../src/demo");
 const scenarios = readdirSync(join(ROOT, "scenarios"));
@@ -30,6 +36,11 @@ const bytesOf = async (key: string) => {
   return existsSync(file) ? new Uint8Array(readFileSync(file)) : null;
 };
 
+const pagesOf = async (key: string): Promise<unknown> => {
+  const file = join(ROOT, "pages", `${key}.json`);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+};
+
 describe("demo scenarios", () => {
   test("the default carries every part, so any other scenario can leave parts out", () => {
     expect(Object.keys(partsOf("default")).sort()).toEqual([...SCENARIO_PARTS].sort());
@@ -39,7 +50,7 @@ describe("demo scenarios", () => {
     test(`${name}: seeds files the app's stores read back`, async () => {
       const scenario = assembleScenario(name, partsOf(name), partsOf("default"));
       const files = new Map(
-        (await seedFiles(scenario, bytesOf, 1_700_000_000_000, "demo-model")).map((f) => [f.path, f.bytes]),
+        (await seedFiles(scenario, bytesOf, pagesOf, 1_700_000_000_000, "demo-model")).map((f) => [f.path, f.bytes]),
       );
       const text = (path: string) => {
         const v = files.get(path);
@@ -108,6 +119,29 @@ describe("demo scenarios", () => {
           ...(card.page === undefined ? {} : { page: card.page }),
         });
       }
+
+      // A book read before opens on its page, and Today knows its length.
+      const states = (JSON.parse(text(STATE_FILE) ?? '{"states":{}}') as ViewStateFile).states;
+      for (const [key, { page }] of Object.entries(scenario.reading)) {
+        const bookId = ids.get(key)!;
+        const table = parsePagination(JSON.parse(text(paginationFile(bookId)) ?? "null"));
+        expect(table).not.toBeNull();
+        expect(restoreTarget(table!, states[bookId]).pageIndex).toBe(page - 1);
+        const fulltext = JSON.parse(text(fulltextFile(bookId)) ?? "null") as Fulltext;
+        expect(fulltext.version).toBe(FULLTEXT_VERSION);
+        expect(fulltext.paginationVersion).toBe(PAGINATION_VERSION);
+        expect(fulltext.status).toBe("ok");
+        expect(fulltext.pages.length).toBe(table!.blocks.length);
+      }
+    });
+  }
+
+  // A table cut on another version or another sheet of paper is cut again on
+  // open, so the seeded length would be wrong until then: copy a new one out
+  // (docs/platform/726, reading.json).
+  for (const name of existsSync(join(ROOT, "pages")) ? readdirSync(join(ROOT, "pages")) : []) {
+    test(`pages/${name} is a table this build lays pages by`, () => {
+      expect(parsePagination(JSON.parse(readFileSync(join(ROOT, "pages", name), "utf8")))).not.toBeNull();
     });
   }
 });

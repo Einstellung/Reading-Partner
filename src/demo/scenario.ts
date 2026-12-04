@@ -1,5 +1,5 @@
 // What a demo scenario is (docs/platform/726). A scenario is a folder under
-// src/demo/scenarios/ holding up to seven data files; a file the folder leaves
+// src/demo/scenarios/ holding up to eight data files; a file the folder leaves
 // out comes from the default scenario, so a new scenario carries only what it
 // changes. Book bytes are shared, in src/demo/books/.
 //
@@ -82,6 +82,13 @@ export interface ScenarioVoice {
  */
 export type ScenarioSettings = Record<string, unknown>;
 
+/**
+ * reading.json: per book key, the page (1-based) the reader left it at, as if
+ * the book had been opened on this device before. Such a book needs its page
+ * table in src/demo/pages/, so its length is known before it is opened.
+ */
+export type ScenarioReading = Record<string, { page: number }>;
+
 export interface Scenario {
   name: string;
   library: ScenarioLibrary;
@@ -91,9 +98,10 @@ export interface Scenario {
   replies: ScenarioReplies;
   voice: ScenarioVoice;
   settings: ScenarioSettings;
+  reading: ScenarioReading;
 }
 
-export const SCENARIO_PARTS = ["library", "threads", "annotations", "box", "replies", "voice", "settings"] as const;
+export const SCENARIO_PARTS = ["library", "threads", "annotations", "box", "replies", "voice", "settings", "reading"] as const;
 type Part = (typeof SCENARIO_PARTS)[number];
 
 /** Assemble a scenario from its own files over the default's. */
@@ -116,6 +124,7 @@ export function assembleScenario(
     replies: pick("replies"),
     voice: pick("voice"),
     settings: pick("settings"),
+    reading: pick("reading"),
   };
 }
 
