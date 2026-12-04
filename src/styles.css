@@ -676,3 +676,107 @@ body {
   from { transform: translate(0, 0) scale(1); }
   to { transform: translate(30px, -16px) scale(1.06); }
 }
+
+/* topic card motion */
+@layer components {
+  .topic-card-trigger {
+    --r-card: 24px;
+    --topic-card-shadow: 0 1px 2px rgba(20, 28, 22, 0.03), 0 3px 12px rgba(20, 28, 22, 0.04);
+    --topic-card-pop: 0 1px 3px rgba(20, 28, 22, 0.04), 0 16px 44px rgba(20, 28, 22, 0.09);
+    --topic-cover-spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --topic-card-spring: var(--topic-cover-spring);
+  }
+
+  @supports (transition-timing-function: linear(0, 1)) {
+    .topic-card-trigger {
+      --topic-card-spring: linear(0, 0.0188, 0.0666, 0.1326, 0.2089, 0.2896, 0.3704, 0.4485, 0.5219, 0.5895, 0.6506, 0.7052, 0.7533, 0.7952, 0.8314, 0.8623, 0.8885, 0.9105, 0.9289, 0.9441, 0.9565, 0.9667, 0.9748, 0.9814, 0.9865, 0.9906, 0.9937, 0.9961, 0.9978, 0.9991, 1.0001, 1.0007, 1.0011, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);
+    }
+  }
+
+  .topic-card-trigger,
+  .topic-card-face {
+    border-radius: var(--r-card);
+  }
+
+  .topic-card-face:not(.add-topic-card-face) {
+    box-shadow: var(--topic-card-shadow);
+  }
+
+  .add-topic-card-face {
+    border-color: var(--border);
+    color: var(--muted-foreground);
+  }
+
+  .topic-card-face [data-cover-count] {
+    overflow: hidden;
+  }
+
+  .topic-card-trigger[data-held] > .topic-card-face {
+    @apply ring-2 ring-accent-line shadow-lg;
+  }
+
+  .topic-card-trigger[data-leaving] > .topic-card-face {
+    opacity: 0;
+  }
+
+  @media (hover: hover) {
+    .topic-card-trigger:enabled:hover > .add-topic-card-face {
+      border-color: var(--accent-line);
+      color: var(--accent-line);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .topic-card-face {
+      transition: transform 520ms var(--topic-card-spring), box-shadow 320ms ease, opacity 150ms ease;
+    }
+
+    @media (hover: hover) {
+      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) > .topic-card-face {
+        transform: translateY(-3px);
+        box-shadow: var(--topic-card-pop);
+      }
+
+      /* The covers start flush in the grid. Use the fan's hover deltas and
+         give the upper row its 4px rise where the grid has two rows. */
+      .topic-card-face [data-cover-column] {
+        transition: transform 280ms var(--topic-cover-spring);
+      }
+
+      .topic-card-face [data-cover-column="1"] {
+        transform-origin: top left;
+      }
+
+      .topic-card-face [data-cover-column="2"] {
+        transform-origin: top right;
+      }
+
+      .topic-card-face :is([data-cover-count="3"], [data-cover-count="4"]) > [data-cover-row="1"] {
+        --topic-cover-rise: -4px;
+      }
+
+      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) [data-cover-count]:not([data-cover-count="1"]) > [data-cover-column="1"] {
+        transform: translate(-10%, var(--topic-cover-rise, 0px)) rotate(-3deg);
+      }
+
+      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) [data-cover-column="2"] {
+        transform: translate(10%, var(--topic-cover-rise, 0px)) rotate(3deg);
+      }
+    }
+
+    .topic-card-trigger:enabled:is(:active, [data-pressing], [data-touch-pressing]):not([data-held], [data-leaving]) > .topic-card-face {
+      transform: scale(0.985);
+      transition-duration: 160ms;
+    }
+
+    .topic-card-trigger[data-held] > .topic-card-face {
+      transform: scale(1.02);
+      transition-duration: 300ms;
+    }
+
+    .topic-card-trigger[data-leaving] > .topic-card-face {
+      transform: scale(0.9);
+      transition-duration: 150ms;
+    }
+  }
+}

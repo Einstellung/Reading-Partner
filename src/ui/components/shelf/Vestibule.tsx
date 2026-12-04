@@ -93,7 +93,7 @@ export function Vestibule({
               // topics are.
             />
           ))}
-          <AddCard label={t("shell.vestibule.newTopic")} onClick={() => setCreating(true)} />
+          <AddCard topic label={t("shell.vestibule.newTopic")} onClick={() => setCreating(true)} />
         </ul>
       </div>
 
