@@ -654,8 +654,8 @@ body {
 }
 
 @keyframes home-lumen-blink {
-  0%, 90%, 100% { --home-lumen-eye: 1; }
-  94% { --home-lumen-eye: 0.1; }
+  0%, 100% { --home-lumen-eye: 1; }
+  45% { --home-lumen-eye: 0.1; }
 }
 
 @keyframes home-lumen-breathe {

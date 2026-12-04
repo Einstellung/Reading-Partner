@@ -7,7 +7,7 @@
 //
 // Rendering and event binding only.
 
-import { cloneElement, useRef, type ReactElement } from "react";
+import { cloneElement, useEffect, useRef, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/utils";
@@ -25,10 +25,18 @@ const PEEK = [
 	"motion-safe:[&_[data-companion]>span:nth-child(2)]:[transition:opacity_280ms_ease]",
 	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]>span:nth-child(2)]:opacity-[0.38]",
 ];
+// The blink is one short animation started every few seconds, not an endless
+// one: the lid reads a custom property, and animating that restyles and lays
+// out his whole drawing on every frame, which kept the main thread busy at
+// rest and made the page stutter. Between blinks nothing on him animates
+// except the breathing on hover, which is a transform.
+const BLINK_EVERY_MS = 5_500;
+const BLINK_MS = 240;
 const PEEK_LOOPS = [
 	"[&_[data-companion]]:[--companion-eye:var(--home-lumen-eye)]",
-	"motion-safe:[&_[data-companion]]:animate-[home-lumen-blink_5.5s_ease-in-out_infinite]",
-	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]]:animate-[home-lumen-blink_5.5s_ease-in-out_infinite,home-lumen-breathe_2.6s_cubic-bezier(0.32,0.72,0,1)_infinite]",
+	"motion-safe:[&[data-blink]_[data-companion]]:animate-[home-lumen-blink_240ms_ease-in-out]",
+	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]]:animate-[home-lumen-breathe_2.6s_cubic-bezier(0.32,0.72,0,1)_infinite]",
+	"motion-safe:can-hover:group-hover/hero-book:[&[data-blink]_[data-companion]]:animate-[home-lumen-blink_240ms_ease-in-out,home-lumen-breathe_2.6s_cubic-bezier(0.32,0.72,0,1)_infinite]",
 ];
 
 export function HomeLumen({
@@ -54,10 +62,26 @@ export function HomeLumen({
 	const lastLine = useRef(line);
 	if (line !== null) lastLine.current = line;
 	const bubbleLine = line ?? (shown ? null : lastLine.current);
+	const peekRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const el = peekRef.current;
+		if (!shown || !el) return;
+		let open: ReturnType<typeof setTimeout> | undefined;
+		const every = setInterval(() => {
+			el.dataset.blink = "";
+			open = setTimeout(() => delete el.dataset.blink, BLINK_MS);
+		}, BLINK_EVERY_MS);
+		return () => {
+			clearInterval(every);
+			clearTimeout(open);
+			delete el.dataset.blink;
+		};
+	}, [shown]);
 	return (
 		<>
 			{createPortal(
 				<div
+					ref={peekRef}
 					aria-hidden={!shown || undefined}
 					className={cn(
 						"h-full w-full",
