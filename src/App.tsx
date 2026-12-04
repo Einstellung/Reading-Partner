@@ -64,7 +64,6 @@ import PhoneSelection from "./ui/components/phone/reader/PhoneSelection";
 import type { ScreenFrame } from "./ui/components/phone/reader/PhonePopup";
 import PrepPanel from "./ui/components/reader/PrepPanel";
 import ReaderTopBar from "./ui/components/reader/ReaderTopBar";
-import ReaderPageLabel from "./ui/components/reader/ReaderPageLabel";
 import { useReaderZoomKeys } from "./ui/components/reader/reader-zoom-keys";
 import { escapeTarget } from "./ui/components/reader/escape";
 import { readerTool } from "./ui/components/reader/reader-tool";
@@ -1532,6 +1531,7 @@ export default function App() {
           <Sidebar
             open={sidebarOpen}
             tab={sidebarTab}
+            stats={embedDoc ? stats : null}
             onClose={() => setSidebarOpen(false)}
             onSelectTab={(t) => {
               if (t === "prep" && activeTopic) logEvent(activeTopic.id, "prep-tab-open");
@@ -1603,7 +1603,6 @@ export default function App() {
               onSelection={onFingerSelection}
             />
           )}
-          {embedDoc && <ReaderPageLabel stats={stats} />}
           {embedDoc && fingerSel && (
             <PhoneSelection
               selection={fingerSel.selection}

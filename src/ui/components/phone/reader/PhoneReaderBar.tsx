@@ -7,8 +7,8 @@
 // book's lesson (docs/77). There is no pen rack: marking starts from a hold on
 // the words.
 //
-// With the bars away, two things stay: the page line at the foot of the
-// screen, faint, and a dot at the top right when Learn has a reply waiting.
+// With the bars away nothing is drawn over the text but a dot at the top right
+// when Learn has a reply waiting; the page line shows only in the top bar.
 //
 // While the bottom bar is up it fills the shell's composer slot, the way a
 // conversation's composer does, so the companion's corner stands above it instead of on
@@ -66,15 +66,6 @@ export default function PhoneReaderBar(props: {
 
   return (
     <>
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-x-0 bottom-1 z-2 text-center text-[11px] tracking-wide text-faint-foreground opacity-70 transition-opacity duration-200 [font-variant-numeric:tabular-nums]",
-          props.shown && "opacity-0",
-        )}
-        aria-hidden
-      >
-        {position}
-      </div>
       {props.learnDot && hidden && !props.covered && (
         <span
           aria-hidden
