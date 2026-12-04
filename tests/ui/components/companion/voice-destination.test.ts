@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  phoneCallDestination,
+  callConversationDestination,
   resolveVoiceThread,
   visibleReaderVoiceConversation,
   voiceDestination,
@@ -12,16 +12,16 @@ test("filing follows the open book until the reader opens a door conversation", 
   expect(voiceDestination(null, null)).toEqual({ place: "door" });
 });
 
-test("the phone call keeps filing into its start date when the default door opens after midnight", () => {
+test("the call keeps filing into its start date when the default door opens after midnight", () => {
   const defaultDoor = voiceDestination(null, null);
   const explicitDoor = voiceDestination(null, { date: "2026-12-02" });
   const book = voiceDestination("frankenstein", null);
   const startedOn = "2026-12-01";
 
-  expect(phoneCallDestination(defaultDoor, startedOn)).toEqual({ place: "door", date: "2026-12-01" });
-  expect(phoneCallDestination(explicitDoor, startedOn)).toBe(explicitDoor);
-  expect(phoneCallDestination(book, startedOn)).toBe(book);
-  expect(phoneCallDestination(defaultDoor, null)).toBe(defaultDoor);
+  expect(callConversationDestination(defaultDoor, startedOn)).toEqual({ place: "door", date: "2026-12-01" });
+  expect(callConversationDestination(explicitDoor, startedOn)).toBe(explicitDoor);
+  expect(callConversationDestination(book, startedOn)).toBe(book);
+  expect(callConversationDestination(defaultDoor, null)).toBe(defaultDoor);
 });
 
 test("a visible reader conversation keeps its own file and is resolved by id", async () => {

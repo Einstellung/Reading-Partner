@@ -14,6 +14,7 @@ interface DoorOpen {
   focus?: DoorFocus;
   initialBox?: BoxItems;
   revealInitialBox?: true;
+  revealBoxOnTap?: true;
 }
 
 /** A head or case press appends to the chat on screen, or opens its destination. */
@@ -44,10 +45,19 @@ export function useLumenBox({
     else if (readerChatOpen && onReaderChatTap?.(pending.box, pending.opening)) setPending(undefined);
   }, [bookId, door, onReaderChatTap, pending, readerChatOpen]);
 
-  const tap = (callDate?: string) => {
+  const openDoor = (date = doorDate(), fromPhoneCall = false) => {
+    const deliver = box.items.length > 0 || fromPhoneCall;
+    setDoor({
+      date,
+      ...(deliver ? { initialBox: box, revealInitialBox: true } : {}),
+      ...(fromPhoneCall ? { revealBoxOnTap: true } : {}),
+    });
+  };
+
+  const tap = () => {
     switch (boxTapDestination({ doorOpen: door !== null, readerChatOpen, readingBook: inReader })) {
       case "door-chat":
-        if (!doorBoxTap.current?.(box) && box.items.length) {
+        if (!doorBoxTap.current?.(box, door?.revealBoxOnTap) && box.items.length) {
           setDoor((open) => open && { ...open, initialBox: box });
         }
         break;
@@ -59,13 +69,13 @@ export function useLumenBox({
           if (result === "brought" || result === "reopened") setPending({ bookId, box, opening: true });
         } : undefined)) break;
         // A reader that has not opened yet uses the door until its lesson is available.
-        setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
+        openDoor();
         break;
       case "open-door":
-        setDoor({ date: callDate ?? doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
+        openDoor();
         break;
     }
   };
 
-  return { door, doorBoxTap, closeDoor, tap, followIntake: followBoxIntake };
+  return { door, doorBoxTap, closeDoor, openDoor, tap, followIntake: followBoxIntake };
 }

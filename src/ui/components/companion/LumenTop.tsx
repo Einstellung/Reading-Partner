@@ -104,7 +104,7 @@ import {
 import { useBoxItems, type BoxItems } from "./use-box-items";
 import { useCardSwipe } from "./use-card-swipe";
 import type { ChatBoxTap } from "./use-chat-box";
-import { phoneCallDestination, voiceDestination, type CallDestination, type ReaderVoiceConversation } from "./voice-destination";
+import { callConversationDestination, voiceDestination, type BookCallDestination, type ReaderVoiceConversation } from "./voice-destination";
 import { useVoiceCall, voiceCallHandle } from "./use-voice-call";
 import { useLumenBox } from "./use-lumen-box";
 
@@ -181,7 +181,7 @@ export function LumenTop({
 	const box = useBoxItems();
 	const doubt = useHomeOpenDoubt(homeSlots && onOpenDoubt ? homeBookId : null);
 	const count = box.items.length;
-	const { door, doorBoxTap, closeDoor, tap: tapBox, followIntake } = useLumenBox({
+	const { door, doorBoxTap, closeDoor, openDoor, tap: tapBox, followIntake } = useLumenBox({
 		box,
 		bookId: openBookId,
 		inReader: inReader && openBookId !== null,
@@ -203,9 +203,9 @@ export function LumenTop({
 	const [voiceNote, setVoiceNote] = useState<string | null>(null);
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
-	const phoneDestination = useMemo(() => phoneCallDestination(destination, call.startedOn), [destination, call.startedOn]);
-	// The phone call's own conversation, opened by a tap on the circle; it stays until closed.
-	const [callChat, setCallChat] = useState<CallDestination | null>(null);
+	const callDestination = callConversationDestination(destination, call.startedOn);
+	// The phone's book call can open its transcript over the reader. Door calls open DoorChat.
+	const [callChat, setCallChat] = useState<BookCallDestination | null>(null);
 	const phoneBoxTap = useRef<ChatBoxTap | null>(null);
 	const pendingPhoneBox = useRef<BoxItems | null>(null);
 	const [full, setFull] = useState(false);
@@ -299,11 +299,12 @@ export function LumenTop({
 		const action = circleForm ? callCircleTap(live, inReader, pageUp || existingPhoneChat || phoneCallScreen) : wideTap(inReader, wide);
 		if (phoneCallScreen) {
 			if (!phoneBoxTap.current?.(box, true)) pendingPhoneBox.current = box;
-		} else if (action === "open-call" && asPhone) {
-			pendingPhoneBox.current = box;
-			setCallChat(phoneDestination);
 		} else if (action === "open-call") {
-			tapBox(call.startedOn ?? undefined);
+			if (callDestination.place === "door") openDoor(callDestination.date, asPhone);
+			else if (asPhone) {
+				pendingPhoneBox.current = box;
+				setCallChat(callDestination);
+			} else tapBox();
 		} else if (action !== "none") tapBox();
 	};
 
@@ -366,18 +367,15 @@ export function LumenTop({
 		},
 		[onOpenDocument, closeDoor],
 	);
-	const openCallDocument = (doc: IntakeOpenDocument) => {
-		setCallChat(null);
-		openDocument(doc);
-	};
-
+	const callRoom = circleLive ? (keyboard?.cramped ? 0 : circleLayout.room - (asPhone ? 0 : FREE_ROOM_PX)) : undefined;
 	const doorChat = door && (
 		<DoorChat
 			key={`${door.date}:${doorFocusKey(door.focus)}`}
 			form={asPhone ? "sheet" : "page"}
 			lumenRow={asPhone}
 			besideSidebar={!asPhone && !inReader}
-			callRoom={circleLive ? (keyboard?.cramped ? 0 : circleLayout.room - (asPhone ? 0 : FREE_ROOM_PX)) : undefined}
+			callRoom={callRoom}
+			callLive={asPhone && live}
 			date={door.date}
 			{...(door.focus ? { focus: door.focus } : {})}
 			initialBox={door.initialBox}
@@ -469,15 +467,14 @@ export function LumenTop({
 
 	const phoneChat = phoneCallScreen && (
 		<LumenCallScreen
-			destination={live ? phoneDestination : callChat}
+			destination={callChat}
 			phone
 			live={live}
-			topRoom={phoneLayout.room}
-			muted={muted}
+			topRoom={callRoom}
 			placeholder={t("shell.door.placeholder", { name: companionName })}
 			boxTapRef={phoneBoxTap}
 			pendingBox={pendingPhoneBox}
-			onOpenDocument={openCallDocument}
+			onClose={closeCallChat}
 		/>
 	);
 	if (!shown && !live) {
@@ -736,7 +733,7 @@ export function LumenTop({
 		>
 			{doorChat}
 			{phoneChat}
-			{live && wideFull && <LumenCallScreen destination={destination} phone={false} />}
+			{live && wideFull && <LumenCallScreen destination={callDestination} phone={false} />}
 
 			{circleForm ? callCircle : (
 				<div

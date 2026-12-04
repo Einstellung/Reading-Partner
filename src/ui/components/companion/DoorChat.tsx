@@ -52,6 +52,7 @@ import { doorDate } from "../../../soul";
 import { IconClose, IconEnd, IconExpand, IconShrink, IconWave } from "../base/icons";
 import type { CardAction } from "../chat/chatParts";
 import CallView from "../chat/call/CallView";
+import { composerVoiceDuringCall } from "../chat/composer-voice";
 import { holdInView } from "../common/stick-to-bottom";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
@@ -125,6 +126,7 @@ export function DoorChat({
 	lumenRow = false,
 	besideSidebar = false,
 	callRoom,
+	callLive = false,
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
@@ -134,6 +136,8 @@ export function DoorChat({
 	lumenRow?: boolean;
 	/** The call circle stands over the conversation, with scroll room under it (call-screen-layout.ts). */
 	callRoom?: number;
+	/** The phone call is using the microphone. */
+	callLive?: boolean;
 	/** The panel fills the shell (its expand button). */
 	full?: boolean;
 	onToggleFull?: () => void;
@@ -393,8 +397,7 @@ export function DoorChat({
 			onStop={chat.stop}
 			emptyTitle={t("shell.door.empty")}
 			placeholder={t("shell.door.placeholder", { name: companionName })}
-			// The composer's own mic, as in every other conversation: speech into
-			// the field. The call is the call key's, not this.
+			voice={composerVoiceDuringCall(callLive)}
 			onCardAction={onCardAction}
 			scalable={false}
 			stickKey={chat.stickKey}

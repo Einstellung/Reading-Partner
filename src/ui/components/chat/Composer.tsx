@@ -113,11 +113,12 @@ export function Composer({
 	const dictation = resolveComposerVoice(voice, hasOnDeviceDictation());
 	// Which half of the composer is showing on a host that dictates. Keyboard
 	// first: the mode is a place the user goes, not one they land in.
-	const [voiceMode, setVoiceMode] = useState(false);
+	const [wantsVoice, setWantsVoice] = useState(false);
+	const voiceMode = dictation !== null && wantsVoice;
 	const { dictationLocale } = useVoiceSettings();
 	useImperativeHandle(focusRef, () => () => {
 		// iOS needs the focus to happen during the tap to open its keyboard.
-		if (voiceMode) flushSync(() => setVoiceMode(false));
+		if (voiceMode) flushSync(() => setWantsVoice(false));
 		taRef.current?.focus({ preventScroll: true });
 	}, [voiceMode]);
 
@@ -131,7 +132,7 @@ export function Composer({
 	// A hold released over Edit: the same drop, plus the keyboard back, because
 	// asking to edit is asking for the thing you edit with.
 	function editVoiceText(text: string) {
-		setVoiceMode(false);
+		setWantsVoice(false);
 		insertVoiceText(text);
 	}
 
@@ -146,7 +147,7 @@ export function Composer({
 		const cap = Number.parseFloat(getComputedStyle(el).maxHeight);
 		el.style.height = `${Number.isFinite(cap) ? Math.min(el.scrollHeight, cap) : el.scrollHeight}px`;
 	}, []);
-	useLayoutEffect(grow, [value, grow]);
+	useLayoutEffect(grow, [value, voiceMode, grow]);
 
 	// A zoom changes the cap without re-rendering this component (the scope's
 	// children are the same elements), so the column's new width is the signal.
@@ -164,7 +165,7 @@ export function Composer({
 		});
 		ro.observe(el);
 		return () => ro.disconnect();
-	}, [grow]);
+	}, [grow, voiceMode]);
 
 	const hasImages = pendingImages.length > 0;
 	const hasLoading = pendingImages.some((p) => p.status === 'loading');
@@ -211,7 +212,7 @@ export function Composer({
 			variant="ghost"
 			size={conversation ? 'composer' : 'icon'}
 			aria-label={voiceMode ? t('chat.composer.switchToKeyboard') : t('chat.composer.switchToVoice')}
-			onClick={() => setVoiceMode((on) => !on)}
+			onClick={() => setWantsVoice((on) => !on)}
 			className={cn('shrink-0 rounded-full', conversation ? 'text-muted-foreground' : 'text-neutral-400')}
 		>
 			{voiceMode ? <IconKeyboard size={18} /> : <IconMic size={17} />}

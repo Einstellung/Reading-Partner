@@ -23,9 +23,8 @@ export function visibleReaderVoiceConversation(
   return { key, threadId: call.threadId, kind };
 }
 
-export type CallDestination =
-  | { place: "door"; date?: string }
-  | { place: "book"; bookId: string; conversation?: ReaderVoiceConversation };
+export type BookCallDestination = { place: "book"; bookId: string; conversation?: ReaderVoiceConversation };
+export type CallDestination = { place: "door"; date?: string } | BookCallDestination;
 
 export function voiceDestination(
   bookId: string | null,
@@ -36,8 +35,8 @@ export function voiceDestination(
   return bookId ? { place: "book", bookId, ...(conversation ? { conversation } : {}) } : { place: "door" };
 }
 
-/** Keep the phone's default door conversation on the same day as its voice transcript. */
-export function phoneCallDestination(destination: CallDestination, startedOn: string | null): CallDestination {
+/** Keep a default door conversation on the same day as its voice transcript. */
+export function callConversationDestination(destination: CallDestination, startedOn: string | null): CallDestination {
   return destination.place === "door" && destination.date === undefined && startedOn
     ? { place: "door", date: startedOn }
     : destination;
