@@ -124,7 +124,7 @@ export function DoorChat({
 	voice,
 	lumenRow = false,
 	besideSidebar = false,
-	phoneCallRoom,
+	callRoom,
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
@@ -132,8 +132,8 @@ export function DoorChat({
 	besideSidebar?: boolean;
 	/** The phone sheet keeps a row clear for Lumen and the corner keys (phone-row.ts). */
 	lumenRow?: boolean;
-	/** In a phone call Lumen's circle and keys stand over the conversation: its top bar goes and its rows keep this much scroll room (call-screen-layout.ts). */
-	phoneCallRoom?: number;
+	/** The call circle stands over the conversation, with scroll room under it (call-screen-layout.ts). */
+	callRoom?: number;
 	/** The panel fills the shell (its expand button). */
 	full?: boolean;
 	onToggleFull?: () => void;
@@ -335,7 +335,7 @@ export function DoorChat({
 		</div>
 	);
 	const callHeader = <div aria-hidden className="h-0 flex-none" />;
-	const header = form === "sheet" && lumenRow ? (phoneCallRoom === undefined ? rowHeader : callHeader) : (
+	const header = form === "sheet" && lumenRow ? (callRoom === undefined ? rowHeader : callHeader) : (
 		<div
 			className={cn(
 				"flex flex-none flex-col border-b border-border-subtle bg-background",
@@ -375,7 +375,7 @@ export function DoorChat({
 			messages={chatBox.messages}
 			historyPending={!chat.ready}
 			voiceThread={chat.thread}
-			topRoom={phoneCallRoom}
+			topRoom={callRoom}
 			focusComposerRef={chatBox.focusComposerRef}
 			revealLatest={chatBox.revealLatest}
 			onSend={(text) => void chat.send(text)}

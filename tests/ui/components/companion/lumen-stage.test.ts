@@ -4,33 +4,34 @@ import {
 	BAR_HEAD_TOP_PX,
 	BAR_HEIGHT_PX,
 	COMPACT_HEAD_PX,
+	callCircleTap,
 	canExpandWideCall,
 	keepsFreeRoom,
 	modalityAfter,
-	phoneTap,
 	wideForm,
 	wideStage,
 	wideTap,
+	wideUsesCallCircle,
 } from "../../../../src/ui/components/companion/lumen-stage";
 import { openLessonDoor, registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
 import { revealSplit, transcriptLines } from "../../../../src/ui/components/chat/transcript-reveal";
 
-describe("phone taps", () => {
+describe("taps on the idle head or call circle", () => {
 	test("in a call a tap opens the call's conversation, or delivers to the one open", () => {
 		for (const inReader of [false, true]) {
-			expect(phoneTap(true, inReader, false)).toBe("open-call");
-			expect(phoneTap(true, inReader, true)).toBe("chat-tap");
+			expect(callCircleTap(true, inReader, false)).toBe("open-call");
+			expect(callCircleTap(true, inReader, true)).toBe("chat-tap");
 		}
 	});
 
 	test("outside a call the tap opens the lesson or the door", () => {
-		expect(phoneTap(false, true, false)).toBe("reader-tap");
-		expect(phoneTap(false, false, false)).toBe("open-door");
+		expect(callCircleTap(false, true, false)).toBe("reader-tap");
+		expect(callCircleTap(false, false, false)).toBe("open-door");
 	});
 
 	test("outside a call the lesson and door sheets handle the tap when open", () => {
-		expect(phoneTap(false, true, true)).toBe("chat-tap");
-		expect(phoneTap(false, false, true)).toBe("chat-tap");
+		expect(callCircleTap(false, true, true)).toBe("chat-tap");
+		expect(callCircleTap(false, false, true)).toBe("chat-tap");
 	});
 });
 
@@ -87,6 +88,14 @@ describe("transcript reveal", () => {
 });
 
 describe("wide forms", () => {
+	test("the sheet and the door use the circle, with the reader bar and the full screen keeping their own forms", () => {
+		expect(wideUsesCallCircle(false, "small")).toBe(true);
+		expect(wideUsesCallCircle(false, "page")).toBe(true);
+		expect(wideUsesCallCircle(true, "small")).toBe(false);
+		expect(wideUsesCallCircle(true, "page")).toBe(false);
+		expect(wideUsesCallCircle(false, "full")).toBe(false);
+	});
+
 	test("only the reader and its conversation have a compact bar", () => {
 		expect(wideForm("small", false)).toBe("free");
 		expect(wideForm("small", true)).toBe("bar");

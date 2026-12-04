@@ -125,7 +125,6 @@
 
 - [813-touch-pointer-events-without-active](./touch/813-touch-pointer-events-without-active.md) — Chromium 无头用 CDP 按住按钮，收到触摸 `pointerdown`，`:active` 却没亮。共享按钮显式跟踪主触点的按下、放开和取消，鼠标仍用 `:active`。
 - [812-touch-down-can-arrive-before-active](./touch/812-touch-down-can-arrive-before-active.md) — Chromium 触摸模拟里，手指按在主题卡片上时已经收到 `pointerdown`，但 300ms 内仍未匹配 `:active`。按下反馈用触摸指针事件驱动，抬手、取消或失去捕获时清掉状态，点击和滚动照旧。
-
 - [411-position-keyed-rows-defeat-a-flip-by-node](./touch/411-position-keyed-rows-defeat-a-flip-by-node.md) — 课堂删 aside 后滑动不播或往反方向挪：消息行按下标做 key，删中间一条后 React 把后续节点复用给下一条内容，按节点配对的 FLIP 量的是别的内容；列表贴底时移动的其实是上面的行。改成每层容器记前后各几个、删后按顺序从两头重新取来配对（`phone/slide-into-place.ts`）
 - [410-a-hold-beside-a-card-opens-it-on-release](./touch/410-a-hold-beside-a-card-opens-it-on-release.md) — 手机书架上在卡片旁边按住半秒，长按没起（按下点不在卡片上），松手 WebKit 把 click 吸附到旁边的卡片上照样打开；长按判定看 pointerdown 的目标，click 看吸附后的目标。按下超过长按时长、落在可长按元素上的 click 在面板捕获阶段吞掉（`phone/hold-menu.ts` stepClickGuard），面板根节点关掉选区和 callout
 - [267-a-rulers-nodes-belong-to-the-clone-it-laid-out](./touch/267-a-rulers-nodes-belong-to-the-clone-it-laid-out.md) — 分页量尺交回的是离屏克隆树的节点，按节点身份查摄入树的偏移表全部落空成 0：CFI 对、charOffset 错、单测全绿（测试量尺用的是原树）。先取 CFI 步，在摄入树上解析回节点再取偏移
@@ -445,6 +444,7 @@
 - [79-entry-chunk-reinjects-its-own-stylesheet](./typography/79-entry-chunk-reinjects-its-own-stylesheet.md) — Vite 入口 chunk 运行期再插一遍原始样式表，改 HTML 里的 `<link>` 指向改造过的副本无效；要整份 dist 复制后原地改 CSS
 - [82-duration-200-alone-transitions-every-property](./typography/82-duration-200-alone-transitions-every-property.md) — `duration-*` 不设 `transition-property`，初始值 `all` 让这个元素每个属性都走 200ms 过渡；量计算样式要等满动画时长，否则读到过程值
 - [788-react-puts-px-after-a-bare-scale-number](./typography/788-react-puts-px-after-a-bare-scale-number.md) — 内联样式 `scale: 0.28` 被 React 写成 `0.28px`，浏览器丢掉整条，缩放过渡不生效；独立变换属性传字符串
+- [810-a-second-transition-drops-the-clip-height](./typography/810-a-second-transition-drops-the-clip-height.md) — `cn()` 只保留同一元素最后一条 `transition-[…]`。iPad 通话圆缩回中途，头像还在缩，裁剪盒已掉到最终高度。把高度和淡出属性写在同一条过渡里。
 - [749-tailwind-translate-is-a-separate-transition-property](./typography/749-tailwind-translate-is-a-separate-transition-property.md) — Tailwind v4 的 `translate-y-*` 用独立的 `translate` 属性，`transition-[transform,opacity]` 只看到淡入淡出，位移直接跳到终点。两者都要过渡时用 `transition-[translate,opacity]`
 - [84-js-cannot-read-env-safe-area-inset](./typography/84-js-cannot-read-env-safe-area-inset.md) — 自定义属性里的 `env(safe-area-inset-*)` 从 `getComputedStyle` 拿回来还是那串原文，`parseFloat` 得 NaN；要读数字得让真属性吃掉它（隐藏探针元素的 padding），只有夹取在 JS 里的浮层才需要
 - [90-leading-normal-is-not-the-inherited-line-height](./typography/90-leading-normal-is-not-the-inherited-line-height.md) — shadcn 的文本原语自带 `leading-none`，还原原来的行高要写 `leading-normal`（1.5，preflight 给 `html` 的那个），`leading-[normal]` 是字体建议行距、少 3px
