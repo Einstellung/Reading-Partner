@@ -5,9 +5,9 @@
 // knows (memory: no facts through the model).
 
 import { readingProgress, type BookMeta } from "./file-title";
-import { formatDateTime, t } from "../../../i18n";
+import { t } from "../../../i18n";
 
-// The greeting after the date on Today's hero, by the hour on the device.
+// The greeting over Today's hero, by the hour on the device.
 export type GreetingKey = "shell.today.morning" | "shell.today.afternoon" | "shell.today.evening";
 
 export function greetingKey(hour: number): GreetingKey {
@@ -16,11 +16,10 @@ export function greetingKey(hour: number): GreetingKey {
   return "shell.today.evening";
 }
 
-// The line over the hero's page number: the day as the locale writes it, then
-// the greeting.
+// The line over the hero's page number: the greeting alone. No date: it said
+// nothing the reader needed, and in a call Lumen's name pill stood on it.
 export function heroEyebrow(now: Date): string {
-  const day = formatDateTime(now, { weekday: "long", month: "long", day: "numeric" });
-  return `${day} · ${t(greetingKey(now.getHours()))}`;
+  return t(greetingKey(now.getHours()));
 }
 
 // What the hero shows of the book being read: the page the reader is on, the

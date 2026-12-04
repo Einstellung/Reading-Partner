@@ -23,8 +23,8 @@ test("the greeting follows the hour: morning from five, afternoon from noon, eve
 });
 
 test("the eyebrow is the day as the locale writes it, then the greeting", () => {
-  expect(heroEyebrow(new Date(2026, 11, 3, 20, 15))).toBe("Thursday, December 3 · Good evening");
-  expect(heroEyebrow(new Date(2026, 11, 4, 9, 0))).toBe("Friday, December 4 · Good morning");
+  expect(heroEyebrow(new Date(2026, 11, 3, 20, 15))).toBe("Good evening");
+  expect(heroEyebrow(new Date(2026, 11, 4, 9, 0))).toBe("Good morning");
 });
 
 test("the figures are the page, the length and how far in", () => {
