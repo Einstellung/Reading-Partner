@@ -122,22 +122,6 @@ export function fileCountLabel(count: number): string {
   return t("library.count.files", { count });
 }
 
-// How many tones a cover with no image can be set in (CoverBand.tsx).
-export const PLACEHOLDER_TONES = 5;
-
-// Which tone a cover with no image is set in: the same book always gets the
-// same one, so it is recognisable from one visit to the next, and neighbours on
-// a shelf usually differ.
-export function placeholderTone(fileName: string): number {
-  // FNV-1a, then murmur3's finaliser so the low bits the modulo reads are
-  // mixed: names that differ in one letter ("Vol 1", "Vol 2") land apart.
-  let h = 0x811c9dc5;
-  for (const ch of fileName) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193);
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) % PLACEHOLDER_TONES;
-}
-
 // The line under "Topics": how many questions are on the shelf and how many
 // books stand behind them. Books are counted once however many topics they are
 // filed under — the shelf is a shelf, not a sum of shelves — by book id where

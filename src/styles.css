@@ -86,6 +86,21 @@
     --rail-4: #3f6a8a;
     --rail-5: #7a5378;
 
+    /* The covers of books with no cover image (shelf/typeset-cover.ts): a soft
+       tint each, picked per book, and an ink for the title and the rule on it.
+       Muted and a step off the paper, so a shelf of them reads as cloth
+       bindings rather than as swatches; forest is the one dark binding. */
+    --cover-sage: #dde2d4;
+    --cover-sage-ink: #343a30;
+    --cover-cream: #f0ebe1;
+    --cover-cream-ink: #3a3830;
+    --cover-slate: #d7dee5;
+    --cover-slate-ink: #2f363d;
+    --cover-lilac: #e5dce4;
+    --cover-lilac-ink: #3d343c;
+    --cover-forest: #2e3a2f;
+    --cover-forest-ink: #e7e5da;
+
     /* The neutral second rank: a chip, a selected row, a selected tool, the
        active sidebar row, a "secondary" button. One step deeper than --muted so
        it reads as chosen against the panel it sits on. */
@@ -247,6 +262,13 @@
     --shell-ground: #ebe4d3;
     --hero-glow: #f1e1bd;
 
+    --cover-sage: #d9dcc9;
+    --cover-cream: #ebe2cf;
+    --cover-slate: #d3d8d8;
+    --cover-lilac: #e1d5d6;
+    --cover-forest: #333f30;
+    --cover-forest-ink: #ece5d2;
+
     /* Multiplied over the page raster: white paper comes out exactly this
        colour and black ink stays black, which is why the reader can tint a
        bitmap it never re-renders. One step deeper than the chrome around it, so
@@ -299,6 +321,17 @@
     --border-subtle: #2a2b2e;
     --border-faint: #232427;
 
+    --cover-sage: #2c322c;
+    --cover-sage-ink: #cdd3c6;
+    --cover-cream: #33312c;
+    --cover-cream-ink: #d8d3c7;
+    --cover-slate: #2a3037;
+    --cover-slate-ink: #c9d0d7;
+    --cover-lilac: #332d34;
+    --cover-lilac-ink: #d6ccd5;
+    --cover-forest: #1e2820;
+    --cover-forest-ink: #cdd6c8;
+
     --color-neutral-700: #b8b5ae;
   }
 }
@@ -343,6 +376,16 @@
   --color-desk: var(--desk);
   --color-shell-ground: var(--shell-ground);
   --color-hero-glow: var(--hero-glow);
+  --color-cover-sage: var(--cover-sage);
+  --color-cover-sage-ink: var(--cover-sage-ink);
+  --color-cover-cream: var(--cover-cream);
+  --color-cover-cream-ink: var(--cover-cream-ink);
+  --color-cover-slate: var(--cover-slate);
+  --color-cover-slate-ink: var(--cover-slate-ink);
+  --color-cover-lilac: var(--cover-lilac);
+  --color-cover-lilac-ink: var(--cover-lilac-ink);
+  --color-cover-forest: var(--cover-forest);
+  --color-cover-forest-ink: var(--cover-forest-ink);
 
   /* The display face, for the few headings that name what the reader is
      looking at (docs/52). No webfont and no <link>: iOS already ships Georgia
