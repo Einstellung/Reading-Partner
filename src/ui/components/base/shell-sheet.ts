@@ -12,7 +12,8 @@ import { useLayoutEffect } from "react";
 
 export const SHEET_INSET_PROPERTY = "--shell-sheet-inset";
 export const SHEET_INSET_PX = 8;
-export const SHEET_RADIUS_PX = 22;
+// DoorChat applies the same radius as the sheet's --r-window token.
+export const SHEET_RADIUS_PX = 32;
 
 /** The inset where the sheet is drawn, 0px where it is not. */
 export const SHEET_INSET = `var(${SHEET_INSET_PROPERTY}, 0px)`;
@@ -31,13 +32,13 @@ export function useShellSheet(drawn: boolean): void {
 
 /**
  * The column beside the sidebar drawn as the sheet: my-2 and mr-2 are
- * SHEET_INSET_PX, and the radius is SHEET_RADIUS_PX. The sidebar beside it
+ * SHEET_INSET_PX, and rounded-window reads --r-window. The sidebar beside it
  * brings its own room on the left.
  */
-export const SHEET_CLASS = "relative min-w-0 flex-1 my-2 mr-2 overflow-hidden rounded-[22px] bg-sheet [--page:var(--sheet)] lg:[--shell-sheet-tools-room:54px]";
+export const SHEET_CLASS = "relative min-w-0 flex-1 my-2 mr-2 overflow-hidden rounded-window bg-sheet shadow-float [--page:var(--sheet)] lg:[--shell-sheet-tools-room:54px]";
 
 // Match the top inset of LumenTop's off-reader call key. The wider touch target
 // grows around the same horizontal centre. At lg the shelf reserves the tool's
 // 10px inset and maximum 44px height on its own.
 export const SHEET_SIDEBAR_TOGGLE_CLASS =
-  "absolute left-[12px] top-[10px] z-10 text-muted-foreground can-hover:hover:bg-muted/65 coarse:left-2 max-lg:hidden";
+  "absolute left-[12px] top-[10px] z-10 text-muted-foreground coarse:left-2 max-lg:hidden";

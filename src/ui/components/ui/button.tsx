@@ -1,6 +1,5 @@
 // shadcn/ui Button, with the variant and size tables rewritten from the buttons
-// this app already had rather than shadcn's defaults (docs/30). Three rules the
-// generated version does not carry:
+// this app already had rather than shadcn's defaults (docs/30). Local rules:
 //
 // - every size that grows with its content ends in `coarse:min-h-[44px]`, and
 //   every fixed-size one in `coarse:h-11 coarse:w-11`. shadcn ships 32/36/40px,
@@ -9,6 +8,7 @@
 // - `size="link"` carries the 44px target as HIT_44's centred pseudo-element
 //   instead, because a text link inside a sentence cannot grow (docs/pitfall/75).
 // - hover fills are behind `can-hover:`, so a tap never leaves one stuck on.
+// - the press scale works on any pointer when motion is allowed.
 // - it is a forwardRef. The generated file is written for React 19, where `ref`
 //   is an ordinary prop; on React 18 a plain function component drops it and
 //   says nothing in a production build (docs/pitfall/95).
@@ -21,7 +21,11 @@ import { HIT_44 } from "@/ui/components/base/buttons";
 import { cn } from "@/ui/components/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 disabled:cursor-default disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  [
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 disabled:cursor-default disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+    "motion-safe:not-disabled:[&:is(:active,[data-touch-pressed])]:scale-[0.96]",
+    "motion-safe:transition-[scale,background-color] motion-safe:duration-[var(--d-base),var(--d-fast)] motion-safe:ease-[var(--jelly),ease]",
+  ],
   {
     variants: {
       // Colour and border only. Anything about size lives in `size`, so the two
@@ -116,6 +120,24 @@ const buttonVariants = cva(
         link: `relative p-0 coarse:px-2 coarse:py-1.5 ${HIT_44}`,
       },
     },
+    compoundVariants: [
+      {
+        variant: "ghost",
+        size: ["composer", "composer-sm", "float", "badge"],
+        class: "can-hover:hover:bg-foreground/5",
+      },
+      {
+        variant: "ghost",
+        size: "float",
+        // A popover surface painted by ::before sits over the button's own
+        // background. Tint that surface so the hover also reaches its centre.
+        class: [
+          "[&[class~='before:bg-popover']]:motion-safe:before:[transition:background-color_var(--d-fast)_ease]",
+          "[&[class~='before:bg-popover']]:can-hover:hover:bg-transparent",
+          "[&[class~='before:bg-popover']]:can-hover:hover:before:bg-[color-mix(in_srgb,var(--muted)_65%,var(--popover))]",
+        ],
+      },
+    ],
     defaultVariants: { variant: "default", size: "default" },
   },
 );
@@ -126,13 +148,40 @@ const Button = React.forwardRef<
   HTMLButtonElement,
   React.ComponentProps<"button"> &
     VariantProps<typeof buttonVariants> & { asChild?: boolean }
->(function Button({ className, variant, size, asChild = false, ...props }, ref) {
+>(function Button({
+  className, variant, size, asChild = false,
+  onPointerDown, onPointerUp, onPointerCancel, onLostPointerCapture, ...props
+}, ref) {
   const Comp = asChild ? Slot : "button";
+  // Touch can deliver pointer events without entering :active (pitfall 813).
+  const clearTouchPress = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "touch" && event.isPrimary) {
+      event.currentTarget.removeAttribute("data-touch-pressed");
+    }
+  };
   return (
     <Comp
       ref={ref}
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        if (event.pointerType === "touch" && event.isPrimary && !event.defaultPrevented) {
+          event.currentTarget.setAttribute("data-touch-pressed", "");
+        }
+      }}
+      onPointerUp={(event) => {
+        clearTouchPress(event);
+        onPointerUp?.(event);
+      }}
+      onPointerCancel={(event) => {
+        clearTouchPress(event);
+        onPointerCancel?.(event);
+      }}
+      onLostPointerCapture={(event) => {
+        clearTouchPress(event);
+        onLostPointerCapture?.(event);
+      }}
       {...props}
     />
   );
