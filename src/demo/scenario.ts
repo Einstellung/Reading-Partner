@@ -19,6 +19,8 @@ export interface ScenarioBook {
   title: string;
   /** "epub" or "pdf". A book without a file in src/demo/books is a cover only. */
   format: "epub" | "pdf";
+  /** Show the typeset cover on the demo shelf while keeping the original book bytes. */
+  typesetCover?: boolean;
   /** Minutes since it was added and since it was last opened. */
   addedMinutesAgo?: number;
   openedMinutesAgo?: number;

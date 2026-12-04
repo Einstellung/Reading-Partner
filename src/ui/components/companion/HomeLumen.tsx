@@ -8,7 +8,7 @@
 //
 // Rendering and event binding only.
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/utils";
@@ -16,7 +16,7 @@ import type { HomeLumenSlots } from "./home-lumen";
 
 // Out and back in at the same pace as the top's own fade (LumenTop.tsx).
 const FADE = "motion-safe:transition-[opacity,visibility] motion-safe:duration-300";
-const AWAY = "invisible opacity-0";
+const AWAY = "pointer-events-none invisible opacity-0";
 
 export function HomeLumen({
 	slots,
@@ -25,7 +25,6 @@ export function HomeLumen({
 	avatar,
 	line,
 	onTap,
-	figureStyle,
 }: {
 	slots: HomeLumenSlots;
 	shown: boolean;
@@ -33,12 +32,19 @@ export function HomeLumen({
 	avatar: ReactNode;
 	line: string | null;
 	onTap: () => void;
-	figureStyle: CSSProperties;
 }) {
 	return (
 		<>
 			{createPortal(
-				<div className={cn("h-full w-full", FADE, !shown && AWAY)} style={figureStyle}>
+				<div
+					aria-hidden={!shown || undefined}
+					className={cn(
+						// The pool and halo are the first two layers of the companion drawing.
+						"h-full w-full [&_[data-companion]>span:nth-child(-n+2)]:opacity-5",
+						FADE,
+						!shown && AWAY,
+					)}
+				>
 					{avatar}
 				</div>,
 				slots.lumen,
@@ -49,20 +55,22 @@ export function HomeLumen({
 						type="button"
 						data-lumen="bubble"
 						aria-haspopup="dialog"
+						aria-hidden={!shown || undefined}
+						tabIndex={shown ? undefined : -1}
 						onClick={onTap}
 						className={cn(
-							"relative block w-fit max-w-full cursor-pointer rounded-[20px] bg-card px-4 py-3 text-left text-foreground",
-							"shadow-[0_12px_32px_-14px_rgb(37_41_34/0.26),0_1px_3px_rgb(37_41_34/0.06)]",
+							"relative block min-h-11 w-fit max-w-full cursor-pointer rounded-[20px] bg-card px-4 py-3 text-left text-foreground",
+							"shadow-[0_16px_32px_-14px_rgb(37_41_34/0.2),0_1px_3px_rgb(37_41_34/0.05)]",
 							"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-							phone ? "text-[15px] leading-[1.45]" : "text-[16px] leading-[1.45]",
+							phone ? "px-3.5 text-[14px]/[1.4]" : "text-[16px]/[1.4]",
 							FADE,
 							!shown && AWAY,
 						)}
 					>
-						{/* The tail, on the side he is on, low, pointing at him. */}
+						{/* The tail sits on his side of the bubble, below the first line. */}
 						<span
 							aria-hidden="true"
-							className={cn("absolute -left-[5px] size-3 rotate-45 rounded-[2px] bg-card", phone ? "top-[58%]" : "bottom-[14px]")}
+							className={cn("pointer-events-none absolute -left-[5px] size-3 rotate-45 rounded-[2px] bg-card", phone ? "top-[58%]" : "bottom-[14px]")}
 						/>
 						<span className="relative line-clamp-4">{line}</span>
 					</button>,

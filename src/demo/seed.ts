@@ -12,6 +12,7 @@ import { BOX_DIR } from "../box/store";
 import type { BoxItem } from "../box/types";
 import { fulltextFile } from "../fulltext/store";
 import { FULLTEXT_VERSION, type Fulltext } from "../fulltext/types";
+import { coverFailurePath, type CoverFailure } from "../reading/covers/cover-cache";
 import { parseEpub } from "../reading/epub/file/parse";
 import { fulltextFrom } from "../reading/epub/fulltext";
 import { paginationFile, parsePagination } from "../reading/epub/pagination-store";
@@ -75,6 +76,19 @@ export async function seedFiles(
       const openedAt = book.openedMinutesAgo === undefined ? undefined : now - book.openedMinutesAgo * MINUTE;
       ids.set(book.key, { hash, path, openedAt });
       if (bytes) out.push({ path, bytes });
+      if (book.typesetCover && book.format === "epub") {
+        // Seed the same no-cover marker the shelf writes for a coverless EPUB.
+        // Keeping the bytes intact also keeps the id used by saved annotations and threads.
+        const cover: CoverFailure = {
+          at: now,
+          name: book.title,
+          path,
+          reader: "epub",
+          reason: "no-pages",
+          message: "Typeset cover selected for the demo shelf",
+        };
+        out.push({ path: coverFailurePath(hash), bytes: JSON.stringify(cover) });
+      }
       const addedAt = now - (book.addedMinutesAgo ?? 60 * 24 * 7) * MINUTE;
       books[hash] = {
         hash,

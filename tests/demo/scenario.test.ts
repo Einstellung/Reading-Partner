@@ -15,6 +15,7 @@ import { DEFAULT_SETTINGS } from "../../src/platform/app/settings";
 import { STATE_FILE, type ViewStateFile } from "../../src/platform/app/storage";
 import { fulltextFile } from "../../src/fulltext/store";
 import { FULLTEXT_VERSION, type Fulltext } from "../../src/fulltext/types";
+import { coverFailurePath, coverRetryDue, parseCoverFailure } from "../../src/reading/covers/cover-cache";
 import { PAGINATION_VERSION } from "../../src/reading/epub/paginate";
 import { paginationFile, parsePagination } from "../../src/reading/epub/pagination-store";
 import { restoreTarget } from "../../src/reading/epub/reader-logic";
@@ -86,6 +87,11 @@ describe("demo scenarios", () => {
         },
       });
       const ids = await bookIds(scenario, bytesOf);
+      for (const book of scenario.library.topics.flatMap((topic) => topic.books)) {
+        if (!book.typesetCover || book.format !== "epub") continue;
+        const marker = parseCoverFailure(JSON.parse(text(coverFailurePath(ids.get(book.key)!)) ?? "null"));
+        expect(coverRetryDue(marker, 1_700_000_000_000)).toBe(false);
+      }
       for (const [key, entry] of Object.entries(scenario.threads)) {
         const hash = ids.get(key) as string;
         expect(files.has(`threads-${hash}.json`)).toBe(true);

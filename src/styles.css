@@ -197,7 +197,7 @@
 
     /* The warm light behind Today's hero, the book being read. Drawn as a wide
        soft radial that fades out well before its edge, never as a fill. */
-    --hero-glow: #f5e9cc;
+    --hero-glow: rgb(240 219 174 / 0.25);
 
     /* The colour the reader multiplies over a rasterized page. Nothing on the
        default palette: a PDF page is already paper-white, and the app's own
@@ -271,7 +271,7 @@
 
     --sheet: #fcf8ee;
     --shell-ground: #ebe4d3;
-    --hero-glow: #f1e1bd;
+    --hero-glow: rgb(239 213 157 / 0.21);
 
     --cover-sage: #d9dcc9;
     --cover-cream: #ebe2cf;

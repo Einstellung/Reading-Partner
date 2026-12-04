@@ -24,8 +24,8 @@ export type HeroLayout = "wide" | "phone";
 
 // Tracked small capitals in Latin scripts; CJK has no case and keeps the tracking.
 const EYEBROW = "text-[12px] leading-4 font-semibold uppercase tracking-[0.08em] text-faint-foreground";
-const COVER_TILT = "-rotate-[2.5deg]";
-const COVER_SHADOW = "shadow-[0_22px_44px_-18px_rgb(37_41_34/0.34),0_3px_8px_rgb(37_41_34/0.08)]";
+const COVER_SHAPE = "aspect-[19/29] translate-x-[4px] -rotate-[1.8deg] rounded-l-[4px] rounded-r-xl";
+const COVER_SHADOW = "shadow-[0_24px_40px_-17px_rgb(37_41_34/0.33),0_5px_10px_-3px_rgb(37_41_34/0.14)]";
 
 export function HomeHero({
   layout,
@@ -54,18 +54,25 @@ export function HomeHero({
   const figuresLabel = heroFiguresLabel(figures);
 
   const cover = (
-    <div className={cn("relative isolate flex-none", wide ? "w-[212px]" : "w-[150px]")}>
-      {/* Behind the cover: his head and both eyes out past its right edge. */}
+    <div className={cn("relative isolate flex-none", wide ? "w-[172px] lg:w-[190px]" : "w-[clamp(124px,37vw,144px)]")}>
+      {/* His art reaches under the book. The full button stays beside it. */}
       <div
         ref={lumenRef}
-        className={cn("absolute z-0", wide ? "-right-[78px] top-[5%] size-[120px]" : "-right-[64px] top-[3%] size-[100px]")}
+        className={cn(
+          "absolute left-[calc(100%+4px)] z-0 w-12",
+          wide
+            ? "top-[14%] h-[100px] [--companion-figure-inset:0_0_0_-52px]"
+            : "top-[12%] h-20 [--companion-figure-inset:0_11px_0_-43px]",
+        )}
       />
       {book ? (
         <button
           type="button"
           className={cn(
-            "relative z-10 block w-full cursor-pointer overflow-hidden rounded-[3px] bg-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
-            COVER_TILT,
+            "relative z-10 block w-full cursor-pointer overflow-hidden bg-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&>span]:h-full [&>span]:border-0",
+            // The spine is a shallow edge across the image or the typeset cover.
+            "after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:w-3 after:bg-[linear-gradient(to_right,rgb(37_41_34/0.1),transparent)]",
+            COVER_SHAPE,
             COVER_SHADOW,
           )}
           aria-label={`${t("shell.vestibule.continueReading")}: ${book.title}`}
@@ -76,17 +83,15 @@ export function HomeHero({
       ) : (
         <span
           className={cn(
-            "relative z-10 block aspect-[3/4] w-full rounded-[3px]",
-            COVER_TILT,
+            "relative z-10 block w-full",
+            COVER_SHAPE,
             book === undefined ? "animate-pulse bg-muted" : "border border-dashed border-border bg-page",
           )}
           aria-hidden="true"
         />
       )}
       {wide && (
-        // Over the figures, anchored by its foot so a longer question grows up
-        // into the air above the hero rather than down onto the date.
-        <div ref={bubbleRef} className="absolute bottom-[calc(100%-22px)] left-[calc(100%+44px)] z-20 w-[min(24rem,calc(100vw-28rem))]" />
+        <div ref={bubbleRef} className="absolute bottom-[calc(100%-23px)] left-[calc(100%+38px)] z-20 w-[min(24rem,calc(100vw-17rem))]" />
       )}
     </div>
   );
@@ -119,7 +124,7 @@ export function HomeHero({
                 // Size and leading in one class: a leading class before a size
                 // class is dropped by cn() (tailwind-merge), and the numeral
                 // would stand in a 1.5 line box.
-                wide ? "text-[124px]/[0.8]" : "text-[100px]/[0.8]",
+                wide ? "text-[108px]/[0.82] lg:text-[116px]/[0.82]" : "text-[92px]/[0.84]",
               )}
             >
               {figures.page}
@@ -127,7 +132,7 @@ export function HomeHero({
             {figures.pages !== null && (
               <span
                 aria-hidden="true"
-                className={cn("ml-3 tabular-nums text-faint-foreground", wide ? "text-[24px]" : "text-[21px]")}
+                className={cn("ml-2 tabular-nums text-faint-foreground", wide ? "text-[24px]" : "text-[20px]")}
               >
                 / {figures.pages}
               </span>
@@ -136,8 +141,8 @@ export function HomeHero({
         )}
         <h2
           className={cn(
-            "m-0 line-clamp-2 font-bold text-muted-foreground",
-            figures.page !== null && (wide ? "mt-6" : "mt-5"),
+            "m-0 line-clamp-2 font-bold text-foreground",
+            figures.page !== null && (wide ? "mt-5" : "mt-4"),
             wide ? "text-[20px]/[1.3]" : "text-[18px]/[1.3]",
           )}
         >
@@ -150,15 +155,15 @@ export function HomeHero({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(figures.progress * 100)}
-            className={cn("mt-3.5 h-[3px] overflow-hidden rounded-full bg-border", wide ? "w-[280px]" : "w-full")}
+            className={cn("mt-3 h-[3px] w-full overflow-hidden rounded-full bg-border", wide && "max-w-[280px]")}
           >
-            <div className="h-full rounded-full bg-accent-line" style={{ width: `${figures.progress * 100}%` }} />
+            <div className="h-full rounded-full bg-accent-line/80" style={{ width: `${figures.progress * 100}%` }} />
           </div>
         )}
         <Button
           variant="cta"
           size="pill"
-          className={cn(wide ? "mt-7 w-fit" : "mt-6 w-full")}
+          className={cn(wide ? "mt-6 w-fit" : "mt-5 w-full")}
           onClick={onContinue}
         >
           {t("shell.vestibule.continueReading")}
@@ -167,33 +172,28 @@ export function HomeHero({
       </>
     );
 
-  // A faint warm light behind the cover and the figures. On the wide page the
-  // top 112px of it lies above the page's edge; the mask fades it in across that
-  // edge so it does not end in a line against the white sheet.
+  // The ellipse fades to transparent on every side before it meets the page edge.
   const glow = (
     <div
       aria-hidden="true"
       className={cn(
         "pointer-events-none absolute -z-10 bg-[radial-gradient(closest-side,var(--color-hero-glow),transparent)]",
         wide
-          ? "inset-x-[12%] -top-28 h-[460px] [mask-image:linear-gradient(to_bottom,transparent_24%,black_48%)]"
-          : "-top-10 -right-24 h-[380px] w-[120%]",
+          ? "-top-7 -left-8 h-[300px] w-[min(100%,630px)]"
+          : "-top-1 inset-x-0 h-[300px]",
       )}
     />
   );
 
   if (wide) {
     return (
-      <section className="group/hero relative isolate pt-10" aria-label={t("shell.vestibule.continueReading")}>
+      <section className="group/hero relative isolate pt-7" aria-label={t("shell.vestibule.continueReading")}>
         {glow}
-        {/* The cover and the figures are one group, centred in the page. With a
-            question in the bubble the figures sit under it, as in the
-            reference; without one they centre on the cover. */}
-        <div className="flex items-center justify-center gap-[72px] has-[[data-lumen=bubble]]:items-start">
+        <div className="flex items-center gap-12 lg:gap-16 has-[[data-lumen=bubble]]:items-start">
           {cover}
-          <div className="flex min-w-0 max-w-[24rem] flex-initial flex-col items-start group-has-[[data-lumen=bubble]]/hero:pt-[74px]">
+          <div className="flex min-w-0 max-w-[24rem] flex-1 flex-col items-start group-has-[[data-lumen=bubble]]/hero:pt-16">
             {eyebrow}
-            <div className="mt-6 flex w-full flex-col items-start">{body}</div>
+            <div className="mt-5 flex w-full flex-col items-start">{body}</div>
           </div>
         </div>
       </section>
@@ -204,11 +204,11 @@ export function HomeHero({
     <section className="relative isolate" aria-label={t("shell.vestibule.continueReading")}>
       {glow}
       {eyebrow}
-      <div className="mt-5 flex items-start">
+      <div className="mt-4 flex items-start">
         {cover}
-        <div ref={bubbleRef} className="ml-[74px] mt-[30px] min-w-0 flex-1" />
+        <div ref={bubbleRef} className="mt-14 ml-14 min-w-0 flex-1" />
       </div>
-      <div className="mt-8 flex flex-col">{body}</div>
+      <div className="mt-12 flex flex-col">{body}</div>
     </section>
   );
 }

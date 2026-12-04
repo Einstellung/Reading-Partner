@@ -559,7 +559,6 @@ export function LumenTop({
 			phone={asPhone}
 			line={homeBubbleLine(box.items)}
 			onTap={tap}
-			figureStyle={FIGURE_SMALL}
 			avatar={
 				<Companion
 					handle={handle}
@@ -571,7 +570,8 @@ export function LumenTop({
 					onActivate={tap}
 					data-lumen="home-head"
 					data-modality={modality}
-					className="pointer-events-auto h-full w-full touch-none select-none rounded-full outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]"
+					tabIndex={atHome ? undefined : -1}
+					className="h-full w-full touch-none select-none outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none"
 				/>
 			}
 		/>
