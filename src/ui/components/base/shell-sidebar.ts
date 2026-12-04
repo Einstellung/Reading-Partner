@@ -82,8 +82,15 @@ export function sidebarNavClass(collapsed: boolean): string {
 
 // One row, in both widths. h-11 is the 44px touch target either way; the rail is
 // 44 wide and grows to the full column when the labels join it.
-const ROW_RAIL =
-  "h-11 w-11 flex-none justify-center rounded-full px-0 text-muted-foreground can-hover:hover:bg-background/60";
+const ROW_RAIL = [
+  "h-11 w-11 flex-none justify-center rounded-full px-0 text-muted-foreground can-hover:hover:bg-foreground/4",
+  "motion-safe:not-disabled:[&:is(:active,[data-touch-pressed])]:scale-[0.97]",
+  "motion-safe:transition-[scale,background-color,color,box-shadow]",
+  "motion-safe:duration-[var(--d-base),var(--d-fast),var(--d-fast),var(--d-fast)] motion-safe:ease-[var(--jelly),ease,ease,ease]",
+].join(" ");
+
+// The selected pill uses the sheet surface, including when paper tint is on.
+export const SIDEBAR_ROW_ACTIVE = "bg-sheet text-foreground shadow-float can-hover:hover:bg-sheet";
 
 export function sidebarRowClass(collapsed: boolean): string {
   return collapsed ? ROW_RAIL : `${ROW_RAIL} lg:w-full lg:justify-start lg:gap-2.5 lg:px-3`;

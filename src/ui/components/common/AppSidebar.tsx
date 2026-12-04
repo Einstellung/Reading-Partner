@@ -21,6 +21,7 @@ import { IconBooks, IconMeals, IconGear, IconRestart, IconSidebar, IconToday } f
 import { restartLabel, type UpdateState } from "../../../platform/app/update-policy";
 import { shellNavItems, type ShellNavId } from "../base/shell-nav";
 import {
+  SIDEBAR_ROW_ACTIVE,
   collapseToggleTitle,
   sidebarLabelClass,
   sidebarNameClass,
@@ -41,11 +42,6 @@ const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
   settings: IconGear,
 };
 
-// The active row is a pill of the sheet's paper on the ground, the page it
-// names cut from the same stuff. Depth and a medium label, not a hue.
-const ROW_ACTIVE =
-  "bg-sheet text-foreground shadow-[0_1px_2px_rgb(37_41_34/0.06)] can-hover:hover:bg-sheet";
-
 function Row(props: {
   label: string;
   icon: (p: { size?: number }) => JSX.Element;
@@ -63,7 +59,7 @@ function Row(props: {
       variant="ghost"
       size={null}
       className={`relative ${sidebarRowClass(props.collapsed)}${
-        props.active ? ` ${ROW_ACTIVE}` : ""
+        props.active ? ` ${SIDEBAR_ROW_ACTIVE}` : ""
       }`}
       // The title is the label a rail cannot show. It never fires on touch,
       // which is what aria-label is for.
