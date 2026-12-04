@@ -34,4 +34,10 @@ export function useShellSheet(drawn: boolean): void {
  * SHEET_INSET_PX, and the radius is SHEET_RADIUS_PX. The sidebar beside it
  * brings its own room on the left.
  */
-export const SHEET_CLASS = "relative min-w-0 flex-1 my-2 mr-2 overflow-hidden rounded-[22px] bg-sheet [--page:var(--sheet)]";
+export const SHEET_CLASS = "relative min-w-0 flex-1 my-2 mr-2 overflow-hidden rounded-[22px] bg-sheet [--page:var(--sheet)] lg:[--shell-sheet-tools-room:54px]";
+
+// Match the top inset of LumenTop's off-reader call key. The wider touch target
+// grows around the same horizontal centre. At lg the shelf reserves the tool's
+// 10px inset and maximum 44px height on its own.
+export const SHEET_SIDEBAR_TOGGLE_CLASS =
+  "absolute left-[12px] top-[10px] z-10 text-muted-foreground can-hover:hover:bg-muted/65 coarse:left-2 max-lg:hidden";

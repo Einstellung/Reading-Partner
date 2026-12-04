@@ -1,6 +1,6 @@
 // The shell sidebar's rendered contract, pinned by a static render: the
 // wordmark, the items plus Settings, every row a 44px target, the labels only
-// from `lg` up, the collapse toggle in both shapes, and the alert dot on the
+// from `lg` up, the sheet's collapse toggle in both shapes, and the alert dot on the
 // affordance that leads to it. Which item is lit is decided in shell-nav.test.ts;
 // the widths and the stored choice in shell-sidebar.test.ts. Run: bun test.
 
@@ -10,7 +10,7 @@ import {
   applyCompanionNameSetting,
   resetCompanionNameForTest,
 } from "../../../../src/ui/components/base/use-companion-name";
-import AppSidebar from "../../../../src/ui/components/common/AppSidebar";
+import AppSidebar, { ShellSidebarToggle } from "../../../../src/ui/components/common/AppSidebar";
 
 function render(
   over: {
@@ -29,11 +29,14 @@ function render(
       onOpenSettings={() => {}}
       settingsAlert={over.alert ?? false}
       collapsed={over.collapsed ?? false}
-      onToggleCollapsed={() => {}}
       companionShown={true}
       onToggleCompanion={() => {}}
     />,
   );
+}
+
+function renderToggle(collapsed: boolean) {
+  return renderToStaticMarkup(<ShellSidebarToggle collapsed={collapsed} onToggle={() => {}} />);
 }
 
 test("the three items and Settings read as text, in order", () => {
@@ -48,7 +51,7 @@ test("with meals off there is no Meals row", () => {
   const html = render({ meals: false });
   expect(html).not.toContain(">Meals<");
   expect(html.indexOf(">Topics<")).toBeGreaterThan(html.indexOf(">Today<"));
-  expect(html.match(/h-11 w-11/g)?.length).toBe(4);
+  expect(html.match(/h-11 w-11/g)?.length).toBe(3);
 });
 
 // The labels leave the flow on the rail, so every row keeps its name for a
@@ -61,20 +64,20 @@ test("every row is named whether or not its label is showing", () => {
   }
 });
 
-// The rows and the collapse toggle, by the box they all share; the wordmark
-// above them is the same height and is not one of them.
-test("every row and the toggle are 44px touch targets", () => {
-  expect(render().match(/h-11 w-11/g)?.length).toBe(5);
-  expect(render({ collapsed: true }).match(/h-11 w-11/g)?.length).toBe(5);
+test("every row and the sheet toggle are 44px touch targets", () => {
+  expect(render().match(/h-11 w-11/g)?.length).toBe(4);
+  expect(render({ collapsed: true }).match(/h-11 w-11/g)?.length).toBe(4);
+  expect(renderToggle(false)).toContain("coarse:h-11 coarse:w-11");
 });
 
-// The app's own icon, at the size the artwork is drawn for, and its name in the
-// display face. The name leaves on the rail; the icon does not.
+// The app icon stays on the rail while the name follows the width.
 test("the wordmark is the app icon and the app's name", () => {
   const html = render();
   expect(html).toContain("app-icon");
   expect(html).toContain("Reading Partner");
   expect(html).toContain("h-7 w-7 flex-none rounded-[7px]");
+  expect(html).toContain("text-[15px] font-semibold tracking-[-0.015em]");
+  expect(html).not.toContain("font-display");
 });
 
 // Collapsed is the rail at every width, so nothing in it carries an `lg:`
@@ -90,25 +93,23 @@ test("collapsed drops the labelled column entirely", () => {
 // One toggle, named for what it will do, and hidden below `lg` where the
 // sidebar is the rail whatever the reader chose.
 test("the collapse toggle is in both shapes and says what it does next", () => {
-  const wide = render();
+  const wide = renderToggle(false);
   expect(wide.match(/max-lg:hidden/g)?.length).toBe(1);
   expect(wide).toContain('title="Collapse sidebar"');
   expect(wide).toContain('aria-expanded="true"');
 
-  const rail = render({ collapsed: true });
+  const rail = renderToggle(true);
   expect(rail.match(/max-lg:hidden/g)?.length).toBe(1);
   expect(rail).toContain('title="Expand sidebar"');
   expect(rail).toContain('aria-expanded="false"');
 });
 
-// Labelled it ends the wordmark row; collapsed it is the first thing under the
-// app icon and above Today.
-test("the toggle sits after the wordmark and before the destinations", () => {
-  for (const html of [render(), render({ collapsed: true })]) {
-    const icon = html.indexOf("app-icon");
-    const toggle = html.search(/aria-label="(Collapse|Expand) sidebar"/);
-    expect(toggle).toBeGreaterThan(icon);
-    expect(html.indexOf('aria-label="Today"')).toBeGreaterThan(toggle);
+test("the toggle controls the sidebar from the sheet", () => {
+  for (const collapsed of [false, true]) {
+    const html = render({ collapsed });
+    expect(html).toContain('id="shell-sidebar"');
+    expect(html).not.toContain(`${collapsed ? "Expand" : "Collapse"} sidebar`);
+    expect(renderToggle(collapsed)).toContain('aria-controls="shell-sidebar"');
   }
 });
 
@@ -141,7 +142,6 @@ test("the restart-to-update row appears only with an update waiting", () => {
         onOpenSettings={() => {}}
         settingsAlert={false}
         collapsed={false}
-        onToggleCollapsed={() => {}}
         companionShown={true}
         onToggleCompanion={() => {}}
         update={update}
