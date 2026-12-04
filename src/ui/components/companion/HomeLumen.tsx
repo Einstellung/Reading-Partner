@@ -8,7 +8,7 @@
 //
 // Rendering and event binding only.
 
-import { cloneElement, type ReactElement } from "react";
+import { cloneElement, useRef, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/utils";
@@ -47,6 +47,12 @@ export function HomeLumen({
 	line: string | null;
 	onTap: () => void;
 }) {
+	// While he is away (in a call's circle) the bubble keeps its last line, faded
+	// out, so the hero's layout, which follows whether a bubble is there, holds
+	// still when the call delivers the box card and the line goes.
+	const lastLine = useRef(line);
+	if (line !== null) lastLine.current = line;
+	const bubbleLine = line ?? (shown ? null : lastLine.current);
 	return (
 		<>
 			{createPortal(
@@ -65,7 +71,7 @@ export function HomeLumen({
 				</div>,
 				slots.lumen,
 			)}
-			{line !== null &&
+			{bubbleLine !== null &&
 				createPortal(
 					// Entrance and float compose with the button's own hover transition.
 					<div className="motion-safe:animate-[home-lumen-say-in_900ms_var(--home-hero-spring)_500ms_both,home-lumen-say-float_5s_ease-in-out_1.4s_infinite]">
@@ -91,7 +97,7 @@ export function HomeLumen({
 								aria-hidden="true"
 								className={cn("pointer-events-none absolute -left-[7px] size-4 rotate-45 rounded-[3px] bg-card", phone ? "top-[58%]" : "bottom-4")}
 							/>
-							<span className="relative line-clamp-4">{line}</span>
+							<span className="relative line-clamp-4">{bubbleLine}</span>
 						</button>
 					</div>,
 					slots.bubble,
