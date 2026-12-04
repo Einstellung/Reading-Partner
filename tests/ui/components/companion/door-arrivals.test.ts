@@ -49,6 +49,31 @@ describe("withArrivedRow", () => {
     expect(withArrivedRow(rows, { role: "ai", ts: 1 })).toHaveLength(2);
     expect(withArrivedRow(rows, { role: "user", ts: 1 })).toBe(rows);
   });
+
+  test("the landed reply takes the place of a settled ai row that says something else", () => {
+    // A turn's end drawn from a stale view leaves an empty settled row under
+    // the reply's timestamp (docs/pitfall/1002); the landing replaces it.
+    const line = { role: "user", ts: 1000, text: "Why?" };
+    const empty = [line, { role: "ai", ts: 1001, text: "" }];
+    const landed = { role: "ai", ts: 1001, text: "The moon." };
+    const next = withArrivedRow(empty, landed);
+    expect(next.map((r) => r.text)).toEqual(["Why?", "The moon."]);
+    expect(next[0]).toBe(line);
+    expect(next[1]).toBe(landed);
+    expect(withArrivedRow([line, { role: "ai", ts: 1001, text: "The mo" }], landed).map((r) => r.text)).toEqual([
+      "Why?",
+      "The moon.",
+    ]);
+  });
+
+  test("the landed reply is not drawn twice, and a row still streaming is left to its turn", () => {
+    const same = [{ role: "user", ts: 1000, text: "Why?" }, { role: "ai", ts: 1001, text: "The moon." }];
+    expect(withArrivedRow(same, { role: "ai", ts: 1001, text: "The moon." })).toBe(same);
+    const streaming: { role: string; ts: number; text: string; streaming?: boolean }[] = [
+      { role: "ai", ts: 1001, text: "The mo", streaming: true },
+    ];
+    expect(withArrivedRow(streaming, { role: "ai", ts: 1001, text: "The moon." })).toBe(streaming);
+  });
 });
 
 describe("an update", () => {
