@@ -18,10 +18,10 @@
 // key as plain icons. The pill under his head carries his name only. The
 // reader bar draws his head alone, with neither the pill nor the box's case.
 //
-// On the phone the call key grows the head in place into a haloed circle. The
-// capsule's third key toggles the circle with a half-screen card (Lumen whole
-// and large, the name pill moved to the top); a swipe up on the
-// card collapses it. Hang-up shrinks him from either size back to the idle
+// The call key grows the head in place into a haloed circle on the phone and
+// on the wide shell's sheet. The phone capsule's third key toggles the circle
+// with a half-screen card, with Lumen large and the name pill at the top. A
+// swipe up on the card collapses it. Hang-up shrinks him back to the idle
 // head. The page under him stays as it was; a tap on Lumen opens the call's
 // conversation (with the box's cards) under him, or delivers them to a
 // conversation already open, and what is open stays open after hang-up.
@@ -62,13 +62,15 @@ import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
 import {
+	CALL_CIRCLE_MOTION,
 	PHONE_ART_INSET_PX,
 	PHONE_CARD_HANDLE_INSET_PX,
 	PHONE_CARD_RADIUS_PX,
-	PHONE_CIRCLE_MOTION,
+	WIDE_KEY_TOP_PX,
+	callCircleStage,
 	phoneCallLayout,
-	phoneCallStage,
 	wideCallLayout,
+	wideCircleLayout,
 } from "./call-screen-layout";
 import { voiceOffLine } from "./door-voice";
 import type { IntakeOpenDocument } from "./intake-view";
@@ -77,14 +79,15 @@ import {
 	BAR_HEAD_TOP_PX,
 	COMPACT_HEAD_PX,
 	FREE_ROOM_PX,
+	callCircleTap,
 	canExpandWideCall,
 	escapeStep,
 	keepsFreeRoom,
 	modalityAfter,
-	phoneTap,
 	wideForm,
 	wideStage,
 	wideTap,
+	wideUsesCallCircle,
 	type Modality,
 	type ReaderChatPage,
 	type WideStage,
@@ -92,7 +95,6 @@ import {
 import {
 	PHONE_KEY_EDGE_PX,
 	PHONE_KEY_TOP_PX,
-	PHONE_ROW_PX,
 	PHONE_TOUCH_PX,
 	phoneHeadShown,
 	phoneLumen,
@@ -193,7 +195,6 @@ export function LumenTop({
 	const [voiceNote, setVoiceNote] = useState<string | null>(null);
 	const errorLine = voiceNote ?? (speaks ? orbErrorLine(handle.error) : null);
 
-	const phoneCall = asPhone && live;
 	const phoneDestination = useMemo(() => phoneCallDestination(destination, call.startedOn), [destination, call.startedOn]);
 	// The phone call's own conversation, opened by a tap on the circle; it stays until closed.
 	const [callChat, setCallChat] = useState<CallDestination | null>(null);
@@ -216,14 +217,17 @@ export function LumenTop({
 	}, [closeCallChat, onPhoneChatChange, phoneCallScreen]);
 	const wide: WideStage = wideStage(full, pageUp);
 	const wideFull = !asPhone && wide === "full";
+	const circleForm = asPhone || wideUsesCallCircle(inReader, wide);
+	const circleLive = circleForm && live;
 	const inSettings = !!renderInSettings;
 	const atHome = lumenAtHome({ slots: homeSlots !== null && !inReader && !inSettings, live, doorOpen: door !== null, callChatOpen: phoneCallScreen });
 	const readerBar = inReader && !inSettings && door === null;
 	const form = asPhone ? null : wideForm(wide, readerBar);
 	const readerWants = useReaderWantsLumen();
 	const viewport = useViewportSize();
-	const stage = phoneCallStage(phoneCall, expanded);
+	const stage = callCircleStage(circleLive, asPhone && expanded);
 	const phoneLayout = phoneCallLayout(stage, viewport);
+	const circleLayout = asPhone ? phoneLayout : wideCircleLayout(circleLive);
 
 	// A conversation the reader opens themselves takes the call's place.
 	useLayoutEffect(() => {
@@ -277,12 +281,14 @@ export function LumenTop({
 	}, [call]);
 
 	const tap = () => {
-		const action = asPhone ? phoneTap(live, inReader, pageUp || existingPhoneChat || phoneCallScreen) : wideTap(inReader, wide);
+		const action = circleForm ? callCircleTap(live, inReader, pageUp || existingPhoneChat || phoneCallScreen) : wideTap(inReader, wide);
 		if (phoneCallScreen) {
 			if (!phoneBoxTap.current?.(box, true)) pendingPhoneBox.current = box;
-		} else if (action === "open-call") {
+		} else if (action === "open-call" && asPhone) {
 			pendingPhoneBox.current = box;
 			setCallChat(phoneDestination);
+		} else if (action === "open-call") {
+			tapBox(call.startedOn ?? undefined);
 		} else if (action !== "none") tapBox();
 	};
 
@@ -360,7 +366,7 @@ export function LumenTop({
 				form={asPhone ? "sheet" : "page"}
 				lumenRow={asPhone && (shown || live)}
 				besideSidebar={!asPhone && !inReader}
-				phoneCallRoom={phoneCall ? (keyboard?.cramped ? 0 : phoneLayout.room) : undefined}
+				callRoom={circleLive ? (keyboard?.cramped ? 0 : circleLayout.room - (asPhone ? 0 : FREE_ROOM_PX)) : undefined}
 				date={door.date}
 				{...(door.focus ? { focus: door.focus } : {})}
 				initialBox={door.initialBox}
@@ -377,10 +383,10 @@ export function LumenTop({
 	const portraitLayout = wideFull ? wideCallLayout(keyboard?.covered) : undefined;
 	const overSheet = sheet && !wideFull && !phoneCallScreen && !pageUp;
 	const phoneHead = { inReader: readerBar, readerWants: readerWants || readerControlsVisible, live: live || phoneCallScreen };
-	const hidden = overSheet || stoodDown || ((wideFull || phoneCall) && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
+	const hidden = overSheet || stoodDown || ((wideFull || circleLive) && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneHeadShown(phoneHead));
 	const headSize = inBar ? COMPACT_HEAD_PX : PHONE_TOUCH_PX;
-	const rowTop = asPhone ? PHONE_KEY_TOP_PX : 10;
+	const rowTop = asPhone ? PHONE_KEY_TOP_PX : WIDE_KEY_TOP_PX;
 	const headTop = inBar ? BAR_HEAD_TOP_PX : rowTop;
 	const headWidth = wideFull ? "var(--call-portrait-width)" : headSize;
 	const headHeight = wideFull ? "var(--call-portrait-height)" : headSize;
@@ -400,12 +406,12 @@ export function LumenTop({
 				SOFT_SURFACE,
 				"relative flex min-w-0 max-w-[min(56vw,14rem)] flex-col items-center px-2.5 py-1 text-center",
 				wideFull && "mt-[clamp(-0.25rem,calc(0.5rem_-_var(--call-portrait-width)*0.05),0.25rem)]",
-				!asPhone && !wideFull && "-mt-2",
+				!circleForm && !wideFull && "-mt-2",
 				// Larger on the call circle, in Muse's proportion to it.
-				phoneCall && "px-3 py-1.5",
+				circleLive && "px-3 py-1.5",
 			)}
 		>
-			<span className={cn("max-w-full shrink-0 truncate text-[11px] font-semibold leading-3 text-foreground", phoneCall && "text-[13px] leading-4")}>{companionName}</span>
+			<span className={cn("max-w-full shrink-0 truncate text-[11px] font-semibold leading-3 text-foreground", circleLive && "text-[13px] leading-4")}>{companionName}</span>
 		</div>
 	);
 
@@ -492,7 +498,7 @@ export function LumenTop({
 		</div>
 	);
 	// The call's conversation, and the door's while his circle stands over its bar, close here.
-	const phoneLeft = (phoneCallScreen || (phoneCall && door !== null)) && (
+	const phoneLeft = (phoneCallScreen || (asPhone && circleLive && door !== null)) && (
 		<div
 			className={cn("fixed", OVERLAY_Z.floatingTop)}
 			style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, left: `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` }}
@@ -526,7 +532,7 @@ export function LumenTop({
 			className={cn(
 				"h-full w-full touch-none select-none outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none",
 				!wideFull && "pointer-events-auto",
-				!wideFull && (!asPhone || !live) && "rounded-full motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]",
+				!wideFull && !circleLive && "rounded-full motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]",
 			)}
 		/>
 	);
@@ -580,31 +586,38 @@ export function LumenTop({
 		{call.card && <div className="pointer-events-auto mt-2"><CallResultCard card={call.card} onClose={call.dismissCard} /></div>}
 		{errorLine && <div className="mt-2"><ErrorLine line={errorLine} /></div>}
 	</>;
-	const { circle, circleTop, cardBottom, scale, dy, pillTop } = phoneLayout;
+	const { circle, circleTop, scale, dy, pillTop, room } = circleLayout;
+	const { cardBottom } = phoneLayout;
 	const card = stage === "card";
 	const cardHeight = `calc(${SAFE_TOP} + ${cardBottom}px)`;
-	const phoneCircle = (
+	const callCircle = (
 		<div
 			data-lumen-circle={stage === "idle" ? "idle" : "call"}
 			data-lumen-stage={stage}
 			// The card sits a layer under the keys, so the screen's corner key can stand on it.
-			className={cn("pointer-events-none fixed inset-x-0", hidden && "invisible", card ? OVERLAY_Z.floating : OVERLAY_Z.floatingTop)}
-			style={{ ...FIGURE_SMALL, top: SAFE_TOP }}
-			onPointerDown={swipe.down}
+			className={cn("pointer-events-none fixed", asPhone && "inset-x-0", hidden && "invisible", card ? OVERLAY_Z.floating : OVERLAY_Z.floatingTop)}
+			style={asPhone ? { ...FIGURE_SMALL, top: SAFE_TOP } : {
+				...FIGURE_SMALL,
+				top: `calc(${SAFE_TOP} + ${SHEET_INSET})`,
+				left: sidebarEdge(SAFE_LEFT),
+				right: `calc(${SAFE_RIGHT} + ${SHEET_INSET})`,
+			}}
+			onPointerDown={asPhone ? swipe.down : undefined}
 			onPointerUp={card ? swipe.up : undefined}
-			onPointerCancel={swipe.cancel}
-			onClickCapture={swipe.click}
+			onPointerCancel={asPhone ? swipe.cancel : undefined}
+			onClickCapture={asPhone ? swipe.click : undefined}
 		>
 			{/* The halo grows from the idle head's own box, and opens into the card. */}
 			<div
 				aria-hidden
-				onClick={card ? tap : undefined}
+				onClick={card || (!asPhone && circleLive) ? tap : undefined}
 				className={cn(
 					"absolute left-1/2 origin-top bg-card motion-safe:transition-[opacity,translate,scale,top,width,height,border-radius,box-shadow]",
 					card
 						? "pointer-events-auto touch-none bg-[radial-gradient(ellipse_70%_62%_at_50%_58%,oklch(from_var(--color-primary)_l_c_h_/_0.13),transparent_72%)] shadow-[0_0_0_0_transparent,0_14px_36px_-14px_rgb(37_41_34/0.16)]"
 						: "bg-[radial-gradient(circle,var(--color-card)_42%,oklch(from_var(--color-primary)_l_c_h_/_0.10))] shadow-[0_0_0_5px_oklch(from_var(--color-card)_l_c_h_/_0.55),0_6px_28px_rgb(37_41_34/0.12)]",
-					PHONE_CIRCLE_MOTION,
+					CALL_CIRCLE_MOTION,
+					!asPhone && circleLive && "pointer-events-auto",
 					stage === "idle" && "opacity-0",
 				)}
 				style={card ? {
@@ -619,30 +632,35 @@ export function LumenTop({
 					width: circle,
 					height: circle,
 					borderRadius: circle / 2,
-					translate: phoneCall ? "-50% 0" : `-50% ${PHONE_KEY_TOP_PX - circleTop}px`,
+					translate: circleLive ? "-50% 0" : `-50% ${rowTop - circleTop}px`,
 					// A string: React would put "px" after a bare number (docs/pitfall 788).
-					scale: phoneCall ? "1" : `${PHONE_TOUCH_PX / circle}`,
+					scale: circleLive ? "1" : `${PHONE_TOUCH_PX / circle}`,
 				}}
 			/>
 			{/* He grows and shrinks inside the halo's edge, for the eye and for taps. */}
 			<div
-				className={cn("absolute inset-x-0 overflow-clip motion-safe:transition-[height]", PHONE_CIRCLE_MOTION, TOP_FADE, atHome && TOP_AWAY)}
+				className={cn(
+					"absolute inset-x-0 overflow-clip",
+					CALL_CIRCLE_MOTION,
+					asPhone ? TOP_FADE : "motion-safe:transition-[height,opacity,visibility]",
+					atHome && TOP_AWAY,
+				)}
 				style={{
 					top: `calc(-1 * ${SAFE_TOP})`,
 					// Level with the halo's lower edge, so he grows and shrinks inside it.
-					height: `calc(${SAFE_TOP} + ${stage === "card" ? cardBottom : stage === "circle" ? circleTop + circle : PHONE_ROW_PX}px)`,
+					height: `calc(${SAFE_TOP} + ${card ? cardBottom : circleLive ? circleTop + circle : room}px)`,
 					borderRadius: `0 0 ${PHONE_CARD_RADIUS_PX}px ${PHONE_CARD_RADIUS_PX}px`,
 				}}
 			>
 				<div
-					className={cn("absolute left-[calc(50%-22px)] size-11 origin-top motion-safe:transition-transform", PHONE_CIRCLE_MOTION)}
-					style={{ top: `calc(${SAFE_TOP} + ${PHONE_KEY_TOP_PX}px)`, transform: `translateY(${dy}px) scale(${scale})` }}
+					className={cn("absolute left-[calc(50%-22px)] size-11 origin-top motion-safe:transition-transform", CALL_CIRCLE_MOTION)}
+					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, transform: `translateY(${dy}px) scale(${scale})` }}
 				>
 					{avatar}
 				</div>
 			</div>
 			{/* The handle says the card goes back up. */}
-			<div
+			{asPhone && <div
 				aria-hidden
 				className={cn(
 					"absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-foreground/30",
@@ -652,12 +670,12 @@ export function LumenTop({
 						: "opacity-0 motion-safe:[transition:top_360ms_cubic-bezier(.28,.72,.28,1.03),opacity_100ms_ease-out]",
 				)}
 				style={{ top: (card ? cardBottom : circleTop + circle) - PHONE_CARD_HANDLE_INSET_PX }}
-			/>
+			/>}
 			{stage === "idle" && !atHome && (
-				<div className="absolute left-[calc(50%-22px)] top-[18px] size-11">{caseButton}</div>
+				<div className="absolute left-[calc(50%-22px)] size-11" style={{ top: rowTop }}>{caseButton}</div>
 			)}
 			<div
-				className={cn("absolute inset-x-0 flex flex-col items-center motion-safe:transition-[top]", PHONE_CIRCLE_MOTION)}
+				className={cn("absolute inset-x-0 flex flex-col items-center motion-safe:transition-[top]", CALL_CIRCLE_MOTION)}
 				style={{ top: pillTop }}
 			>
 				<div className={cn(TOP_FADE, atHome && TOP_AWAY)}>{pill}</div>
@@ -693,7 +711,7 @@ export function LumenTop({
 			)}
 			{live && wideFull && <LumenCallScreen destination={destination} phone={false} />}
 
-			{asPhone ? phoneCircle : (
+			{circleForm ? callCircle : (
 				<div
 					className={cn(
 						"pointer-events-none left-1/2 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[top] motion-safe:duration-300",

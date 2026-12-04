@@ -78,6 +78,8 @@ test("each desktop screen shows one set of voice controls across screen changes"
 		expect(container.querySelectorAll('[data-lumen="end"]')).toHaveLength(live ? 1 : 0);
 		expect(container.querySelectorAll('[data-lumen="mic"]')).toHaveLength(live ? 1 : 0);
 		expect(Boolean(capsule[0].closest("header"))).toBe(inReader);
+		expect(container.querySelector("[data-lumen-stage]")?.getAttribute("data-lumen-stage"))
+			.toBe(inReader ? undefined : live ? "circle" : "idle");
 		if (inReader) {
 			const buttons = container.querySelectorAll(
 				'header button:is([data-lumen], [aria-label="Learn this book with AI"], [aria-label="More"])',

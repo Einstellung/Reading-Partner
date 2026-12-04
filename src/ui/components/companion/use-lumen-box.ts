@@ -44,7 +44,7 @@ export function useLumenBox({
     else if (readerChatOpen && onReaderChatTap?.(pending.box, pending.opening)) setPending(undefined);
   }, [bookId, door, onReaderChatTap, pending, readerChatOpen]);
 
-  const tap = () => {
+  const tap = (callDate?: string) => {
     switch (boxTapDestination({ doorOpen: door !== null, readerChatOpen, readingBook: inReader })) {
       case "door-chat":
         if (!doorBoxTap.current?.(box) && box.items.length) {
@@ -62,7 +62,7 @@ export function useLumenBox({
         setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
         break;
       case "open-door":
-        setDoor({ date: doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
+        setDoor({ date: callDate ?? doorDate(), ...(box.items.length ? { initialBox: box, revealInitialBox: true } : {}) });
         break;
     }
   };

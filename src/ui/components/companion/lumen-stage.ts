@@ -1,11 +1,10 @@
 // Lumen at the top of the screen (2026-12 redesign): taps and Escape.
 // LumenTop.tsx draws him.
 //
-// On the phone a call grows the head into a haloed circle until hang-up, and
-// the capsule's third key toggles the circle with a half-screen card. The page
-// stays as it was; a tap on Lumen opens the call's conversation under him. The
-// iPad and desktop keep the small head, the conversation's own page and the
-// whole screen.
+// A call grows the head into a haloed circle on the phone and off the book on
+// iPad and desktop. A tap opens the call's conversation under him. The phone
+// also has a half-screen card, while iPad and desktop have a full-screen stage
+// and keep the head inside the reader bar over the book.
 
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
@@ -21,11 +20,11 @@ export function wideStage(full: boolean, pageUp: boolean): WideStage {
  * - `chat-tap`: show unread box cards or focus the open conversation's composer.
  * - `reader-tap`: the book's lesson (reading/session/lesson-entry.ts openLessonDoor).
  * - `open-door`: Lumen's own conversation, when no book is open.
- * - `open-call`: the phone call's conversation, over the page, with the box's cards.
+ * - `open-call`: the call's conversation, over the page, with the box's cards.
  */
 export type LumenTap = "chat-tap" | "reader-tap" | "open-door" | "open-call" | "none";
 
-export function phoneTap(live: boolean, inReader: boolean, chatOpen: boolean): LumenTap {
+export function callCircleTap(live: boolean, inReader: boolean, chatOpen: boolean): LumenTap {
 	if (chatOpen) return "chat-tap";
 	if (live) return "open-call";
 	return inReader ? "reader-tap" : "open-door";
@@ -57,6 +56,11 @@ export type WideForm = "free" | "bar" | "full";
 export function wideForm(stage: WideStage, readerBar: boolean): WideForm {
 	if (stage === "full") return "full";
 	return readerBar ? "bar" : "free";
+}
+
+/** The free-standing head has room to grow on the shell's sheet, clear of the book. */
+export function wideUsesCallCircle(inReader: boolean, stage: WideStage): boolean {
+	return !inReader && stage !== "full";
 }
 
 /** A book opens its conversation first. A conversation can fill the screen. */
