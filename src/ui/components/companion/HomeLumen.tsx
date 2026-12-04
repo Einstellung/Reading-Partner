@@ -8,15 +8,29 @@
 //
 // Rendering and event binding only.
 
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/utils";
+import type { CompanionProps } from "./Companion";
 import type { HomeLumenSlots } from "./home-lumen";
 
 // Out and back in at the same pace as the top's own fade (LumenTop.tsx).
 const FADE = "motion-safe:transition-[opacity,visibility] motion-safe:duration-300";
 const AWAY = "pointer-events-none invisible opacity-0";
+const PEEK = [
+	"[&_[data-companion]]:origin-bottom-left [&_[data-companion]]:[transform:rotate(14deg)]",
+	"motion-safe:[&_[data-companion]]:[transition:transform_700ms_var(--home-hero-spring)]",
+	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]]:[transform:rotate(4deg)_translateX(10px)]",
+	"[&_[data-companion]>span:first-child]:opacity-5 [&_[data-companion]>span:nth-child(2)]:opacity-5",
+	"motion-safe:[&_[data-companion]>span:nth-child(2)]:[transition:opacity_280ms_ease]",
+	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]>span:nth-child(2)]:opacity-[0.38]",
+];
+const PEEK_LOOPS = [
+	"[&_[data-companion]]:[--companion-eye:var(--home-lumen-eye)]",
+	"motion-safe:[&_[data-companion]]:animate-[home-lumen-blink_5.5s_ease-in-out_infinite]",
+	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]]:animate-[home-lumen-blink_5.5s_ease-in-out_infinite,home-lumen-breathe_2.6s_cubic-bezier(0.32,0.72,0,1)_infinite]",
+];
 
 export function HomeLumen({
 	slots,
@@ -29,7 +43,7 @@ export function HomeLumen({
 	slots: HomeLumenSlots;
 	shown: boolean;
 	phone: boolean;
-	avatar: ReactNode;
+	avatar: ReactElement<CompanionProps>;
 	line: string | null;
 	onTap: () => void;
 }) {
@@ -39,41 +53,47 @@ export function HomeLumen({
 				<div
 					aria-hidden={!shown || undefined}
 					className={cn(
-						// The pool and halo are the first two layers of the companion drawing.
-						"h-full w-full [&_[data-companion]>span:nth-child(-n+2)]:opacity-5",
+						"h-full w-full",
+						PEEK,
+						shown && PEEK_LOOPS,
 						FADE,
 						!shown && AWAY,
 					)}
 				>
-					{avatar}
+					{/* The hero drives the existing drawing's lid and body at its own tempo. */}
+					{cloneElement(avatar, { still: true })}
 				</div>,
 				slots.lumen,
 			)}
 			{line !== null &&
 				createPortal(
-					<button
-						type="button"
-						data-lumen="bubble"
-						aria-haspopup="dialog"
-						aria-hidden={!shown || undefined}
-						tabIndex={shown ? undefined : -1}
-						onClick={onTap}
-						className={cn(
-							"relative block min-h-11 w-fit max-w-full cursor-pointer rounded-[20px] bg-card px-4 py-3 text-left text-foreground",
-							"shadow-[0_16px_32px_-14px_rgb(37_41_34/0.2),0_1px_3px_rgb(37_41_34/0.05)]",
-							"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-							phone ? "px-3.5 text-[14px]/[1.4]" : "text-[16px]/[1.4]",
-							FADE,
-							!shown && AWAY,
-						)}
-					>
-						{/* The tail sits on his side of the bubble, below the first line. */}
-						<span
-							aria-hidden="true"
-							className={cn("pointer-events-none absolute -left-[5px] size-3 rotate-45 rounded-[2px] bg-card", phone ? "top-[58%]" : "bottom-[14px]")}
-						/>
-						<span className="relative line-clamp-4">{line}</span>
-					</button>,
+					// Entrance and float compose with the button's own hover transition.
+					<div className="motion-safe:animate-[home-lumen-say-in_900ms_var(--home-hero-spring)_500ms_both,home-lumen-say-float_5s_ease-in-out_1.4s_infinite]">
+						<button
+							type="button"
+							data-lumen="bubble"
+							aria-haspopup="dialog"
+							aria-hidden={!shown || undefined}
+							tabIndex={shown ? undefined : -1}
+							onClick={onTap}
+							className={cn(
+								"relative block min-h-11 w-fit max-w-full cursor-pointer bg-card px-4 py-3 text-left text-foreground",
+								"shadow-[0_1px_3px_rgb(37_41_34/0.04),0_16px_44px_rgb(37_41_34/0.09)]",
+								"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+								phone ? "rounded-[18px] px-3.5 text-[14px]/[1.4]" : "rounded-[22px] text-[16px]/[1.4]",
+								"motion-safe:[transition:opacity_300ms_ease,visibility_300ms_ease,transform_300ms_var(--home-hero-spring)]",
+								"motion-safe:can-hover:hover:[transform:translateY(-2px)_scale(1.01)]",
+								!shown && AWAY,
+							)}
+						>
+							{/* The tail sits on his side of the bubble, below the first line. */}
+							<span
+								aria-hidden="true"
+								className={cn("pointer-events-none absolute -left-[7px] size-4 rotate-45 rounded-[3px] bg-card", phone ? "top-[58%]" : "bottom-4")}
+							/>
+							<span className="relative line-clamp-4">{line}</span>
+						</button>
+					</div>,
 					slots.bubble,
 				)}
 		</>
