@@ -197,19 +197,20 @@ function CardPartView({
 	);
 }
 
-// A transcript row reads its parts while role, images, streaming, and failure
-// stay on the message. Memoizing it keeps streaming deltas from re-parsing the
-// rest of the transcript.
+// One message row, ChatGPT-style: the AI reply is plain body text set right on
+// the background (no bubble), carried by the Markdown typography; the user's
+// message is a compact light pill, right-aligned, with any images above it. The
+// row reads only its parts; role, images, streaming, and failure stay on the
+// message. Memoizing it keeps streaming deltas from re-parsing the rest of the
+// transcript.
 const MessageBubble = memo(function MessageBubble({
 	message,
 	size,
-	conversation,
 	surface,
 	onCardAction,
 }: {
 	message: ThreadMessage;
 	size: 'sm' | 'lg';
-	conversation: boolean;
 	surface: CardSurface;
 	onCardAction?: CardActionHandler;
 }) {
@@ -244,7 +245,6 @@ const MessageBubble = memo(function MessageBubble({
 							lg
 								? 'px-4 py-2.5 text-[calc(1rem*var(--chat-scale,1))] leading-[1.75]'
 								: 'px-3 py-1.5 text-[13px] leading-relaxed',
-							conversation && 'rounded-[1.25rem]',
 						)}
 					>
 						{quote !== null && (
@@ -368,9 +368,6 @@ const MessageBubble = memo(function MessageBubble({
 				className={cn(
 					'relative isolate text-neutral-800',
 					lg ? 'text-[calc(1rem*var(--chat-scale,1))]' : 'text-[13px]',
-					// The inner body is the mark layer's coordinate origin. Pad it
-					// directly so it still begins at the same point as the overlay.
-					conversation && 'w-fit max-w-[94%] rounded-[1.25rem] bg-muted [&>[data-reply-body]]:px-4 [&>[data-reply-body]]:py-2.5',
 				)}
 			>
 				<ChatMarkLayer messageTs={message.ts} markable={markable}>
@@ -518,7 +515,6 @@ export function MessageList({
 						key={m.voice ? m.id : i}
 						message={m}
 						size={size}
-						conversation={conversation}
 						surface={surface}
 						onCardAction={onCardAction}
 					/>
