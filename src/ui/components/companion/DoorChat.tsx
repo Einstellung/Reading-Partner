@@ -29,11 +29,9 @@
 // A third form, the page (2026-12): on the iPad and the desktop, with Lumen at
 // the top of the screen (LumenTop.tsx), his conversation is the same full page
 // the reader's book conversation is (CallView over the whole shell, closed by
-// its own X at the top left) instead of the panel. No header: Lumen above it
-// says whose it is. Off the book the shell's sidebar stays: the page stands in
-// the column beside it, as any other screen of the app does, and has no close
-// of its own. The sidebar's rows are the way out (door-leave.ts); Lumen and
-// the call key stand over the column (VISUAL.md rule 7).
+// an X drawn by LumenTop) instead of the panel. Off the book the shell's
+// sidebar stays beside the page and its rows also leave the conversation
+// (door-leave.ts). Lumen and the two keys stand over the page.
 //
 // Voice chat is entered here (2026-10-20): the round waveform button beside the
 // composer starts a hands-free call and puts the conversation away, and the
@@ -130,9 +128,9 @@ export function DoorChat({
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
-	/** The page stands in the column beside the shell's sidebar, which is its way out. */
+	/** The page stands in the column beside the shell's sidebar. */
 	besideSidebar?: boolean;
-	/** The phone sheet: Lumen and the call key stand in its top row, so the bar is that row with the close key at its left (phone-row.ts). */
+	/** The phone sheet keeps a row clear for Lumen and the corner keys (phone-row.ts). */
 	lumenRow?: boolean;
 	/** In a phone call Lumen's circle and keys stand over the conversation: its top bar goes and its rows keep this much scroll room (call-screen-layout.ts). */
 	phoneCallRoom?: number;
@@ -333,9 +331,7 @@ export function DoorChat({
 			className="flex flex-none flex-col border-b border-border-subtle bg-background touch-none select-none"
 			{...pullHandlers}
 		>
-			<div className="flex items-center pl-1.5" style={{ height: PHONE_ROW_PX }}>
-				{closeKey}
-			</div>
+			<div style={{ height: PHONE_ROW_PX }} />
 		</div>
 	);
 	const callHeader = <div aria-hidden className="h-0 flex-none" />;
@@ -371,8 +367,7 @@ export function DoorChat({
 		</div>
 	);
 
-	// Beside the sidebar the page's top is Lumen's: his head, the name pill,
-	// and the call key, standing over it the way they stand over every screen.
+	// The page's top leaves room for Lumen and the corner keys.
 	const lumenRoom = <div aria-hidden="true" className="flex-none" style={{ height: FREE_ROOM_PX }} />;
 
 	const view = (
@@ -403,7 +398,7 @@ export function DoorChat({
 			onCardAction={onCardAction}
 			scalable={false}
 			stickKey={chat.stickKey}
-			{...(form === "page" ? (besideSidebar ? { header: lumenRoom } : {}) : { header })}
+			header={form === "page" ? lumenRoom : header}
 		/>
 	);
 

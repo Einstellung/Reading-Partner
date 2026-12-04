@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { useState } from "react";
+import { rebuildThreadStoreForTests } from "../../../../src/platform/app/threads";
 import { registerLessonDoor } from "../../../../src/reading/session/lesson-entry";
 import { requestCall } from "../../../../src/soul/voice/live/call-host";
 import type { VoiceCall } from "../../../../src/soul/voice/voice-call";
 import type { ReaderChatPage } from "../../../../src/ui/components/companion/lumen-stage";
+import { installAppData } from "../../../support/appdata-fake";
 import { useDom } from "../../../support/dom";
 
 const { act, cleanup, fireEvent, render } = await useDom();
@@ -113,4 +115,34 @@ test("each desktop screen shows one set of voice controls across screen changes"
 	} finally {
 		unregister();
 	}
+});
+
+test("the door has one close key and closing it keeps the voice call running", async () => {
+	installAppData();
+	rebuildThreadStoreForTests();
+	const { container, rerender } = render(<LumenTop shell="desktop" shown />);
+	const key = (name: string) => container.querySelector<HTMLButtonElement>(`[data-lumen="${name}"]`)!;
+	const dialog = () => container.querySelector('[role="dialog"]');
+	const openDoor = async () => {
+		await act(async () => { fireEvent.click(key("head")); });
+		expect(Boolean(dialog())).toBe(true);
+		expect(container.querySelectorAll('[aria-label="Close"]')).toHaveLength(1);
+	};
+
+	await openDoor();
+	rerender(<LumenTop shell="desktop" shown={false} />);
+	fireEvent.click(key("close"));
+	expect(Boolean(dialog())).toBe(false);
+
+	rerender(<LumenTop shell="desktop" shown />);
+	await openDoor();
+	await act(async () => { expect(requestCall(async () => voice)).toBe(true); });
+	fireEvent.click(key("expand"));
+	expect(Boolean(key("close"))).toBe(false);
+	fireEvent.keyDown(window, { key: "Escape" });
+	expect(Boolean(key("close"))).toBe(true);
+	fireEvent.click(key("close"));
+	expect(Boolean(dialog())).toBe(false);
+	expect(Boolean(key("end"))).toBe(true);
+	fireEvent.click(key("end"));
 });
