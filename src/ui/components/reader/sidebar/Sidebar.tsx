@@ -193,6 +193,8 @@ export default function Sidebar({
 							supplements={supplements}
 							docId={docId}
 							bookId={bookId}
+							page={stats ? stats.pageIndex + 1 : null}
+							visible={open}
 							displaySource={displaySource}
 							onNavigatePage={onNavigatePage}
 							onOpenBook={onOpenBook}
