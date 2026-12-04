@@ -176,7 +176,7 @@ export default function Sidebar({
 					{pageText && (
 						<div
 							data-reader-folio
-							className="flex h-4 min-w-0 flex-1 flex-wrap justify-end gap-x-1.5 overflow-hidden pr-1.5 pl-2 text-[12px] leading-4 whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]"
+							className="flex h-4 min-w-0 flex-1 flex-wrap justify-end gap-x-1.5 overflow-hidden pr-2 pl-2 text-[12px] leading-4 whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]"
 						>
 							<span>{pageText.blocks}</span>
 							{pageText.printed && <span>{pageText.printed}</span>}
