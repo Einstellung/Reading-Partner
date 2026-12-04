@@ -11,14 +11,14 @@ export const DEVICES: Record<Device, { name: string; w: number; h: number; shell
 };
 
 /** The page itself, opened as one side of the pack on one device. */
-export function frameUrl(page: string, side: number, device: Device, scenario: string): string {
+export function frameUrl(page: string, side: number, device: Device, scenario: string, touch = true): string {
   const q = new URLSearchParams({
     "pack-frame": "1",
     "pack-side": String(side),
     "pack-device": device,
     scenario,
     shell: DEVICES[device].shell,
-    touch: "1",
+    touch: touch ? "1" : "0",
   });
   return `${page.split(/[?#]/)[0]}?${q}`;
 }

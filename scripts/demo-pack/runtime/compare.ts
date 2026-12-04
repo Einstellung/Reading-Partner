@@ -21,7 +21,10 @@ export function bootCompare(config: PackConfig): void {
   addEventListener("resize", fit);
 
   const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe[data-side]"));
-  const urlOf = (side: number, device: Device) => frameUrl(location.href, side, device, config.scenario);
+  // 手指 answers every pointer query as an iPad without a trackpad does, so
+  // nothing hovers; 鼠标 lets a mouse on this page hover the apps as a pointer would.
+  const finger = document.getElementById("finger") as HTMLInputElement;
+  const urlOf = (side: number, device: Device) => frameUrl(location.href, side, device, config.scenario, finger.checked);
   const load = (f: HTMLIFrameElement) => {
     f.closest(".screen")?.classList.remove("loaded");
     f.src = urlOf(Number(f.dataset.side), f.dataset.device as Device);
@@ -60,6 +63,7 @@ export function bootCompare(config: PackConfig): void {
   });
 
   document.getElementById("reset")?.addEventListener("click", () => frames.forEach(load));
+  finger.addEventListener("change", () => frames.forEach(load));
 
   for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("button.pop"))) {
     b.addEventListener("click", () => {

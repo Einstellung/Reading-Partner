@@ -96,6 +96,7 @@ export function renderPage(input: PageInput): string {
   const compare = `<template id="pack-compare"><style>${STYLE}</style>
 <div class="bar"><div class="bar-in">
   <h1>${title}</h1><span class="sp"></span>
+  <label class="link" title="打开时按 iPad 和 iPhone 的手指触摸运行（没有悬浮效果）；关闭时可以用鼠标悬浮"><input type="checkbox" id="finger"><span class="tg"></span>手指触摸</label>
   <label class="link" title="在任意一台设备上的点按和滚动会同步到其他设备"><input type="checkbox" id="link" checked><span class="tg"></span>联动操作</label>
   <button class="btn" id="reset">全部回到首页</button>
 </div></div>

@@ -59,6 +59,7 @@ describe("urls", () => {
       touch: "1",
     });
     expect(new URL(frameUrl("file:///p.html", 0, "tablet", "s")).searchParams.get("shell")).toBe("desktop");
+    expect(new URL(frameUrl("file:///p.html", 0, "tablet", "s", false)).searchParams.get("touch")).toBe("0");
   });
 
   const has = (p: string) => p === "/pdfium/pdfium.wasm" || p === "/fonts/Noto Serif.woff2";
