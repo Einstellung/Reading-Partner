@@ -24,6 +24,7 @@ const COOKIES_FILENAME: &str = ".cookies";
 pub(crate) struct Http {
     #[cfg(feature = "cookies")]
     cookies_jar: std::sync::Arc<crate::reqwest_cookie_store::CookieStoreMutex>,
+    clients: commands::ClientCache,
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -58,6 +59,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             let state = Http {
                 #[cfg(feature = "cookies")]
                 cookies_jar: std::sync::Arc::new(cookies_jar),
+                clients: Default::default(),
             };
 
             app.manage(state);
