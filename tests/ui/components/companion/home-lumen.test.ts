@@ -6,7 +6,7 @@
 import { expect, test } from "bun:test";
 
 import type { BoxItem } from "../../../../src/box/types";
-import { homeBubbleLine, lumenAtHome } from "../../../../src/ui/components/companion/home-lumen";
+import { homeBubble, homeBubbleLine, lumenAtHome } from "../../../../src/ui/components/companion/home-lumen";
 
 function item(id: string, over: Partial<BoxItem> = {}): BoxItem {
   return {
@@ -32,6 +32,14 @@ test("the bubble says the newest card's question, whatever order the box lists t
   ];
   expect(homeBubbleLine(box)).toBe("造物为什么先睁开眼睛？");
   expect(homeBubbleLine([...box].reverse())).toBe("造物为什么先睁开眼睛？");
+});
+
+test("a current reading question comes before the box, which comes before no bubble", () => {
+  const doubt = { bookId: "book-a", threadId: "thread-a", page: 37, line: "Still wondering why he ran?", createdAt: 500 };
+  const box = [item("recent", { cover: "A newer delivery", createdAt: 600 })];
+  expect(homeBubble(doubt, box)).toEqual({ kind: "doubt", line: doubt.line, doubt });
+  expect(homeBubble(null, box)).toEqual({ kind: "box", line: "A newer delivery" });
+  expect(homeBubble(null, [])).toBeNull();
 });
 
 test("an empty box draws no bubble", () => {

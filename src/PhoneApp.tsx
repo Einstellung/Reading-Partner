@@ -28,6 +28,8 @@ import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
+import { useOpenDoubtJobs } from "./ui/components/common/useOpenDoubtJobs";
+import type { OpenDoubt } from "./reading/session/open-doubt";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
@@ -163,6 +165,8 @@ export default function PhoneApp({
   }, []);
 
   const base = baseScreen(stack);
+  const recentHomeBook = useMemo(() => topics === null ? undefined : continueReading(topics, entries), [topics, entries]);
+  useOpenDoubtJobs(base.kind === "reader" || base.kind === "lesson" ? base.bookId : null, gates.companion);
   // Where Lumen stands on the home's hero (companion/home-lumen.ts).
   const homeLumen = useHomeLumenSlots();
   const showSettings = top(stack).kind === "settings";
@@ -291,6 +295,11 @@ export default function PhoneApp({
     setOpenedBook(book);
     setStack((s) => push(s, { kind: "reader", bookId: book.bookId, name: book.name }));
   }, []);
+
+  const openHomeDoubt = (doubt: OpenDoubt) => {
+    if (recentHomeBook?.bookId !== doubt.bookId) return;
+    openReader({ ...recentHomeBook, name: recentHomeBook.title, threadId: doubt.threadId, page: doubt.page });
+  };
 
   // Into a lesson (docs/70). The first one on this phone is explained before it
   // opens: the tap the reader made was on a book cover, and what comes up is a
@@ -424,7 +433,7 @@ export default function PhoneApp({
             <div className="absolute inset-0 overflow-y-auto bg-background">
               <PhoneHome
                 topics={topics}
-                continueBook={topics === null ? undefined : continueReading(topics, entries)}
+                continueBook={recentHomeBook}
                 onContinue={(book) => openReader({ ...book, name: book.title })}
                 // Through the topic list, so the topic's back lands where its label says.
                 onOpenTopic={(topicId) =>
@@ -525,6 +534,7 @@ export default function PhoneApp({
               boxTapRef={readerBoxTap}
               onVoiceConversation={setReaderVoiceConversation}
               {...(openedBook.threadId ? { threadId: openedBook.threadId } : {})}
+              {...(openedBook.page !== undefined ? { page: openedBook.page } : {})}
               onSwitchBook={(bookId, name) => {
                 setOpenedBook({ bookId, name, topicId: openedBook.topicId, path: "" });
                 setStack((s) => [...s.slice(0, -1), { kind: "reader", bookId, name }]);
@@ -580,6 +590,8 @@ export default function PhoneApp({
         onPhoneChatChange={onLumenChatChange}
         renderInSettings={showSettings ? settingsDialog : undefined}
         homeSlots={base.kind === "home" && !showSettings ? homeLumen.slots : null}
+        homeBookId={recentHomeBook?.bookId ?? null}
+        onOpenDoubt={openHomeDoubt}
       />
       </CardRegistryProvider>
       )}

@@ -113,6 +113,8 @@ import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar, { ShellSidebarToggle } from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
+import { useOpenDoubtJobs } from "./ui/components/common/useOpenDoubtJobs";
+import type { OpenDoubt } from "./reading/session/open-doubt";
 import { SHEET_CLASS, useShellSheet } from "./ui/components/base/shell-sheet";
 import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
 import { followBoxIntake } from "./ui/components/companion/box-follow";
@@ -911,10 +913,10 @@ export default function App() {
   }, []);
 
   const openInReader = useCallback(
-    async (bookId: string, name: string, bytes: Uint8Array) => {
+    async (bookId: string, name: string, bytes: Uint8Array, page?: number) => {
       setBookTitle(name);
       setSupplements([]);
-      await openBook(readerShell, { bookId, name, bytes });
+      await openBook(readerShell, { bookId, name, bytes, ...(page !== undefined ? { page } : {}) });
       await refreshSupplements();
     },
     [readerShell, refreshSupplements],
@@ -963,7 +965,7 @@ export default function App() {
   const openFile = useCallback(
     // topicId defaults to the active topic; the vestibule's "Continue reading"
     // passes it explicitly since it opens a book from outside its topic.
-    async (file: FileRef, topicId?: string) => {
+    async (file: FileRef, topicId?: string, page?: number) => {
       const tid = topicForOpen(topicId, activeTopicId);
       if (!tid) return;
       // Whichever door was used, the book's topic becomes the active one. The
@@ -974,7 +976,7 @@ export default function App() {
       setActiveTopicId(tid);
       try {
         const { bookId, bytes } = await resolveBookSource(file, tid);
-        await openInReader(bookId, file.name, bytes);
+        await openInReader(bookId, file.name, bytes, page);
         await markOpened(tid, file.path);
         await refreshTopics();
       } catch (e) {
@@ -1261,6 +1263,7 @@ export default function App() {
   const sidebarBusy = !!(prepSnap?.running || spineSnap?.running);
 
   const inReader = !!title;
+  useOpenDoubtJobs(inReader ? bookIdRef.current : null, gates.companion);
   // Off the book the pages sit on a sheet beside the sidebar; its inset is
   // published for what stands over it (base/shell-sheet.ts).
   useShellSheet(!inReader);
@@ -1281,6 +1284,15 @@ export default function App() {
     }
   }, [topics, openFile]);
   openBookRef.current = openShelfBook;
+
+  const recentHomeBook = topics === null ? undefined : mostRecentlyOpened(topics);
+  const openHomeDoubt = async (doubt: OpenDoubt) => {
+    if (recentHomeBook?.file.hash !== doubt.bookId) return;
+    await openFile(recentHomeBook.file, recentHomeBook.topic.id, doubt.page);
+    if (docIdRef.current !== doubt.bookId) return;
+    const thread = getThread(doubt.bookId, doubt.threadId);
+    if (thread) reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
+  };
 
   // An intake attaches the document before the shelf has refreshed.
   const openIntakeDocument = useCallback(async (doc: { hash: string; topicId: string }) => {
@@ -1641,11 +1653,9 @@ export default function App() {
           {!inReader && homeScreen === "vestibule" && (
             <div className="absolute inset-0 overflow-y-auto bg-page">
               <Vestibule
-                continueBook={(() => {
-                  if (topics === null) return undefined;
-                  const recent = mostRecentlyOpened(topics);
-                  return recent ? { file: recent.file, topicName: recent.topic.name } : null;
-                })()}
+                continueBook={recentHomeBook
+                  ? { file: recentHomeBook.file, topicName: recentHomeBook.topic.name }
+                  : recentHomeBook}
                 onContinue={continueReading}
                 topics={topics}
                 onOpenLibrary={() => setHomeScreen("library")}
@@ -1888,6 +1898,8 @@ export default function App() {
         onDoorOpenChange={setDoorOpen}
         renderInSettings={readerSettings ? readerSettingsDialog : undefined}
         homeSlots={!inReader && homeScreen === "vestibule" ? homeLumen.slots : null}
+        homeBookId={recentHomeBook?.file.hash ?? null}
+        onOpenDoubt={(doubt) => void openHomeDoubt(doubt)}
       />
       )}
 

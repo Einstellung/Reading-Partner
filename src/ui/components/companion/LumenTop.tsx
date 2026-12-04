@@ -57,7 +57,8 @@ import { Companion, CompanionCase } from "./Companion";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
 import { HomeLumen } from "./HomeLumen";
-import { homeBubbleLine, lumenAtHome, type HomeLumenSlots } from "./home-lumen";
+import { homeBubble, lumenAtHome, useHomeOpenDoubt, type HomeLumenSlots } from "./home-lumen";
+import type { OpenDoubt } from "../../../reading/session/open-doubt";
 import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
@@ -139,6 +140,8 @@ export function LumenTop({
 	onPhoneChatChange,
 	renderInSettings,
 	homeSlots = null,
+	homeBookId = null,
+	onOpenDoubt,
 }: {
 	shell: "phone" | "desktop";
 	/** The logo's switch, per device (corner-pref.ts). Hidden draws nothing but a call already up. */
@@ -166,6 +169,8 @@ export function LumenTop({
 	renderInSettings?: (content: ReactNode, shown: boolean, chatOpen: boolean) => ReactNode;
 	/** Today's hero, while it is on screen: he stands there instead of at the top (home-lumen.ts). */
 	homeSlots?: HomeLumenSlots | null;
+	homeBookId?: string | null;
+	onOpenDoubt?: (doubt: OpenDoubt) => void;
 }) {
 	const t = useT();
 	const companionName = useCompanionName();
@@ -174,6 +179,7 @@ export function LumenTop({
 	const keyboard = useShellKeyboard();
 
 	const box = useBoxItems();
+	const doubt = useHomeOpenDoubt(homeSlots && onOpenDoubt ? homeBookId : null);
 	const count = box.items.length;
 	const { door, doorBoxTap, closeDoor, tap: tapBox, followIntake } = useLumenBox({
 		box,
@@ -585,22 +591,28 @@ export function LumenTop({
 	);
 	// He in the hero, a second body for the second place: one of the two is
 	// always faded out and still (its loop stopped), so he is never drawn twice.
+	const bubble = homeBubble(doubt, box.items);
+	const homeTap = () => {
+		if (bubble?.kind === "doubt" && onOpenDoubt) onOpenDoubt(bubble.doubt);
+		else tap();
+	};
 	const homeLumen = (slots: HomeLumenSlots) => (
 		<HomeLumen
 			slots={slots}
 			shown={atHome}
 			phone={asPhone}
-			line={homeBubbleLine(box.items)}
-			onTap={tap}
+			line={bubble?.line ?? null}
+			doubt={bubble?.kind === "doubt"}
+			onTap={homeTap}
 			avatar={
 				<Companion
 					handle={handle}
 					attention={call.attention}
 					still={!atHome}
-					label={t("shell.companion.tapToChat", { name: companionName })}
-					aria-haspopup="dialog"
-					aria-expanded={false}
-					onActivate={tap}
+					label={bubble?.kind === "doubt" ? `${companionName} · ${bubble.line}` : t("shell.companion.tapToChat", { name: companionName })}
+					aria-haspopup={bubble?.kind === "doubt" ? undefined : "dialog"}
+					aria-expanded={bubble?.kind === "doubt" ? undefined : false}
+					onActivate={homeTap}
 					data-lumen="home-head"
 					data-modality={modality}
 					tabIndex={atHome ? undefined : -1}

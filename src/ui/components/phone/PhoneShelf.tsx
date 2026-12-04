@@ -74,8 +74,9 @@ export interface PhoneBookOpen {
   name: string;
   topicId: string;
   path: string;
-  /** An EPUB's conversation to open over the page once the book is up: a box card followed. */
+  /** An EPUB's conversation to open over the page once the book is up. */
   threadId?: string;
+  page?: number;
 }
 
 export default function PhoneShelf(props: {

@@ -7,6 +7,8 @@
 // recent. Books are named by their `key`: the file name in src/demo/books/ for
 // a book with bytes, any unique string for one that only shows a cover.
 
+import type { Locale } from "../i18n/locale";
+
 /** A file of messages the seed writes into one book's conversation file. */
 export interface ScenarioMessage {
   role: "user" | "ai";
@@ -89,7 +91,10 @@ export type ScenarioSettings = Record<string, unknown>;
  * the book had been opened on this device before. Such a book needs its page
  * table in src/demo/pages/, so its length is known before it is opened.
  */
-export type ScenarioReading = Record<string, { page: number }>;
+export type ScenarioReading = Record<string, {
+  page: number;
+  openDoubt?: { line: string; locale: Locale; annotationId?: string; minutesAgo: number };
+}>;
 
 export interface Scenario {
   name: string;

@@ -1,7 +1,6 @@
 // Lumen on Today's hero, drawn into the hero's two slots (home-lumen.ts): his
-// head peeking out from behind the cover, and the newest box card's question in
-// a speech bubble beside him. A tap on either is the tap on him at the top: his
-// conversation at the door, with the box's cards in it.
+// head peeking out from behind the cover, with a book question or a box card
+// beside him. The bubble and the head open the same conversation.
 //
 // He stays mounted while a call or his conversation puts him back at the top,
 // faded out, so the two hand over in one crossfade instead of a jump.
@@ -38,6 +37,7 @@ export function HomeLumen({
 	phone,
 	avatar,
 	line,
+	doubt,
 	onTap,
 }: {
 	slots: HomeLumenSlots;
@@ -45,6 +45,7 @@ export function HomeLumen({
 	phone: boolean;
 	avatar: ReactElement<CompanionProps>;
 	line: string | null;
+	doubt: boolean;
 	onTap: () => void;
 }) {
 	// While he is away (in a call's circle) the bubble keeps its last line, faded
@@ -78,7 +79,7 @@ export function HomeLumen({
 						<button
 							type="button"
 							data-lumen="bubble"
-							aria-haspopup="dialog"
+							aria-haspopup={doubt ? undefined : "dialog"}
 							aria-hidden={!shown || undefined}
 							tabIndex={shown ? undefined : -1}
 							onClick={onTap}
