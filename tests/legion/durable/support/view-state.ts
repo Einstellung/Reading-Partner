@@ -15,7 +15,7 @@ export interface ViewState {
 export async function viewState(conversation: Conversation, context: Context): Promise<ViewState> {
   let value: ActiveView = { entries: [], docs: {} };
   const listeners = new Set<(value: ActiveView) => void>();
-  const stop = await followActiveView(
+  const following = await followActiveView(
     conversation,
     (next) => {
       value = next;
@@ -31,6 +31,6 @@ export async function viewState(conversation: Conversation, context: Context): P
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    dispose: stop,
+    dispose: following.stop,
   };
 }

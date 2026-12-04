@@ -33,26 +33,49 @@ export function activeEntries(entries: readonly EntryRecord[]): readonly EntryRe
   return [marker, ...entries.filter((e) => e !== marker && e.head === undefined && e.id >= start)];
 }
 
-/** Call `onValue` with the conversation's active view now and on every change until the returned function is called. */
+/** Following a conversation's active view, and the two ways to leave it. */
+export interface ActiveFollow {
+  /** Stop: a call already running finishes, and what changed since is never handed over. */
+  stop(): void;
+  /**
+   * Stop, then, once the call already running has returned, hand `onValue`
+   * the view as it stands now. A turn's end is drawn from this, not from the
+   * frame the listener was busy with when the turn settled (docs/pitfall/1002).
+   */
+  end(): Promise<void>;
+}
+
+/** Call `onValue` with the conversation's active view now and on every change until it is stopped or ended. */
 export async function followActiveView(
   conversation: Conversation,
   onValue: (value: ActiveView) => unknown,
   context: Context,
-): Promise<() => void> {
+): Promise<ActiveFollow> {
   const active = await conversation.context(context);
   const from = active.entries.reduce<EntryId | undefined>((low, e) => (low === undefined || e.id < low ? e.id : low), undefined);
-  const watch = await conversation.watch(context, {
-    ...(from !== undefined ? { from } : {}),
-    min: 50,
-    max: WINDOW_MAX,
-  });
+  const window = { ...(from !== undefined ? { from } : {}), min: 50, max: WINDOW_MAX };
+  const watch = await conversation.watch(context, window);
   const project = (value: { entries: readonly EntryRecord[]; docs: Readonly<Record<string, unknown>> }): ActiveView => ({
     entries: activeEntries(value.entries),
     docs: value.docs,
   });
-  watch.start(async (call) => {
-    if (call.kind === "value") await onValue(project(call.value));
+  let running: Promise<void> = Promise.resolve();
+  watch.start((call) => {
+    running = (async () => {
+      if (call.kind === "value") await onValue(project(call.value));
+    })();
+    return running;
   });
   await onValue(project(watch.value));
-  return () => void watch.stop();
+  return {
+    stop: () => void watch.stop(),
+    async end() {
+      void watch.stop();
+      // A call that threw has ended the watch already, and the watch reported it.
+      await running.catch(() => {});
+      const now = await conversation.watch(context, window);
+      void now.stop();
+      await onValue(project(now.value));
+    },
+  };
 }

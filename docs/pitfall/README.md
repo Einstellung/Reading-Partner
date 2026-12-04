@@ -51,6 +51,7 @@
 | 确认框、删除之类的破坏性操作 | WebKit / webview + 浮层与 shadcn 原语 |
 | 调模型、改 provider 层、组装提示词、加长上下文 | AI 调用与上下文窗口 |
 | 回合中途切走 app、流式请求断在半路、回前台接着跑 | AI 调用与上下文窗口 + 存储与数据目录 |
+| 跟随对话的 view、回合结束时定稿屏上的行 | AI 调用与上下文窗口 |
 | 给 soul、角色或 desk item 挂工具 | AI 调用与上下文窗口 |
 | 给工具写 TypeBox 参数 schema | AI 调用与上下文窗口 |
 | 给回合加埋点、读 AI 埋点日志对账 | AI 调用与上下文窗口 |
@@ -517,6 +518,7 @@
 - [674-a-meals-revision-cannot-see-the-draft-card](./ai/674-a-meals-revision-cannot-see-the-draft-card.md) — 对话回放只带文字，草稿卡和上一回合的工具调用都不回放；改一顿的回合模型看不到卡，搜完对话说「已生成卡片不准确」。卡没确认时把卡上的主菜、锅、备餐写进三餐说明
 - [685-a-meals-dislike-is-saved-but-never-applied](./ai/685-a-meals-dislike-is-saved-but-never-applied.md) — 说「我不吃西兰花」，档案存了「西兰花」，可种子菜用的全是冷冻西兰花，`foodAllowed` 一对一比名字，一道菜都没挡；`update_meals_profile` 不碰草稿卡，结果只说已保存，模型就说改好了。名字按 id、中文名、别名、英文名认，鲜品冻品算一样，认不出的不存；改档案后程序自己重补卡和计划，结果逐顿写改了什么、哪几顿还有
 - [724-constructor-name-is-minified-in-a-release-build](./ai/724-constructor-name-is-minified-in-a-release-build.md) — 发布包经 esbuild 压缩，自定义错误类的 `constructor.name` 变成 `r`、`t`，失败记录里的错误名没法读；用 `e.name`（`errName`），错误类自己写 `this.name`
+- [1002-a-turn-ends-on-a-view-the-watch-never-delivered](./ai/1002-a-turn-ends-on-a-view-the-watch-never-delivered.md) — 回合 settled 后先停 view watch，监听器忙时折叠的最后一帧被丢，定稿成一行空的 ai 行；落地的回答又因同 role 同 ts 被 `withArrivedRow` 跳过，屏上空白到重读文件。定稿前用 `end()` 读当下的 view，落地回答替换文字不同的已定稿行
 
 ## 开发环境
 

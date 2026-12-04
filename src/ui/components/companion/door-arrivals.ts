@@ -8,17 +8,27 @@
 import { insertSpokenRow, type CallRow } from "../../../reading/turn/call-state";
 import { onThreadMessage, type ThreadMessage } from "../../../platform/app/threads";
 
-/** The rows on screen with one that arrived added, unless a row with its role and timestamp is there already. */
-type Row = Pick<CallRow, "ts" | "id" | "voice" | "insertByTime"> & { role: string };
+type Row = Pick<CallRow, "ts" | "id" | "voice" | "insertByTime" | "streaming"> & { role: string; text?: string };
 
 function matches(row: Row, existing: Row): boolean {
   if (row.voice || existing.voice || row.insertByTime || existing.insertByTime) return row.id !== undefined && row.id === existing.id;
   return row.ts === existing.ts && row.role === existing.role;
 }
 
+/**
+ * The rows on screen with one that arrived added, unless a row with its role
+ * and timestamp is there already. A settled ai row there that says something
+ * else is replaced by it: a turn's end drawn from a stale view leaves the
+ * reply's row empty (docs/pitfall/1002).
+ */
 export function withArrivedRow<T extends Row>(rows: T[], row: T): T[] {
-  if (rows.some((m) => matches(row, m))) return rows;
-  return row.voice || row.insertByTime ? insertSpokenRow(rows, row) : [...rows, row];
+  const i = rows.findIndex((m) => matches(row, m));
+  if (i < 0) return row.voice || row.insertByTime ? insertSpokenRow(rows, row) : [...rows, row];
+  const there = rows[i]!;
+  if (row.role !== "ai" || there.streaming || there.text === row.text) return rows;
+  const next = rows.slice();
+  next[i] = row;
+  return next;
 }
 
 /**

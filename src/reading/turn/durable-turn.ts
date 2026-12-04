@@ -97,14 +97,15 @@ interface Following {
 /**
  * Follow a conversation's view state as the turn's rows: the steers' row
  * timestamps are looked up as they show, queued or taken. The returned
- * function stops following.
+ * function stops following once `onView` has had the view as it stands then:
+ * the turn's end is drawn from it (docs/pitfall/1002).
  */
 async function followTurn(
   durable: DeviceDurable,
   conversation: Conversation,
   following: Following,
   context: Context,
-): Promise<() => void> {
+): Promise<() => Promise<void>> {
   const { runtime } = durable;
   const queuedTs = new Map<number, number>();
   let steerTs: Awaited<ReturnType<typeof steerTimestamps>> = new Map();
@@ -130,7 +131,8 @@ async function followTurn(
       projectView(value, { startedAt: following.startedAt, steerTs, queuedTs, describe: following.describe }),
     );
   };
-  return followActiveView(conversation, follow, context);
+  const followingView = await followActiveView(conversation, follow, context);
+  return () => followingView.end();
 }
 
 interface TurnWatch {
@@ -299,9 +301,9 @@ export async function runPlaceTurn(durable: DeviceDurable, request: PlaceTurnReq
     context,
   );
 
-  const settled = started.settled.then((result) => {
+  const settled = started.settled.then(async (result) => {
     watch.stop();
-    unfollow();
+    await unfollow();
     durable.turnLog.end(key, result);
     const stalled = watch.stalled();
     return stalled ? { result, stalled } : { result };
@@ -388,9 +390,9 @@ export async function resumedPlaceTurn(
         conversation,
         steer: (text, ts) => steerTurn(runtime, conversation, text, ts, context),
         stop: () => stopTurn(runtime, conversation, context),
-        settled: found.settled.then((result) => {
+        settled: found.settled.then(async (result) => {
           watch.stop();
-          unfollow();
+          await unfollow();
           durable.turnLog.end(key, result);
           const stalled = watch.stalled();
           return stalled ? { result, stalled } : { result };

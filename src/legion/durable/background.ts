@@ -142,7 +142,7 @@ async function follow(
       request.onProgress?.(chars);
     }
   };
-  return followActiveView(conversation, seen, context);
+  return (await followActiveView(conversation, seen, context)).stop;
 }
 
 /** One background run on `host`'s runtime, to its end. A cancelled run rejects with StoppedError. */
