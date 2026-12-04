@@ -57,9 +57,11 @@ describe("urls", () => {
       scenario: "lumen-voice",
       shell: "phone",
       touch: "1",
+      os: "ios",
     });
     expect(new URL(frameUrl("file:///p.html", 0, "tablet", "s")).searchParams.get("shell")).toBe("desktop");
     expect(new URL(frameUrl("file:///p.html", 0, "tablet", "s", false)).searchParams.get("touch")).toBe("0");
+    expect(new URL(frameUrl("file:///p.html", 0, "tablet", "s", false)).searchParams.get("os")).toBe("ios");
   });
 
   const has = (p: string) => p === "/pdfium/pdfium.wasm" || p === "/fonts/Noto Serif.woff2";

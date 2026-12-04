@@ -19,6 +19,9 @@ export function frameUrl(page: string, side: number, device: Device, scenario: s
     scenario,
     shell: DEVICES[device].shell,
     touch: touch ? "1" : "0",
+    // Both devices are iOS whatever drives them: with the mouse (touch=0) the
+    // app would otherwise take the host for macOS and drop iOS-only parts.
+    os: "ios",
   });
   return `${page.split(/[?#]/)[0]}?${q}`;
 }
