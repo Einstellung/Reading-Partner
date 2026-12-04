@@ -516,6 +516,7 @@
 
 ## 开发环境
 
+- [1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies](./dev-env/1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies.md) — vendor 的 http 插件不是 workspace 成员，加了 `[dev-dependencies]` 后 `cargo test -p tauri-plugin-http` 拒跑、`--features` 也拒；不加 dev-dependencies，单测借 app 图里 tokio 已开的特性
 - [803-module-workers-and-worker-blob-fetches-fail-on-a-file-page-in-chrome](./dev-env/803-module-workers-and-worker-blob-fetches-fail-on-a-file-page-in-chrome.md) — 演示打包页双击打开后 Chromium 里 PDF 要等 15 秒：file:// 是不透明源，blob: 的 module worker 起不来，worker 里也 fetch 不到页面的 blob: URL。垫片把 worker 改成经典脚本、worker 的 fetch 经 MessagePort 向页面要字节；Firefox 没这限制，两个都要验
 - [738-iframes-of-the-dev-server-starve-on-the-sim-bridge-polls](./dev-env/738-iframes-of-the-dev-server-starve-on-the-sim-bridge-polls.md) — 演示的设备预览页五个 iframe 全白、`readyState` 停在 interactive、无报错：sim bridge 给每页一个长轮询，6 个页面占满浏览器对同一 host:port 的 6 条连接。演示服务器不装 sim bridge；预览页不带 COEP，否则别的端口的 iframe 被拦
 - [365-a-local-run-outlives-the-test-file-that-started-it](./dev-env/365-a-local-run-outlives-the-test-file-that-started-it.md) — `tier: "local"` 的 run 在 `runner.ts` 的模块级 Map 里跨文件活着，永不 settle 的假 worker 就是「这条线程还有活在跑」永远为真，soul 的提示词快照在别的文件里红；`cancel()` 只写下请停，worker 的 `done` 不 settle 状态就不动，假 worker 的 `cancel` 要解掉自己那个 promise

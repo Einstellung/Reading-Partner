@@ -137,10 +137,12 @@ block2 = "=0.6.2"
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
 
-# tauri-plugin-http 2.5.9 with one change in src/error.rs: a failed request
+# tauri-plugin-http 2.5.9 with two changes. src/error.rs: a failed request
 # reports reqwest's whole source chain (dns, connect, TLS, timeout) instead of
 # only "error sending request for url (…)". Upstream still drops it (2.7.0).
-# Re-vendor when bumping the plugin.
+# src/commands.rs: fetch reuses one reqwest::Client per client config instead
+# of building one per request, so keep-alive connections skip the TLS handshake.
+# Re-vendor when bumping the plugin, and carry both over.
 [patch.crates-io]
 tauri-plugin-http = { path = "vendor/tauri-plugin-http" }
 
