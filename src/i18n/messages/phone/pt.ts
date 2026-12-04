@@ -40,7 +40,6 @@ export default {
   "home.savedLabel": "Salvos",
   "home.intelLabel": "Inteligência",
   "home.savedEmpty": "Ainda nada salvo. Salve um artigo do resumo e ele vai esperar aqui.",
-  "home.libraryLabel": "Biblioteca",
   "home.libraryBlurb": "Seus tópicos, e os livros arquivados neles.",
   "home.allTopics": "Todos os tópicos",
   "home.allIntel": "Toda a inteligência",
@@ -50,8 +49,6 @@ export default {
   "home.studyLine": "Estudo · versão {n}",
   "home.volumeLine": "Volume temático",
   "home.savedFoot": { one: "artigo guardado para ler", other: "artigos guardados para ler" },
-  "home.continue": "Continuar",
-  "home.continuePercent": "Continuar · {percent}%",
   "home.noTopics": "Ainda não há temas",
 
   "newTopic.title": "Novo tópico",

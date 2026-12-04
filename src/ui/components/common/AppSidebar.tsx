@@ -39,9 +39,10 @@ const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
   settings: IconGear,
 };
 
-// The active row takes the neutral chip fill the reader's panels use, so every
-// sidebar in the app reads alike. Depth and a medium label, not a hue.
-const ROW_ACTIVE = "bg-secondary text-secondary-foreground can-hover:hover:bg-secondary";
+// The active row is a pill of the sheet's paper on the ground, the page it
+// names cut from the same stuff. Depth and a medium label, not a hue.
+const ROW_ACTIVE =
+  "bg-background text-foreground shadow-[0_1px_2px_rgb(37_41_34/0.06)] can-hover:hover:bg-background";
 
 function Row(props: {
   label: string;
@@ -195,7 +196,7 @@ export default function AppSidebar(props: {
         onClick={props.onOpenSettings}
       >
         {props.settingsAlert && (
-          <span className="absolute left-6 top-2 h-2 w-2 rounded-full bg-[#b45309] ring-2 ring-muted-faint" />
+          <span className="absolute left-6 top-2 h-2 w-2 rounded-full bg-[#b45309] ring-2 ring-shell-ground" />
         )}
       </Row>
     </nav>

@@ -76,9 +76,10 @@ export function writeSidebarCollapsed(store: PrefStore | null, collapsed: boolea
 // Plain padding, not the `-safe-*` utilities: the shell already wears `p-safe`
 // (App.tsx), and a rail whose gutters grow with the inset stops holding its
 // 44px button. 52px is that button plus the two 4px gutters.
+// No fill and no rule of its own: it stands on the shell's ground, beside the
+// sheet the pages are on (shell-sheet.ts).
 const NAV_RAIL =
-  "flex w-[3.25rem] flex-none flex-col items-center gap-0.5 overflow-y-auto " +
-  "border-r border-border bg-muted-faint px-1 py-4";
+  "flex w-[3.25rem] flex-none flex-col items-center gap-0.5 overflow-y-auto px-1 py-4";
 
 export function sidebarNavClass(collapsed: boolean): string {
   return collapsed ? NAV_RAIL : `${NAV_RAIL} lg:w-56 lg:items-stretch lg:px-2`;
@@ -86,7 +87,8 @@ export function sidebarNavClass(collapsed: boolean): string {
 
 // One row, in both widths. h-11 is the 44px touch target either way; the rail is
 // 44 wide and grows to the full column when the labels join it.
-const ROW_RAIL = "h-11 w-11 flex-none justify-center rounded-md px-0 text-muted-foreground";
+const ROW_RAIL =
+  "h-11 w-11 flex-none justify-center rounded-full px-0 text-muted-foreground can-hover:hover:bg-background/60";
 
 export function sidebarRowClass(collapsed: boolean): string {
   return collapsed ? ROW_RAIL : `${ROW_RAIL} lg:w-full lg:justify-start lg:gap-2.5 lg:px-3`;

@@ -37,7 +37,6 @@ export default {
   "home.savedLabel": "收藏",
   "home.intelLabel": "情报",
   "home.savedEmpty": "还没有收藏。从简报里收藏一篇文章，它就会在这里等你。",
-  "home.libraryLabel": "书架",
   "home.libraryBlurb": "你的主题，以及归在它们之下的书。",
   "home.allTopics": "全部主题",
   "home.allIntel": "全部情报",
@@ -47,8 +46,6 @@ export default {
   "home.studyLine": "研究 · 第 {n} 版",
   "home.volumeLine": "专题册",
   "home.savedFoot": { other: "篇文章待读" },
-  "home.continue": "继续阅读",
-  "home.continuePercent": "继续阅读 · {percent}%",
   "home.noTopics": "还没有主题",
 
   "newTopic.title": "新建主题",

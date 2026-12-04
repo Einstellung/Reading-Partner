@@ -59,6 +59,7 @@ import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { ShellKeyboardContext, useShellKeyboard, type ShellKeyboard } from "../common/useKeyboardInset";
 import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
+import { SHEET_INSET, SHEET_RADIUS_PX } from "../base/shell-sheet";
 import { sidebarEdge } from "../base/sidebar-edge";
 import { fullPadding, panelPadding } from "./door-panel";
 import { FREE_ROOM_PX } from "./lumen-stage";
@@ -74,6 +75,15 @@ import { useChatBox, type ChatBoxTap } from "./use-chat-box";
 import type { BoxItems } from "./use-box-items";
 import { voiceOffLine, voicePhaseLine, type VoiceEntry } from "./door-voice";
 import type { SessionPhase } from "../../../soul/voice/voice-session";
+
+// The sheet's place on the ground, for the page that stands over it from outside the column.
+const SHEET_FOOTPRINT = {
+	left: sidebarEdge(),
+	top: `calc(env(safe-area-inset-top) + ${SHEET_INSET})`,
+	right: `calc(env(safe-area-inset-right) + ${SHEET_INSET})`,
+	bottom: `calc(env(safe-area-inset-bottom) + ${SHEET_INSET})`,
+	borderRadius: SHEET_RADIUS_PX,
+};
 
 /** The box, as the corner reads it and acts on it. */
 export interface DoorBox {
@@ -404,11 +414,14 @@ export function DoorChat({
 					role="dialog"
 					aria-label={t("shell.door.title", { name: companionName })}
 					className={cn(
-						"inset-0 flex flex-col bg-chat-surface p-safe motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						"flex flex-col bg-chat-surface motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						// Beside the sidebar it is a page like the others, on the sheet's
+						// footprint (base/shell-sheet.ts), so the safe area is outside it.
+						besideSidebar ? "overflow-hidden" : "inset-0 p-safe",
 						inSettings ? "fixed" : "absolute",
 						OVERLAY_Z.floating,
 					)}
-					style={besideSidebar ? { left: sidebarEdge() } : undefined}
+					style={besideSidebar ? SHEET_FOOTPRINT : undefined}
 				>
 					{view}
 				</div>

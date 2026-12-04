@@ -27,6 +27,7 @@ import { useMealsHost } from "./ui/components/meals/use-meals-host";
 import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
+import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
@@ -162,6 +163,8 @@ export default function PhoneApp({
   }, []);
 
   const base = baseScreen(stack);
+  // Where Lumen stands on the home's hero (companion/home-lumen.ts).
+  const homeLumen = useHomeLumenSlots();
   const showSettings = top(stack).kind === "settings";
   const lumen = usePhoneLumen();
   const demoPdfLesson = import.meta.env.VITE_DEMO === "1" && base.kind === "lesson";
@@ -433,6 +436,8 @@ export default function PhoneApp({
                 mealsTile={mealsHost.tile}
                 // Tapped before info-meals.json is read: the Meals page, which holds until it is.
                 onMealsTile={() => mealsHost.runAction(mealsHost.tile?.action ?? { kind: "meals" })}
+                lumenRef={homeLumen.lumenRef}
+                bubbleRef={homeLumen.bubbleRef}
               />
             </div>
           )}
@@ -574,6 +579,7 @@ export default function PhoneApp({
         onOpenDocument={openIntakeDocument}
         onPhoneChatChange={onLumenChatChange}
         renderInSettings={showSettings ? settingsDialog : undefined}
+        homeSlots={base.kind === "home" && !showSettings ? homeLumen.slots : null}
       />
       </CardRegistryProvider>
       )}

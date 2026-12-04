@@ -150,7 +150,10 @@ export default {
   "vestibule.create": "作成",
   "today.pageOf": "{page} / {pages} ページ",
   "today.page": "{page} ページ",
-  "today.marks": { other: "マーク {count} 件" },
+  "today.morning": "おはようございます",
+  "today.afternoon": "こんにちは",
+  "today.evening": "こんばんは",
+  "today.progress": "読書の進み具合",
 
   "license.signIn.title": "Lumen を使うにはサインイン",
   "license.signIn.body": "Lumen にはアカウントが必要です。本と会話はご自身の Google ドライブに残ります。",

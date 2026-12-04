@@ -27,6 +27,11 @@
 // conversation already open, and what is open stays open after hang-up.
 // On iPad and desktop, Escape steps from full screen to the conversation.
 //
+// On Today he leaves the top row and peeks out from behind the cover of the
+// book being read, with the newest box card's question in a bubble
+// (HomeLumen.tsx, home-lumen.ts); a call or his conversation puts him back at
+// the top, and the two hand over in one crossfade.
+//
 // The call is built here and held for the life of the shell (use-voice-call.ts),
 // so it outlives every screen it is carried across.
 
@@ -38,6 +43,7 @@ import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/hap
 import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
 import { IconClose, IconCollapseDiagonal, IconExpand, IconExpandDiagonal, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
+import { SHEET_INSET } from "../base/shell-sheet";
 import { COLUMN_CENTRE, sidebarEdge } from "../base/sidebar-edge";
 import { useCompanionName } from "../base/use-companion-name";
 import { useShellKeyboard } from "../common/useKeyboardInset";
@@ -50,6 +56,8 @@ import { CallResultCard } from "./CallResultCard";
 import { Companion, CompanionCase } from "./Companion";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
+import { HomeLumen } from "./HomeLumen";
+import { homeBubbleLine, lumenAtHome, type HomeLumenSlots } from "./home-lumen";
 import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
@@ -108,6 +116,9 @@ const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[
 
 const FIGURE_SMALL = { "--companion-figure-inset": `-${PHONE_ART_INSET_PX}px` } as CSSProperties;
 const FIGURE_COMPACT = { "--companion-figure-inset": "-2px" } as CSSProperties;
+// Leaving the top for the hero and coming back: the same pace as HomeLumen's fade.
+const TOP_FADE = "motion-safe:transition-[opacity,visibility] motion-safe:duration-300";
+const TOP_AWAY = "invisible opacity-0";
 
 export function LumenTop({
 	shell,
@@ -124,6 +135,7 @@ export function LumenTop({
 	onOpenDocument,
 	onPhoneChatChange,
 	renderInSettings,
+	homeSlots = null,
 }: {
 	shell: "phone" | "desktop";
 	/** The logo's switch, per device (corner-pref.ts). Hidden draws nothing but a call already up. */
@@ -148,6 +160,8 @@ export function LumenTop({
 	onPhoneChatChange?: (dismiss: (() => void) | null) => void;
 	/** Render the controls as descendants of the Settings dialog's focus scope. */
 	renderInSettings?: (content: ReactNode, shown: boolean, chatOpen: boolean) => ReactNode;
+	/** Today's hero, while it is on screen: he stands there instead of at the top (home-lumen.ts). */
+	homeSlots?: HomeLumenSlots | null;
 }) {
 	const t = useT();
 	const companionName = useCompanionName();
@@ -203,6 +217,7 @@ export function LumenTop({
 	const wide: WideStage = wideStage(full, pageUp);
 	const wideFull = !asPhone && wide === "full";
 	const inSettings = !!renderInSettings;
+	const atHome = lumenAtHome({ slots: homeSlots !== null && !inReader && !inSettings, live, doorOpen: door !== null, callChatOpen: phoneCallScreen });
 	const readerBar = inReader && !inSettings && door === null;
 	const form = asPhone ? null : wideForm(wide, readerBar);
 	const readerWants = useReaderWantsLumen();
@@ -421,7 +436,7 @@ export function LumenTop({
 				!inBar && cn("fixed gap-1", OVERLAY_Z.floatingTop),
 				keyHidden && "invisible",
 			)}
-			style={inBar ? undefined : { top: `calc(${SAFE_TOP} + ${rowTop}px)`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px)` }}
+			style={inBar ? undefined : { top: `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px + ${SHEET_INSET})` }}
 		>
 			<div data-lumen="capsule" className={cn(!inBar && CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
 				{inBar && canExpand && sizeKey(false, true)}
@@ -499,7 +514,7 @@ export function LumenTop({
 		<Companion
 			handle={handle}
 			attention={call.attention}
-			still={inReader && !live}
+			still={(inReader && !live) || atHome}
 			label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
 			aria-haspopup={asPhone && live ? undefined : "dialog"}
 			aria-expanded={asPhone ? (live || pageUp || phoneCallScreen) : pageUp}
@@ -534,6 +549,32 @@ export function LumenTop({
 				</span>
 			</span>
 		</Button>
+	);
+	// He in the hero, a second body for the second place: one of the two is
+	// always faded out and still (its loop stopped), so he is never drawn twice.
+	const homeLumen = (slots: HomeLumenSlots) => (
+		<HomeLumen
+			slots={slots}
+			shown={atHome}
+			phone={asPhone}
+			line={homeBubbleLine(box.items)}
+			onTap={tap}
+			figureStyle={FIGURE_SMALL}
+			avatar={
+				<Companion
+					handle={handle}
+					attention={call.attention}
+					still={!atHome}
+					label={t("shell.companion.tapToChat", { name: companionName })}
+					aria-haspopup="dialog"
+					aria-expanded={false}
+					onActivate={tap}
+					data-lumen="home-head"
+					data-modality={modality}
+					className="pointer-events-auto h-full w-full touch-none select-none rounded-full outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]"
+				/>
+			}
+		/>
 	);
 	const notices = <>
 		{call.card && <div className="pointer-events-auto mt-2"><CallResultCard card={call.card} onClose={call.dismissCard} /></div>}
@@ -585,7 +626,7 @@ export function LumenTop({
 			/>
 			{/* He grows and shrinks inside the halo's edge, for the eye and for taps. */}
 			<div
-				className={cn("absolute inset-x-0 overflow-clip motion-safe:transition-[height]", PHONE_CIRCLE_MOTION)}
+				className={cn("absolute inset-x-0 overflow-clip motion-safe:transition-[height]", PHONE_CIRCLE_MOTION, TOP_FADE, atHome && TOP_AWAY)}
 				style={{
 					top: `calc(-1 * ${SAFE_TOP})`,
 					// Level with the halo's lower edge, so he grows and shrinks inside it.
@@ -612,14 +653,14 @@ export function LumenTop({
 				)}
 				style={{ top: (card ? cardBottom : circleTop + circle) - PHONE_CARD_HANDLE_INSET_PX }}
 			/>
-			{stage === "idle" && (
+			{stage === "idle" && !atHome && (
 				<div className="absolute left-[calc(50%-22px)] top-[18px] size-11">{caseButton}</div>
 			)}
 			<div
 				className={cn("absolute inset-x-0 flex flex-col items-center motion-safe:transition-[top]", PHONE_CIRCLE_MOTION)}
 				style={{ top: pillTop }}
 			>
-				{pill}
+				<div className={cn(TOP_FADE, atHome && TOP_AWAY)}>{pill}</div>
 				{!card && notices}
 			</div>
 			{card && (
@@ -660,25 +701,29 @@ export function LumenTop({
 						hidden && "invisible",
 						OVERLAY_Z.floatingTop,
 					)}
-					style={{ ...figureStyle, top: wideFull ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px)`, ...columnAxis }}
+					style={{ ...figureStyle, top: wideFull ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px + ${SHEET_INSET})`, ...columnAxis }}
 				>
-					<div className="relative">
-						<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
-							{avatar}
+					{/* On Today he is in the hero instead (HomeLumen.tsx); the notices stay. */}
+					<div className={cn("flex flex-col items-center", TOP_FADE, atHome && TOP_AWAY)}>
+						<div className="relative">
+							<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
+								{avatar}
+							</div>
+							{/* The reader's bar draws his head alone: no case, no name. */}
+							{!wideFull && !inBar && caseButton}
 						</div>
-						{/* The reader's bar draws his head alone: no case, no name. */}
-						{!wideFull && !inBar && caseButton}
+						{!inBar && pill}
 					</div>
-					{!inBar && pill}
 					{!wideFull && notices}
 				</div>
 			)}
-			{phoneLeft}
+				{phoneLeft}
+				{homeSlots && homeLumen(homeSlots)}
 
 			{(canShrink || (canExpand && !inBar)) && (
 				<div
 					className={cn("fixed", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
-					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px)`, left: wideFull ? `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` : `calc(${sidebarEdge(`calc(${SAFE_LEFT} + 50px)`)} + ${PHONE_KEY_EDGE_PX}px)` }}
+					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`, left: wideFull ? `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` : `calc(${sidebarEdge(`calc(${SAFE_LEFT} + 50px)`)} + ${PHONE_KEY_EDGE_PX}px)` }}
 				>
 					{sizeKey(canShrink)}
 				</div>

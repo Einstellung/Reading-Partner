@@ -1,5 +1,5 @@
-// The phone home as covers (docs/ui/22) on a real DOM: the Meals tile on top
-// where Intel's grid was, the library's covers and "All" row, the loading and
+// The phone home on a real DOM (docs/ui/22): the book being read as the hero,
+// the Meals tile under it, the topics' covers and "All" row, the loading and
 // empty states. Run: bun test.
 
 import { afterEach, expect, test } from "bun:test";
@@ -47,10 +47,11 @@ function button(container: HTMLElement, text: string): HTMLElement {
   return found;
 }
 
-test("the Meals tile comes first, then the library's covers and the row that opens the whole shelf", async () => {
+test("the hero comes first, then the Meals tile, the topics' covers and the row that opens the whole shelf", async () => {
   const { container, opened } = await draw();
   const text = container.textContent ?? "";
-  expect(text.indexOf("Meals")).toBeLessThan(text.indexOf("Library"));
+  expect(text.indexOf("Go to library")).toBeLessThan(text.indexOf("Meals"));
+  expect(text.indexOf("Meals")).toBeLessThan(text.indexOf("Your topics"));
   expect(text).not.toContain("Intel");
   fireEvent.click(button(container, "Distributed systems"));
   fireEvent.click(button(container, "All topics"));
@@ -73,10 +74,11 @@ test("the Meals tile takes its row whole, and is not drawn while meals is off", 
 
   const off = await draw({ meals: false });
   expect(off.container.textContent).not.toContain("Meals");
-  expect(off.container.querySelectorAll("section")).toHaveLength(1);
+  // The hero and the topics.
+  expect(off.container.querySelectorAll("section")).toHaveLength(2);
 });
 
-test("the book to continue is the first library cover, with its topic and how far in", async () => {
+test("the book to continue is the hero, not a cover, and the topics get all four covers", async () => {
   const book = {
     topicId: "t1",
     topicName: "Distributed systems",
@@ -86,13 +88,12 @@ test("the book to continue is the first library cover, with its topic and how fa
     file: TOPICS[0].files[0],
   };
   const { container, opened } = await draw({ continueBook: book });
-  const card = button(container, "Designing Data-Intensive Applications");
-  expect(card.textContent).toContain("Distributed systems");
-  expect(card.textContent).toContain("Continue");
-  // The book and three topics at most: here the two there are.
-  const library = container.querySelectorAll("section")[1];
-  expect(library.querySelectorAll("li")).toHaveLength(3);
-  fireEvent.click(card);
+  const hero = container.querySelectorAll("section")[0];
+  expect(hero.textContent).toContain("Designing Data-Intensive Applications");
+  const topics = container.querySelectorAll("section")[2];
+  expect(topics.textContent).not.toContain("Designing Data-Intensive Applications");
+  expect(topics.querySelectorAll("li")).toHaveLength(2);
+  fireEvent.click(button(hero, "Continue reading"));
   expect(opened).toEqual(["continue"]);
 });
 

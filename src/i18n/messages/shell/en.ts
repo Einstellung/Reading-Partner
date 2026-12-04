@@ -174,7 +174,10 @@ export default {
   "vestibule.create": "Create",
   "today.pageOf": "p. {page} of {pages}",
   "today.page": "p. {page}",
-  "today.marks": { one: "{count} mark", other: "{count} marks" },
+  "today.morning": "Good morning",
+  "today.afternoon": "Good afternoon",
+  "today.evening": "Good evening",
+  "today.progress": "Reading progress",
 
   // The license gate (ui/components/license, docs/platform/713): the
   // sign-in screen, the lock screen and its delete confirmation.

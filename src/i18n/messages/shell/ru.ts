@@ -157,7 +157,10 @@ export default {
   "vestibule.create": "Создать",
   "today.pageOf": "стр. {page} из {pages}",
   "today.page": "стр. {page}",
-  "today.marks": { one: "{count} пометка", few: "{count} пометки", many: "{count} пометок", other: "{count} пометки" },
+  "today.morning": "Доброе утро",
+  "today.afternoon": "Добрый день",
+  "today.evening": "Добрый вечер",
+  "today.progress": "Прогресс чтения",
 
   "license.signIn.title": "Войдите, чтобы пользоваться Lumen",
   "license.signIn.body": "Для Lumen нужен аккаунт. Ваши книги и разговоры остаются в вашем Google Диске.",

@@ -46,7 +46,6 @@ export default {
   "home.savedLabel": "Сохранённое",
   "home.intelLabel": "Разведка",
   "home.savedEmpty": "Пока ничего не сохранено. Сохраните статью из сводки, и она будет ждать здесь.",
-  "home.libraryLabel": "Библиотека",
   "home.libraryBlurb": "Ваши темы и книги, разложенные по ним.",
   "home.allTopics": "Все темы",
   "home.allIntel": "Вся разведка",
@@ -56,8 +55,6 @@ export default {
   "home.studyLine": "Исследование · версия {n}",
   "home.volumeLine": "Тематический том",
   "home.savedFoot": { one: "статья отложена для чтения", few: "статьи отложены для чтения", many: "статей отложено для чтения", other: "статьи отложено для чтения" },
-  "home.continue": "Продолжить",
-  "home.continuePercent": "Продолжить · {percent}%",
   "home.noTopics": "Тем пока нет",
 
   "newTopic.title": "Новая тема",

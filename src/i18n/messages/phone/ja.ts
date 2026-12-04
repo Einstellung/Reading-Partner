@@ -37,7 +37,6 @@ export default {
   "home.savedLabel": "保存済み",
   "home.intelLabel": "情報",
   "home.savedEmpty": "まだ何も保存されていません。ブリーフィングから記事を保存すると、ここに並びます。",
-  "home.libraryLabel": "ライブラリ",
   "home.libraryBlurb": "あなたのトピックと、そこに収めた本。",
   "home.allTopics": "すべてのトピック",
   "home.allIntel": "すべての情報",
@@ -47,8 +46,6 @@ export default {
   "home.studyLine": "スタディ · 第 {n} 版",
   "home.volumeLine": "トピック合本",
   "home.savedFoot": { other: "件の記事を保存中" },
-  "home.continue": "続きを読む",
-  "home.continuePercent": "続きを読む · {percent}%",
   "home.noTopics": "トピックはまだありません",
 
   "newTopic.title": "新しいトピック",

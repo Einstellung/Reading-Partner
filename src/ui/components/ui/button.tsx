@@ -85,6 +85,9 @@ const buttonVariants = cva(
         lg: "rounded-lg px-4 py-2 text-[14px] coarse:min-h-[44px]",
         // The soft capsule: a page header's action, a card's sign-in.
         capsule: "h-9 rounded-full px-4 text-[14px] coarse:h-11 coarse:px-5",
+        // The one large call to action on a page (Today's Continue reading): 48px
+        // tall, so already a touch target on every pointer.
+        pill: "h-12 rounded-full px-6 text-[15px]",
         // A chip in a row of choices, as a capsule.
         "chip-capsule": "h-8 rounded-full px-3.5 text-[13px] coarse:h-11 coarse:px-4",
         // A footnote row in a transcript (the aside receipt): packed tight
