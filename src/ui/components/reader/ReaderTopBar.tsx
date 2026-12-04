@@ -1,6 +1,6 @@
 // The reader's top bar: navigation on the left, the annotation rack in the
 // middle, the call controls, AI entry and "More" on the right. The page number
-// is not here: it sits at the bottom of the reading view (ReaderPageLabel).
+// is not here: it is the footer line of the reader's left panel (Sidebar).
 // While a conversation fills the page under it, the bar is that conversation's:
 // the sidebar key and one way back to the page on the left, the call controls
 // and the delete on the right, and none of the reading tools.

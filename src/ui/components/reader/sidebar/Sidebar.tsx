@@ -12,8 +12,12 @@
 // AI observations are not among them: they are per topic (docs/02, docs/31) and
 // live in the topic's own sidebar, which is now the only place they are.
 //
+// At the right end of the tab row, whichever tab is open, a quiet line says
+// where the reader is in the book. The page number lives here and nowhere over
+// the page, where any label would sit on body text.
+//
 // Pure and controlled: App owns `open`/`tab` state and the toggle; this renders
-// the backdrop, the panel, and the tab row, and forwards clicks.
+// the backdrop, the panel, the tab row with the page line, and forwards clicks.
 //
 // The drawer's slide is a compositor-driven transform, so the reader never
 // relayouts while it moves. The column deliberately has no animation: every
@@ -31,6 +35,8 @@ import TraceList from "./TraceList";
 import type { Annotation } from "../types";
 import type { Fulltext } from "../../../../fulltext/types";
 import type { SupplementRef } from "../../../../platform/app/supplements";
+import type { ViewStats } from "../../../../platform/app/reader-contract";
+import { readerPageText } from "../reader-page-text";
 
 export type SidebarTab = "outline" | "traces" | "prep";
 
@@ -61,6 +67,9 @@ const TAB_BTN_ACTIVE = "bg-accent text-accent-foreground can-hover:hover:bg-acce
 interface SidebarProps {
 	open: boolean;
 	tab: SidebarTab;
+	// Where the reader is, for the page line in the tab row; null hides it (no
+	// paged document on screen).
+	stats: ViewStats | null;
 	onSelectTab(tab: SidebarTab): void;
 	// Dismiss the drawer (backdrop tap). The toggle button and Esc live in App.
 	onClose(): void;
@@ -91,6 +100,7 @@ interface SidebarProps {
 export default function Sidebar({
 	open,
 	tab,
+	stats,
 	onSelectTab,
 	onClose,
 	fulltext,
@@ -113,6 +123,7 @@ export default function Sidebar({
 }: SidebarProps) {
 	const t = useT();
 	const TABS = tabs(t);
+	const pageText = stats ? readerPageText(stats, t) : null;
 	return (
 		<>
 			{/* Backdrop: dims the reader and catches the outside tap. Transparent and
@@ -159,6 +170,18 @@ export default function Sidebar({
 							</Button>
 						);
 					})}
+					{/* One line high and wrapping: the printed page drops to the
+					    clipped second line when it does not fit beside the
+					    position, so only "8 / 165" shows. */}
+					{pageText && (
+						<div
+							data-reader-folio
+							className="flex h-4 min-w-0 flex-1 flex-wrap justify-end gap-x-1.5 overflow-hidden pr-1.5 pl-2 text-[12px] leading-4 whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]"
+						>
+							<span>{pageText.blocks}</span>
+							{pageText.printed && <span>{pageText.printed}</span>}
+						</div>
+					)}
 				</div>
 
 				<div className="min-h-0 flex-1">
