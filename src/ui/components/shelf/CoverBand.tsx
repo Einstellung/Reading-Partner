@@ -113,6 +113,7 @@ export default function CoverBand({
     // with the card.
     <span
       className={COVER_BOX}
+      data-cover-count={tiles.length}
       style={{
         aspectRatio: COVER_ASPECT,
         gridTemplateColumns: template.columns,
@@ -123,7 +124,13 @@ export default function CoverBand({
         const path = tile.file.path;
         const url = covers[path] === null && fallback ? fallback : covers[path];
         return (
-          <span key={path} className="relative block overflow-hidden" style={tileStyle(tile)}>
+          <span
+            key={path}
+            className="relative block overflow-hidden"
+            data-cover-column={tile.column}
+            data-cover-row={tile.row}
+            style={tileStyle(tile)}
+          >
             {url === undefined ? (
               <span className="block h-full w-full animate-pulse bg-muted" />
             ) : url === null ? (

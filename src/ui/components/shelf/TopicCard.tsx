@@ -9,9 +9,10 @@
 import { useMemo } from "react";
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
-import { CARD_LABEL, CARD_META, CARD_TITLE, LIBRARY_CARD } from "./cardStyles";
+import { CARD_LABEL, CARD_META, CARD_TITLE, TOPIC_CARD_FACE } from "./cardStyles";
 import CardMenu from "./CardMenu";
 import CoverBand from "./CoverBand";
+import TopicCardButton from "./TopicCardButton";
 import { coverTiles, fileCountLabel } from "./topic-shelf";
 
 export default function TopicCard(props: {
@@ -29,13 +30,15 @@ export default function TopicCard(props: {
 
   return (
     <li className="relative">
-      <button className={LIBRARY_CARD} onClick={props.onOpen}>
-        <CoverBand tiles={tiles} />
-        <span className={CARD_LABEL}>
-          <span className={`${CARD_TITLE} font-display`}>{topic.name}</span>
-          <span className={CARD_META}>{fileCountLabel(topic.files.length)}</span>
+      <TopicCardButton onClick={props.onOpen}>
+        <span className={TOPIC_CARD_FACE}>
+          <CoverBand tiles={tiles} />
+          <span className={CARD_LABEL}>
+            <span className={`${CARD_TITLE} font-display`}>{topic.name}</span>
+            <span className={CARD_META}>{fileCountLabel(topic.files.length)}</span>
+          </span>
         </span>
-      </button>
+      </TopicCardButton>
 
       {/* Outside the card's button rather than inside it: a button inside a
           button is neither valid nor clickable. It sits over the label strip,

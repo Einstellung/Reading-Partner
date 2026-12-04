@@ -11,6 +11,10 @@ export const LIBRARY_CARD =
   "block w-full cursor-pointer overflow-hidden rounded-lg bg-page p-0 text-left " +
   "shadow-[0_1px_4px_rgba(0,0,0,0.14)] can-hover:hover:shadow-[0_2px_10px_rgba(0,0,0,0.20)]";
 
+// Animate the visible face while the button keeps its full hit area.
+export const TOPIC_CARD_TRIGGER = "topic-card-trigger block w-full cursor-pointer p-0 text-left";
+export const TOPIC_CARD_FACE = "topic-card-face pointer-events-none block overflow-hidden bg-page";
+
 // The covers: one grid cell each, with a 1px gap that shows the box's own
 // colour as a seam. The shape is fixed (topic-shelf.ts) and set at the call
 // site, because it is what makes every card on the page the same size.
@@ -62,9 +66,11 @@ export const BOOK_PROGRESS_FILL = "absolute top-0 left-0 block h-full bg-accent-
 // a grid. It is built from the same two pieces as a card — a box of the cover's
 // shape and a label strip — so it is exactly the size of the cards beside it
 // whether it shares their row or sits on one of its own.
+const ADD_CARD_BASE = "flex w-full flex-col border-2 border-dashed bg-page";
 export const ADD_CARD =
-  "flex w-full cursor-pointer flex-col rounded-lg border-2 border-dashed border-border " +
-  "bg-page text-muted-foreground can-hover:hover:border-accent-line can-hover:hover:text-accent-line";
+  `${ADD_CARD_BASE} cursor-pointer rounded-lg border-border text-muted-foreground ` +
+  "can-hover:hover:border-accent-line can-hover:hover:text-accent-line";
+export const ADD_TOPIC_CARD_FACE = `${ADD_CARD_BASE} topic-card-face add-topic-card-face pointer-events-none`;
 export const ADD_CARD_BOX = "flex w-full aspect-[3/4] flex-col items-center justify-center gap-2";
 
 // The grid. Every card is the same size — one cover shape and one label height —

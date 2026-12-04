@@ -12,12 +12,13 @@ import type { Topic } from "../../../platform/app/topics";
 import type { EntryTileView } from "../../../meals/screen/batch-cook";
 import CoverBand from "../shelf/CoverBand";
 import { HomeHero } from "../shelf/HomeHero";
+import TopicCardButton from "../shelf/TopicCardButton";
 import {
   BOOK_AUTHOR,
   BOOK_LABEL,
   BOOK_TITLE,
-  LIBRARY_CARD,
   LIBRARY_GRID,
+  TOPIC_CARD_FACE,
 } from "../shelf/cardStyles";
 import { coverTiles, fileCountLabel } from "../shelf/topic-shelf";
 import { useBookMeta } from "../shelf/use-book-meta";
@@ -128,13 +129,15 @@ export default function PhoneHome({
             <ul className={cn(LIBRARY_GRID, "grid-cols-2")}>
               {shownTopics.map((topic) => (
                 <li key={topic.id} className="min-w-0">
-                  <button className={LIBRARY_CARD} onClick={() => onOpenTopic(topic.id)}>
-                    <CoverBand tiles={coverTiles(topic)} />
-                    <span className={HOME_LABEL}>
-                      <span className={BOOK_TITLE}>{topic.name}</span>
-                      <span className={BOOK_AUTHOR}>{fileCountLabel(topic.files.length)}</span>
+                  <TopicCardButton onClick={() => onOpenTopic(topic.id)}>
+                    <span className={TOPIC_CARD_FACE}>
+                      <CoverBand tiles={coverTiles(topic)} />
+                      <span className={HOME_LABEL}>
+                        <span className={BOOK_TITLE}>{topic.name}</span>
+                        <span className={BOOK_AUTHOR}>{fileCountLabel(topic.files.length)}</span>
+                      </span>
                     </span>
-                  </button>
+                  </TopicCardButton>
                 </li>
               ))}
             </ul>

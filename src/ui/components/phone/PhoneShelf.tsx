@@ -26,6 +26,7 @@ import PhoneBackButton from "../common/PhoneBackButton";
 import TopicDeleteDialog from "../library/TopicDeleteDialog";
 import AddCard from "../shelf/AddCard";
 import CoverBand from "../shelf/CoverBand";
+import TopicCardButton from "../shelf/TopicCardButton";
 import {
   BOOK_LABEL,
   BOOK_READ,
@@ -39,6 +40,7 @@ import {
   ROW,
   ROW_LIST,
   ROW_NAME,
+  TOPIC_CARD_FACE,
 } from "../shelf/cardStyles";
 import {
   coverTiles,
@@ -282,22 +284,24 @@ function TopicList(props: {
           <ul className={`${LIBRARY_GRID} grid-cols-2`}>
             {topics.map((topic) => (
               <li key={topic.id} className="min-w-0">
-                <button
+                <TopicCardButton
                   data-hold={topic.id}
-                  className={cn(LIBRARY_CARD, HOLDABLE)}
+                  className="data-held:relative data-held:z-21"
                   onClick={() => props.onOpen(topic.id)}
                 >
-                  <CoverBand tiles={coverTiles(topic)} />
-                  <span className={CARD_LABEL}>
-                    <span className={CARD_TITLE}>{topic.name}</span>
-                    <span className={CARD_META}>{fileCountLabel(topic.files.length)}</span>
+                  <span className={TOPIC_CARD_FACE}>
+                    <CoverBand tiles={coverTiles(topic)} />
+                    <span className={CARD_LABEL}>
+                      <span className={CARD_TITLE}>{topic.name}</span>
+                      <span className={CARD_META}>{fileCountLabel(topic.files.length)}</span>
+                    </span>
                   </span>
-                </button>
+                </TopicCardButton>
               </li>
             ))}
             {/* Making a topic is the grid's last tile, not a key in the header:
                 the top of the phone belongs to Lumen's row. */}
-            <AddCard label={t("phone.shelf.newTopic")} onClick={startNaming} />
+            <AddCard topic label={t("phone.shelf.newTopic")} onClick={startNaming} />
           </ul>
         )}
       </div>
