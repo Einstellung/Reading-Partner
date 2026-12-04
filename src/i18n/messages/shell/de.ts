@@ -152,7 +152,10 @@ export default {
   "vestibule.create": "Erstellen",
   "today.pageOf": "S. {page} von {pages}",
   "today.page": "S. {page}",
-  "today.marks": { one: "{count} Markierung", other: "{count} Markierungen" },
+  "today.morning": "Guten Morgen",
+  "today.afternoon": "Guten Tag",
+  "today.evening": "Guten Abend",
+  "today.progress": "Lesefortschritt",
 
   "license.signIn.title": "Melde dich an, um Lumen zu nutzen",
   "license.signIn.body": "Lumen braucht ein Konto. Deine Bücher und Gespräche bleiben in deinem eigenen Google Drive.",

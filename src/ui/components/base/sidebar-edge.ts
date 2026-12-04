@@ -7,6 +7,8 @@
 
 import { useLayoutEffect, type RefObject } from "react";
 
+import { SHEET_INSET } from "./shell-sheet";
+
 export const SIDEBAR_EDGE_PROPERTY = "--shell-sidebar-right";
 
 /** The sidebar's right edge in viewport px, or `fallback` where there is none. */
@@ -14,8 +16,11 @@ export function sidebarEdge(fallback = "0px"): string {
 	return `var(${SIDEBAR_EDGE_PROPERTY}, ${fallback})`;
 }
 
-/** The centre line of the column beside the sidebar; the viewport's centre without one. */
-export const COLUMN_CENTRE = `calc((${sidebarEdge()} + 100vw) / 2)`;
+/**
+ * The centre line of the column beside the sidebar, which is the sheet's when
+ * one is drawn (shell-sheet.ts); the viewport's centre without a sidebar.
+ */
+export const COLUMN_CENTRE = `calc((${sidebarEdge()} + 100vw - ${SHEET_INSET}) / 2)`;
 
 /** Publish the element's right edge while it is mounted. */
 export function useSidebarEdge(ref: RefObject<HTMLElement | null>): void {

@@ -97,10 +97,14 @@ export function cuttingStatus(done: number, total: number): string {
 
 // The state the reader is mounted with: what was saved, with a layout for a
 // book that never chose one, so it opens in the right mode on the first paint.
-export function openingViewState(saved: ViewState | null): ViewState {
-  return saved
+export function openingViewState(saved: ViewState | null, page?: number): ViewState {
+  const state = saved
     ? { ...saved, layout: saved.layout ?? DEFAULT_LAYOUT }
     : ({ pageIndex: 0, scale: "auto", scrollMode: 0, layout: DEFAULT_LAYOUT } as ViewState);
+  if (page === undefined) return state;
+  // The old EPUB fragment or PDF offset belongs to the resumed page.
+  const { cfi: _cfi, pageX: _x, pageY: _y, ...rest } = state;
+  return { ...rest, pageIndex: page - 1 };
 }
 
 /**
@@ -116,7 +120,7 @@ export function openingViewState(saved: ViewState | null): ViewState {
  */
 async function openDocument(
   shell: ReaderShell,
-  doc: { bookId: string; docId: string; name: string; bytes: Uint8Array },
+  doc: { bookId: string; docId: string; name: string; bytes: Uint8Array; page?: number },
   io: BookOpenIo,
   newSession: boolean,
 ): Promise<void> {
@@ -266,7 +270,7 @@ async function openDocument(
     format,
     buffer,
     annotations: pageMarks(saved),
-    viewState: openingViewState(state),
+    viewState: openingViewState(state, doc.page),
   });
   shell.showTitle(name);
 }
@@ -274,7 +278,7 @@ async function openDocument(
 /** Open a book: a new reading session, with the book itself on screen. */
 export function openBook(
   shell: ReaderShell,
-  book: { bookId: string; name: string; bytes: Uint8Array },
+  book: { bookId: string; name: string; bytes: Uint8Array; page?: number },
   io: BookOpenIo = bookOpenIo,
 ): Promise<void> {
   return openDocument(shell, { ...book, docId: book.bookId }, io, true);

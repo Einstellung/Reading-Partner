@@ -8,50 +8,64 @@
 // cell answers for itself, so one slow book does not hold the others in their
 // loading state.
 
+import type { CSSProperties } from "react";
 import { COVER_BOX } from "./cardStyles";
 import type { FileRef } from "../../../platform/app/topics";
 import { displayFileTitle } from "./file-title";
-import {
-  COVER_ASPECT,
-  coverGridTemplate,
-  placeholderTone,
-  tileStyle,
-  type CoverTile,
-} from "./topic-shelf";
-import { useBookAuthor, useCovers } from "./useCovers";
+import { cn } from "../lib/utils";
+import { COVER_ASPECT, coverGridTemplate, tileStyle, type CoverTile } from "./topic-shelf";
+import { cardTints, cardTitleFitCqi, coverTitleLang, coverTitleLines, type CoverTint, type CoverTitlePlace } from "./typeset-cover";
+import { useCovers } from "./useCovers";
 
-// The cover a book with no cover gets: set like a plain cloth binding, the
-// title in the display face at the top, the author at the foot over a short
-// rule. Its ground is a soft wash of one of the palette's earth tones (the
-// prep rails' five, styles.css) mixed into the card, picked by the file's name
-// (topic-shelf.ts placeholderTone); the rule is the tone itself. Sizes are in
-// container units so the same cover reads in a 2x2 cell and on a book card.
-const PLACEHOLDER_TONE: readonly { ground: string; rule: string }[] = [
-  { ground: "bg-[color-mix(in_srgb,var(--rail-3)_16%,var(--card))]", rule: "bg-[var(--rail-3)]" },
-  { ground: "bg-[color-mix(in_srgb,var(--rail-4)_14%,var(--card))]", rule: "bg-[var(--rail-4)]" },
-  { ground: "bg-[color-mix(in_srgb,var(--rail-1)_16%,var(--card))]", rule: "bg-[var(--rail-1)]" },
-  { ground: "bg-[color-mix(in_srgb,var(--rail-5)_14%,var(--card))]", rule: "bg-[var(--rail-5)]" },
-  { ground: "bg-[color-mix(in_srgb,var(--rail-2)_12%,var(--card))]", rule: "bg-[var(--rail-2)]" },
-];
+// The cover a book with no cover image gets (typeset-cover.ts): a soft tint, a
+// hairline rule near the top and the title in the display face at regular
+// weight. Sizes are in container units, so the same cover reads in a quarter
+// cell of a topic card and as Today's hero. The title is clamped to the lines
+// its cell has room for, so a long one ends in an ellipsis rather than off the
+// edge.
+const TINT: Record<CoverTint, string> = {
+  sage: "bg-cover-sage text-cover-sage-ink",
+  cream: "bg-cover-cream text-cover-cream-ink",
+  slate: "bg-cover-slate text-cover-slate-ink",
+  lilac: "bg-cover-lilac text-cover-lilac-ink",
+  forest: "bg-cover-forest text-cover-forest-ink",
+};
 
-function PlaceholderCover({ file }: { file: FileRef }) {
-  const author = useBookAuthor(file);
-  const tone = PLACEHOLDER_TONE[placeholderTone(file.name)];
+function TypesetCover({
+  file,
+  tint,
+  place,
+  lines,
+  fit,
+}: {
+  file: FileRef;
+  tint: CoverTint;
+  place: CoverTitlePlace;
+  lines: 4 | 5;
+  fit: number | undefined;
+}) {
+  const title = displayFileTitle(file.name);
   return (
     <span className="@container block h-full w-full">
       <span
-        className={`flex h-full w-full flex-col justify-between overflow-hidden p-[10cqi] ${tone.ground}`}
+        className={cn(
+          "flex h-full w-full flex-col overflow-hidden pt-[12cqi] pr-[calc(11cqi-4px)] pb-[11cqi] pl-[11cqi] text-left",
+          TINT[tint],
+        )}
       >
-        <span className="line-clamp-5 font-display text-[clamp(10px,12cqi,24px)] leading-[1.15] font-semibold break-words text-foreground">
-          {displayFileTitle(file.name)}
-        </span>
-        <span className="block">
-          <span className={`mb-[5cqi] block h-px w-[22%] ${tone.rule}`} />
-          {author && (
-            <span className="block truncate text-[clamp(8px,7cqi,13px)] leading-tight text-muted-foreground">
-              {author}
-            </span>
+        {/* The rule keeps an even inset; the title may run 4px past its end,
+            which is a long word's room in a quarter cell on the phone. */}
+        <span className="mr-1 block h-px flex-none bg-current opacity-30" />
+        <span
+          lang={coverTitleLang(title)}
+          style={fit === undefined ? undefined : ({ "--cover-title-fit": `${fit}cqi` } as CSSProperties)}
+          className={cn(
+            "block font-display text-[min(clamp(11px,calc(8px+5.5cqi),21px),var(--cover-title-fit,100cqi))] leading-[1.18] font-normal hyphens-auto [overflow-wrap:anywhere]",
+            place === "foot" ? "mt-auto" : "mt-[0.6em]",
+            lines === 5 ? "line-clamp-5" : "line-clamp-4",
           )}
+        >
+          {title}
         </span>
       </span>
     </span>
@@ -66,16 +80,20 @@ export default function CoverBand({
   tiles,
   revision = 0,
   fallback = null,
+  titlePlace = "head",
 }: {
   tiles: CoverTile[];
   revision?: number;
   fallback?: string | null;
+  titlePlace?: CoverTitlePlace;
 }) {
   const { covers, markFailed } = useCovers(
     tiles.map((t) => t.file),
     revision,
   );
   const template = coverGridTemplate(tiles.length);
+  const tints = cardTints(tiles.map((t) => t.file));
+  const fit = cardTitleFitCqi(tiles.map((t) => displayFileTitle(t.file.name)));
 
   if (tiles.length === 0) {
     // A topic with no files still gets a book-shaped space, so the card reads
@@ -83,7 +101,7 @@ export default function CoverBand({
     // rather than filled: a grey fill is what a cover on its way looks like.
     return (
       <span
-        className="block w-full border border-dashed border-border bg-background"
+        className="block w-full border border-dashed border-border bg-page"
         style={{ aspectRatio: COVER_ASPECT }}
       />
     );
@@ -95,21 +113,34 @@ export default function CoverBand({
     // with the card.
     <span
       className={COVER_BOX}
+      data-cover-count={tiles.length}
       style={{
         aspectRatio: COVER_ASPECT,
         gridTemplateColumns: template.columns,
         gridTemplateRows: template.rows,
       }}
     >
-      {tiles.map((tile) => {
+      {tiles.map((tile, i) => {
         const path = tile.file.path;
         const url = covers[path] === null && fallback ? fallback : covers[path];
         return (
-          <span key={path} className="relative block overflow-hidden" style={tileStyle(tile)}>
+          <span
+            key={path}
+            className="relative block overflow-hidden"
+            data-cover-column={tile.column}
+            data-cover-row={tile.row}
+            style={tileStyle(tile)}
+          >
             {url === undefined ? (
               <span className="block h-full w-full animate-pulse bg-muted" />
             ) : url === null ? (
-              <PlaceholderCover file={tile.file} />
+              <TypesetCover
+                file={tile.file}
+                tint={tints[i]}
+                place={titlePlace}
+                lines={coverTitleLines(tile, tiles.length)}
+                fit={fit}
+              />
             ) : (
               <img
                 src={url}

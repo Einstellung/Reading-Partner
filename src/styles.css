@@ -86,6 +86,21 @@
     --rail-4: #3f6a8a;
     --rail-5: #7a5378;
 
+    /* The covers of books with no cover image (shelf/typeset-cover.ts): a soft
+       tint each, picked per book, and an ink for the title and the rule on it.
+       Muted and a step off the paper, so a shelf of them reads as cloth
+       bindings rather than as swatches; forest is the one dark binding. */
+    --cover-sage: #dde2d4;
+    --cover-sage-ink: #343a30;
+    --cover-cream: #f0ebe1;
+    --cover-cream-ink: #3a3830;
+    --cover-slate: #d7dee5;
+    --cover-slate-ink: #2f363d;
+    --cover-lilac: #e5dce4;
+    --cover-lilac-ink: #3d343c;
+    --cover-forest: #2e3a2f;
+    --cover-forest-ink: #e7e5da;
+
     /* The neutral second rank: a chip, a selected row, a selected tool, the
        active sidebar row, a "secondary" button. One step deeper than --muted so
        it reads as chosen against the panel it sits on. */
@@ -164,6 +179,26 @@
        raster it never re-renders. */
     --desk: #edece5;
 
+    /* The iPad and desktop shell (docs/51): the ground the sidebar stands on,
+       and the pages beside it sit on --sheet with rounded corners inset from
+       the ground's edges. The sheet is the brightest surface in the window (pure
+       white by default) and the ground is one visible step under it; the
+       selected sidebar pill is cut from the sheet. Everything else keeps
+       --background, which is why --sheet is a token of its own and not a change
+       to that one. Not the reader, which keeps its own bar and desk. */
+    --sheet: #ffffff;
+
+    /* The fill of a page's own layer (Today, Topics, Settings, Meals), the thing
+       that paints the whole column. Off the shell it is --background, as it was;
+       the sheet column sets it to --sheet (base/shell-sheet.ts), so these layers
+       follow the sheet without the phone, which shares the Meals page, moving. */
+    --page: var(--background);
+    --shell-ground: #efeee8;
+
+    /* The warm light behind Today's hero, the book being read. Drawn as a wide
+       soft radial that fades out well before its edge, never as a fill. */
+    --hero-glow: rgb(240 219 174 / 0.25);
+
     /* The colour the reader multiplies over a rasterized page. Nothing on the
        default palette: a PDF page is already paper-white, and the app's own
        ground is close enough to it that multiplying anything would only shift
@@ -178,6 +213,22 @@
        fields, rounded-lg 8px on the info chips. The arithmetic below reproduces
        Tailwind's own defaults exactly at this value, so nothing moves. */
     --radius: 0.5rem;
+    --r-window: 32px;
+
+    --sh-float: 0 1px 2px rgba(20, 28, 22, 0.03), 0 3px 12px rgba(20, 28, 22, 0.04);
+    --sh-pop: 0 1px 3px rgba(20, 28, 22, 0.04), 0 16px 44px rgba(20, 28, 22, 0.09);
+
+    --d-fast: 160ms;
+    --d-base: 280ms;
+    --spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --jelly: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --spring-win: linear(
+      0, 0.0188, 0.0666, 0.1326, 0.2089, 0.2896, 0.3704, 0.4485, 0.5219, 0.5895,
+      0.6506, 0.7052, 0.7533, 0.7952, 0.8314, 0.8623, 0.8885, 0.9105, 0.9289,
+      0.9441, 0.9565, 0.9667, 0.9748, 0.9814, 0.9865, 0.9906, 0.9937, 0.9961,
+      0.9978, 0.9991, 1.0001, 1.0007, 1.0011, 1.0014, 1.0015, 1.0015, 1.0015,
+      1.0014, 1.0013, 1.0012, 1
+    );
   }
 
   /* The paper tint: one switch, one step, no second one. Since 0.13 the default
@@ -234,6 +285,17 @@
 
     --desk: #e8e2d3;
 
+    --sheet: #fcf8ee;
+    --shell-ground: #ebe4d3;
+    --hero-glow: rgb(239 213 157 / 0.21);
+
+    --cover-sage: #d9dcc9;
+    --cover-cream: #ebe2cf;
+    --cover-slate: #d3d8d8;
+    --cover-lilac: #e1d5d6;
+    --cover-forest: #333f30;
+    --cover-forest-ink: #ece5d2;
+
     /* Multiplied over the page raster: white paper comes out exactly this
        colour and black ink stays black, which is why the reader can tint a
        bitmap it never re-renders. One step deeper than the chrome around it, so
@@ -286,6 +348,17 @@
     --border-subtle: #2a2b2e;
     --border-faint: #232427;
 
+    --cover-sage: #2c322c;
+    --cover-sage-ink: #cdd3c6;
+    --cover-cream: #33312c;
+    --cover-cream-ink: #d8d3c7;
+    --cover-slate: #2a3037;
+    --cover-slate-ink: #c9d0d7;
+    --cover-lilac: #332d34;
+    --cover-lilac-ink: #d6ccd5;
+    --cover-forest: #1e2820;
+    --cover-forest-ink: #cdd6c8;
+
     --color-neutral-700: #b8b5ae;
   }
 }
@@ -328,6 +401,20 @@
   --color-chat-bubble: var(--chat-bubble);
   --color-chat-code: var(--chat-code);
   --color-desk: var(--desk);
+  --color-sheet: var(--sheet);
+  --color-page: var(--page);
+  --color-shell-ground: var(--shell-ground);
+  --color-hero-glow: var(--hero-glow);
+  --color-cover-sage: var(--cover-sage);
+  --color-cover-sage-ink: var(--cover-sage-ink);
+  --color-cover-cream: var(--cover-cream);
+  --color-cover-cream-ink: var(--cover-cream-ink);
+  --color-cover-slate: var(--cover-slate);
+  --color-cover-slate-ink: var(--cover-slate-ink);
+  --color-cover-lilac: var(--cover-lilac);
+  --color-cover-lilac-ink: var(--cover-lilac-ink);
+  --color-cover-forest: var(--cover-forest);
+  --color-cover-forest-ink: var(--cover-forest-ink);
 
   /* The display face, for the few headings that name what the reader is
      looking at (docs/52). No webfont and no <link>: iOS already ships Georgia
@@ -340,6 +427,11 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-window: var(--r-window);
+  --shadow-float: var(--sh-float);
+  --shadow-pop: var(--sh-pop);
+  --ease-spring: var(--spring);
+  --ease-spring-win: var(--spring-win);
 }
 
 /* Safe-area utilities (iOS, `viewport-fit=cover`). This file is the only place
@@ -548,4 +640,143 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* home hero motion */
+:root {
+  --home-hero-spring: linear(0, 0.0188, 0.0666, 0.1326, 0.2089, 0.2896, 0.3704, 0.4485, 0.5219, 0.5895, 0.6506, 0.7052, 0.7533, 0.7952, 0.8314, 0.8623, 0.8885, 0.9105, 0.9289, 0.9441, 0.9565, 0.9667, 0.9748, 0.9814, 0.9865, 0.9906, 0.9937, 0.9961, 0.9978, 0.9991, 1.0001, 1.0007, 1.0011, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);
+}
+
+@property --home-lumen-eye {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes home-lumen-blink {
+  0%, 90%, 100% { --home-lumen-eye: 1; }
+  94% { --home-lumen-eye: 0.1; }
+}
+
+@keyframes home-lumen-breathe {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  45% { translate: 0 -2px; scale: 1.02 0.985; }
+}
+
+@keyframes home-lumen-say-in {
+  from { opacity: 0; transform: translateX(-10px) scale(0.92); }
+}
+
+@keyframes home-lumen-say-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+
+@keyframes home-hero-glow-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(30px, -16px) scale(1.06); }
+}
+
+/* topic card motion */
+@layer components {
+  .topic-card-trigger {
+    --r-card: 24px;
+    --topic-card-shadow: 0 1px 2px rgba(20, 28, 22, 0.03), 0 3px 12px rgba(20, 28, 22, 0.04);
+    --topic-card-pop: 0 1px 3px rgba(20, 28, 22, 0.04), 0 16px 44px rgba(20, 28, 22, 0.09);
+    --topic-cover-spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --topic-card-spring: var(--topic-cover-spring);
+  }
+
+  @supports (transition-timing-function: linear(0, 1)) {
+    .topic-card-trigger {
+      --topic-card-spring: linear(0, 0.0188, 0.0666, 0.1326, 0.2089, 0.2896, 0.3704, 0.4485, 0.5219, 0.5895, 0.6506, 0.7052, 0.7533, 0.7952, 0.8314, 0.8623, 0.8885, 0.9105, 0.9289, 0.9441, 0.9565, 0.9667, 0.9748, 0.9814, 0.9865, 0.9906, 0.9937, 0.9961, 0.9978, 0.9991, 1.0001, 1.0007, 1.0011, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);
+    }
+  }
+
+  .topic-card-trigger,
+  .topic-card-face {
+    border-radius: var(--r-card);
+  }
+
+  .topic-card-face:not(.add-topic-card-face) {
+    box-shadow: var(--topic-card-shadow);
+  }
+
+  .add-topic-card-face {
+    border-color: var(--border);
+    color: var(--muted-foreground);
+  }
+
+  .topic-card-face [data-cover-count] {
+    overflow: hidden;
+  }
+
+  .topic-card-trigger[data-held] > .topic-card-face {
+    @apply ring-2 ring-accent-line shadow-lg;
+  }
+
+  .topic-card-trigger[data-leaving] > .topic-card-face {
+    opacity: 0;
+  }
+
+  @media (hover: hover) {
+    .topic-card-trigger:enabled:hover > .add-topic-card-face {
+      border-color: var(--accent-line);
+      color: var(--accent-line);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .topic-card-face {
+      transition: transform 520ms var(--topic-card-spring), box-shadow 320ms ease, opacity 150ms ease;
+    }
+
+    @media (hover: hover) {
+      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) > .topic-card-face {
+        transform: translateY(-3px);
+        box-shadow: var(--topic-card-pop);
+      }
+
+      /* The covers start flush in the grid. Use the fan's hover deltas and
+         give the upper row its 4px rise where the grid has two rows. */
+      .topic-card-face [data-cover-column] {
+        transition: transform 280ms var(--topic-cover-spring);
+      }
+
+      .topic-card-face [data-cover-column="1"] {
+        transform-origin: top left;
+      }
+
+      .topic-card-face [data-cover-column="2"] {
+        transform-origin: top right;
+      }
+
+      .topic-card-face :is([data-cover-count="3"], [data-cover-count="4"]) > [data-cover-row="1"] {
+        --topic-cover-rise: -4px;
+      }
+
+      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) [data-cover-count]:not([data-cover-count="1"]) > [data-cover-column="1"] {
+        transform: translate(-10%, var(--topic-cover-rise, 0px)) rotate(-3deg);
+      }
+
+      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) [data-cover-column="2"] {
+        transform: translate(10%, var(--topic-cover-rise, 0px)) rotate(3deg);
+      }
+    }
+
+    .topic-card-trigger:enabled:is(:active, [data-pressing], [data-touch-pressing]):not([data-held], [data-leaving]) > .topic-card-face {
+      transform: scale(0.985);
+      transition-duration: 160ms;
+    }
+
+    .topic-card-trigger[data-held] > .topic-card-face {
+      transform: scale(1.02);
+      transition-duration: 300ms;
+    }
+
+    .topic-card-trigger[data-leaving] > .topic-card-face {
+      transform: scale(0.9);
+      transition-duration: 150ms;
+    }
+  }
 }

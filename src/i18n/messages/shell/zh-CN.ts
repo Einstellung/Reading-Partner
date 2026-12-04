@@ -149,7 +149,10 @@ export default {
   "vestibule.create": "创建",
   "today.pageOf": "第 {page}/{pages} 页",
   "today.page": "第 {page} 页",
-  "today.marks": { other: "{count} 处标记" },
+  "today.morning": "早上好",
+  "today.afternoon": "下午好",
+  "today.evening": "晚上好",
+  "today.progress": "阅读进度",
 
   "license.signIn.title": "登录后使用 Lumen",
   "license.signIn.body": "Lumen 需要一个账号。你的书和对话仍在你自己的 Google Drive 里。",

@@ -21,16 +21,19 @@ import { IconBooks, IconMeals, IconGear, IconRestart, IconSidebar, IconToday } f
 import { restartLabel, type UpdateState } from "../../../platform/app/update-policy";
 import { shellNavItems, type ShellNavId } from "../base/shell-nav";
 import {
+  SIDEBAR_ROW_ACTIVE,
   collapseToggleTitle,
   sidebarLabelClass,
   sidebarNameClass,
   sidebarNavClass,
   sidebarRowClass,
-  sidebarToggleClass,
   sidebarWordmarkClass,
 } from "../base/shell-sidebar";
+import { SHEET_SIDEBAR_TOGGLE_CLASS } from "../base/shell-sheet";
 import { Button } from "../ui/button";
 import { useSidebarEdge } from "../base/sidebar-edge";
+
+const SIDEBAR_ID = "shell-sidebar";
 
 const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
   today: IconToday,
@@ -38,10 +41,6 @@ const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
   topics: IconBooks,
   settings: IconGear,
 };
-
-// The active row takes the neutral chip fill the reader's panels use, so every
-// sidebar in the app reads alike. Depth and a medium label, not a hue.
-const ROW_ACTIVE = "bg-secondary text-secondary-foreground can-hover:hover:bg-secondary";
 
 function Row(props: {
   label: string;
@@ -60,7 +59,7 @@ function Row(props: {
       variant="ghost"
       size={null}
       className={`relative ${sidebarRowClass(props.collapsed)}${
-        props.active ? ` ${ROW_ACTIVE}` : ""
+        props.active ? ` ${SIDEBAR_ROW_ACTIVE}` : ""
       }`}
       // The title is the label a rail cannot show. It never fires on touch,
       // which is what aria-label is for.
@@ -73,6 +72,28 @@ function Row(props: {
       <Icon size={20} />
       <span className={sidebarLabelClass(props.collapsed)}>{props.label}</span>
       {props.children}
+    </Button>
+  );
+}
+
+export function ShellSidebarToggle({ collapsed, onToggle }: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  const title = collapseToggleTitle(collapsed);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="float"
+      className={SHEET_SIDEBAR_TOGGLE_CLASS}
+      title={title}
+      aria-label={title}
+      aria-controls={SIDEBAR_ID}
+      aria-expanded={!collapsed}
+      onClick={onToggle}
+    >
+      <IconSidebar size={20} />
     </Button>
   );
 }
@@ -90,7 +111,6 @@ export default function AppSidebar(props: {
   // anything from `lg` up; below it the class strings resolve to the rail
   // either way.
   collapsed: boolean;
-  onToggleCollapsed: () => void;
   // The corner companion's switch (docs/68). The app icon and its name are the
   // one thing on every shell that is not a destination, which is why the toggle
   // hangs off them rather than off a control of its own.
@@ -113,20 +133,6 @@ export default function AppSidebar(props: {
   const collapsed = props.collapsed;
   const navRef = useRef<HTMLElement | null>(null);
   useSidebarEdge(navRef);
-  const toggle = (
-    <Button
-      type="button"
-      variant="ghost"
-      size={null}
-      className={sidebarToggleClass(collapsed)}
-      title={collapseToggleTitle(collapsed)}
-      aria-label={collapseToggleTitle(collapsed)}
-      aria-expanded={!collapsed}
-      onClick={props.onToggleCollapsed}
-    >
-      <IconSidebar size={20} />
-    </Button>
-  );
   const wordmark = (
     <>
       <img src={appIcon} alt="" width={28} height={28} className="h-7 w-7 flex-none rounded-[7px]" />
@@ -135,7 +141,7 @@ export default function AppSidebar(props: {
   );
 
   return (
-    <nav ref={navRef} aria-label={t("shell.sidebar.sections")} className={sidebarNavClass(collapsed)}>
+    <nav id={SIDEBAR_ID} ref={navRef} aria-label={t("shell.sidebar.sections")} className={sidebarNavClass(collapsed)}>
       <div className={sidebarWordmarkClass(collapsed)}>
         {/* While the companion experiment is off the wordmark is only a
             wordmark: there is no companion for it to show or hide. */}
@@ -153,12 +159,7 @@ export default function AppSidebar(props: {
             {wordmark}
           </button>
         )}
-        {/* Labelled, the toggle ends the wordmark row. Collapsed, the row has
-            room for nothing but the icon, so the toggle drops to the top of the
-            rail, under the icon and above the three destinations. */}
-        {!collapsed && toggle}
       </div>
-      {collapsed && toggle}
 
       {shellNavItems({
         meals: props.meals === true,
@@ -195,7 +196,7 @@ export default function AppSidebar(props: {
         onClick={props.onOpenSettings}
       >
         {props.settingsAlert && (
-          <span className="absolute left-6 top-2 h-2 w-2 rounded-full bg-[#b45309] ring-2 ring-muted-faint" />
+          <span className="absolute left-6 top-2 h-2 w-2 rounded-full bg-[#b45309] ring-2 ring-shell-ground" />
         )}
       </Row>
     </nav>

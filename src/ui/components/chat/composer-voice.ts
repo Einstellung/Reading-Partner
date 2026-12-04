@@ -8,6 +8,11 @@ export interface ComposerVoice {
 	glossary?: string;
 }
 
+/** On iOS, the native call holds the microphone until hang-up. */
+export function composerVoiceDuringCall(live: boolean): false | undefined {
+	return live ? false : undefined;
+}
+
 // Resolve the `voice` prop against whether this host dictates on device.
 // Disabled when a caller explicitly opts out with `voice={false}` or when the
 // host has no on-device dictation (`hasOnDeviceDictation`).

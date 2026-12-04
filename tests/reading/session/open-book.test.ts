@@ -346,3 +346,12 @@ test("the cut says how far it has got, and says nothing it does not know", () =>
   expect(cuttingStatus(1, 1)).toBe("Rendering\u2026");
   expect(cuttingStatus(99, 70)).toBe("Rendering\u2026 70/70");
 });
+
+
+test("an explicit discussion page clears the resumed EPUB fragment and in-page offsets", () => {
+  expect(openingViewState({
+    pageIndex: 4, scale: 2, scrollMode: 0, layout: "paged", cfi: "old", pageX: 100, pageY: 200,
+  }, 37)).toEqual({
+    pageIndex: 36, scale: 2, scrollMode: 0, layout: "paged",
+  });
+});

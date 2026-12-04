@@ -110,8 +110,12 @@ import LibraryScreen from "./ui/components/library/LibraryScreen";
 import Toast, { useToasts } from "./ui/components/common/Toast";
 import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
-import AppSidebar from "./ui/components/common/AppSidebar";
+import AppSidebar, { ShellSidebarToggle } from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
+import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
+import { useOpenDoubtJobs } from "./ui/components/common/useOpenDoubtJobs";
+import type { OpenDoubt } from "./reading/session/open-doubt";
+import { SHEET_CLASS, useShellSheet } from "./ui/components/base/shell-sheet";
 import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
 import { followBoxIntake } from "./ui/components/companion/box-follow";
 import { leaveDoor } from "./ui/components/companion/door-leave";
@@ -353,6 +357,9 @@ export default function App() {
   // the sidebar stays, and its Settings row is the lit one. The reader has no
   // sidebar, so there it keeps the full-screen dialog it always had.
   const settingsShowing = homeScreen === "settings";
+  // Where Lumen stands on Today's hero (companion/home-lumen.ts).
+  const homeLumen = useHomeLumenSlots();
+  const [doorOpen, setDoorOpen] = useState(false);
   const [readerSettings, setReaderSettings] = useState(false);
   // Where Escape and Done put the reader back. A ref, not state: nothing
   // renders it, and writing it must not re-render the screen it is leaving.
@@ -906,10 +913,10 @@ export default function App() {
   }, []);
 
   const openInReader = useCallback(
-    async (bookId: string, name: string, bytes: Uint8Array) => {
+    async (bookId: string, name: string, bytes: Uint8Array, page?: number) => {
       setBookTitle(name);
       setSupplements([]);
-      await openBook(readerShell, { bookId, name, bytes });
+      await openBook(readerShell, { bookId, name, bytes, ...(page !== undefined ? { page } : {}) });
       await refreshSupplements();
     },
     [readerShell, refreshSupplements],
@@ -958,7 +965,7 @@ export default function App() {
   const openFile = useCallback(
     // topicId defaults to the active topic; the vestibule's "Continue reading"
     // passes it explicitly since it opens a book from outside its topic.
-    async (file: FileRef, topicId?: string) => {
+    async (file: FileRef, topicId?: string, page?: number) => {
       const tid = topicForOpen(topicId, activeTopicId);
       if (!tid) return;
       // Whichever door was used, the book's topic becomes the active one. The
@@ -969,7 +976,7 @@ export default function App() {
       setActiveTopicId(tid);
       try {
         const { bookId, bytes } = await resolveBookSource(file, tid);
-        await openInReader(bookId, file.name, bytes);
+        await openInReader(bookId, file.name, bytes, page);
         await markOpened(tid, file.path);
         await refreshTopics();
       } catch (e) {
@@ -1256,6 +1263,10 @@ export default function App() {
   const sidebarBusy = !!(prepSnap?.running || spineSnap?.running);
 
   const inReader = !!title;
+  useOpenDoubtJobs(inReader ? bookIdRef.current : null, gates.companion);
+  // Off the book the pages sit on a sheet beside the sidebar; its inset is
+  // published for what stands over it (base/shell-sheet.ts).
+  useShellSheet(!inReader);
   // Lumen pressed over the page opens this book's lesson, not Lumen's own
   // conversation (lesson-entry.ts openLessonDoor).
   useEffect(() => (inReader ? registerLessonDoor(openBookThread) : undefined), [inReader, openBookThread]);
@@ -1273,6 +1284,15 @@ export default function App() {
     }
   }, [topics, openFile]);
   openBookRef.current = openShelfBook;
+
+  const recentHomeBook = topics === null ? undefined : mostRecentlyOpened(topics);
+  const openHomeDoubt = async (doubt: OpenDoubt) => {
+    if (recentHomeBook?.file.hash !== doubt.bookId) return;
+    await openFile(recentHomeBook.file, recentHomeBook.topic.id, doubt.page);
+    if (docIdRef.current !== doubt.bookId) return;
+    const thread = getThread(doubt.bookId, doubt.threadId);
+    if (thread) reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
+  };
 
   // An intake attaches the document before the shelf has refreshed.
   const openIntakeDocument = useCallback(async (doc: { hash: string; topicId: string }) => {
@@ -1446,13 +1466,10 @@ export default function App() {
         KeyboardShell: the iPad's first keyboard scrolls the whole document up
         by its height (docs/pitfall/443); the shell moves back into view without
         changing size, so neither reader beside the chat is laid out again. */}
-    <KeyboardShell className="relative flex flex-col h-full p-safe">
+    <KeyboardShell className={`relative flex flex-col h-full p-safe${inReader ? "" : " bg-shell-ground"}`}>
       {/* z-10: <main> is positioned, so without this it would paint over
           anything the header drops into the reader area.
           The tool group scrolls within its own band when the bar is too narrow. */}
-      {/* Only the reader has a header. Everywhere else the sidebar carries the
-          navigation and Settings, and the topic's name is on the topic's own
-          page (docs/51). */}
       {inReader && (
         <header className="relative z-10 flex h-11 flex-none items-center gap-1.5 bg-muted-faint px-2 shadow-[inset_0_-1px_var(--border)] sm:gap-2 sm:px-3">
           <ReaderTopBar
@@ -1516,7 +1533,6 @@ export default function App() {
             }}
             settingsAlert={syncReport.alert !== "none"}
             collapsed={shellSidebarCollapsed}
-            onToggleCollapsed={toggleShellSidebar}
             companionShown={companionShown}
             onToggleCompanion={toggleCompanion}
             update={appUpdateState}
@@ -1623,22 +1639,23 @@ export default function App() {
           )}
         </div>
 
-        {/* The column beside the sidebar. The home screens position themselves
-            over it, so it is what they are inset to rather than the whole row. */}
-        {/* Off the book Lumen stands free at the top centre; the column starts
+        {/* The column beside the sidebar, drawn as the sheet on the ground
+            (base/shell-sheet.ts). The home screens position themselves over
+            it, so it is what they are inset to rather than the whole row. */}
+        {/* Off the book Lumen stands free at the top centre; the screens start
             under him (companion/LumenTop.tsx sets the property). */}
+        <div className={inReader ? "contents" : SHEET_CLASS}>
+        {!inReader && !doorOpen && <ShellSidebarToggle collapsed={shellSidebarCollapsed} onToggle={toggleShellSidebar} />}
         <div
-          className={inReader ? "contents" : "relative min-w-0 flex-1"}
-          style={inReader ? undefined : { marginTop: "var(--lumen-free-room, 0px)" }}
+          className={inReader ? "contents" : "absolute inset-x-0 bottom-0"}
+          style={inReader ? undefined : { top: "max(var(--lumen-free-room, 0px), var(--shell-sheet-tools-room, 0px))" }}
         >
           {!inReader && homeScreen === "vestibule" && (
-            <div className="absolute inset-0 overflow-y-auto bg-background">
+            <div className="absolute inset-0 overflow-y-auto bg-page">
               <Vestibule
-                continueBook={(() => {
-                  if (topics === null) return undefined;
-                  const recent = mostRecentlyOpened(topics);
-                  return recent ? { file: recent.file, topicName: recent.topic.name } : null;
-                })()}
+                continueBook={recentHomeBook
+                  ? { file: recentHomeBook.file, topicName: recentHomeBook.topic.name }
+                  : recentHomeBook}
                 onContinue={continueReading}
                 topics={topics}
                 onOpenLibrary={() => setHomeScreen("library")}
@@ -1649,6 +1666,8 @@ export default function App() {
                 onCreateTopic={(name) => {
                   void createTopic(name).then(() => refreshTopics());
                 }}
+                lumenRef={homeLumen.lumenRef}
+                bubbleRef={homeLumen.bubbleRef}
               />
             </div>
           )}
@@ -1687,6 +1706,7 @@ export default function App() {
               />
             </ComposerSlotContext.Provider>
           )}
+        </div>
         </div>
 
         {popup && (
@@ -1875,7 +1895,11 @@ export default function App() {
         openBookId={readerSettings ? null : bookIdRef.current}
         callBook={inReader ? { id: bookIdRef.current, title } : null}
         onOpenDocument={openIntakeDocument}
+        onDoorOpenChange={setDoorOpen}
         renderInSettings={readerSettings ? readerSettingsDialog : undefined}
+        homeSlots={!inReader && homeScreen === "vestibule" ? homeLumen.slots : null}
+        homeBookId={recentHomeBook?.file.hash ?? null}
+        onOpenDoubt={(doubt) => void openHomeDoubt(doubt)}
       />
       )}
 

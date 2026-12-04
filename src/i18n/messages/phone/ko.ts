@@ -37,7 +37,6 @@ export default {
   "home.savedLabel": "저장한 항목",
   "home.intelLabel": "정보",
   "home.savedEmpty": "아직 저장한 것이 없습니다. 브리핑에서 기사를 저장하면 여기에 모입니다.",
-  "home.libraryLabel": "서재",
   "home.libraryBlurb": "주제들과 그 아래 정리된 책들.",
   "home.allTopics": "모든 주제",
   "home.allIntel": "전체 정보",
@@ -47,8 +46,6 @@ export default {
   "home.studyLine": "스터디 · 버전 {n}",
   "home.volumeLine": "주제 합본",
   "home.savedFoot": { other: "개의 읽을 기사" },
-  "home.continue": "이어 읽기",
-  "home.continuePercent": "이어 읽기 · {percent}%",
   "home.noTopics": "아직 주제가 없습니다",
 
   "newTopic.title": "새 주제",

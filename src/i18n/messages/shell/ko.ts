@@ -150,7 +150,10 @@ export default {
   "vestibule.create": "만들기",
   "today.pageOf": "{page} / {pages} 페이지",
   "today.page": "{page} 페이지",
-  "today.marks": { other: "표시 {count}개" },
+  "today.morning": "좋은 아침이에요",
+  "today.afternoon": "좋은 오후예요",
+  "today.evening": "좋은 저녁이에요",
+  "today.progress": "읽기 진행률",
 
   "license.signIn.title": "Lumen을 사용하려면 로그인하세요",
   "license.signIn.body": "Lumen을 쓰려면 계정이 필요합니다. 책과 대화는 내 Google Drive에 그대로 있습니다.",

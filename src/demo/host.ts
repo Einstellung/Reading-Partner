@@ -218,12 +218,15 @@ async function invoke(cmd: string, raw: Args, options: Options): Promise<unknown
 }
 
 /**
- * Stand in for the Tauri runtime. `touch` picks the OS the app is told it is on:
- * iOS for a coarse pointer (the iPad and phone forms), macOS otherwise.
+ * Stand in for the Tauri runtime. `?os=ios` or `?os=macos` picks the OS the app
+ * is told it is on; without it, iOS for a coarse pointer (the iPad and phone
+ * forms), macOS otherwise. The device frames of a demo pack pass os=ios, so an
+ * iPad driven by a mouse (hover on) still has what iOS has, the composer's mic.
  */
 export function installDemoHost(ready: Promise<unknown>): void {
   const w = window as unknown as Record<string, unknown>;
-  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const os = new URLSearchParams(location.search).get("os");
+  const touch = os === "ios" || os === "macos" ? os === "ios" : (window.matchMedia?.("(pointer: coarse)").matches ?? false);
   w.__TAURI_OS_PLUGIN_INTERNALS__ = {
     platform: touch ? "ios" : "macos",
     version: touch ? "26.1" : "15.0",

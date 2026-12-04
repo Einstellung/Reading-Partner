@@ -1,30 +1,30 @@
-// The phone home screen (docs/ui/22, docs/70): the Meals tile on top when the
-// meals line is on, then the library as covers, with the book last opened on any
-// device first, so the way back into a book is one tap from the screen the app
-// opens on. The section ends in a row that opens the whole shelf. What is picked
-// and in what order is in home-library.ts.
+// The phone home screen (docs/ui/22, docs/70): the book last opened on any
+// device as the hero (shelf/HomeHero.tsx), so the way back into a book is one
+// tap from the screen the app opens on; the Meals tile under it when the meals
+// line is on; then the topics as covers, ending in a row that opens the whole
+// shelf. What is picked and in what order is in home-library.ts.
 
+
+import { useMemo } from "react";
 
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
 import type { EntryTileView } from "../../../meals/screen/batch-cook";
 import CoverBand from "../shelf/CoverBand";
+import { HomeHero } from "../shelf/HomeHero";
+import TopicCardButton from "../shelf/TopicCardButton";
 import {
   BOOK_AUTHOR,
   BOOK_LABEL,
-  BOOK_PROGRESS,
-  BOOK_PROGRESS_FILL,
-  BOOK_READ,
   BOOK_TITLE,
-  LIBRARY_CARD,
   LIBRARY_GRID,
-  SECTION_LABEL,
+  TOPIC_CARD_FACE,
 } from "../shelf/cardStyles";
-import { coverTiles, fileCountLabel, singleCoverTile } from "../shelf/topic-shelf";
+import { coverTiles, fileCountLabel } from "../shelf/topic-shelf";
+import { useBookMeta } from "../shelf/use-book-meta";
 import { cn } from "../lib/utils";
-import { continueLine, homeTopics, libraryTotalsLine } from "./home-library";
+import { homeTopics, libraryTotalsLine } from "./home-library";
 import type { ContinueBook } from "./shelf-list";
-import { useReadingProgress } from "./use-home-data";
 
 // The home's cards carry no menu, so the label strip takes back the room
 // BOOK_LABEL keeps for one.
@@ -49,6 +49,8 @@ export default function PhoneHome({
   onOpenMeals,
   mealsTile,
   onMealsTile,
+  lumenRef,
+  bubbleRef,
 }: {
   // The topics, null while topics.json is being read.
   topics: Topic[] | null;
@@ -66,18 +68,35 @@ export default function PhoneHome({
   // being read, and what a tap on it does (ui/components/meals/use-meals-host.ts).
   mealsTile?: EntryTileView | null;
   onMealsTile?: () => void;
+  // Where Lumen and his bubble stand on the hero (companion/home-lumen.ts).
+  lumenRef?: (el: HTMLElement | null) => void;
+  bubbleRef?: (el: HTMLElement | null) => void;
 }) {
   const t = useT();
-  const progress = useReadingProgress(continueBook?.file ?? null);
+  const meta = useBookMeta(continueBook?.file ?? null);
+  const hero = useMemo(
+    () => (continueBook ? { file: continueBook.file, title: continueBook.title } : continueBook),
+    [continueBook],
+  );
 
-
-  const shownTopics = topics ? homeTopics(topics, continueBook ?? null) : [];
+  // The book being read is the hero, so the covers are the topics alone.
+  const shownTopics = topics ? homeTopics(topics) : [];
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col px-4 py-6">
+    <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-2 pb-6">
       {/* No title: Lumen's row is the page's one header. */}
+      <HomeHero
+        layout="phone"
+        book={hero}
+        meta={meta}
+        onContinue={() => continueBook && onContinue(continueBook)}
+        onOpenLibrary={onOpenLibrary}
+        lumenRef={lumenRef}
+        bubbleRef={bubbleRef}
+      />
+
       {meals && (
-        <section>
+        <section className="mt-10">
           <div className="grid grid-cols-1 gap-3">
             {/* The batch cook's state (meals/screen/batch-cook.ts): plan one, the
                 prep ahead, or the next meal; a tap goes where the state says. */}
@@ -96,11 +115,11 @@ export default function PhoneHome({
         </section>
       )}
 
-      <section className={meals ? "mt-7" : undefined}>
-        <h2 className={SECTION_LABEL}>{t("phone.home.libraryLabel")}</h2>
-        {continueBook === undefined || topics === null ? (
+      <section className="mt-10">
+        <h2 className="m-0 mb-3 text-[15px] font-semibold text-foreground">{t("shell.vestibule.yourTopics")}</h2>
+        {topics === null ? (
           <CoverSkeleton />
-        ) : !continueBook && shownTopics.length === 0 ? (
+        ) : shownTopics.length === 0 ? (
           <>
             <p className="m-0 text-[14px] leading-relaxed text-faint-foreground">{t("phone.home.libraryBlurb")}</p>
             <AllRow name={t("phone.home.allTopics")} count={libraryTotalsLine(topics)} onClick={onOpenLibrary} />
@@ -108,30 +127,17 @@ export default function PhoneHome({
         ) : (
           <>
             <ul className={cn(LIBRARY_GRID, "grid-cols-2")}>
-              {continueBook && (
-                <li className="min-w-0">
-                  <button className={LIBRARY_CARD} onClick={() => onContinue(continueBook)}>
-                    <CoverBand tiles={singleCoverTile(continueBook.file)} />
-                    <span className={HOME_LABEL}>
-                      <span className={BOOK_TITLE}>{continueBook.title}</span>
-                      <span className={BOOK_AUTHOR}>{continueBook.topicName}</span>
-                      <span className={BOOK_READ}>{continueLine(progress)}</span>
-                      <span className={BOOK_PROGRESS}>
-                        <span className={BOOK_PROGRESS_FILL} style={{ width: `${(progress ?? 0) * 100}%` }} />
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              )}
               {shownTopics.map((topic) => (
                 <li key={topic.id} className="min-w-0">
-                  <button className={LIBRARY_CARD} onClick={() => onOpenTopic(topic.id)}>
-                    <CoverBand tiles={coverTiles(topic)} />
-                    <span className={HOME_LABEL}>
-                      <span className={BOOK_TITLE}>{topic.name}</span>
-                      <span className={BOOK_AUTHOR}>{fileCountLabel(topic.files.length)}</span>
+                  <TopicCardButton onClick={() => onOpenTopic(topic.id)}>
+                    <span className={TOPIC_CARD_FACE}>
+                      <CoverBand tiles={coverTiles(topic)} />
+                      <span className={HOME_LABEL}>
+                        <span className={BOOK_TITLE}>{topic.name}</span>
+                        <span className={BOOK_AUTHOR}>{fileCountLabel(topic.files.length)}</span>
+                      </span>
                     </span>
-                  </button>
+                  </TopicCardButton>
                 </li>
               ))}
             </ul>

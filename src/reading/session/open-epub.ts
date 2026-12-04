@@ -105,8 +105,8 @@ export interface OpenedBook {
  * is not the paged flip, so a book last read paged on an iPad must not open
  * here claiming to be.
  */
-export function phoneViewState(saved: ViewState | null): ViewState {
-  return { ...openingViewState(saved), layout: "vertical" };
+export function phoneViewState(saved: ViewState | null, page?: number): ViewState {
+  return { ...openingViewState(saved, page), layout: "vertical" };
 }
 
 /**
@@ -117,6 +117,7 @@ export async function openPhoneBook(
   bookId: string,
   io: PhoneBookIo,
   onStatus: (line: string | null) => void,
+  page?: number,
 ): Promise<OpenedBook> {
   const bytes = await io.readBook(bookId);
   // One copy, the way the desk keeps one: everything downstream reads this
@@ -168,7 +169,7 @@ export async function openPhoneBook(
 
   return {
     buffer,
-    viewState: phoneViewState(state),
+    viewState: phoneViewState(state, page),
     annotations: pageMarks(saved),
     allAnnotations: saved,
     outline,

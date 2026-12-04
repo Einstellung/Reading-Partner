@@ -3,17 +3,20 @@ import {
 	PHONE_ART_INSET_PX,
 	PHONE_CALL_PILL_PX,
 	PHONE_CARD_HANDLE_INSET_PX,
+	WIDE_KEY_TOP_PX,
+	callCircleStage,
 	phoneCallLayout,
-	phoneCallStage,
 	swipeCollapses,
 	wideCallLayout,
+	wideCircleLayout,
 } from "../../../../src/ui/components/companion/call-screen-layout";
+import { FREE_ROOM_PX } from "../../../../src/ui/components/companion/lumen-stage";
 import { PHONE_KEY_TOP_PX, PHONE_ROW_PX, PHONE_TOUCH_PX } from "../../../../src/ui/components/companion/phone-row";
 
 describe("call layouts", () => {
 	const artSide = PHONE_TOUCH_PX + 2 * PHONE_ART_INSET_PX;
-	const paint = (layout: ReturnType<typeof phoneCallLayout>) => {
-		const artTop = PHONE_KEY_TOP_PX + layout.dy - PHONE_ART_INSET_PX * layout.scale;
+	const paint = (layout: ReturnType<typeof wideCircleLayout>) => {
+		const artTop = layout.circleTop + layout.dy - PHONE_ART_INSET_PX * layout.scale;
 		return {
 			top: artTop + 45 / 512 * artSide * layout.scale,
 			mouth: artTop + 0.663 * artSide * layout.scale,
@@ -28,9 +31,9 @@ describe("call layouts", () => {
 	const phones = [{ width: 375, height: 667 }, { width: 393, height: 852 }, { width: 430, height: 932 }];
 
 	test("every call starts in the circle, and the third key toggles the card", () => {
-		expect(phoneCallStage(false, true)).toBe("idle");
-		expect(phoneCallStage(true, false)).toBe("circle");
-		expect(phoneCallStage(true, true)).toBe("card");
+		expect(callCircleStage(false, true)).toBe("idle");
+		expect(callCircleStage(true, false)).toBe("circle");
+		expect(callCircleStage(true, true)).toBe("card");
 	});
 
 	test("outside a call the head stays the idle avatar", () => {
@@ -65,6 +68,20 @@ describe("call layouts", () => {
 		expect(call.pillTop).toBeLessThan(bottom);
 		expect(call.pillTop).toBeGreaterThan(bottom - 20);
 		expect(call.room).toBe(call.pillTop + PHONE_CALL_PILL_PX + 8);
+	});
+
+	test("the wide shell uses a fixed circle, level with the corner key, with room to scroll past the pill", () => {
+		const idle = wideCircleLayout(false);
+		const active = wideCircleLayout(true);
+		expect(idle).toMatchObject({ circleTop: WIDE_KEY_TOP_PX, scale: 1, dy: 0, room: FREE_ROOM_PX });
+		expect(active).toMatchObject({ circle: 180, circleTop: WIDE_KEY_TOP_PX });
+		const bottom = active.circleTop + active.circle;
+		const art = paint(active);
+		expect(art.top).toBeGreaterThan(active.circleTop);
+		expect(art.bottom).toBeLessThan(bottom);
+		expect(Math.abs((art.top + art.bottom) / 2 - (active.circleTop + active.circle / 2))).toBeLessThan(4);
+		expect(active.pillTop).toBeLessThan(bottom);
+		expect(active.room).toBeGreaterThan(active.pillTop + PHONE_CALL_PILL_PX);
 	});
 
 	test("the card fills a little under half the screen, Lumen whole, large and centred in it", () => {

@@ -94,7 +94,7 @@ export function MealsHeader({
           )}
         </div>
         {children && (
-          <div className="sticky top-0 z-10 -mx-4 mb-4 bg-background/85 px-4 py-1.5 backdrop-blur">{children}</div>
+          <div className="sticky top-0 z-10 -mx-4 mb-4 bg-page/85 px-4 py-1.5 backdrop-blur">{children}</div>
         )}
       </>
     );
@@ -130,7 +130,7 @@ export function MealsHeader({
       )}
     </>
   );
-  const box = "sticky top-0 z-10 -mx-4 mb-4 border-b border-border-subtle bg-background/85 px-4 pb-1.5 pt-3 backdrop-blur sm:-mx-6 sm:mb-6 sm:px-6 sm:pb-2 sm:pt-5";
+  const box = "sticky top-0 z-10 -mx-4 mb-4 border-b border-border-subtle bg-page/85 px-4 pb-1.5 pt-3 backdrop-blur sm:-mx-6 sm:mb-6 sm:px-6 sm:pb-2 sm:pt-5";
   const row = "flex items-center gap-2 sm:gap-3";
   if (!children) return <div className={cn(box, row)}>{bar}</div>;
   return (

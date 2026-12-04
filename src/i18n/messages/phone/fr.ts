@@ -41,7 +41,6 @@ export default {
   "home.savedLabel": "Enregistrés",
   "home.intelLabel": "Renseignement",
   "home.savedEmpty": "Rien d'enregistré pour l'instant. Enregistrez un article du résumé, il vous attendra ici.",
-  "home.libraryLabel": "Bibliothèque",
   "home.libraryBlurb": "Vos sujets, et les livres classés sous chacun d'eux.",
   "home.allTopics": "Tous les sujets",
   "home.allIntel": "Tout le renseignement",
@@ -51,8 +50,6 @@ export default {
   "home.studyLine": "Étude · version {n}",
   "home.volumeLine": "Volume thématique",
   "home.savedFoot": { one: "article gardé à lire", other: "articles gardés à lire" },
-  "home.continue": "Reprendre",
-  "home.continuePercent": "Reprendre · {percent} %",
   "home.noTopics": "Pas encore de sujets",
 
   "newTopic.title": "Nouveau sujet",

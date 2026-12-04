@@ -60,7 +60,6 @@ test("before the shelf answers, the continue card is a placeholder and states no
   expect(text).not.toContain("Nothing open yet");
   // The chrome is not held back with it: the frame is there from the first frame.
   expect(text).toContain("Today");
-  expect(text).toContain("Continue reading");
   expect(text).toContain("Your topics");
   expect(text.toLowerCase()).not.toContain("briefing");
 });
@@ -74,7 +73,7 @@ test("the shelf placeholder is replaced by the book the shelf answered with", as
   });
 
   expect(container.textContent ?? "").toContain("The Selfish Gene");
-  expect(container.textContent ?? "").toContain(BOOK.topicName);
+  expect(container.textContent ?? "").toContain("Continue reading");
   expect(container.querySelectorAll("[data-placeholder='card-body']").length).toBe(0);
 });
 

@@ -48,7 +48,6 @@ export default {
   "home.savedLabel": "Saved",
   "home.intelLabel": "Intel",
   "home.savedEmpty": "Nothing kept yet. Keep an article from the briefing and it waits here.",
-  "home.libraryLabel": "Library",
   "home.libraryBlurb": "Your topics and the books filed under them.",
   "home.allTopics": "All topics",
   "home.allIntel": "All intel",
@@ -58,8 +57,6 @@ export default {
   "home.studyLine": "Study · version {n}",
   "home.volumeLine": "Topic volume",
   "home.savedFoot": { one: "article kept to read", other: "articles kept to read" },
-  "home.continue": "Continue",
-  "home.continuePercent": "Continue · {percent}%",
   "home.noTopics": "No topics yet",
 
   // ---- NewTopicSheet.tsx: naming a new topic.

@@ -104,11 +104,12 @@ export default function PhoneReader(props: {
   boxTapRef?: { current: ChatBoxTap | null };
   onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
   io?: PhoneBookIo;
-  // A conversation to open over the page once the book is up (a box card followed).
+  // A conversation to open over the page once the book is up.
   threadId?: string;
+  page?: number;
 }) {
   const t = useT();
-  const { Pane, bookId, name, topicId, path } = props;
+  const { Pane, bookId, name, topicId, path, page } = props;
   const io = props.io ?? phoneBookIo;
   const [book, setBook] = useState<OpenedBook | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -194,7 +195,7 @@ export default function PhoneReader(props: {
     lastStateRef.current = null;
     void openPhoneBook(bookId, io, (line) => {
       if (!left) setStatus(line);
-    })
+    }, page)
       .then((opened) => {
         if (left) return;
         setMarks(opened.allAnnotations);
@@ -211,7 +212,7 @@ export default function PhoneReader(props: {
       viewRef.current = null;
       closePhoneBook(io, { bookId, topicId, path }, lastStateRef.current);
     };
-  }, [bookId, topicId, path, io, gate, setMarks]);
+  }, [bookId, topicId, path, page, io, gate, setMarks]);
 
   // Said once per device, the first time a book comes up here.
   useEffect(() => {

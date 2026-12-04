@@ -29,7 +29,7 @@ export default function RehearsalScreen(props: {
 
   if (error) {
     return (
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-page">
         <p className="m-0 text-sm text-muted-foreground">{error}</p>
         <button
           type="button"
@@ -44,7 +44,7 @@ export default function RehearsalScreen(props: {
 
   if (!outline) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-background">
+      <div className="absolute inset-0 flex items-center justify-center bg-page">
         <p className="m-0 text-sm text-muted-foreground">{t("study.rehearsal.openingNote")}</p>
       </div>
     );

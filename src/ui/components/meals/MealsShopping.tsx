@@ -274,7 +274,7 @@ export function MealsShopping(props: MealsShoppingProps) {
           {/* A trip has an end. On a long list the button rides the bottom of
               the screen rather than waiting at the foot of two dozen lines. */}
           {buyLines.length > LONG_LIST ? (
-            <div className="sticky bottom-0 -mx-4 mt-5 flex border-t border-border-subtle bg-background/90 px-4 py-2.5 pb-safe backdrop-blur sm:-mx-6 sm:px-6">
+            <div className="sticky bottom-0 -mx-4 mt-5 flex border-t border-border-subtle bg-page/90 px-4 py-2.5 pb-safe backdrop-blur sm:-mx-6 sm:px-6">
               <Button variant="cta" className="flex-1" onClick={props.onDone}>
                 {t("meals.done")}
               </Button>

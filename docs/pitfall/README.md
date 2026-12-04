@@ -124,6 +124,8 @@
 
 ## 触摸与手势
 
+- [813-touch-pointer-events-without-active](./touch/813-touch-pointer-events-without-active.md) — Chromium 无头用 CDP 按住按钮，收到触摸 `pointerdown`，`:active` 却没亮。共享按钮显式跟踪主触点的按下、放开和取消，鼠标仍用 `:active`。
+- [812-touch-down-can-arrive-before-active](./touch/812-touch-down-can-arrive-before-active.md) — Chromium 触摸模拟里，手指按在主题卡片上时已经收到 `pointerdown`，但 300ms 内仍未匹配 `:active`。按下反馈用触摸指针事件驱动，抬手、取消或失去捕获时清掉状态，点击和滚动照旧。
 - [411-position-keyed-rows-defeat-a-flip-by-node](./touch/411-position-keyed-rows-defeat-a-flip-by-node.md) — 课堂删 aside 后滑动不播或往反方向挪：消息行按下标做 key，删中间一条后 React 把后续节点复用给下一条内容，按节点配对的 FLIP 量的是别的内容；列表贴底时移动的其实是上面的行。改成每层容器记前后各几个、删后按顺序从两头重新取来配对（`phone/slide-into-place.ts`）
 - [410-a-hold-beside-a-card-opens-it-on-release](./touch/410-a-hold-beside-a-card-opens-it-on-release.md) — 手机书架上在卡片旁边按住半秒，长按没起（按下点不在卡片上），松手 WebKit 把 click 吸附到旁边的卡片上照样打开；长按判定看 pointerdown 的目标，click 看吸附后的目标。按下超过长按时长、落在可长按元素上的 click 在面板捕获阶段吞掉（`phone/hold-menu.ts` stepClickGuard），面板根节点关掉选区和 callout
 - [267-a-rulers-nodes-belong-to-the-clone-it-laid-out](./touch/267-a-rulers-nodes-belong-to-the-clone-it-laid-out.md) — 分页量尺交回的是离屏克隆树的节点，按节点身份查摄入树的偏移表全部落空成 0：CFI 对、charOffset 错、单测全绿（测试量尺用的是原树）。先取 CFI 步，在摄入树上解析回节点再取偏移
@@ -443,12 +445,14 @@
 - [79-entry-chunk-reinjects-its-own-stylesheet](./typography/79-entry-chunk-reinjects-its-own-stylesheet.md) — Vite 入口 chunk 运行期再插一遍原始样式表，改 HTML 里的 `<link>` 指向改造过的副本无效；要整份 dist 复制后原地改 CSS
 - [82-duration-200-alone-transitions-every-property](./typography/82-duration-200-alone-transitions-every-property.md) — `duration-*` 不设 `transition-property`，初始值 `all` 让这个元素每个属性都走 200ms 过渡；量计算样式要等满动画时长，否则读到过程值
 - [788-react-puts-px-after-a-bare-scale-number](./typography/788-react-puts-px-after-a-bare-scale-number.md) — 内联样式 `scale: 0.28` 被 React 写成 `0.28px`，浏览器丢掉整条，缩放过渡不生效；独立变换属性传字符串
+- [810-a-second-transition-drops-the-clip-height](./typography/810-a-second-transition-drops-the-clip-height.md) — `cn()` 只保留同一元素最后一条 `transition-[…]`。iPad 通话圆缩回中途，头像还在缩，裁剪盒已掉到最终高度。把高度和淡出属性写在同一条过渡里。
 - [749-tailwind-translate-is-a-separate-transition-property](./typography/749-tailwind-translate-is-a-separate-transition-property.md) — Tailwind v4 的 `translate-y-*` 用独立的 `translate` 属性，`transition-[transform,opacity]` 只看到淡入淡出，位移直接跳到终点。两者都要过渡时用 `transition-[translate,opacity]`
 - [84-js-cannot-read-env-safe-area-inset](./typography/84-js-cannot-read-env-safe-area-inset.md) — 自定义属性里的 `env(safe-area-inset-*)` 从 `getComputedStyle` 拿回来还是那串原文，`parseFloat` 得 NaN；要读数字得让真属性吃掉它（隐藏探针元素的 padding），只有夹取在 JS 里的浮层才需要
 - [90-leading-normal-is-not-the-inherited-line-height](./typography/90-leading-normal-is-not-the-inherited-line-height.md) — shadcn 的文本原语自带 `leading-none`，还原原来的行高要写 `leading-normal`（1.5，preflight 给 `html` 的那个），`leading-[normal]` 是字体建议行距、少 3px
 - [737-outline-none-blanks-a-later-focus-visible-outline](./typography/737-outline-none-blanks-a-later-focus-visible-outline.md) — Tailwind v4 的 `outline-none` 把 `--tw-outline-style` 也设成 none，后面的 `focus-visible:outline-2` 读这个变量，环画不出来；用 `outline-hidden` 加 `focus-visible:outline-solid`
 - [130-an-arbitrary-font-size-brings-no-line-height](./typography/130-an-arbitrary-font-size-brings-no-line-height.md) — `text-sm` 编出 `font-size` 加 `line-height` 两条，`text-[任意值]` 只有 `font-size`，行距悄悄退回继承值；补的那条要无单位，`leading-5` 这种 rem 值不跟着字号走
 - [798-a-half-step-safe-padding-compiles-to-nothing](./typography/798-a-half-step-safe-padding-compiles-to-nothing.md) — `pb-safe-1.5` 这类半档不生成任何 CSS：`-safe-*` 那组 `@utility` 用 `--value(integer)`，只认整数档
+- [811-touch-hold-does-not-guarantee-active](./typography/811-touch-hold-does-not-guarantee-active.md) — Chromium 模拟触摸时 `pointerdown` 已到按钮，按住期间仍没匹配 `:active`；用主触摸指针事件记按压并在取消时清掉
 
 ## markdown 渲染
 
@@ -517,6 +521,8 @@
 ## 开发环境
 
 - [1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies](./dev-env/1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies.md) — vendor 的 http 插件不是 workspace 成员，加了 `[dev-dependencies]` 后 `cargo test -p tauri-plugin-http` 拒跑、`--features` 也拒；不加 dev-dependencies，单测借 app 图里 tokio 已开的特性
+- [809-a-new-sandbox-shell-cannot-see-the-vite-pid](./dev-env/809-a-new-sandbox-shell-cannot-see-the-vite-pid.md) — 沙箱的新命令看得到 Vite 的监听端口，却查不到另一个 PID 命名空间中的 Node。在同一个可交互 shell 起服务、记 PID，验收后在原 shell 结束并查端口。
+- [807-concurrent-worktree-checks-stall-on-disk](./dev-env/807-concurrent-worktree-checks-stall-on-disk.md) — 同盘 worktree 并发验收时，无头 Firefox 和全量测试都可能被磁盘争用拖到超时，假模型测试也写 WAL。查 `/proc/pressure/io` 和进程等待点，浏览器逐个视口等目标标题，I/O 回落后原样重跑测试
 - [803-module-workers-and-worker-blob-fetches-fail-on-a-file-page-in-chrome](./dev-env/803-module-workers-and-worker-blob-fetches-fail-on-a-file-page-in-chrome.md) — 演示打包页双击打开后 Chromium 里 PDF 要等 15 秒：file:// 是不透明源，blob: 的 module worker 起不来，worker 里也 fetch 不到页面的 blob: URL。垫片把 worker 改成经典脚本、worker 的 fetch 经 MessagePort 向页面要字节；Firefox 没这限制，两个都要验
 - [738-iframes-of-the-dev-server-starve-on-the-sim-bridge-polls](./dev-env/738-iframes-of-the-dev-server-starve-on-the-sim-bridge-polls.md) — 演示的设备预览页五个 iframe 全白、`readyState` 停在 interactive、无报错：sim bridge 给每页一个长轮询，6 个页面占满浏览器对同一 host:port 的 6 条连接。演示服务器不装 sim bridge；预览页不带 COEP，否则别的端口的 iframe 被拦
 - [365-a-local-run-outlives-the-test-file-that-started-it](./dev-env/365-a-local-run-outlives-the-test-file-that-started-it.md) — `tier: "local"` 的 run 在 `runner.ts` 的模块级 Map 里跨文件活着，永不 settle 的假 worker 就是「这条线程还有活在跑」永远为真，soul 的提示词快照在别的文件里红；`cancel()` 只写下请停，worker 的 `done` 不 settle 状态就不动，假 worker 的 `cancel` 要解掉自己那个 promise
@@ -543,6 +549,7 @@
 - [536-faux-calls-count-the-startup-distill](./dev-env/536-faux-calls-count-the-startup-distill.md) — `__fauxCalls` 数的是整个 provider，复述重启后启动蒸馏也算一次；判不重问看 turn-log 的 conversation 或 `__fauxContexts`
 - [538-lesson-prep-drains-the-faux-queue](./dev-env/538-lesson-prep-drains-the-faux-queue.md) — 平板课堂打开后逐章预备（`surface: "notes"`）也走慢速 faux，63 章就吃光 40 步，读者回合报 `No more faux responses queued`；先用高 tps 让预备跑完再验
 - [748-demo-voice-script-takes-precedence-over-text-replies](./dev-env/748-demo-voice-script-takes-precedence-over-text-replies.md) — 演示通话中点「没听懂」会送出消息，回复取 `voice.json` 的下一句；挂断后再验 `replies.json` 的固定回复
+- [815-demo-home-opens-a-reading-conversation](./dev-env/815-demo-home-opens-a-reading-conversation.md) — 演示首页有未解疑问时，手机点 Lumen 会进书内对话，即使通话前也只有「回复…」。验门口对话从主题页点 Lumen，并确认手机和平板演示带 `touch=1`。
 - [752-hanging-up-can-precede-speech-end](./dev-env/752-hanging-up-can-precede-speech-end.md) — 全句已经显示时仍可能没有句末事件；主动挂断沿用预览的消息 ID 写入最后一次非空识别结果
 - [539-ipad-composer-shifts-when-send-blurs](./dev-env/539-ipad-composer-shifts-when-send-blurs.md) — iPad 模拟器输入框聚焦时输入条上移约 35 pt，发送后落回，idb 发送后几百毫秒内点停止会落空；用 JS 点停止或等 1 s 重新量坐标
 - [344-the-fake-appdatas-readdir-ignores-the-directory](./dev-env/344-the-fake-appdatas-readdir-ignores-the-directory.md) — `tests/support/appdata-fake.ts` 的 `readDir` mock 忽略传进来的路径，答的是整块盘的整条路径、`isFile` 恒为 true；扫子目录的 store（box、legion/runs、legion/bell、legion/ledger）在它上面列表恒为空，测试会因为错误的理由变绿。那四家一律拿 Map 当盘，假 AppData 上只钉路径、内容和读不到时不抛

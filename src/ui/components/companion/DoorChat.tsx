@@ -29,11 +29,9 @@
 // A third form, the page (2026-12): on the iPad and the desktop, with Lumen at
 // the top of the screen (LumenTop.tsx), his conversation is the same full page
 // the reader's book conversation is (CallView over the whole shell, closed by
-// its own X at the top left) instead of the panel. No header: Lumen above it
-// says whose it is. Off the book the shell's sidebar stays: the page stands in
-// the column beside it, as any other screen of the app does, and has no close
-// of its own. The sidebar's rows are the way out (door-leave.ts); Lumen and
-// the call key stand over the column (VISUAL.md rule 7).
+// an X drawn by LumenTop) instead of the panel. Off the book the shell's
+// sidebar stays beside the page and its rows also leave the conversation
+// (door-leave.ts). Lumen and the two keys stand over the page.
 //
 // Voice chat is entered here (2026-10-20): the round waveform button beside the
 // composer starts a hands-free call and puts the conversation away, and the
@@ -54,11 +52,13 @@ import { doorDate } from "../../../soul";
 import { IconClose, IconEnd, IconExpand, IconShrink, IconWave } from "../base/icons";
 import type { CardAction } from "../chat/chatParts";
 import CallView from "../chat/call/CallView";
+import { composerVoiceDuringCall } from "../chat/composer-voice";
 import { holdInView } from "../common/stick-to-bottom";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { ShellKeyboardContext, useShellKeyboard, type ShellKeyboard } from "../common/useKeyboardInset";
 import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
+import { SHEET_INSET, SHEET_RADIUS_PX } from "../base/shell-sheet";
 import { sidebarEdge } from "../base/sidebar-edge";
 import { fullPadding, panelPadding } from "./door-panel";
 import { FREE_ROOM_PX } from "./lumen-stage";
@@ -74,6 +74,15 @@ import { useChatBox, type ChatBoxTap } from "./use-chat-box";
 import type { BoxItems } from "./use-box-items";
 import { voiceOffLine, voicePhaseLine, type VoiceEntry } from "./door-voice";
 import type { SessionPhase } from "../../../soul/voice/voice-session";
+
+// The sheet's place on the ground, for the page that stands over it from outside the column.
+const SHEET_FOOTPRINT = {
+	left: sidebarEdge(),
+	top: `calc(env(safe-area-inset-top) + ${SHEET_INSET})`,
+	right: `calc(env(safe-area-inset-right) + ${SHEET_INSET})`,
+	bottom: `calc(env(safe-area-inset-bottom) + ${SHEET_INSET})`,
+	borderRadius: SHEET_RADIUS_PX,
+};
 
 /** The box, as the corner reads it and acts on it. */
 export interface DoorBox {
@@ -116,16 +125,19 @@ export function DoorChat({
 	voice,
 	lumenRow = false,
 	besideSidebar = false,
-	phoneCallRoom,
+	callRoom,
+	callLive = false,
 	onClose,
 }: {
 	form: "sheet" | "panel" | "page";
-	/** The page stands in the column beside the shell's sidebar, which is its way out. */
+	/** The page stands in the column beside the shell's sidebar. */
 	besideSidebar?: boolean;
-	/** The phone sheet: Lumen and the call key stand in its top row, so the bar is that row with the close key at its left (phone-row.ts). */
+	/** The phone sheet keeps a row clear for Lumen and the corner keys (phone-row.ts). */
 	lumenRow?: boolean;
-	/** In a phone call Lumen's circle and keys stand over the conversation: its top bar goes and its rows keep this much scroll room (call-screen-layout.ts). */
-	phoneCallRoom?: number;
+	/** The call circle stands over the conversation, with scroll room under it (call-screen-layout.ts). */
+	callRoom?: number;
+	/** The phone call is using the microphone. */
+	callLive?: boolean;
 	/** The panel fills the shell (its expand button). */
 	full?: boolean;
 	onToggleFull?: () => void;
@@ -323,13 +335,11 @@ export function DoorChat({
 			className="flex flex-none flex-col border-b border-border-subtle bg-background touch-none select-none"
 			{...pullHandlers}
 		>
-			<div className="flex items-center pl-1.5" style={{ height: PHONE_ROW_PX }}>
-				{closeKey}
-			</div>
+			<div style={{ height: PHONE_ROW_PX }} />
 		</div>
 	);
 	const callHeader = <div aria-hidden className="h-0 flex-none" />;
-	const header = form === "sheet" && lumenRow ? (phoneCallRoom === undefined ? rowHeader : callHeader) : (
+	const header = form === "sheet" && lumenRow ? (callRoom === undefined ? rowHeader : callHeader) : (
 		<div
 			className={cn(
 				"flex flex-none flex-col border-b border-border-subtle bg-background",
@@ -361,8 +371,7 @@ export function DoorChat({
 		</div>
 	);
 
-	// Beside the sidebar the page's top is Lumen's: his head, the name pill,
-	// and the call key, standing over it the way they stand over every screen.
+	// The page's top leaves room for Lumen and the corner keys.
 	const lumenRoom = <div aria-hidden="true" className="flex-none" style={{ height: FREE_ROOM_PX }} />;
 
 	const view = (
@@ -370,7 +379,7 @@ export function DoorChat({
 			messages={chatBox.messages}
 			historyPending={!chat.ready}
 			voiceThread={chat.thread}
-			topRoom={phoneCallRoom}
+			topRoom={callRoom}
 			focusComposerRef={chatBox.focusComposerRef}
 			revealLatest={chatBox.revealLatest}
 			onSend={(text) => void chat.send(text)}
@@ -388,12 +397,11 @@ export function DoorChat({
 			onStop={chat.stop}
 			emptyTitle={t("shell.door.empty")}
 			placeholder={t("shell.door.placeholder", { name: companionName })}
-			// The composer's own mic, as in every other conversation: speech into
-			// the field. The call is the call key's, not this.
+			voice={composerVoiceDuringCall(callLive)}
 			onCardAction={onCardAction}
 			scalable={false}
 			stickKey={chat.stickKey}
-			{...(form === "page" ? (besideSidebar ? { header: lumenRoom } : {}) : { header })}
+			header={form === "page" ? lumenRoom : header}
 		/>
 	);
 
@@ -404,11 +412,14 @@ export function DoorChat({
 					role="dialog"
 					aria-label={t("shell.door.title", { name: companionName })}
 					className={cn(
-						"inset-0 flex flex-col bg-chat-surface p-safe motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						"flex flex-col bg-chat-surface motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+						// Beside the sidebar it is a page like the others, on the sheet's
+						// footprint (base/shell-sheet.ts), so the safe area is outside it.
+						besideSidebar ? "overflow-hidden" : "inset-0 p-safe",
 						inSettings ? "fixed" : "absolute",
 						OVERLAY_Z.floating,
 					)}
-					style={besideSidebar ? { left: sidebarEdge() } : undefined}
+					style={besideSidebar ? SHEET_FOOTPRINT : undefined}
 				>
 					{view}
 				</div>

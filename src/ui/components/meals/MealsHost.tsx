@@ -143,7 +143,7 @@ export function MealsHost(props: {
       shown = `day:${day}`;
       if (screen === "meals-recipe" && recipeMeal) {
         over = (
-          <div className="absolute inset-0 z-20 overflow-y-auto bg-background animate-in slide-in-from-right duration-300 motion-reduce:animate-none">
+          <div className="absolute inset-0 z-20 overflow-y-auto bg-page animate-in slide-in-from-right duration-300 motion-reduce:animate-none">
             <MealsRecipe
               state={meals.state}
               photos={meals.photos}
@@ -210,7 +210,7 @@ export function MealsHost(props: {
       );
     }
     const page = (
-      <div key={shown} className="absolute inset-0 overflow-y-auto bg-background">
+      <div key={shown} className="absolute inset-0 overflow-y-auto bg-page">
         {inner}
       </div>
     );

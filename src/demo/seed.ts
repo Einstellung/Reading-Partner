@@ -7,8 +7,16 @@ import { LIBRARY_FILE, libraryBookPath, type LibraryEntry } from "../platform/ap
 import { SETTINGS_FILE } from "../platform/app/settings";
 import { TOPICS_FILE, type Topic } from "../platform/app/topics";
 import { threadFileName, type Thread, type ThreadMessage } from "../platform/app/threads";
+import { STATE_FILE, type ViewStateFile } from "../platform/app/storage";
 import { BOX_DIR } from "../box/store";
 import type { BoxItem } from "../box/types";
+import { fulltextFile } from "../fulltext/store";
+import { FULLTEXT_VERSION, type Fulltext } from "../fulltext/types";
+import { coverFailurePath, type CoverFailure } from "../reading/covers/cover-cache";
+import { parseEpub } from "../reading/epub/file/parse";
+import { fulltextFrom } from "../reading/epub/fulltext";
+import { paginationFile, parsePagination } from "../reading/epub/pagination-store";
+import { openDoubtFile, openDoubtRevision, type OpenDoubtCheck } from "../reading/session/open-doubt";
 import type { Scenario, ScenarioMessage } from "./scenario";
 
 export interface SeedFile {
@@ -18,6 +26,9 @@ export interface SeedFile {
 
 /** A book key's bytes, or null for a cover-only book. */
 export type BookBytes = (key: string) => Promise<Uint8Array | null>;
+
+/** A book key's page table as stored (src/demo/pages/<key>.json), or null when there is none. */
+export type BookPages = (key: string) => Promise<unknown>;
 
 const MINUTE = 60_000;
 
@@ -48,12 +59,13 @@ function markThreadId(annotationId: string, mark: Record<string, unknown> | unde
 export async function seedFiles(
   scenario: Scenario,
   bytesOf: BookBytes,
+  pagesOf: BookPages,
   now: number,
   modelId: string,
 ): Promise<SeedFile[]> {
   const out: SeedFile[] = [];
   const books: Record<string, LibraryEntry> = {};
-  const ids = new Map<string, { hash: string; path: string }>();
+  const ids = new Map<string, { hash: string; path: string; openedAt?: number }>();
   const topics: Topic[] = [];
 
   for (const [t, topic] of scenario.library.topics.entries()) {
@@ -62,8 +74,22 @@ export async function seedFiles(
       const bytes = await bytesOf(book.key);
       const hash = bytes ? await contentHash(bytes) : await keyHash(book.key);
       const path = libraryBookPath(hash, book.format);
-      ids.set(book.key, { hash, path });
+      const openedAt = book.openedMinutesAgo === undefined ? undefined : now - book.openedMinutesAgo * MINUTE;
+      ids.set(book.key, { hash, path, openedAt });
       if (bytes) out.push({ path, bytes });
+      if (book.typesetCover && book.format === "epub") {
+        // Seed the same no-cover marker the shelf writes for a coverless EPUB.
+        // Keeping the bytes intact also keeps the id used by saved annotations and threads.
+        const cover: CoverFailure = {
+          at: now,
+          name: book.title,
+          path,
+          reader: "epub",
+          reason: "no-pages",
+          message: "Typeset cover selected for the demo shelf",
+        };
+        out.push({ path: coverFailurePath(hash), bytes: JSON.stringify(cover) });
+      }
       const addedAt = now - (book.addedMinutesAgo ?? 60 * 24 * 7) * MINUTE;
       books[hash] = {
         hash,
@@ -77,7 +103,7 @@ export async function seedFiles(
         name: book.title,
         addedAt,
         hash,
-        ...(book.openedMinutesAgo !== undefined ? { lastOpenedAt: now - book.openedMinutesAgo * MINUTE } : {}),
+        ...(openedAt !== undefined ? { lastOpenedAt: openedAt } : {}),
       });
     }
     topics.push({ id: `demo-topic-${t}`, name: topic.name, createdAt: now - 30 * 24 * 60 * MINUTE, files });
@@ -114,6 +140,25 @@ export async function seedFiles(
       };
     }
     out.push({ path: threadFileName(book.hash), bytes: JSON.stringify({ threads }, null, 2) });
+    const saved = scenario.reading[key]?.openDoubt;
+    if (saved) {
+      const thread = Object.values(threads).find((one) =>
+        saved.annotationId ? one.annotationId === saved.annotationId : one.book);
+      if (!thread) throw new Error(`demo open doubt names a missing thread for ${key}`);
+      const check: OpenDoubtCheck = {
+        threadId: thread.id,
+        revision: await openDoubtRevision(thread),
+        locale: saved.locale,
+        doubt: {
+          bookId: book.hash,
+          threadId: thread.id,
+          page: scenario.reading[key].page,
+          line: saved.line,
+          createdAt: now - saved.minutesAgo * MINUTE,
+        },
+      };
+      out.push({ path: openDoubtFile(book.hash), bytes: JSON.stringify(check, null, 2) });
+    }
   }
 
   for (const [key, annotations] of Object.entries(scenario.annotations)) {
@@ -160,6 +205,33 @@ export async function seedFiles(
     if (item.body !== undefined) boxItem.body = item.body;
     out.push({ path: `${BOX_DIR}/${id}.json`, bytes: JSON.stringify(boxItem, null, 2) });
   }
+
+  // A book read before: what its first open leaves on a device — the position,
+  // the page table and the full text cut on it — so Today shows the page and
+  // the length before anyone opens it, and the reader opens on that page.
+  const states: ViewStateFile["states"] = {};
+  for (const [key, { page }] of Object.entries(scenario.reading)) {
+    const book = ids.get(key);
+    if (!book) throw new Error(`demo reading.json names a book the library does not: ${key}`);
+    const bytes = await bytesOf(key);
+    const raw = await pagesOf(key);
+    const table = raw === null ? null : parsePagination(raw);
+    if (!bytes || !table) {
+      throw new Error(`demo reading.json: ${key} needs its bytes and a page table this build lays pages by in src/demo/pages/`);
+    }
+    const index = Math.min(Math.max(1, Math.trunc(page)), table.blocks.length) - 1;
+    const fulltext: Fulltext = { version: FULLTEXT_VERSION, ...fulltextFrom(parseEpub(bytes), table) };
+    out.push({ path: paginationFile(book.hash), bytes: JSON.stringify(table) });
+    out.push({ path: fulltextFile(book.hash), bytes: JSON.stringify(fulltext) });
+    states[book.hash] = {
+      pageIndex: index,
+      scale: "auto",
+      scrollMode: 0,
+      cfi: table.blocks[index].cfi,
+      readAt: book.openedAt ?? now,
+    };
+  }
+  if (Object.keys(states).length > 0) out.push({ path: STATE_FILE, bytes: JSON.stringify({ states }, null, 2) });
 
   // A key with a fake value: the faux provider (demo/ai.ts) answers before
   // anything would send it.

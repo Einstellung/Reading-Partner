@@ -41,7 +41,6 @@ export default {
   "home.savedLabel": "Gespeichert",
   "home.intelLabel": "Intel",
   "home.savedEmpty": "Noch nichts gespeichert. Speichere einen Artikel aus dem Briefing, und er wartet hier.",
-  "home.libraryLabel": "Bibliothek",
   "home.libraryBlurb": "Deine Themen und die darin abgelegten Bücher.",
   "home.allTopics": "Alle Themen",
   "home.allIntel": "Alle Intel",
@@ -51,8 +50,6 @@ export default {
   "home.studyLine": "Studie · Version {n}",
   "home.volumeLine": "Themenband",
   "home.savedFoot": { one: "Artikel zum Lesen gespeichert", other: "Artikel zum Lesen gespeichert" },
-  "home.continue": "Weiterlesen",
-  "home.continuePercent": "Weiterlesen · {percent} %",
   "home.noTopics": "Noch keine Themen",
 
   "newTopic.title": "Neues Thema",

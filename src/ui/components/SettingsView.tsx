@@ -90,7 +90,7 @@ function settingsTabs(platform: string): readonly Tab[] {
 export default function SettingsView(props: SettingsBodyProps) {
   const t = useT();
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-background">
+    <div className="absolute inset-0 overflow-y-auto bg-page">
       <div className={PAGE}>
         {/* Named for screen readers only: Lumen's row is the page's one visible
             header, and the sidebar shows which page this is. */}
