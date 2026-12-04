@@ -13,7 +13,7 @@ import type { FileRef } from "../../../platform/app/topics";
 import { displayFileTitle } from "./file-title";
 import { cn } from "../lib/utils";
 import { COVER_ASPECT, coverGridTemplate, tileStyle, type CoverTile } from "./topic-shelf";
-import { cardTints, coverTitlePlace, type CoverTint, type CoverTitlePlace } from "./typeset-cover";
+import { cardTints, coverTitleLines, type CoverTint, type CoverTitlePlace } from "./typeset-cover";
 import { useCovers } from "./useCovers";
 
 // The cover a book with no cover image gets (typeset-cover.ts): a soft tint, a
@@ -30,7 +30,7 @@ const TINT: Record<CoverTint, string> = {
   forest: "bg-cover-forest text-cover-forest-ink",
 };
 
-function TypesetCover({ file, tint, place }: { file: FileRef; tint: CoverTint; place: CoverTitlePlace }) {
+function TypesetCover({ file, tint, place, lines }: { file: FileRef; tint: CoverTint; place: CoverTitlePlace; lines: 4 | 5 }) {
   return (
     <span className="@container block h-full w-full">
       <span
@@ -45,7 +45,8 @@ function TypesetCover({ file, tint, place }: { file: FileRef; tint: CoverTint; p
         <span
           className={cn(
             "block font-display text-[clamp(11px,calc(8px+5.5cqi),21px)] leading-[1.18] font-normal [overflow-wrap:anywhere]",
-            place === "foot" ? "mt-auto line-clamp-5" : "mt-[0.6em] line-clamp-4",
+            place === "foot" ? "mt-auto" : "mt-[0.6em]",
+            lines === 5 ? "line-clamp-5" : "line-clamp-4",
           )}
         >
           {displayFileTitle(file.name)}
@@ -63,10 +64,12 @@ export default function CoverBand({
   tiles,
   revision = 0,
   fallback = null,
+  titlePlace = "head",
 }: {
   tiles: CoverTile[];
   revision?: number;
   fallback?: string | null;
+  titlePlace?: CoverTitlePlace;
 }) {
   const { covers, markFailed } = useCovers(
     tiles.map((t) => t.file),
@@ -107,7 +110,12 @@ export default function CoverBand({
             {url === undefined ? (
               <span className="block h-full w-full animate-pulse bg-muted" />
             ) : url === null ? (
-              <TypesetCover file={tile.file} tint={tints[i]} place={coverTitlePlace(tile, tiles.length)} />
+              <TypesetCover
+                file={tile.file}
+                tint={tints[i]}
+                place={titlePlace}
+                lines={coverTitleLines(tile, tiles.length)}
+              />
             ) : (
               <img
                 src={url}

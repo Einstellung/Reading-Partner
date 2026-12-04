@@ -4,7 +4,7 @@
 // unreadable text; an EPUB gets one when its package names no cover.
 //
 // What is decided here: which books are set in type without asking for an
-// image, which tint a book wears, and where the title sits in a cell. How it
+// image, which tint a book wears, and how many lines fit in a cell. How it
 // looks is CoverBand.tsx; the tints are tokens in styles.css.
 
 import { bookFormatOfPath } from "../../../platform/app/library";
@@ -64,12 +64,11 @@ function hashIndex(key: string, n: number): number {
   return ((h ^ (h >>> 16)) >>> 0) % n;
 }
 
-// Where the title sits. A cell as tall as the whole cover reads as a book: the
-// rule near the top and the title at the foot. A half-height cell is too short
-// for that gap, so the title follows the rule at the top.
+// The title follows the rule at the top of every shelf cell. Today's hero
+// puts its cover title at the foot.
 export type CoverTitlePlace = "foot" | "head";
 
-export function coverTitlePlace(tile: Pick<CoverTile, "rowSpan">, tileCount: number): CoverTitlePlace {
+export function coverTitleLines(tile: Pick<CoverTile, "rowSpan">, tileCount: number): 4 | 5 {
   const rows = tileCount >= 3 ? 2 : 1;
-  return tile.rowSpan >= rows ? "foot" : "head";
+  return tile.rowSpan >= rows ? 5 : 4;
 }

@@ -5,7 +5,7 @@ import {
   cardTints,
   COVER_TINTS,
   coverTint,
-  coverTitlePlace,
+  coverTitleLines,
 } from "../../../../src/ui/components/shelf/typeset-cover";
 import { coverTiles } from "../../../../src/ui/components/shelf/topic-shelf";
 
@@ -53,16 +53,16 @@ test("the books in one card wear different tints, whatever order they are shown 
   expect(cardTints([books[3]])).toEqual([target]);
 });
 
-test("a full-height cell puts the title at the foot, a half cell at the head", () => {
+test("a full-height cell clamps the title to five lines and a half-height cell to four", () => {
   const topic = (n: number) => ({
     id: "t",
     name: "t",
     createdAt: 0,
     files: Array.from({ length: n }, (_, i) => file(`library/${i}.pdf`)),
   });
-  const places = (n: number) => coverTiles(topic(n)).map((t) => coverTitlePlace(t, n));
-  expect(places(1)).toEqual(["foot"]);
-  expect(places(2)).toEqual(["foot", "foot"]);
-  expect(places(3)).toEqual(["foot", "head", "head"]);
-  expect(places(4)).toEqual(["head", "head", "head", "head"]);
+  const lines = (n: number) => coverTiles(topic(n)).map((t) => coverTitleLines(t, n));
+  expect(lines(1)).toEqual([5]);
+  expect(lines(2)).toEqual([5, 5]);
+  expect(lines(3)).toEqual([5, 4, 4]);
+  expect(lines(4)).toEqual([4, 4, 4, 4]);
 });
