@@ -15,6 +15,7 @@
 
 import { expect, test } from "bun:test";
 import { PALACE } from "../../../src/palace";
+import { PICTURES_PULL_ROUTE } from "../../../src/pictures/watch";
 import { MEALS_DISHES_PULL_ROUTE } from "../../../src/meals/dishes/user-dishes";
 import { MEALS_PHOTOS_PULL_ROUTE } from "../../../src/meals/photos/photo-sweep";
 import { MEALS_PICTURES_PULL_ROUTE } from "../../../src/meals/photos/dish-draw-sweep";
@@ -43,6 +44,7 @@ const ROUTES: PullMatcher[] = [
   MEALS_PICTURES_PULL_ROUTE,
   MEALS_DISHES_PULL_ROUTE,
   MEALS_DRAFT_PULL_ROUTE,
+  PICTURES_PULL_ROUTE,
 ];
 
 // Synced files that no route needs, and why. Each is read when the screen or the

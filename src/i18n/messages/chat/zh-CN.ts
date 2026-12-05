@@ -19,6 +19,13 @@ export default {
   "dispatch.needsDecision": " — 需要你来定",
   "dispatch.backSeeBelow": "已回来 — 见下方",
 
+  "picture.toolLabel": "正在画图",
+  "picture.drawing": "正在画…",
+  "picture.failed": "这张图没画出来。",
+  "picture.retry": "重试",
+  "picture.missing": "这张图还没同步到这台设备。",
+  "picture.open": "查看大图",
+
   "list.copy": "复制",
   "list.copied": "已复制",
   "list.attachment": "附件",

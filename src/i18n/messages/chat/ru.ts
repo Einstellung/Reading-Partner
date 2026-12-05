@@ -19,6 +19,13 @@ export default {
   "dispatch.needsDecision": " — нужно ваше решение",
   "dispatch.backSeeBelow": "Готово — смотрите ниже",
 
+  "picture.toolLabel": "Рисую картинку",
+  "picture.drawing": "Рисую…",
+  "picture.failed": "Картинку не удалось нарисовать.",
+  "picture.retry": "Повторить",
+  "picture.missing": "Картинка ещё не пришла на это устройство.",
+  "picture.open": "Открыть крупнее",
+
   "list.copy": "Копировать",
   "list.copied": "Скопировано",
   "list.attachment": "вложение",

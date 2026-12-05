@@ -19,6 +19,13 @@ export default {
   "dispatch.needsDecision": " — 당신의 판단이 필요함",
   "dispatch.backSeeBelow": "돌아왔습니다 — 아래 참조",
 
+  "picture.toolLabel": "그림을 그리는 중",
+  "picture.drawing": "그리는 중…",
+  "picture.failed": "그림을 그리지 못했습니다.",
+  "picture.retry": "다시 시도",
+  "picture.missing": "이 그림이 아직 이 기기에 오지 않았습니다.",
+  "picture.open": "크게 보기",
+
   "list.copy": "복사",
   "list.copied": "복사됨",
   "list.attachment": "첨부",

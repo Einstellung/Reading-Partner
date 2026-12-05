@@ -30,6 +30,7 @@ import { ChatMarkLayer, ChatMarksContext, usePenStrokes, type ChatMarkHost } fro
 import { messageToParts, type CardActionHandler, type CardSurface } from './chatParts';
 import { messageRowLayout } from './message-row';
 import { DispatchPart } from './DispatchPart';
+import { PicturePart } from './PicturePart';
 import { ReceiptPart } from './ReceiptPart';
 import { DeliveredRunsContext, deliveredRunIds, type DeliveredRuns } from './deliveredRuns';
 import { useCardRegistry } from './cardRegistryContext';
@@ -312,6 +313,8 @@ const MessageBubble = memo(function MessageBubble({
 			{layout.tickets.map((p, i) =>
 				p.type === 'dispatch' ? (
 					<DispatchPart key={i} runId={p.runId} receipt={p.receipt} size={size} />
+				) : p.type === 'picture' ? (
+					<PicturePart key={p.pictureId} pictureId={p.pictureId} caption={p.caption} size={size} />
 				) : (
 					<ReceiptPart
 						key={i}

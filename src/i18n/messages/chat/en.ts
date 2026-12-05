@@ -21,6 +21,13 @@ export default {
   "dispatch.needsDecision": " — needs your decision",
   "dispatch.backSeeBelow": "Back — see below",
 
+  "picture.toolLabel": "Drawing a picture",
+  "picture.drawing": "Drawing…",
+  "picture.failed": "The picture could not be drawn.",
+  "picture.retry": "Try again",
+  "picture.missing": "The picture has not reached this device yet.",
+  "picture.open": "View larger",
+
   "list.copy": "Copy",
   "list.copied": "Copied",
   "list.attachment": "attachment",

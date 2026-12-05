@@ -19,6 +19,13 @@ export default {
   "dispatch.needsDecision": " — necesita tu decisión",
   "dispatch.backSeeBelow": "De vuelta — ver más abajo",
 
+  "picture.toolLabel": "Dibujando una imagen",
+  "picture.drawing": "Dibujando…",
+  "picture.failed": "No se pudo dibujar la imagen.",
+  "picture.retry": "Reintentar",
+  "picture.missing": "La imagen aún no ha llegado a este dispositivo.",
+  "picture.open": "Ver más grande",
+
   "list.copy": "Copiar",
   "list.copied": "Copiado",
   "list.attachment": "adjunto",

@@ -33,7 +33,9 @@ export type ModelCaller =
   // The steps of a batch-cook session.
   | "meals-prep-steps"
   // A dish picture (gpt-image); logged with zero tokens, told apart by its model id.
-  | "meals-dish-art";
+  | "meals-dish-art"
+  // A picture the companion drew into a conversation (src/pictures); zero tokens, like the dish pictures.
+  | "chat-picture";
 
 // What the call was about, when the caller has a name for it. A reading call
 // has a book, an info call has a topic, a one-off has neither.

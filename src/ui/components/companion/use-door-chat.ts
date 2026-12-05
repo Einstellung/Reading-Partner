@@ -47,6 +47,7 @@ import {
   type CardPayload,
 } from "../chat/chatParts";
 import type { ThreadMessage as UiMessage } from "../chat/types";
+import { liveDrawPictureTools } from "../../../pictures/tool";
 import { doorTools, doorToolsPrompt } from "./door-tools";
 import { listenToThread, withArrivedRow, withUpdatedRow } from "./door-arrivals";
 import { BACKGROUND_STATUS_RULE } from "../../../legion/status/tool";
@@ -176,6 +177,7 @@ export function useDoorChat(options: DoorChatOptions = {}): DoorChat {
           raiseCard: (prefix, payload) => raiseCardRef.current(prefix, payload),
           links: linksToTake(history),
           settings: await loadSettings(),
+          drawing: await liveDrawPictureTools({ threadId: id }),
         });
         const prepared = await prepareDoorTurn({
           threadId: id,
