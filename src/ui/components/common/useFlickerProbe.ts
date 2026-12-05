@@ -8,7 +8,7 @@
 // This hook runs on every render of a streaming reply and logs each candidate —
 // bordered block, or scrollable descendant/ancestor — with its on-screen
 // geometry, so the flickering line can be matched to a concrete element and rect
-// on device in seconds. It compiles out of production builds (import.meta.env.DEV).
+// on device in seconds. Opt in with VITE_FLICKER_PROBE=1 on the dev server.
 
 import { useEffect, type RefObject } from 'react';
 
@@ -30,7 +30,7 @@ export function useFlickerProbe(ref: RefObject<HTMLElement>, tag: string, active
 	// No dependency array on purpose: fire after every render so a per-delta
 	// flicker shows up in the log cadence.
 	useEffect(() => {
-		if (!import.meta.env.DEV || !active) return;
+		if (!import.meta.env.DEV || import.meta.env.VITE_FLICKER_PROBE !== '1' || !active) return;
 		const root = ref.current;
 		if (!root) return;
 		const rows: string[] = [];

@@ -10,7 +10,7 @@
 // expression: a rem line height or gap is measured against the root font size
 // and would sit still while the type grew.
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../lib/utils';
 import { Button } from '../ui/button';
 import { IconArrowDown, IconCheck, IconCopy } from '../base/icons';
@@ -217,8 +217,7 @@ const MessageBubble = memo(function MessageBubble({
 }) {
 	const { role, images, streaming } = message;
 	const lg = size === 'lg';
-	// Dev-only diagnostic for the streaming gray-line glitch; no-op in prod and
-	// when this row isn't a streaming AI reply. Ref is attached to the prose row.
+	// Opt-in dev diagnostic for the streaming gray-line glitch.
 	const rowRef = useRef<HTMLDivElement>(null);
 	useFlickerProbe(rowRef, role, streaming);
 
@@ -441,6 +440,14 @@ export function MessageList({
 }) {
 	const t = useT();
 	const listRef = useRef<HTMLDivElement>(null);
+	// Card handlers close over the host's current conversation. Keep that
+	// closure current without passing a fresh callback to every row per delta.
+	const cardAction = useRef(onCardAction);
+	useLayoutEffect(() => { cardAction.current = onCardAction; }, [onCardAction]);
+	const dispatchCardAction = useCallback<CardActionHandler>(
+		(id, action) => cardAction.current?.(id, action),
+		[],
+	);
 	// Whether there is new content below what the reader can see: the arrow.
 	const [below, setBelow] = useState(false);
 	useLayoutEffect(() => {
@@ -519,7 +526,7 @@ export function MessageList({
 						message={m}
 						size={size}
 						surface={surface}
-						onCardAction={onCardAction}
+						onCardAction={onCardAction ? dispatchCardAction : undefined}
 					/>
 				))}
 				{/* The arrow, stuck to the bottom of whatever scrolls the list — the
