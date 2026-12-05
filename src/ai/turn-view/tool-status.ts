@@ -19,7 +19,13 @@ export type ReceiptLink =
   | { kind: "run"; id: string }
   // A picture drawn into the conversation (src/pictures): the chat draws it in
   // place of the receipt line and follows its record as the drawing lands.
-  | { kind: "picture"; id: string };
+  | { kind: "picture"; id: string }
+  // The visual domain validates this versioned body when the chat opens it.
+  | { kind: "visual"; id: string; runtime: number; spec: unknown; sources: unknown; libVersions: unknown; snapshot?: unknown };
+
+export function isVisualReceipt(receipt: unknown): boolean {
+  return (receipt as { link?: { kind?: unknown } } | undefined)?.link?.kind === "visual";
+}
 
 // What a write did, for the reader. A tool that changes anything comes back with
 // one (legion/durable/contract.ts): the write is otherwise invisible, since the

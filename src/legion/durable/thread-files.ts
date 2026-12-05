@@ -4,7 +4,7 @@
 // which file and which thread (ThreadAddress), whether the reader is looking,
 // and which box card a reply nobody saw gets.
 
-import { persistedTrace, type ToolStatus } from "../../ai/turn-view/tool-status";
+import { isVisualReceipt, persistedTrace, type ToolStatus } from "../../ai/turn-view/tool-status";
 import type { ThreadMessage, ThreadStore } from "../../platform/app/threads";
 import type { ThreadOrigin } from "./extension";
 import type { LandedRow, LandedTurn, Lander, WithdrawnSteer } from "./turn";
@@ -104,8 +104,12 @@ export function threadLander<O>(deps: ThreadLanding<O>): Lander {
     for (const row of turn.rows) {
       if (row.role === "user") readerSpoke = true;
       const runId = turn.bell?.runId;
+      const kept = row.role === "assistant" && turn.status !== "done"
+        ? { ...row, tools: row.tools.filter((tool) => !isVisualReceipt(tool.details)) }
+        : row;
+      if (kept.role === "assistant" && kept.text === "" && kept.tools.length === 0) continue;
       const message = {
-        ...threadMessageOf(row, deps),
+        ...threadMessageOf(kept, deps),
         ...(runId && row.role === "assistant" && !readerSpoke ? { origin: { runId } } : {}),
       };
       if (have.has(`${message.role}:${message.ts}`)) continue;

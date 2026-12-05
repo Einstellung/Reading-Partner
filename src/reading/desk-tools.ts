@@ -24,6 +24,8 @@ import { webSearchPrompt } from "../websearch/prompt";
 import { buildReadPageTool } from "../sources/read-page-tool";
 import { infoFetch } from "../workshop/extract/http";
 import { DRAW_PICTURE_PROMPT, DRAW_PICTURE_TOOL } from "../pictures/tool";
+import { buildRenderVisualTool, RENDER_VISUAL_TOOL } from "../visuals/tool";
+import { VISUAL_GUIDE } from "../visuals/guide";
 
 export interface BookSideToolDeps {
   bookId: string;
@@ -72,6 +74,7 @@ export function literatureToolPrompts(literature: readonly AgentTool[]): string[
     RESEARCH_PROMPT,
     webSearchPrompt(names),
     ...(names.includes(DRAW_PICTURE_TOOL) ? [DRAW_PICTURE_PROMPT] : []),
+    ...(names.includes(RENDER_VISUAL_TOOL) ? [VISUAL_GUIDE] : []),
   ];
 }
 
@@ -177,7 +180,7 @@ export function bookSideTools(deps: BookSideToolDeps): BookSideTools {
 
   // draw_picture last, after web_search, for the same reason: whether this
   // device can draw changes with the provider, and nothing ahead of it moves.
-  const literature = [findPaper, ...web, ...(deps.drawing ?? [])];
+  const literature = [findPaper, ...web, ...(deps.drawing ?? []), buildRenderVisualTool({ threadId })];
   return {
     shelf: [...ingest, ...supplement, ...translate, ...readSupplement],
     literature,

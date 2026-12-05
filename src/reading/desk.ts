@@ -40,6 +40,8 @@ import { getFulltext } from "../fulltext/store";
 import type { Fulltext } from "../fulltext/types";
 import { buildFigureTools } from "./figures/tools";
 import { buildVisualAidGuidance } from "./figures/prompt";
+import { RENDER_VISUAL_TOOL } from "../visuals/tool";
+import { historyText } from "../ai/turn-view/turn-rows";
 import { renderFigure, renderPageImage } from "./figures/render";
 import {
   pageImageTokens,
@@ -325,6 +327,7 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
     materials,
     supplements: supplementTexts,
     pageAnchor,
+    visualSource: { documentId: docId, title: fileName },
   });
 
   // The lecture load (docs/09). The chapter table decides what read_chapter can
@@ -570,6 +573,8 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
         currentPage: page ?? currentPage ?? null,
         omitCatalog: dropped.has("figure-catalog"),
         canDraw: view.toolNames.includes(DRAW_PICTURE_TOOL),
+        canRenderVisual: view.toolNames.includes(RENDER_VISUAL_TOOL),
+        canReadPages: view.toolNames.includes("read_pages"),
       }),
       toolNames: view.toolNames,
       // An aside takes its parent's framing, which is what keeps the stable half
@@ -644,7 +649,7 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
   const prior = await Promise.all(
     threadMsgs.map(async (m) => ({
       role: m.role,
-      text: markedReplyText(m, annotations, threadId),
+      text: historyText(m, markedReplyText(m, annotations, threadId)),
       images: m.images?.length ? await readThreadImages(threadId, m.images) : undefined,
     })),
   );
@@ -659,7 +664,7 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
   const parentTail: ReadingTurnMessage[] = parent
     ? asideParentTail(parent.messages, thread?.asideAnchor?.messageTs ?? null).map((m) => ({
         role: m.role,
-        text: markedReplyText(m, annotations, parent.id),
+        text: historyText(m, markedReplyText(m, annotations, parent.id)),
       }))
     : [];
   if (signal?.aborted) return null;

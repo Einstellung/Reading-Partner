@@ -17,9 +17,10 @@
 // from a domain: this is what an agent turn's ending is, not how a row is drawn.
 // The rows are taken structurally, so each surface keeps its own row type.
 
-import type { MessageOrigin, PersistedToolStatus } from "../../platform/app/threads";
+import type { MessageOrigin, PersistedPart, PersistedToolStatus } from "../../platform/app/threads";
 import {
   appendRunningTool,
+  isVisualReceipt,
   persistedTrace,
   relabelRunningTool,
   resolveToolStatus,
@@ -81,7 +82,7 @@ export function keptOnStop(row: {
   tools?: ToolStatus[];
 }): { text: string; trace: PersistedToolStatus[] | null } | null {
   const text = row.text.trim();
-  const trace = persistedTrace(row.tools ?? []);
+  const trace = persistedTrace((row.tools ?? []).filter((tool) => !isVisualReceipt(tool.receipt)));
   return text || trace ? { text, trace } : null;
 }
 
@@ -119,9 +120,42 @@ export function refusalRow(
 //   - a card row is persisted with no text of its own (chatParts), and an empty
 //     message is one some providers reject outright.
 export function replayableHistory(
-  rows: { role: "user" | "ai"; text: string; ts?: number; failed?: boolean }[],
+  rows: readonly HistoryRow[],
 ): { role: "user" | "ai"; text: string }[] {
-  return rows.filter((m) => !m.failed && m.text.trim() !== "").map(({ role, text }) => ({ role, text }));
+  return rows.filter((m) => !m.failed).map((m) => ({ role: m.role, text: historyText(m) })).filter((m) => m.text.trim() !== "");
+}
+
+interface HistoryRow {
+  role: "user" | "ai";
+  text: string;
+  ts?: number;
+  failed?: boolean;
+  tools?: readonly ToolStatus[];
+  parts?: readonly unknown[];
+}
+
+/** Replay a visual as its summary and display sources, without frame code or data. */
+export function historyText(row: HistoryRow, text = row.text): string {
+  if (row.role !== "ai") return text;
+  const traces = row.parts?.flatMap<PersistedToolStatus | ToolStatus>((part) => {
+    const p = part as (PersistedPart | { type: "tool-trace"; tools: ToolStatus[] }) | null;
+    return (p?.type === "trace" || p?.type === "tool-trace") && Array.isArray(p.tools) ? p.tools : [];
+  }) ?? row.tools ?? [];
+  const seen = new Set<string>();
+  const summaries = traces.flatMap((tool) => {
+    if (!tool) return [];
+    const { state, receipt } = tool;
+    const link = receipt?.link;
+    if (state !== "done" || link?.kind !== "visual" || typeof link.id !== "string" || seen.has(link.id) ||
+      typeof receipt?.summary !== "string") return [];
+    seen.add(link.id);
+    const labels = Array.isArray(link.sources) ? link.sources.flatMap((source: unknown) => {
+      const label = (source as { label?: unknown } | null)?.label;
+      return typeof label === "string" ? [label] : [];
+    }) : [];
+    return [`[Interactive graphic] ${receipt.summary}${labels.length > 0 ? `\nSources: ${labels.join("; ")}` : ""}`];
+  });
+  return summaries.length > 0 ? [text, ...summaries].filter(Boolean).join("\n\n") : text;
 }
 
 // Whether a row is one a fresh attempt replaces rather than sits under: it holds

@@ -12,6 +12,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { appBox } from "../box";
 import { toPiMessages } from "../ai/providers";
+import { replayableHistory } from "../ai/turn-view/turn-rows";
 import type { DeskMessage } from "../desk";
 import type { ThreadOrigin } from "../legion/durable/extension";
 import type { Place, PlaceFactory, PlaceShared } from "../legion/durable/device";
@@ -120,9 +121,8 @@ export function doorPlace(deps: DoorPlaceDeps = {}): PlaceFactory {
       if (live) return toPiMessages([...live.history]);
       const key = doorKey(door.date);
       await shared.threads.load(key);
-      const said = (shared.threads.messages(key, door.threadId) ?? [])
-        .filter((m) => !(m.role === "user" && m.ts === options.excludeTs) && m.text.trim() !== "")
-        .map((m): DeskMessage => ({ role: m.role, text: m.text }));
+      const said = replayableHistory((shared.threads.messages(key, door.threadId) ?? [])
+        .filter((m) => !(m.role === "user" && m.ts === options.excludeTs)));
       return toPiMessages(said);
     },
     telemetry: (origin) => ({ surface: "door", thread: asDoorOrigin(origin).threadId }),

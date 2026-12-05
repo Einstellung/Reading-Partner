@@ -31,6 +31,7 @@ import { messageToParts, type CardActionHandler, type CardSurface } from './chat
 import { messageRowLayout } from './message-row';
 import { DispatchPart } from './DispatchPart';
 import { PicturePart } from './PicturePart';
+import VisualPart from './VisualPart';
 import { ReceiptPart } from './ReceiptPart';
 import { DeliveredRunsContext, deliveredRunIds, type DeliveredRuns } from './deliveredRuns';
 import { useCardRegistry } from './cardRegistryContext';
@@ -314,6 +315,8 @@ const MessageBubble = memo(function MessageBubble({
 					<DispatchPart key={i} runId={p.runId} receipt={p.receipt} size={size} />
 				) : p.type === 'picture' ? (
 					<PicturePart key={p.pictureId} pictureId={p.pictureId} caption={p.caption} size={size} />
+				) : p.type === 'visual' ? (
+					p.body ? <VisualPart key={p.id} body={p.body} /> : <p key={p.id} className="text-sm text-muted-foreground">{p.summary}</p>
 				) : (
 					<ReceiptPart
 						key={i}
