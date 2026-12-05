@@ -3,7 +3,8 @@
 // the figure/link-ingestion gates, what each turn inlines, and the history
 // trim. Run: bun test.
 
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, spyOn, test } from "bun:test";
+import * as imageGeneration from "../../../src/ai/image-generation";
 import { REFUSE_MIDTURN, REFUSE_ROUNDS } from "../../../src/legion/durable/contract";
 import { estimateTextTokens } from "../../../src/budget";
 import { getFulltext } from "../../../src/fulltext/store";
@@ -37,7 +38,9 @@ import { registerWorker } from "../../../src/legion/runner/worker";
 import type { Run } from "../../../src/legion/run";
 import { toolText } from "../../support/tool-text";
 import { providers } from "../../../src/ai/providers";
+import { DRAW_PICTURE_PROMPT } from "../../../src/pictures/tool";
 import { FIND_PAPER_PROMPT } from "../../../src/reading/papers/citation-tool";
+import { ABOUT_APP_TOOL } from "../../../src/soul/intro";
 import { WEB_SEARCH_PROMPT, WEB_SEARCH_UNAVAILABLE_PROMPT } from "../../../src/websearch/prompt";
 
 // An empty in-memory AppData, so every optional read misses (the overview note,
@@ -199,6 +202,34 @@ test("companion turn: reading tools only, kickoff as the first message", async (
   expect(turn!.systemPrompt).toContain("inline caches");
 });
 
+test("about_app describes the capabilities mounted in a marked passage's conversation", async () => {
+  const figures: Figure[] = [
+    { id: "1", page: 2, caption: "Inline cache layout", source: { kind: "pdf", bbox: null } },
+  ];
+  const drawingReady = spyOn(imageGeneration, "imageGenerationReady").mockResolvedValue(true);
+  const drawing = await buildReadingTurn(input({ figures }));
+  const aboutDrawing = drawing!.tools.find((tool) => tool.name === ABOUT_APP_TOOL)!;
+  const available = toolText(await aboutDrawing.execute({}));
+  expect(names(drawing!.tools)).toContain("draw_picture");
+  expect(drawing!.systemPrompt).toContain(DRAW_PICTURE_PROMPT);
+  expect(drawing!.systemPrompt).toContain("[fig:1] p.2");
+  expect(drawing!.systemPrompt).toContain("If the reader asks you to draw a picture, call draw_picture");
+  expect(drawing!.systemPrompt).not.toContain("You cannot draw in this conversation");
+  expect(available).toContain("- find_paper:");
+  expect(available).toContain("- web_search:");
+  expect(available).toContain("- read_page:");
+  expect(available).toContain("- draw_picture: Draw a picture into the conversation");
+  expect(available).not.toContain("- read_pages:");
+
+  drawingReady.mockResolvedValue(false);
+  const withoutDrawing = await buildReadingTurn(input({ figures }));
+  const aboutWithoutDrawing = withoutDrawing!.tools.find((tool) => tool.name === ABOUT_APP_TOOL)!;
+  expect(names(withoutDrawing!.tools)).not.toContain("draw_picture");
+  expect(withoutDrawing!.systemPrompt).not.toContain(DRAW_PICTURE_PROMPT);
+  expect(withoutDrawing!.systemPrompt).toContain("You cannot draw in this conversation");
+  expect(toolText(await aboutWithoutDrawing.execute({}))).not.toContain("- draw_picture:");
+});
+
 // When to search rides with web_search; where the provider cannot search, the
 // line saying so rides instead (docs/info/24).
 test("the web-search paragraph rides only where web_search is mounted", async () => {
@@ -219,6 +250,8 @@ test("the web-search paragraph rides only where web_search is mounted", async ()
   expect(names(unmounted!.tools)).not.toContain("web_search");
   expect(unmounted!.systemPrompt).not.toContain(WEB_SEARCH_PROMPT);
   expect(unmounted!.systemPrompt).toContain(WEB_SEARCH_UNAVAILABLE_PROMPT);
+  const about = unmounted!.tools.find((tool) => tool.name === ABOUT_APP_TOOL)!;
+  expect(toolText(await about.execute({}))).not.toContain("- web_search:");
 });
 
 // The literature tools are the ones that do not depend on the book: a book with no

@@ -100,7 +100,7 @@ import {
   type ReadingTurnMessage,
 } from "./desk-history";
 import { bookSideTools, SHELF_TOOL_PROMPTS } from "./desk-tools";
-import { liveDrawPictureTools } from "../pictures/tool";
+import { DRAW_PICTURE_TOOL, liveDrawPictureTools } from "../pictures/tool";
 import { savedArticlesKind } from "./saved/saved-articles-desk";
 
 // The book is one of the two kinds of thing a reading turn puts on the desk; the
@@ -563,13 +563,13 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
       markedPages,
       fulltextAvailable: currentFulltext?.status === "ok",
       materials: dropped.has("booklist-thin") ? booklistThin : booklist,
-      // The whole visual-aid block, not the bare figure list: when to cite a
-      // figure and when to answer in words instead is one judgement and is
-      // written in one place (reading/figures/prompt.ts).
+      // The figure list and the guidance for citing, drawing or describing a
+      // picture belong together (reading/figures/prompt.ts).
       figureCatalog: buildVisualAidGuidance({
         figures: figuresIndex,
         currentPage: page ?? currentPage ?? null,
         omitCatalog: dropped.has("figure-catalog"),
+        canDraw: view.toolNames.includes(DRAW_PICTURE_TOOL),
       }),
       toolNames: view.toolNames,
       // An aside takes its parent's framing, which is what keeps the stable half
@@ -724,6 +724,9 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
     kind: BOOK_KIND,
     label: fileName,
     tools,
+    // What about_app tells the reader the companion can do beside the book:
+    // look up a paper, search and open the web, draw a picture.
+    abilities: sideTools.literature.map((tool) => tool.name),
     toolPrompts: [],
     rungs: READING_LADDER,
     skip,

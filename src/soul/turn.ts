@@ -124,16 +124,23 @@ export async function assembleTurn(input: AssembleInput): Promise<AssembledTurn 
   // reader of this list would expect: what is always there, then what this desk
   // happens to hold.
   const surfaceTools = input.tools ?? [];
-  // Who is speaking (docs/companion/90): the prompt leads with the short intro,
-  // and about_app hands back the rest when the reader asks — the places the
-  // shell registered and the companion's own tools, the role's and the soul's
-  // (which soul.tools holds in that order), then the surface's (the door's
-  // topic search). What an item on the desk brings is explained by the item.
+  // The short intro leads the prompt (docs/companion/90). about_app returns the
+  // registered places and this turn's capabilities when the reader asks.
+  // The roster includes role, soul and surface tools, followed by the mounted
+  // abilities each desk item names. The items explain their other tools.
   // The intro's bytes depend on the name alone and about_app's description is
   // fixed, so the cache prefix holds whatever this turn's roster is.
   const name = companionNameOf(env.settings);
   const intro = introBlock(name);
-  const aboutApp = buildAboutAppTool({ name, places: listPlaces(), tools: [...soul.tools, ...surfaceTools] });
+  const abilities = items.flatMap((item) => {
+    const named = new Set(item.abilities ?? []);
+    return item.tools.filter((tool) => named.has(tool.name));
+  });
+  const aboutApp = buildAboutAppTool({
+    name,
+    places: listPlaces(),
+    tools: [...soul.tools, ...surfaceTools, ...abilities],
+  });
   // run_code last, built over the final list so a program can call every read
   // this desk holds, whoever brought it (docs/soul/686).
   // edit_data and undo_edit right after it, over the same reads, carrying who

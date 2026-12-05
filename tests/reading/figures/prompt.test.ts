@@ -25,11 +25,21 @@ test("the book's own figure comes first and words are the only other answer", ()
   expect(cite).toBeLessThan(words);
 });
 
-test("it never offers to draw", () => {
+test("the visual guidance offers drawing only when the tool is mounted", () => {
   const block = buildVisualAidGuidance({ figures });
-  expect(block).not.toContain("draw_diagram");
-  expect(block).not.toContain("update_diagram");
+  expect(block).not.toContain("draw_picture");
   expect(block).toContain("cannot draw");
+});
+
+test("an explicit drawing request calls draw_picture even with a matching book figure", () => {
+  const block = buildVisualAidGuidance({ figures, canDraw: true });
+  expect(block).toContain("[fig:1] p.3");
+  expect(block).toContain(
+    "If the reader asks you to draw a picture, call draw_picture to make a new illustration, even when the book has a figure on that topic.",
+  );
+  expect(block).toContain("For other requests, when a point would land better as a picture, in this order:");
+  expect(block.indexOf("cite it as [fig:N]")).toBeLessThan(block.indexOf("Otherwise, call draw_picture"));
+  expect(block).not.toContain("cannot draw");
 });
 
 test("a document with no figures still gets the rule", () => {

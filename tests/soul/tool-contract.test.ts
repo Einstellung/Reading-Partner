@@ -29,6 +29,7 @@ import { buildSupplementTools } from "../../src/reading/ingest/remove-tool";
 import { buildReadSupplementTools } from "../../src/reading/ingest/read-supplement-tool";
 import { appToolCatalog } from "../../src/ui/components/common/durable-catalog";
 import { buildWebSearchTool } from "../../src/websearch/tool";
+import { buildDrawPictureTool } from "../../src/pictures/tool";
 import { buildSavedArticleTools } from "../../src/reading/saved/saved-article-tools";
 import { buildCitationTools } from "../../src/reading/papers/citation-tool";
 import { buildPaperSearchTools } from "../../src/reading/papers/search-tool";
@@ -192,6 +193,11 @@ const ROSTER: { where: string; tools: AgentTool[]; names: string[]; safe?: strin
     where: "websearch",
     tools: [buildWebSearchTool(any({ search: async () => ({ text: "", sources: [] }) }))],
     names: ["web_search"], safe: ["web_search"],
+  },
+  {
+    where: "pictures",
+    tools: [buildDrawPictureTool({ start: async () => "picture-id" })],
+    names: ["draw_picture"],
   },
   {
     where: "reading/ingest/take-link-tool",

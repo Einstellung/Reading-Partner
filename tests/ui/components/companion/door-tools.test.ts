@@ -5,8 +5,14 @@
 
 import { expect, test } from "bun:test";
 import { providers } from "../../../../src/ai/providers";
+import { DRAW_PICTURE_PROMPT, liveDrawPictureTools } from "../../../../src/pictures/tool";
+import { DEFAULT_SETTINGS } from "../../../../src/platform/app/settings";
+import { openDoorTurn } from "../../../../src/soul";
+import { ABOUT_APP_TOOL } from "../../../../src/soul/intro";
 import { doorTools, doorToolsPrompt, type DoorToolPorts } from "../../../../src/ui/components/companion/door-tools";
 import { WEB_SEARCH_PROMPT, WEB_SEARCH_UNAVAILABLE_PROMPT } from "../../../../src/websearch/prompt";
+import { installAppData } from "../../../support/appdata-fake";
+import { toolText } from "../../../support/tool-text";
 
 function ports(settings: DoorToolPorts["settings"]): DoorToolPorts {
   return {
@@ -32,4 +38,24 @@ test("the door says when to search where it can, and that it cannot where it can
   );
   expect(notSearching.map((t) => t.name)).not.toContain("web_search");
   expect(doorToolsPrompt(notSearching)).toBe(WEB_SEARCH_UNAVAILABLE_PROMPT);
+});
+
+test("about_app at the door lists draw_picture when the surface mounts it", async () => {
+  installAppData();
+  const door = ports(DEFAULT_SETTINGS);
+  for (const ready of [false, true]) {
+    const drawing = await liveDrawPictureTools({ threadId: door.threadId, ready: async () => ready });
+    const tools = doorTools({ ...door, drawing });
+    const turn = await openDoorTurn({
+      settings: DEFAULT_SETTINGS,
+      threadId: door.threadId,
+      date: door.date,
+      tools,
+      prompt: doorToolsPrompt(tools),
+    });
+    const about = turn!.tools.find((tool) => tool.name === ABOUT_APP_TOOL)!;
+    expect(turn!.tools.some((tool) => tool.name === "draw_picture")).toBe(ready);
+    expect(turn!.systemPrompt.includes(DRAW_PICTURE_PROMPT)).toBe(ready);
+    expect(toolText(await about.execute({})).includes("- draw_picture: Draw a picture")).toBe(ready);
+  }
 });
