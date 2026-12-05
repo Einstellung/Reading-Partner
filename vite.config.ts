@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { simBridge } from "./scripts/sim-bridge";
 import { demoDevices } from "./scripts/demo-devices";
+import { visualFrameAssets } from "./scripts/visual-frame-assets";
 
 // Cross-origin isolation, kept but not for the reason it was added. The wasm was
 // believed to be a pthread build needing SharedArrayBuffer; it is not, and the
@@ -39,7 +40,7 @@ export default defineConfig({
   // long poll open, and the device preview's six pages took all six of the
   // browser's connections to this host, so no frame ever loaded (pitfall 738).
   // demoDevices serves that preview page, on a VITE_DEMO=1 dev server only.
-  plugins: [react(), tailwindcss(), ...(demo ? [] : [simBridge()]), demoDevices(demo)],
+  plugins: [react(), tailwindcss(), visualFrameAssets(), ...(demo ? [] : [simBridge()]), demoDevices(demo)],
   clearScreen: false,
   // Matches the `paths` entry in tsconfig.json; the shadcn CLI writes `@/`
   // imports into every component it generates.

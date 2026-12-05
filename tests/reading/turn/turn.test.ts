@@ -39,6 +39,7 @@ import type { Run } from "../../../src/legion/run";
 import { toolText } from "../../support/tool-text";
 import { providers } from "../../../src/ai/providers";
 import { DRAW_PICTURE_PROMPT } from "../../../src/pictures/tool";
+import { VISUAL_GUIDE } from "../../../src/visuals/guide";
 import { FIND_PAPER_PROMPT } from "../../../src/reading/papers/citation-tool";
 import { ABOUT_APP_TOOL } from "../../../src/soul/intro";
 import { WEB_SEARCH_PROMPT, WEB_SEARCH_UNAVAILABLE_PROMPT } from "../../../src/websearch/prompt";
@@ -192,6 +193,7 @@ test("companion turn: reading tools only, kickoff as the first message", async (
     "read_pages",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "search_topic",
@@ -213,12 +215,14 @@ test("about_app describes the capabilities mounted in a marked passage's convers
   expect(names(drawing!.tools)).toContain("draw_picture");
   expect(drawing!.systemPrompt).toContain(DRAW_PICTURE_PROMPT);
   expect(drawing!.systemPrompt).toContain("[fig:1] p.2");
-  expect(drawing!.systemPrompt).toContain("If the reader asks you to draw a picture, call draw_picture");
-  expect(drawing!.systemPrompt).not.toContain("You cannot draw in this conversation");
+  expect(drawing!.systemPrompt).toContain(VISUAL_GUIDE);
+  expect(drawing!.systemPrompt).toContain("Call render_visual when coordinates, scales, or state changes matter.");
+  expect(drawing!.systemPrompt).toContain("Call draw_picture for a scene or a metaphor that would help.");
   expect(available).toContain("- find_paper:");
   expect(available).toContain("- web_search:");
   expect(available).toContain("- read_page:");
   expect(available).toContain("- draw_picture: Draw a picture into the conversation");
+  expect(available).toContain("- render_visual: Place one interactive explanation");
   expect(available).not.toContain("- read_pages:");
 
   drawingReady.mockResolvedValue(false);
@@ -226,7 +230,8 @@ test("about_app describes the capabilities mounted in a marked passage's convers
   const aboutWithoutDrawing = withoutDrawing!.tools.find((tool) => tool.name === ABOUT_APP_TOOL)!;
   expect(names(withoutDrawing!.tools)).not.toContain("draw_picture");
   expect(withoutDrawing!.systemPrompt).not.toContain(DRAW_PICTURE_PROMPT);
-  expect(withoutDrawing!.systemPrompt).toContain("You cannot draw in this conversation");
+  expect(names(withoutDrawing!.tools)).toContain("render_visual");
+  expect(withoutDrawing!.systemPrompt).toContain("Call render_visual when coordinates, scales, or state changes matter.");
   expect(toolText(await aboutWithoutDrawing.execute({}))).not.toContain("- draw_picture:");
 });
 
@@ -271,6 +276,7 @@ test("a book with no text layer gets no read_pages tool", async () => {
     "read_page",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "translate_document",
@@ -298,6 +304,7 @@ test("a topic id mounts the tool that writes an observation", async () => {
     "read_pages",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "search_topic",
@@ -324,6 +331,7 @@ test("a figure index mounts view_figure and the catalog", async () => {
     "read_pages",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "search_topic",
@@ -356,6 +364,7 @@ test("a live pipeline mounts the source and paper tools, once", async () => {
     "read_paper",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "search_topic",
@@ -384,6 +393,7 @@ test("a pipeline with no plan yet mounts no paper tools", async () => {
     "read_pages",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "search_topic",
@@ -420,6 +430,7 @@ test("kept articles mount the saved-article tools and their prompt line", async 
     "read_paper",
     "read_supplement",
     "remove_supplement",
+    "render_visual",
     "run_code",
     "search_conversations",
     "search_topic",

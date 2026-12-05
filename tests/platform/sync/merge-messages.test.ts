@@ -72,6 +72,29 @@ test("appends on both sides to one thread are both kept, in stamp order", () => 
   expect(out.contested).toBe(false);
 });
 
+test("an interactive graphic travels with its summary and body in the same message", () => {
+  const base = file(thread(T, [u("t-1", 1)]));
+  const ref = `vs-${"a".repeat(32)}`;
+  const sources = [{ ref, label: "Example — program output" }];
+  const visual = {
+    ...a("t-2", 2, "Move the slider to compare the scores."),
+    parts: [{ type: "trace", tools: [{
+      name: "render_visual", label: "Checking", state: "done",
+      receipt: {
+        label: "Interactive graphic", summary: "Compare scores.",
+        link: {
+          kind: "visual", runtime: 1, id: `v-${"b".repeat(32)}`,
+          spec: { code: "function mount() {}", libraries: [], caption: "Scores", summary: "Compare scores.", data: [{ ...sources[0], value: [4, 7] }] },
+          sources, libVersions: {}, snapshot: { hash: "c".repeat(32), width: 680, height: 425 },
+        },
+      },
+    }] }],
+  };
+  const local = file(thread(T, [u("t-1", 1), visual]));
+  const remote = file(thread(T, [u("t-1", 1), u("t-3", 3)]));
+  expect(messagesOf(both(base, local, remote))).toEqual([u("t-1", 1), visual, u("t-3", 3)]);
+});
+
 test("a thread's own keys merge as fields beside its messages", () => {
   const base = file(thread(T, [u("t-1", 1)]));
   const local = file(thread(T, [u("t-1", 1), u("t-2", 2)], { focusChapter: 3 }));

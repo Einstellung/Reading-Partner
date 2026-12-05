@@ -10,15 +10,16 @@
 
 import { useEffect } from "react";
 import type { Shell } from "../../../platform/app/shell";
-import type { Settings } from "../../../platform/app/settings";
+import { loadSettings, type Settings } from "../../../platform/app/settings";
 import { firstSyncPassSettled, initSync, markSyncEdge, TICK_MS } from "../../../platform/sync";
 import { registerPullRoute } from "../../../platform/sync/pull-routes";
-import { doorPlace, startBellWatch } from "../../../soul";
+import { doorPlace, openDoorTurn, startBellWatch } from "../../../soul";
 import { removeOldSessions } from "../../../legion/durable/harness";
 import { startReadingDurable } from "../../../reading/turn/durable-runtime";
 import { COACH_PLACE, coachPlace } from "../../../reading/rehearsal";
 import { RETELL_PLACE, retellPlace } from "../../../reading/retell";
 import { appToolCatalog } from "./durable-catalog";
+import { buildRenderVisualTool } from "../../../visuals/tool";
 import { mealsPlace } from "../../../meals/conversation/durable";
 import { startRunner } from "../../../legion/runner/runner";
 import { SCHEDULE_TICK_MS, startScheduleClock } from "../../../legion/schedule";
@@ -114,7 +115,18 @@ export function useBackgroundServices({
     // Book, door, info, meals, coach and retell turns run on the durable runtime (docs/soul/87); opening it sorts out what
     // the last process left running before anything resumes.
     startReadingDurable(appToolCatalog, () => ({
-      door: doorPlace(),
+      door: doorPlace({
+        openDesk: async (origin, context) => {
+          const turn = await openDoorTurn({
+            settings: await loadSettings(),
+            threadId: origin.threadId,
+            date: origin.date,
+            ...(context.abortSignal ? { signal: context.abortSignal } : {}),
+            tools: [buildRenderVisualTool({ threadId: origin.threadId })],
+          });
+          return turn?.tools ?? [];
+        },
+      }),
       meals: mealsPlace(),
       [COACH_PLACE]: coachPlace(),
       [RETELL_PLACE]: retellPlace(),

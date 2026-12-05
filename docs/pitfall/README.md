@@ -210,6 +210,7 @@
 
 ## 存储与数据目录
 
+- [1010-a-durable-draft-cannot-leave-its-commit](./storage/1010-a-durable-draft-cannot-leave-its-commit.md) — `tx.doc` 的嵌套草稿提交后抛 `Cannot use a settled overlay`，事务内转成独立的 JSON 值再返回。
 - [368-appendcustomentry-queues-while-a-run-is-open](./storage/368-appendcustomentry-queues-while-a-run-is-open.md) — lane 上还有 operation 开着的时候 `appendCustomEntry` 只写 pending value 进 inbox，等 run 跑到 drain 边界才落成 entry，`findEntries` 这段窗口里查不到；数「试过几次」要把 `lane.watch()` 快照里的 `queues` 一起数，否则每次都死在模型调用之前的回合永远是试过 0 次，每次启动再 resume 一遍
 - [367-a-bad-line-in-the-middle-of-a-session-file-is-fatal-forever](./storage/367-a-bad-line-in-the-middle-of-a-session-file-is-fatal-forever.md) — pi 的 `JsonlStorage.open` 把整份 session 从头回放，只自愈没有结尾换行的最后一行，中间坏一行就永远抛（`Invalid JSONL storage …: line 67408`）；我们抛完只把 handle 清掉让下个回合重试同一份文件，于是每个 soul 回合都死在同一行，用户只能清 app 数据。打不开就 rename 成 `.corrupt-<now>`（`list` 只认 `.jsonl`）再新建一份，不删；盘读不出来（`cause` 链上有 `FileError`）照旧抛，不挪
 - [391-recover-lands-only-what-the-resumed-run-said](./storage/391-recover-lands-only-what-the-resumed-run-said.md) — 被杀的回合 resume 回来只落最后一轮的字：`turnText` 只拼这次调用里 `after_response` 见过的轮，死前 commit 进 session 的那几轮正文不重发，读者看到一句没头没尾的收尾。resume 前先从 transcript 里 `reading-partner.delivery` 印记之后的 assistant text 读出来拼在前面，不花额外 token
@@ -358,6 +359,12 @@
 
 ## WebKit / webview
 
+- [1018-a-cold-gstreamer-registry-stalls-webkitgtk-visual-capture](./webview/1018-a-cold-gstreamer-registry-stalls-webkitgtk-visual-capture.md) — 空 `XDG_CACHE_HOME` 下 WebKitGTK 首次采集交互图截图时扫描 GStreamer 插件，主页面停帧约 1.79 秒。Linux 无头验收先在同一隔离缓存下运行 `gst-inspect-1.0 coreelements`，停帧降至 54 毫秒。
+- [1017-forcing-loss-of-an-already-lost-webgl-context-warns](./webview/1017-forcing-loss-of-an-already-lost-webgl-context-warns.md) — 立方体图的显式清理和帧运行时的兜底重复释放同一个 WebGL 上下文，预检卸载 4 帧报警 4 次。兜底用 `isContextLost()` 检查后降到 0 次。
+- [1014-a-restored-svg-can-paint-one-rgb-code-off](./webview/1014-a-restored-svg-can-paint-one-rgb-code-off.md) — 无头 Chromium 剪切图从末尾恢复到相同 SVG DOM，28,800 个像素中 826 个最多相差一级 RGB；往返测试核对 DOM 指纹和允许一级误差的像素，判可见变化使用更高阈值。
+- [1012-an-offscreen-sandboxed-iframe-stops-rendering](./webview/1012-an-offscreen-sandboxed-iframe-stops-rendering.md) — 完全移出视口的沙盒 iframe 仍报告真实尺寸，Chromium 的动画帧回调却在 500 ms 内降至 0–1 次。透明帧保留 1 CSS px 的视口交集，回调恢复到 30 次。
+- [1009-focusing-a-sandboxed-frame-blurs-its-host-window](./webview/1009-focusing-a-sandboxed-frame-blurs-its-host-window.md) — 两个浏览器里点进沙箱帧都触发父窗口的 `blur`，同时父文档仍有焦点。释放实时图前用 `document.hasFocus()` 辨认焦点是否真的离开。
+- [1008-srcdoc-inherits-tauri-script-hashes](./webview/1008-srcdoc-inherits-tauri-script-hashes.md) — `srcdoc` 继承 Tauri 打包后带哈希的父 CSP，导致帧内脚本在 Chromium 和 WebKit 都无法执行。用父页面空脚本标记的 nonce 授权帧内脚本，标记没有发出请求。
 - [1005-an-animated-gradient-keeps-webkit-busy](./webview/1005-an-animated-gradient-keeps-webkit-busy.md) — Today 的 630×300 渐变一直做 transform，WebKitWebProcess 空闲 CPU 36%。`will-change` 没降占用，停掉光晕动画降到 0.2%。
 - [600-a-hidden-webview-never-runs-a-rendering-update](./webview/600-a-hidden-webview-never-runs-a-rendering-update.md) — 从不 show 的隐藏窗口视口 0×0，页面 `hidden`，rAF、IntersectionObserver、ResizeObserver 和 `scrollBy` 后的 scroll 事件一次都不来，只有被节流的定时器在跑，靠滚动加载的列表加载不出下一页；手动 `size_allocate` 只治视口。浏览会话把 WebKit 控件挪进 `GtkOffscreenWindow`，页面 `visible`、四样都跑，又不上任何屏幕；屏幕外坐标、1×1、透明三种也能渲染但都有真窗口。macOS 的对应写法未实测
 - [304-a-detached-shadow-host-lays-out-again-from-scratch](./webview/304-a-detached-shadow-host-lays-out-again-from-scratch.md) — 页卡片是 shadow host，从文档里 `remove()` 再挂回去等于整篇 spine 文档重排一遍；Cordis 那本公式书上一次摘挂 830-870ms，而卡片上的 `show()`、CFI 解析、换栏加起来不到 2ms。滚动时每翻一页就摘挂一次，0.18.1 保留 MathML 把同一棵树从 2344 个元素撑到 40497 个，平均帧 217ms 变 876ms。卡片改挂在 strip 上按页号摆位，离开窗口只 `visibility: hidden`
@@ -525,6 +532,7 @@
 
 ## 开发环境
 
+- [1016-vite-duplicates-large-virtual-modules-in-fallback-source-maps](./dev-env/1016-vite-duplicates-large-virtual-modules-in-fallback-source-maps.md) — Vite 5.4 开发服务器给生成模块追加回退 sourcemap，1.78 MB 的资源字符串变成 9.11 MB 的响应。`load` 返回 `{ code, map: { mappings: "" } }` 后，响应回到 1.78 MB。
 - [1004-a-doc-edit-can-reload-the-app-mid-turn](./dev-env/1004-a-doc-edit-can-reload-the-app-mid-turn.md) — worktree 中改 Markdown 也能触发 Vite 整页重载，打断正在跑的桌面回合。用临时配置关掉 HMR 和文件监听，重启后确认加载的是本轮源码再验证。
 - [1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies](./dev-env/1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies.md) — vendor 的 http 插件不是 workspace 成员，加了 `[dev-dependencies]` 后 `cargo test -p tauri-plugin-http` 拒跑、`--features` 也拒；不加 dev-dependencies，单测借 app 图里 tokio 已开的特性
 - [809-a-new-sandbox-shell-cannot-see-the-vite-pid](./dev-env/809-a-new-sandbox-shell-cannot-see-the-vite-pid.md) — 沙箱的新命令看得到 Vite 的监听端口，却查不到另一个 PID 命名空间中的 Node。在同一个可交互 shell 起服务、记 PID，验收后在原 shell 结束并查端口。

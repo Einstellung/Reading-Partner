@@ -340,6 +340,7 @@ export async function startTurn(runtime: DurableRuntime, request: TurnRequest, c
     desk.maxRounds = request.maxRounds ?? DEFAULT_MAX_ROUNDS;
     desk.excludeTs = request.excludeTs ?? null;
     desk.turn = turn;
+    desk.toolState = {};
     await configure(tx, conversation.id, {
       model: request.model,
       thinkingLevel: request.thinkingLevel ?? null,

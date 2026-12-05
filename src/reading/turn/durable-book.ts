@@ -10,6 +10,7 @@ import type { Context } from "@earendil-works/chord/context";
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import type { BoxOrigin } from "../../box";
 import { toPiMessages } from "../../ai/providers";
+import { replayableHistory } from "../../ai/turn-view/turn-rows";
 import type { AgentTool } from "../../legion/durable/contract";
 import type { HistoryReader, ThreadOrigin } from "../../legion/durable/extension";
 import type { DeskResolver } from "../../legion/durable/tools";
@@ -80,9 +81,7 @@ export const storeBookThreads = storeThreadFiles;
 
 /** The file's history, `HISTORY_KEEP` long, without the reader's line of this turn. */
 export function bookHistoryFromFile(messages: readonly ThreadMessage[], excludeTs?: number): ReadingTurnMessage[] {
-  const prior = messages
-    .filter((m) => !(m.role === "user" && m.ts === excludeTs) && m.text.trim() !== "")
-    .map((m): ReadingTurnMessage => ({ role: m.role, text: m.text }));
+  const prior = replayableHistory(messages.filter((m) => !(m.role === "user" && m.ts === excludeTs)));
   return composeMessages({ parentTail: [], prior, keep: HISTORY_KEEP, aside: false, pageWindow: null });
 }
 

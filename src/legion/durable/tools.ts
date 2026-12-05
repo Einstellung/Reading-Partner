@@ -7,9 +7,9 @@
 import { awaitWithContext, type Context } from "@earendil-works/chord/context";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { ConversationId, JsonObject, ToolExecutionApi, ToolExecutionResult, ToolRegistration } from "@earendil-works/pi-durable";
-import type { AgentTool } from "./contract";
+import type { AgentTool, TurnToolCall } from "./contract";
 import { normalizeToolResult } from "./tool-result";
-import { ThreadDoc, type ThreadOrigin } from "./extension";
+import { DeskDoc, ThreadDoc, type ThreadOrigin } from "./extension";
 import type { DurableRuntime } from "./harness";
 
 /**
@@ -74,15 +74,35 @@ export function toolRegistration(spec: AgentTool, desks: DeskCache, runtime: () 
       const tools = await awaitWithContext(desks.tools(api.conversationId, origin, context), context);
       const tool: DurableTool | undefined = tools.find((t) => t.name === spec.name);
       if (!tool) throw new Error(`${spec.name} is not available here`);
-      if (!tool.runInDurable) return executeTool(tool, args, context);
+      if (!tool.runInDurable) {
+        const turn = tool.turnScoped ? (await api.snapshot(DeskDoc, api.conversationId, context))?.turn : undefined;
+        return executeTool(tool, args, context, turn ? turnCall(api, turn, context) : undefined);
+      }
       return toolContent(tool, await tool.runInDurable(args as Record<string, unknown>, { api, runtime: runtime() }, context));
     },
   };
 }
 
 /** Run one call of `tool`, letting go when `context` is cancelled, and shape its result for pi-durable. */
-export async function executeTool(tool: AgentTool, args: unknown, context: Context) {
-  return toolContent(tool, await awaitWithContext(tool.execute(args as Record<string, unknown>), context));
+export async function executeTool(tool: AgentTool, args: unknown, context: Context, call?: TurnToolCall) {
+  return toolContent(tool, await awaitWithContext(tool.execute(args as Record<string, unknown>, call), context));
+}
+
+function turnCall(api: ToolExecutionApi, turn: string, context: Context): TurnToolCall {
+  return {
+    id: `${api.taskId}:${api.callId}`,
+    turn,
+    signal: context.abortSignal,
+    update: (key, change) => api.commit(async (tx) => {
+      context.abortSignal?.throwIfAborted();
+      const desk = await tx.doc(DeskDoc, api.conversationId);
+      if (desk.turn !== turn) throw new Error("This tool call's turn has ended.");
+      const before = desk.toolState?.[key];
+      const { state, result } = change(before === undefined ? undefined : JSON.parse(before));
+      desk.toolState = { ...desk.toolState, [key]: JSON.stringify(state) };
+      return result;
+    }, context),
+  };
 }
 
 function toolContent(tool: AgentTool, raw: Awaited<ReturnType<AgentTool["execute"]>>): ToolExecutionResult {

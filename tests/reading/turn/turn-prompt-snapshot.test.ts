@@ -22,6 +22,7 @@ import { writePrepNote } from "../../../src/reading/prep/papers/store";
 import type { PrepPaper, PrepState } from "../../../src/reading/prep/papers/types";
 import type { SavedArticle } from "../../../src/reading/saved/saved-articles";
 import { buildReadingTurn } from "../../../src/reading/turn/turn";
+import { VISUAL_GUIDE } from "../../../src/visuals/guide";
 import { installAppData } from "../../support/appdata-fake";
 
 const BOOK = "book-hash";
@@ -144,11 +145,18 @@ beforeEach(async () => {
   await writePrepNote(BOOK, "smith2023", "# Smith 2023\n\nThe note body, such as it is.\n");
 });
 
+function promptWithoutSharedGuide(prompt: string): string {
+  if (!VISUAL_GUIDE) return prompt;
+  const block = `\n\n${VISUAL_GUIDE}`;
+  expect(prompt).toContain(`${block}\n\nThe materials in this topic:`);
+  return prompt.replace(block, "");
+}
+
 test("the whole prompt of a marked passage's turn", async () => {
   createThread(BOOK, "ann-1", "thread-1");
   const turn = await buildReadingTurn(input());
   expect(turn).not.toBeNull();
-  expect(turn!.systemPrompt).toMatchSnapshot();
+  expect(promptWithoutSharedGuide(turn!.systemPrompt)).toMatchSnapshot();
 });
 
 test("the whole prompt of the book-level turn", async () => {
@@ -157,5 +165,5 @@ test("the whole prompt of the book-level turn", async () => {
     input({ threadId: "book-thread", annotationId: "", annotation: undefined }),
   );
   expect(turn).not.toBeNull();
-  expect(turn!.systemPrompt).toMatchSnapshot();
+  expect(promptWithoutSharedGuide(turn!.systemPrompt)).toMatchSnapshot();
 });

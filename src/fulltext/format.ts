@@ -66,6 +66,11 @@ const DEFAULT_LABEL: PageLabel = (p) => `=== Page ${p} ===`;
 // harder to cite correctly than the material it fetched for itself.
 export const BOOK_PAGE_LABEL: PageLabel = (p) => `=== Page ${p} === [p.${p}]`;
 
+export function formattedPageRange(total: number, from: number, to: number, maxPages = MAX_PAGES): { lo: number; hi: number } {
+  const lo = Math.max(1, Math.min(from, to));
+  return { lo, hi: Math.min(total, Math.max(from, to), lo + Math.max(1, Math.round(maxPages)) - 1) };
+}
+
 // A 1-based, inclusive page range from one book, capped at `maxPages` and
 // clamped to the book, each page labelled so the model can cite it.
 //
@@ -84,9 +89,8 @@ export function formatPages(
     return "The full text of this book isn't machine-readable, so its pages can't be read.";
   }
   const total = ft.pages.length;
-  const lo = Math.max(1, Math.min(from, to));
+  const { lo, hi } = formattedPageRange(total, from, to, maxPages);
   if (lo > total) return `This book has ${total} pages; page ${lo} is out of range.`;
-  const hi = Math.min(total, Math.max(from, to), lo + Math.max(1, Math.round(maxPages)) - 1);
   const parts: string[] = [];
   for (let p = lo; p <= hi; p++) {
     const body = readPages(ft, p, p);

@@ -56,6 +56,8 @@ export type DeskState = {
   excludeTs: number | null;
   /** The turn log's id for the turn on the desk (turn-log.ts), so a process that did not start it logs under it. */
   turn?: string;
+  /** Serialized private state from participating tools, reset at the next turn. */
+  toolState?: Record<string, string>;
 };
 export const DeskDoc = defineDoc<DeskState>({
   kind: "rp.desk",

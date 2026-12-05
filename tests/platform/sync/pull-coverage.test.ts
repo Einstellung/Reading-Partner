@@ -71,6 +71,7 @@ const NO_IN_MEMORY_STATE: Record<string, string> = {
   "article-bodies/":
     "a kept article's body is read when the article is opened, and the file is named " +
     "after its own bytes, so a pull can add one but never change the one on screen",
+  "visuals/": "the graphic reads its immutable first-frame PNG when it opens",
   "prep-": "a document's prep material is read when the document it belongs to opens",
   "legion/ledger/":
     "a day's ledger is read when the fold pass runs and when somebody opens the dead letters, " +
@@ -197,6 +198,14 @@ test("a kept article's index and its bodies are both synced, and only those name
   expect(inSyncRange("article-bodies/../../secrets.json")).toBe(false);
   expect(inSyncRange("article-bodies/notes.md")).toBe(false);
   expect(inSyncRange("article-bodies/sub/0123456789abcdef0123456789abcdef.json")).toBe(false);
+});
+
+test("the data channel carries visual PNGs under their content hashes", () => {
+  const path = "visuals/0123456789abcdef0123456789abcdef.png";
+  expect(inSyncRange(path)).toBe(true);
+  expect(inSyncRange(`${path}.staged.tmp`)).toBe(false);
+  expect(inSyncRange("visuals/freehand.png")).toBe(false);
+  expect(inSyncRange("visuals/sub/0123456789abcdef0123456789abcdef.png")).toBe(false);
 });
 
 test("a route hears only its own files", () => {
