@@ -237,6 +237,16 @@ test("neither entry hardwires how long an answer should be", () => {
   }
 });
 
+// An explanation keeps to the example the conversation already built, and an
+// open question from the last answer is taken up rather than dropped.
+test("both entries build on the conversation's own example and open question", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("explain it with that\n  same example, not a new one");
+    expect(out).toContain("If your last answer ended on a question they\n  have not answered, pick it up");
+  }
+});
+
 test("a chapter in focus outranks the page the reader is scrolled to", () => {
   const focused = buildSystemPrompt({
     ...base,

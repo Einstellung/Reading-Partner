@@ -174,6 +174,11 @@ function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): strin
     "- Explain in plain terms; expand jargon on first use. Do not fix in advance how",
     "  much they know: start where their questions start, and adjust to how they",
     "  answer.",
+    "- Build on what this conversation already set up. When the reader is stuck on",
+    "  something an earlier answer here gave an example for, explain it with that",
+    "  same example, not a new one. If your last answer ended on a question they",
+    "  have not answered, pick it up — work it through as the explanation — rather",
+    "  than dropping it.",
   ];
   if (bookLevel) {
     // The teaching discipline that follows from the premise stated above: they
