@@ -27,7 +27,7 @@ export type HeroLayout = "wide" | "phone";
 const EYEBROW = "text-[12px] leading-4 font-semibold uppercase tracking-[0.08em] text-faint-foreground";
 const COVER_SHAPE = "aspect-[19/29] translate-x-[4px] rounded-r-xl";
 const COVER_SHADOW = "shadow-[0_1px_2px_rgb(37_41_34/0.08),0_24px_44px_-18px_rgb(37_41_34/0.45)]";
-const GLOW = "pointer-events-none absolute bg-[radial-gradient(closest-side,var(--color-hero-glow),transparent)] motion-safe:animate-[home-hero-glow-drift_14s_ease-in-out_infinite_alternate]";
+const GLOW = "pointer-events-none absolute bg-[radial-gradient(closest-side,var(--color-hero-glow),transparent)]";
 const COVER_MOTION = [
   "origin-[30%_50%] [transform:perspective(1000px)_rotateY(14deg)_rotateZ(-1.5deg)]",
   "motion-safe:[transition:transform_720ms_var(--home-hero-spring)]",

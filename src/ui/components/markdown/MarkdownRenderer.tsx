@@ -11,7 +11,7 @@
 // KaTeX woff2 fonts as assets from the CSS url() references, alongside this
 // module's async chunk.
 
-import { useContext, useMemo, type AnchorHTMLAttributes, type HTMLAttributes } from 'react';
+import { useContext, useMemo, type AnchorHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import rehypeHighlight from 'rehype-highlight';
@@ -35,12 +35,13 @@ import {
 import { quotedCitationParagraph, type QuotedCitation } from './citationBlock';
 import { remarkPlugins } from './remarkPlugins';
 import { canonicalizeMathFences } from './mathFences';
+import { createKatexCache } from './stream-katex';
 import FigureCard from './FigureCard';
 import { HIT_44 } from '../base/buttons';
 
-// Module-level constant so the array isn't recreated each render. The remark
-// half lives in remarkPlugins.ts, which the markdown tests import too.
-const rehypePlugins = [rehypeHighlight, rehypeKatex];
+function CachedFormula({ node }: ExtraProps) {
+	return (node?.data as { formula?: ReactNode } | undefined)?.formula;
+}
 
 // The citation chip. It sits in a line of prose but it is a control, not a run
 // of words: its own background, radius and padding draw it as one, and it is the
@@ -254,6 +255,7 @@ const MD = [
 ].join(' ');
 
 export default function MarkdownRenderer({ text }: { text: string }) {
+	const rehypePlugins = useMemo(() => [rehypeHighlight, createKatexCache(), rehypeKatex], []);
 	const onCitation = useContext(CitationContext);
 	const prepSlugs = useContext(PrepSlugContext);
 	const figureHost = useContext(FigureContext);
@@ -282,8 +284,12 @@ export default function MarkdownRenderer({ text }: { text: string }) {
 	}, [text, onCitation, prepSlugs, figureHost, quoteMode]);
 	// The anchor override is installed whether or not there is a citation host:
 	// without it, a plain link in a reply navigates the webview away from the app.
-	const components = useMemo<Components>(
-		() => ({ a: makeAnchor(onCitation, quoteMode), p: makeParagraph(onCitation, quoteMode) }),
+	const components = useMemo<Components & { 'rp-katex': typeof CachedFormula }>(
+		() => ({
+			a: makeAnchor(onCitation, quoteMode),
+			p: makeParagraph(onCitation, quoteMode),
+			'rp-katex': CachedFormula,
+		}),
 		[onCitation, quoteMode],
 	);
 	return (

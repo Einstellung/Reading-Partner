@@ -358,6 +358,7 @@
 
 ## WebKit / webview
 
+- [1005-an-animated-gradient-keeps-webkit-busy](./webview/1005-an-animated-gradient-keeps-webkit-busy.md) — Today 的 630×300 渐变一直做 transform，WebKitWebProcess 空闲 CPU 36%。`will-change` 没降占用，停掉光晕动画降到 0.2%。
 - [600-a-hidden-webview-never-runs-a-rendering-update](./webview/600-a-hidden-webview-never-runs-a-rendering-update.md) — 从不 show 的隐藏窗口视口 0×0，页面 `hidden`，rAF、IntersectionObserver、ResizeObserver 和 `scrollBy` 后的 scroll 事件一次都不来，只有被节流的定时器在跑，靠滚动加载的列表加载不出下一页；手动 `size_allocate` 只治视口。浏览会话把 WebKit 控件挪进 `GtkOffscreenWindow`，页面 `visible`、四样都跑，又不上任何屏幕；屏幕外坐标、1×1、透明三种也能渲染但都有真窗口。macOS 的对应写法未实测
 - [304-a-detached-shadow-host-lays-out-again-from-scratch](./webview/304-a-detached-shadow-host-lays-out-again-from-scratch.md) — 页卡片是 shadow host，从文档里 `remove()` 再挂回去等于整篇 spine 文档重排一遍；Cordis 那本公式书上一次摘挂 830-870ms，而卡片上的 `show()`、CFI 解析、换栏加起来不到 2ms。滚动时每翻一页就摘挂一次，0.18.1 保留 MathML 把同一棵树从 2344 个元素撑到 40497 个，平均帧 217ms 变 876ms。卡片改挂在 strip 上按页号摆位，离开窗口只 `visibility: hidden`
 - [281-a-multiply-over-a-transparent-backdrop-paints-the-source](./webview/281-a-multiply-over-a-transparent-backdrop-paints-the-source.md) — `isolation: isolate` 的组里，`mix-blend-mode: multiply` 盖在没人画过的地方直接画出乘数色本身（αb 为 0 时 `(1-αb)·Cs + αb·B` 就是 Cs）：纸留在组外，整张纸照样正好乘成 `--page-wash`。组里放什么按「谁该被乘」定，别为了垫底把纸搬进组，也别把「组里空的」当成 no-op
@@ -457,6 +458,7 @@
 
 ## markdown 渲染
 
+- [1006-streaming-math-rebuilds-completed-formulas](./markdown/1006-streaming-math-rebuilds-completed-formulas.md) — 流式回复已经合并了文本 delta，长公式仍为每次可见更新重建 KaTeX JSX。按公式复用渲染结果，历史行卡片回调保持稳定，流式几何探针改成显式开启。
 - [153-a-cjk-full-stop-keeps-bold-from-closing](./markdown/153-a-cjk-full-stop-keeps-bold-from-closing.md) — CommonMark 的 flanking 规则不让 `**` 在中文标点和汉字之间收尾，`**结论：**这样不行` 整句连星号一起显示，而模型写中文时几乎每段都这么写；加 `remark-cjk-friendly` 和 `remark-cjk-friendly-gfm-strikethrough`（后者必须排在 `remarkGfm` 之后），插件表单独一个模块以免把 lazy chunk 拖进主包
 - [154-react-markdown-hands-every-override-a-node-prop](./markdown/154-react-markdown-hands-every-override-a-node-prop.md) — react-markdown v10 给每个换成组件的元素多传一个 `node`（hast 节点），`AnchorHTMLAttributes` 里没有这个字段，它跟着 `...rest` 铺到 `<a>` 上渲染成 `node="[object Object]"`；类型全绿、React 18 也不警告。签名交叉上包里的 `ExtraProps` 再把 `node` 解构出来丢掉
 - [156-a-display-fence-must-be-alone-on-its-line](./markdown/156-a-display-fence-must-be-alone-on-its-line.md) — remark-math 只认独占一行的 `$$`：开头行 `$$` 后面的内容变成 `meta` 被丢掉，`\end{bmatrix}$$` 不算收尾，没收上的块把后面的正文一起吃进同一个 math 节点渲染成红色原文；模型写的多行公式全是这个形状，一处规范形式都没有。解析前逐行走一遍，把这个形状的开头行和收尾行各切一刀（`mathFences.ts`），行中间的 `$$`、单行成对的、代码里的都不动；只有被切开又等不到收尾的开头行（流式写到一半）转义成 `&#36;&#36;`
