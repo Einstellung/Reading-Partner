@@ -96,6 +96,10 @@ export interface DeskItem {
   // What this item is, for a line the reader might be shown. Not prompt text.
   label: string;
   tools: AgentTool[];
+  // Mounted tools that about_app can describe as companion abilities, such as
+  // searching the web or drawing a picture. The item's prompt explains its
+  // other tools. Entries must match a name in `tools` to be listed.
+  abilities?: readonly string[];
   // See DeskPromptView.toolPrompts.
   toolPrompts: readonly string[];
   // What this item can give up when the window is tight, cheapest first

@@ -25,9 +25,8 @@ export interface IntroInput {
   name: string;
   // The shell's places, in registration order. Empty on a headless run.
   places: readonly Pick<Place, "id" | "about">[];
-  // The tools this turn holds that are the companion's own: the role's, the
-  // soul's and the surface's, in that order. What lies on the desk brings its
-  // own explanation.
+  // The role's, soul's and surface's tools, followed by the mounted tools
+  // named in DeskItem.abilities.
   tools: readonly { name: string; description: string }[];
 }
 

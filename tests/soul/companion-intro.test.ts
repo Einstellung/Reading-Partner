@@ -280,6 +280,27 @@ test("the short intro leads the prompt, then the item's prompt byte for byte; th
   expect(listed).toEqual(soulTools);
 });
 
+test("about_app lists the abilities a desk item names, and only those of its tools", async () => {
+  const book = {
+    ...item("book-e", "THE BOOK", ["read_pages", "web_search", "draw_picture"]),
+    abilities: ["web_search", "draw_picture", "not_mounted"],
+  };
+  const turn = await turnWith(settings(), book);
+  const about = await aboutOf(turn.tools);
+  expect(about).toContain("- web_search: The web_search tool.");
+  expect(about).toContain("- draw_picture: The draw_picture tool.");
+  expect(about).not.toContain("read_pages");
+  expect(about).not.toContain("not_mounted");
+  // The same desk without the abilities: the prompt and about_app's declaration
+  // are byte for byte what they were, so naming abilities costs no cache prefix.
+  const plain = await turnWith(settings(), item("book-f", "THE BOOK", ["read_pages", "web_search", "draw_picture"]));
+  expect(turn.systemPrompt).toBe(plain.systemPrompt);
+  const declared = (tools: readonly AgentTool[]) => tools.find((t) => t.name === ABOUT_APP_TOOL)!.description;
+  expect(declared(turn.tools)).toBe(declared(plain.tools));
+  expect(turn.tools.map((t) => t.name)).toEqual(plain.tools.map((t) => t.name));
+  expect(await aboutOf(plain.tools)).not.toContain("draw_picture");
+});
+
 test("two turns with different tool sets carry the same always-on bytes", async () => {
   undo.push(registerPlaces(PLACES.map((p) => ({ ...p, go: () => {} }))));
   const one = await turnWith(settings(), item("book-b", "THE BOOK"));

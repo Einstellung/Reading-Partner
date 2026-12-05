@@ -463,6 +463,7 @@
 
 ## AI 调用与上下文窗口
 
+- [1003-about-app-omits-mounted-desk-abilities](./ai/1003-about-app-omits-mounted-desk-abilities.md) — 划线对话挂了 `draw_picture`，`about_app` 漏列，书里的配图规则也写着不能画。工具清单和配图规则都从本回合的挂载情况生成，读者明确要画时调用该工具。
 - [64-replayed-assistant-timestamp-without-usage](./ai/64-replayed-assistant-timestamp-without-usage.md) — 重放的 assistant 消息缺 `timestamp` 和 `usage` 正好绕开 pi 的估算路径；单补 `timestamp` 会让 `clampMaxTokensToContext` 在每一次 AI 调用里抛 TypeError，全 app 的 AI 当场全死
 - [390-a-frozen-ios-app-leaves-the-stream-silent-and-the-lane-held](./ai/390-a-frozen-ios-app-leaves-the-stream-silent-and-the-lane-held.md) — iOS 冻住进程后那条流式连接不报错也不结束，pi 停在 `drive` 里，run 不结算、soul 的 lane 不交还、线程一直算 busy，用户之后说的每句话都被当成 steering 塞进死 run 的队列，谁也看不见。挂钟量沉默（90 秒，工具跑着时暂停），回前台且整个离开期间没有字节就立刻掐；只能用 `lane.requestAbort` 掐，abort 底下的请求会让 pi 抛 `SessionInvariantError`
 - [709-a-stall-after-the-chat-closed-drops-the-turn](./ai/709-a-stall-after-the-chat-closed-drops-the-turn.md) — 关掉对话后回合停摆，place-session 和手机课堂的结算在 `gone` 处返回，不重问，被取代的回合又什么都不落，读者那句之后空着、也没有盒子卡片；关着时用起跑时那份请求重问一次（关掉的界面行镜像不更新，不能重新装配），第二次停摆由 lander 放失败卡片
@@ -522,6 +523,7 @@
 
 ## 开发环境
 
+- [1004-a-doc-edit-can-reload-the-app-mid-turn](./dev-env/1004-a-doc-edit-can-reload-the-app-mid-turn.md) — worktree 中改 Markdown 也能触发 Vite 整页重载，打断正在跑的桌面回合。用临时配置关掉 HMR 和文件监听，重启后确认加载的是本轮源码再验证。
 - [1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies](./dev-env/1001-cargo-will-not-test-a-vendored-crate-with-dev-dependencies.md) — vendor 的 http 插件不是 workspace 成员，加了 `[dev-dependencies]` 后 `cargo test -p tauri-plugin-http` 拒跑、`--features` 也拒；不加 dev-dependencies，单测借 app 图里 tokio 已开的特性
 - [809-a-new-sandbox-shell-cannot-see-the-vite-pid](./dev-env/809-a-new-sandbox-shell-cannot-see-the-vite-pid.md) — 沙箱的新命令看得到 Vite 的监听端口，却查不到另一个 PID 命名空间中的 Node。在同一个可交互 shell 起服务、记 PID，验收后在原 shell 结束并查端口。
 - [807-concurrent-worktree-checks-stall-on-disk](./dev-env/807-concurrent-worktree-checks-stall-on-disk.md) — 同盘 worktree 并发验收时，无头 Firefox 和全量测试都可能被磁盘争用拖到超时，假模型测试也写 WAL。查 `/proc/pressure/io` 和进程等待点，浏览器逐个视口等目标标题，I/O 回落后原样重跑测试
