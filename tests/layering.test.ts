@@ -270,6 +270,9 @@ const LAYER: Record<string, Layer> = {
   // tool, the background drawing and the record it settles. Reads ai and
   // platform only.
   pictures: "domain",
+  // The explanatory visuals the companion writes as code (docs/reading/1007):
+  // the render_visual tool, the frame runtime and the precheck.
+  visuals: "domain",
   reading: "domain",
   "reading/chapters": "domain",
   // A reading turn's own corner: the desk assembly's tool set and history
