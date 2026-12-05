@@ -53,15 +53,14 @@ export const KICKOFF_TURN = 0;
 
 // The opening line a call is kicked with when the caller names none (docs/33
 // "被召唤的语音会话", docs/45). Synthetic: never rendered, never spoken, it only
-// kicks the greeting. What it asks for is a greeting and a question, not the
-// material read out — the call is a companion that was summoned and not a
-// player with a script (docs/33 "不播稿"). The wording is the info desk's, the
-// only desk with a call today; a second desk passes its own through
-// `deps.kickoff`.
+// kicks the greeting. What it asks for is a greeting and a question, with no
+// claim about anything the model was not given — the call is a companion that
+// was summoned and not a player with a script (docs/33 "不播稿"). A desk with
+// something of its own to open with passes its own through `deps.kickoff`.
 const OPENING =
   "(The user just opened the voice call — you are speaking aloud, so keep it short. " +
-  "Greet them, give ONE sentence on what today's briefing amounts to, and ask what they " +
-  "want to hear about. Do not read the briefing out and do not list the items.";
+  "Greet them briefly and ask what they want to talk about. Do not mention or claim " +
+  "anything that is not in your context, such as news, updates or summaries.";
 export const VOICE_OPENING_KICKOFF = `${OPENING})`;
 
 // The same note with the call's language named. The greeting comes before the
@@ -411,8 +410,8 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     }
   }
 
-  // The opening line (docs/33 "不播稿"): a one-sentence take on today's briefing
-  // and a question, not the briefing read out. Kicked once the native side says
+  // The opening line (docs/33 "不播稿"): a short greeting and a question about
+  // what the user wants to talk about. Kicked once the native side says
   // the call is up rather than on start(), so the `state` event's own
   // `listening` cannot land on top of the `thinking` the greeting just set.
   async function greet(): Promise<void> {

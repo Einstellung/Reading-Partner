@@ -247,6 +247,12 @@ test("the greeting is asked for in the language the call listens in", () => {
   expect(voiceOpeningKickoff("zh-CN").startsWith(VOICE_OPENING_KICKOFF.slice(0, -1))).toBe(true);
 });
 
+test("the default greeting does not mention a briefing that may not exist", () => {
+  expect(VOICE_OPENING_KICKOFF.toLowerCase()).not.toContain("briefing");
+  expect(voiceOpeningKickoff("zh-CN").toLowerCase()).not.toContain("briefing");
+  expect(voiceOpeningKickoff("en-US").toLowerCase()).not.toContain("briefing");
+});
+
 // --- a user's turn ----------------------------------------------------------
 
 test("a user turn is recorded, asked, spoken sentence by sentence and closed", async () => {
