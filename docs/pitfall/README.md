@@ -358,6 +358,7 @@
 
 ## WebKit / webview
 
+- [1012-an-offscreen-sandboxed-iframe-stops-rendering](./webview/1012-an-offscreen-sandboxed-iframe-stops-rendering.md) — 完全移出视口的沙盒 iframe 仍报告真实尺寸，Chromium 的动画帧回调却在 500 ms 内降至 0–1 次。透明帧保留 1 CSS px 的视口交集，回调恢复到 30 次。
 - [1005-an-animated-gradient-keeps-webkit-busy](./webview/1005-an-animated-gradient-keeps-webkit-busy.md) — Today 的 630×300 渐变一直做 transform，WebKitWebProcess 空闲 CPU 36%。`will-change` 没降占用，停掉光晕动画降到 0.2%。
 - [600-a-hidden-webview-never-runs-a-rendering-update](./webview/600-a-hidden-webview-never-runs-a-rendering-update.md) — 从不 show 的隐藏窗口视口 0×0，页面 `hidden`，rAF、IntersectionObserver、ResizeObserver 和 `scrollBy` 后的 scroll 事件一次都不来，只有被节流的定时器在跑，靠滚动加载的列表加载不出下一页；手动 `size_allocate` 只治视口。浏览会话把 WebKit 控件挪进 `GtkOffscreenWindow`，页面 `visible`、四样都跑，又不上任何屏幕；屏幕外坐标、1×1、透明三种也能渲染但都有真窗口。macOS 的对应写法未实测
 - [304-a-detached-shadow-host-lays-out-again-from-scratch](./webview/304-a-detached-shadow-host-lays-out-again-from-scratch.md) — 页卡片是 shadow host，从文档里 `remove()` 再挂回去等于整篇 spine 文档重排一遍；Cordis 那本公式书上一次摘挂 830-870ms，而卡片上的 `show()`、CFI 解析、换栏加起来不到 2ms。滚动时每翻一页就摘挂一次，0.18.1 保留 MathML 把同一棵树从 2344 个元素撑到 40497 个，平均帧 217ms 变 876ms。卡片改挂在 strip 上按页号摆位，离开窗口只 `visibility: hidden`
