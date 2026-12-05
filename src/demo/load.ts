@@ -13,6 +13,8 @@ const parts = import.meta.glob<unknown>("./scenarios/*/*.json", { import: "defau
 const books = import.meta.glob<string>("./books/*", { query: "?url", import: "default" });
 // The page tables of the books a scenario has been reading (reading.json).
 const pages = import.meta.glob<unknown>("./pages/*.json", { import: "default" });
+// The pictures a scenario's replies drew (ScenarioMessage.pictures).
+const pictures = import.meta.glob<string>("./pictures/*", { query: "?url", import: "default" });
 
 async function partsOf(name: string): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
@@ -83,9 +85,15 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
     const load = pages[`./pages/${key}.json`];
     return load ? load() : null;
   };
+  const picturesOf = async (name: string): Promise<Uint8Array | null> => {
+    const url = pictures[`./pictures/${name}`];
+    if (!url) return null;
+    const res = await fetchLocal(await url());
+    return new Uint8Array(await res.arrayBuffer());
+  };
   const { defaultModelFor } = await import("../ai/providers");
   const model = defaultModelFor("anthropic-api") ?? "demo-model";
-  for (const file of await seedFiles(scenario, bytesOf, pagesOf, Date.now(), model)) putFile(file.path, file.bytes);
+  for (const file of await seedFiles(scenario, bytesOf, pagesOf, Date.now(), model, picturesOf)) putFile(file.path, file.bytes);
 
   if (chosen === "lumen-voice") keepVoiceScenarioConversations();
 
