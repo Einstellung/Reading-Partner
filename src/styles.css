@@ -555,6 +555,16 @@ html {
   overscroll-behavior-x: none;
 }
 
+/* No visible scrollbars anywhere. iOS already draws none; desktop browsers and
+   the demo frames would otherwise paint a classic gutter beside every scroll
+   region. Scrolling itself is untouched. */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
 /* The faces an EPUB's pages are set in (docs/64). Shipped in public/fonts so
    the same book paginates the same on every device: the page table is cut
    against these and synced, and a device with other fonts would show other
