@@ -2,7 +2,7 @@
 //
 // One request, one image, on the provider this device is set to talk to. Only
 // providers with an OpenAI-style `POST /images/generations` are in the table
-// (the ChatGPT sign-in's Codex backend among them, unverified);
+// (the ChatGPT sign-in's Codex backend among them);
 // on any other provider, or with no provider at all, the answer is
 // "unavailable" and the caller keeps whatever it shows without a picture. No
 // key of its own: the provider's credential is the one the chat already uses
@@ -56,8 +56,8 @@ export const IMAGE_ENDPOINTS: Partial<Record<ProviderId, ImageEndpoint>> = {
       output_format: "jpeg",
     }),
   },
-  // UNVERIFIED: never called with a live credential. The ChatGPT sign-in's
-  // Codex backend, the way OpenAI's own Codex client draws (openai/codex
+  // Used successfully by the meals dish drawer (model-call log, 2026-10-26/27,
+  // gpt-image-2, ok). The ChatGPT sign-in's Codex backend, the way OpenAI's own Codex client draws (openai/codex
   // codex-rs/codex-api/src/endpoint/images.rs: POST {CHATGPT_CODEX_BASE_URL}/
   // images/generations, `ChatGPT-Account-ID` beside the token, gpt-image-2).
   // OpenAI's Codex docs say it counts toward the plan's Codex limits and is

@@ -266,6 +266,10 @@ const LAYER: Record<string, Layer> = {
   presence: "domain",
   // One file per library; a directory of its own because each plugin knows one API.
   "sources/plugins": "domain",
+  // The pictures the companion draws into a conversation: the draw_picture
+  // tool, the background drawing and the record it settles. Reads ai and
+  // platform only.
+  pictures: "domain",
   reading: "domain",
   "reading/chapters": "domain",
   // A reading turn's own corner: the desk assembly's tool set and history

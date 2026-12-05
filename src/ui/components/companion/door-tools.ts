@@ -17,6 +17,7 @@ import { webSearchPrompt } from "../../../websearch/prompt";
 import { buildReadPageTool } from "../../../sources/read-page-tool";
 import { infoFetch } from "../../../workshop/extract/http";
 import { liveBackgroundStatusTool } from "../../../legion/status/live";
+import { DRAW_PICTURE_PROMPT, DRAW_PICTURE_TOOL } from "../../../pictures/tool";
 
 export interface DoorToolPorts {
   /** The day's conversation and the day it is filed under. */
@@ -28,6 +29,8 @@ export interface DoorToolPorts {
   links: readonly string[];
   /** Which provider and models this turn runs on: web_search mounts only where the provider can search. */
   settings: Pick<Settings, "defaultProviderId" | "defaultModelId" | "everydayModelId">;
+  /** draw_picture where this device can draw, else empty (pictures/tool.ts). */
+  drawing?: AgentTool[];
 }
 
 export function doorTools(ports: DoorToolPorts): AgentTool[] {
@@ -46,10 +49,13 @@ export function doorTools(ports: DoorToolPorts): AgentTool[] {
     }),
     // How background work is getting on: queued, running, finished, on which device (legion/status).
     liveBackgroundStatusTool(),
+    ...(ports.drawing ?? []),
   ];
 }
 
 /** What the door's tools need said beside them: when to search, or that the provider cannot (docs/info/24). */
 export function doorToolsPrompt(tools: readonly AgentTool[]): string {
-  return webSearchPrompt(tools.map((t) => t.name));
+  const names = tools.map((t) => t.name);
+  const search = webSearchPrompt(names);
+  return names.includes(DRAW_PICTURE_TOOL) ? `${search}\n\n${DRAW_PICTURE_PROMPT}` : search;
 }

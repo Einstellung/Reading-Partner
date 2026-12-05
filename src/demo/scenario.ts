@@ -14,6 +14,12 @@ export interface ScenarioMessage {
   role: "user" | "ai";
   text: string;
   minutesAgo: number;
+  /**
+   * Pictures the reply drew (draw_picture, src/pictures), seeded as the call's
+   * receipt and a record in pictures.json. `image` is a file in
+   * src/demo/pictures/; without one the picture is still being drawn.
+   */
+  pictures?: { caption: string; image?: string }[];
 }
 
 export interface ScenarioBook {

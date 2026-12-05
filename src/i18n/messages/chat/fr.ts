@@ -19,6 +19,13 @@ export default {
   "dispatch.needsDecision": " — attend votre décision",
   "dispatch.backSeeBelow": "De retour — voir ci-dessous",
 
+  "picture.toolLabel": "Dessin d'une image",
+  "picture.drawing": "Dessin en cours…",
+  "picture.failed": "L'image n'a pas pu être dessinée.",
+  "picture.retry": "Réessayer",
+  "picture.missing": "L'image n'est pas encore arrivée sur cet appareil.",
+  "picture.open": "Agrandir",
+
   "list.copy": "Copier",
   "list.copied": "Copié",
   "list.attachment": "pièce jointe",

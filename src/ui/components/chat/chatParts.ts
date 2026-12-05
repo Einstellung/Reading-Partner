@@ -80,7 +80,12 @@ export type ChatPart =
   // Work handed off to a run. Derived the same way, from a receipt that points
   // at a run: what a reader wants from a piece of work sent away is where it got
   // to, which is in the run file and not in this thread.
-  | { type: "dispatch"; runId: string; receipt: Receipt };
+  | { type: "dispatch"; runId: string; receipt: Receipt }
+  // A picture the companion drew (src/pictures). Derived the same way, from the
+  // receipt naming it: the drawing lands after the turn is over, so where it got
+  // to is in the picture's record and not in this thread. Not a card part, which
+  // would stand the row alone and hide the words the picture goes with.
+  | { type: "picture"; pictureId: string; caption: string };
 
 // The effects a card can ask of its host. The host's onCardAction owns
 // orchestration — a single user gesture may perform several of these — so cards
@@ -130,7 +135,9 @@ function tracedReceipts(tools: readonly ToolStatus[]): ChatPart[] {
     out.push(
       link && link.kind === "run"
         ? { type: "dispatch", runId: link.id, receipt: t.receipt }
-        : { type: "receipt", receipt: t.receipt, toolName: t.name },
+        : link && link.kind === "picture"
+          ? { type: "picture", pictureId: link.id, caption: t.receipt.summary }
+          : { type: "receipt", receipt: t.receipt, toolName: t.name },
     );
   }
   return out;

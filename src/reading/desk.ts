@@ -100,6 +100,7 @@ import {
   type ReadingTurnMessage,
 } from "./desk-history";
 import { bookSideTools, SHELF_TOOL_PROMPTS } from "./desk-tools";
+import { liveDrawPictureTools } from "../pictures/tool";
 import { savedArticlesKind } from "./saved/saved-articles-desk";
 
 // The book is one of the two kinds of thing a reading turn puts on the desk; the
@@ -482,6 +483,8 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
     settings: s,
     pipeline: getPipeline(),
     origin: deliveryOrigin,
+    // draw_picture, where this device can draw (src/pictures).
+    drawing: await liveDrawPictureTools({ bookId, threadId }),
     ...(onSupplement ? { onSupplement } : {}),
     ...(onSupplementGone ? { onSupplementGone } : {}),
   });

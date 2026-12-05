@@ -23,6 +23,7 @@ import { liveWebSearchTools } from "../websearch/tool";
 import { webSearchPrompt } from "../websearch/prompt";
 import { buildReadPageTool } from "../sources/read-page-tool";
 import { infoFetch } from "../workshop/extract/http";
+import { DRAW_PICTURE_PROMPT, DRAW_PICTURE_TOOL } from "../pictures/tool";
 
 export interface BookSideToolDeps {
   bookId: string;
@@ -38,6 +39,9 @@ export interface BookSideToolDeps {
   origin: () => BoxOrigin;
   onSupplement?: () => void;
   onSupplementGone?: (hash: string) => void;
+  // draw_picture when this device can draw, else empty (pictures/tool.ts). Built
+  // by the caller because whether it can is an async question.
+  drawing?: AgentTool[];
 }
 
 // Two groups because the prep run's read_paper / read_note sit between them in
@@ -62,7 +66,13 @@ export const SHELF_TOOL_PROMPTS = [
   READ_SUPPLEMENT_PROMPT,
 ];
 export function literatureToolPrompts(literature: readonly AgentTool[]): string[] {
-  return [FIND_PAPER_PROMPT, RESEARCH_PROMPT, webSearchPrompt(literature.map((t) => t.name))];
+  const names = literature.map((t) => t.name);
+  return [
+    FIND_PAPER_PROMPT,
+    RESEARCH_PROMPT,
+    webSearchPrompt(names),
+    ...(names.includes(DRAW_PICTURE_TOOL) ? [DRAW_PICTURE_PROMPT] : []),
+  ];
 }
 
 export function bookSideTools(deps: BookSideToolDeps): BookSideTools {
@@ -165,7 +175,9 @@ export function bookSideTools(deps: BookSideToolDeps): BookSideTools {
   const search = liveWebSearchTools(s, { caller: "reading", bookId, sessionId: threadId });
   const web = search.length ? [...search, buildReadPageTool({ fetchFn: infoFetch })] : [];
 
-  const literature = [findPaper, ...web];
+  // draw_picture last, after web_search, for the same reason: whether this
+  // device can draw changes with the provider, and nothing ahead of it moves.
+  const literature = [findPaper, ...web, ...(deps.drawing ?? [])];
   return {
     shelf: [...ingest, ...supplement, ...translate, ...readSupplement],
     literature,

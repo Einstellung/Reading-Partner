@@ -6,7 +6,9 @@ import { contentHash } from "../platform/app/content-hash";
 import { LIBRARY_FILE, libraryBookPath, type LibraryEntry } from "../platform/app/library";
 import { SETTINGS_FILE } from "../platform/app/settings";
 import { TOPICS_FILE, type Topic } from "../platform/app/topics";
-import { threadFileName, type Thread, type ThreadMessage } from "../platform/app/threads";
+import { threadFileName, type PersistedToolStatus, type Thread, type ThreadMessage } from "../platform/app/threads";
+import { picturePath, PICTURES_FILE, type PictureRecord } from "../pictures/store";
+import { DRAW_PICTURE_TOOL } from "../pictures/tool";
 import { STATE_FILE, type ViewStateFile } from "../platform/app/storage";
 import { BOX_DIR } from "../box/store";
 import type { BoxItem } from "../box/types";
@@ -37,13 +39,52 @@ async function keyHash(key: string): Promise<string> {
   return contentHash(new TextEncoder().encode(`demo:${key}`));
 }
 
-function messages(list: ScenarioMessage[], now: number, prefix: string): ThreadMessage[] {
-  return list.map((m, i) => ({
-    id: `${prefix}-${i}`,
-    role: m.role,
-    text: m.text,
-    ts: now - m.minutesAgo * MINUTE + i,
-  }));
+/** A demo picture's bytes by file name in src/demo/pictures/, or null. */
+export type PictureBytes = (name: string) => Promise<Uint8Array | null>;
+
+// The records and files the seeded replies' pictures point at, filled as the
+// threads are written.
+interface SeededPictures {
+  records: Record<string, PictureRecord>;
+  files: SeedFile[];
+}
+
+async function messages(
+  list: ScenarioMessage[],
+  now: number,
+  prefix: string,
+  pictures: SeededPictures,
+  picturesOf: PictureBytes,
+): Promise<ThreadMessage[]> {
+  const out: ThreadMessage[] = [];
+  for (const [i, m] of list.entries()) {
+    const ts = now - m.minutesAgo * MINUTE + i;
+    const message: ThreadMessage = { id: `${prefix}-${i}`, role: m.role, text: m.text, ts };
+    if (m.pictures?.length) {
+      const tools: PersistedToolStatus[] = [];
+      for (const [j, picture] of m.pictures.entries()) {
+        const id = `${prefix}-${i}-picture-${j}`;
+        const bytes = picture.image ? await picturesOf(picture.image) : null;
+        const record: PictureRecord = { prompt: picture.caption, caption: picture.caption, state: "pending", since: now };
+        if (bytes) {
+          const hash = await contentHash(bytes);
+          const file = picturePath(hash, "image/jpeg");
+          pictures.files.push({ path: file, bytes });
+          Object.assign(record, { state: "done", since: ts, hash, file });
+        }
+        pictures.records[id] = record;
+        tools.push({
+          name: DRAW_PICTURE_TOOL,
+          label: "Drawing a picture",
+          state: "done",
+          receipt: { label: "Drew a picture", summary: picture.caption, link: { kind: "picture", id } },
+        });
+      }
+      message.parts = [{ type: "text", text: m.text }, { type: "trace", tools }];
+    }
+    out.push(message);
+  }
+  return out;
 }
 
 /** The id of a book's seeded book-level conversation; a box item points at it. */
@@ -62,8 +103,10 @@ export async function seedFiles(
   pagesOf: BookPages,
   now: number,
   modelId: string,
+  picturesOf: PictureBytes = async () => null,
 ): Promise<SeedFile[]> {
   const out: SeedFile[] = [];
+  const pictures: SeededPictures = { records: {}, files: [] };
   const books: Record<string, LibraryEntry> = {};
   const ids = new Map<string, { hash: string; path: string; openedAt?: number }>();
   const topics: Topic[] = [];
@@ -124,7 +167,7 @@ export async function seedFiles(
         // A thread names its book by id, not by file (platform/app/threads.ts).
         path: book.hash,
         createdAt: now - Math.max(...entry.book.map((m) => m.minutesAgo)) * MINUTE,
-        messages: messages(entry.book, now, id),
+        messages: await messages(entry.book, now, id, pictures, picturesOf),
       };
     }
     for (const [annotationId, list] of Object.entries(entry.marks ?? {})) {
@@ -136,7 +179,7 @@ export async function seedFiles(
         annotationId,
         path: book.hash,
         createdAt: now - Math.max(...list.map((m) => m.minutesAgo)) * MINUTE,
-        messages: messages(list, now, id),
+        messages: await messages(list, now, id, pictures, picturesOf),
       };
     }
     out.push({ path: threadFileName(book.hash), bytes: JSON.stringify({ threads }, null, 2) });
@@ -159,6 +202,11 @@ export async function seedFiles(
       };
       out.push({ path: openDoubtFile(book.hash), bytes: JSON.stringify(check, null, 2) });
     }
+  }
+
+  if (Object.keys(pictures.records).length > 0) {
+    out.push(...pictures.files);
+    out.push({ path: PICTURES_FILE, bytes: JSON.stringify({ pictures: pictures.records }, null, 2) });
   }
 
   for (const [key, annotations] of Object.entries(scenario.annotations)) {

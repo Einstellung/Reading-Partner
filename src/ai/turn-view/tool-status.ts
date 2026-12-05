@@ -16,7 +16,10 @@ export type ReceiptLink =
   | { kind: "observation"; id: string }
   | { kind: "book"; id: string }
   | { kind: "thread"; bookId: string; threadId: string }
-  | { kind: "run"; id: string };
+  | { kind: "run"; id: string }
+  // A picture drawn into the conversation (src/pictures): the chat draws it in
+  // place of the receipt line and follows its record as the drawing lands.
+  | { kind: "picture"; id: string };
 
 // What a write did, for the reader. A tool that changes anything comes back with
 // one (legion/durable/contract.ts): the write is otherwise invisible, since the

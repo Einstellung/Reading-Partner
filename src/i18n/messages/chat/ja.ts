@@ -19,6 +19,13 @@ export default {
   "dispatch.needsDecision": " — あなたの判断が必要です",
   "dispatch.backSeeBelow": "戻りました — 下を見る",
 
+  "picture.toolLabel": "絵を描いています",
+  "picture.drawing": "描いています…",
+  "picture.failed": "絵を描けませんでした。",
+  "picture.retry": "もう一度",
+  "picture.missing": "この絵はまだこの端末に届いていません。",
+  "picture.open": "拡大して見る",
+
   "list.copy": "コピー",
   "list.copied": "コピーしました",
   "list.attachment": "添付",

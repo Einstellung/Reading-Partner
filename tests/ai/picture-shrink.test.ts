@@ -9,9 +9,9 @@ import {
   shrinkDrawnPicture,
   webviewPictureResizer,
   type PictureResizer,
-} from "../../../src/meals/photos/picture-shrink";
-import { saveDrawingFile } from "../../../src/meals/photos/photo-store";
-import { contentHash } from "../../../src/platform/app/content-hash";
+} from "../../src/ai/picture-shrink";
+import { saveDrawingFile } from "../../src/meals/photos/photo-store";
+import { contentHash } from "../../src/platform/app/content-hash";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9, 9]);
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 7, 7, 7]);
