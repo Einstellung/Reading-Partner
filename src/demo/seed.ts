@@ -60,8 +60,8 @@ async function messages(
   for (const [i, m] of list.entries()) {
     const ts = now - m.minutesAgo * MINUTE + i;
     const message: ThreadMessage = { id: `${prefix}-${i}`, role: m.role, text: m.text, ts };
+    const tools: PersistedToolStatus[] = [];
     if (m.pictures?.length) {
-      const tools: PersistedToolStatus[] = [];
       for (const [j, picture] of m.pictures.entries()) {
         const id = `${prefix}-${i}-picture-${j}`;
         const bytes = picture.image ? await picturesOf(picture.image) : null;
@@ -80,8 +80,17 @@ async function messages(
           receipt: { label: "Drew a picture", summary: picture.caption, link: { kind: "picture", id } },
         });
       }
-      message.parts = [{ type: "text", text: m.text }, { type: "trace", tools }];
     }
+    for (const [j, visual] of (m.visuals ?? []).entries()) {
+      const id = `${prefix}-${i}-visual-${j}`;
+      tools.push({
+        name: "render_visual",
+        label: "Rendering a visual",
+        state: "done",
+        receipt: { label: "Rendered a visual", summary: visual.spec.summary, link: { kind: "visual", id, body: { ...visual, id } } },
+      });
+    }
+    if (tools.length) message.parts = [{ type: "text", text: m.text }, { type: "trace", tools }];
     out.push(message);
   }
   return out;

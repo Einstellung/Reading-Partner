@@ -8,6 +8,7 @@
 // a book with bytes, any unique string for one that only shows a cover.
 
 import type { Locale } from "../i18n/locale";
+import type { VisualBody } from "../visuals/contract";
 
 /** A file of messages the seed writes into one book's conversation file. */
 export interface ScenarioMessage {
@@ -20,6 +21,8 @@ export interface ScenarioMessage {
    * src/demo/pictures/; without one the picture is still being drawn.
    */
   pictures?: { caption: string; image?: string }[];
+  /** Visuals already saved by the demo reply, with IDs assigned by the seed. */
+  visuals?: Omit<VisualBody, "id">[];
 }
 
 export interface ScenarioBook {
