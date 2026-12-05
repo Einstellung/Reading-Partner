@@ -358,6 +358,7 @@
 
 ## WebKit / webview
 
+- [1014-a-restored-svg-can-paint-one-rgb-code-off](./webview/1014-a-restored-svg-can-paint-one-rgb-code-off.md) — 无头 Chromium 剪切图从末尾恢复到相同 SVG DOM，28,800 个像素中 826 个最多相差一级 RGB；往返测试核对 DOM 指纹和允许一级误差的像素，判可见变化使用更高阈值。
 - [1005-an-animated-gradient-keeps-webkit-busy](./webview/1005-an-animated-gradient-keeps-webkit-busy.md) — Today 的 630×300 渐变一直做 transform，WebKitWebProcess 空闲 CPU 36%。`will-change` 没降占用，停掉光晕动画降到 0.2%。
 - [600-a-hidden-webview-never-runs-a-rendering-update](./webview/600-a-hidden-webview-never-runs-a-rendering-update.md) — 从不 show 的隐藏窗口视口 0×0，页面 `hidden`，rAF、IntersectionObserver、ResizeObserver 和 `scrollBy` 后的 scroll 事件一次都不来，只有被节流的定时器在跑，靠滚动加载的列表加载不出下一页；手动 `size_allocate` 只治视口。浏览会话把 WebKit 控件挪进 `GtkOffscreenWindow`，页面 `visible`、四样都跑，又不上任何屏幕；屏幕外坐标、1×1、透明三种也能渲染但都有真窗口。macOS 的对应写法未实测
 - [304-a-detached-shadow-host-lays-out-again-from-scratch](./webview/304-a-detached-shadow-host-lays-out-again-from-scratch.md) — 页卡片是 shadow host，从文档里 `remove()` 再挂回去等于整篇 spine 文档重排一遍；Cordis 那本公式书上一次摘挂 830-870ms，而卡片上的 `show()`、CFI 解析、换栏加起来不到 2ms。滚动时每翻一页就摘挂一次，0.18.1 保留 MathML 把同一棵树从 2344 个元素撑到 40497 个，平均帧 217ms 变 876ms。卡片改挂在 strip 上按页号摆位，离开窗口只 `visibility: hidden`
