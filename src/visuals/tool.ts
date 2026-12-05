@@ -21,6 +21,7 @@ import {
   type VisualBody,
   type VisualSpec,
 } from "./contract";
+import { reserveVisualPrecheck } from "./frame/budget";
 import { livePrecheck } from "./precheck";
 import { captureProgramResult, updateVisualTurn } from "./sources";
 import { saveVisualSnapshot } from "./store";
@@ -109,7 +110,7 @@ async function render(args: Record<string, unknown>, call: TurnToolCall, deps: V
   if (json === null) return reject("The resolved data exceeds 16 KiB in UTF-8. Use run_code to return a smaller value.");
   const spec: VisualSpec = { code: args.code, libraries: args.libraries, caption: args.caption, summary: args.summary, data: JSON.parse(json) };
   try {
-    const check = await checkDraft(spec, deps.precheck ?? livePrecheck(), deps.budgetMs ?? PRECHECK_BUDGET_MS, call.signal);
+    const check = await checkDraft(spec, deps.precheck ?? livePrecheck({ acquireSlot: reserveVisualPrecheck }), deps.budgetMs ?? PRECHECK_BUDGET_MS, call.signal);
     if (!check.ok) return reject(formatIssues(check.issues));
     call.signal?.throwIfAborted();
     if (!check.snapshot) return reject("Precheck could not capture the first frame.");

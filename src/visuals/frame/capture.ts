@@ -4,6 +4,15 @@ const HTML = "http://www.w3.org/1999/xhtml";
 function cloneForImage(root: HTMLElement): HTMLElement {
   const clone = root.cloneNode(true) as HTMLElement;
   for (const element of clone.querySelectorAll("script,iframe,object,embed")) element.remove();
+  const canvas = root.querySelector("canvas");
+  const canvasCopy = clone.querySelector("canvas");
+  if (canvas?.width && canvas.height && canvasCopy) {
+    // A cloned canvas retains its layout but has an empty drawing buffer.
+    canvasCopy.style.backgroundImage = `url("${canvas.toDataURL("image/png")}")`;
+    canvasCopy.style.backgroundSize = "100% 100%";
+    canvasCopy.style.backgroundOrigin = "content-box";
+    canvasCopy.style.backgroundRepeat = "no-repeat";
+  }
   const controls = root.querySelectorAll("input,select,textarea");
   const copies = clone.querySelectorAll("input,select,textarea");
   for (const [index, element] of Array.from(controls).entries()) {
@@ -46,9 +55,6 @@ function serialize(root: HTMLElement, width: number, height: number): string {
 }
 
 export async function captureFrame(root: HTMLElement): Promise<{ png: string; width: number; height: number }> {
-  const existing = root.querySelector("canvas");
-  if (existing) return { png: existing.toDataURL("image/png"), width: existing.width, height: existing.height };
-
   const width = root.clientWidth;
   const height = root.clientHeight;
   // A self-contained, inactive SVG image can carry the frame's HTML and CSS, including data fonts.

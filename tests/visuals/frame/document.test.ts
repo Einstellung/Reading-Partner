@@ -53,6 +53,30 @@ describe("visual frame protocol", () => {
     expect(isHostMessage({ type: "probe", actions: [{ kind: "seek", t: NaN }], session: "session" }, "session")).toBe(false);
   });
 
+  test("validates control inventory and measurement metadata", () => {
+    const session = "session";
+    const ready = {
+      type: "ready", session, probe: {
+        seek: true, steps: [0, 0.25, 1],
+        controls: [{ selector: "#slider", values: [0, 100] }, { selector: "#next", click: true }],
+      },
+    };
+    expect(isFrameMessage(ready, session)).toBe(true);
+    expect(isFrameMessage({ ...ready, probe: { ...ready.probe, steps: [1.01] } }, session)).toBe(false);
+    expect(isFrameMessage({ ...ready, probe: { seek: true, controls: [{ selector: "#slider", values: [Infinity] }] } }, session)).toBe(false);
+
+    const item = {
+      id: "#grid", kind: "text", fontSize: 14, line: 5, allowOverlap: true,
+      rect: { x: 30, y: 30, width: 30, height: 20 },
+    };
+    const measured = { type: "measured", session, measures: [{ label: "initial", painted: true, nonFinite: 0, fingerprint: "frame", items: [item] }] };
+    expect(isFrameMessage(measured, session)).toBe(true);
+    for (const invalid of [{ fontSize: "14" }, { line: -1 }, { allowOverlap: "allow" }]) {
+      const sample = { ...measured.measures[0], items: [{ ...item, ...invalid }] };
+      expect(isFrameMessage({ ...measured, measures: [sample] }, session)).toBe(false);
+    }
+  });
+
   test("checks reply fields and accepts only known frame message variants", () => {
     expect(isFrameMessage({ type: "error", message: "oops", line: 2, session: "session" }, "session")).toBe(true);
     expect(isFrameMessage({ type: "error", message: "oops", line: 0, session: "session" }, "session")).toBe(false);

@@ -1,4 +1,4 @@
-import type { FrameMeasure } from "../contract";
+import type { FrameMeasure, MeasuredItem, ProbeControl, ProbeInventory } from "../contract";
 
 const MARKS = "path,rect,circle,ellipse,line,polyline,polygon,image,use,canvas,img,meter,progress";
 const CONTROLS = "button,input,select,textarea,a[href],[role=button],[role=slider],[role=checkbox]";
@@ -46,9 +46,41 @@ function visible(element: Element): boolean {
   return true;
 }
 
-function svgRect(element: SVGGraphicsElement): DOMRect | null {
-  const matrix = element.getScreenCTM();
-  if (!matrix) return null;
+function selector(root: HTMLElement, element: Element): string {
+  if (element.id) {
+    const id = `#${CSS.escape(element.id)}`;
+    if (root.querySelectorAll(id).length === 1) return id;
+  }
+  const path = [];
+  for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+    const siblings = node.parentElement?.children;
+    const position = siblings ? Array.from(siblings).indexOf(node) + 1 : 1;
+    path.unshift(`${CSS.escape(node.localName)}:nth-child(${position})`);
+  }
+  return `:scope > ${path.join(" > ")}`;
+}
+
+export function inspectProbeControls(root: HTMLElement, seek: boolean): ProbeInventory {
+  const controls: ProbeControl[] = [];
+  for (const element of root.querySelectorAll(CONTROLS)) {
+    if (!visible(element) || !element.getClientRects().length ||
+        element.closest(':disabled,[aria-disabled="true"],[inert]')) continue;
+    const target = selector(root, element);
+    if (element instanceof HTMLSelectElement) {
+      const values = [...element.options].filter((option) => !option.closest(":disabled")).map((option) => option.value);
+      if (values.length > 1) controls.push({ selector: target, values });
+    } else if (element instanceof HTMLInputElement && (element.type === "range" || element.type === "number")) {
+      const min = element.min ? Number(element.min) : element.type === "range" ? 0 : NaN;
+      const max = element.max ? Number(element.max) : element.type === "range" ? 100 : NaN;
+      if (Number.isFinite(min) && Number.isFinite(max) && max > min) controls.push({ selector: target, values: [min, max] });
+    } else if (element.matches('button, input[type=button], input[type=checkbox], input[type=radio]:not(:checked), [role=button], [role=checkbox]')) {
+      controls.push({ selector: target, click: true });
+    }
+  }
+  return { seek, controls };
+}
+
+function svgRect(element: SVGGraphicsElement, matrix: DOMMatrix): DOMRect {
   const { x, y, width, height } = element.getBBox();
   const points = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([x, y]) =>
     new DOMPoint(x, y).matrixTransform(matrix));
@@ -87,15 +119,20 @@ export function measureFrame(root: HTMLElement, label: string, drawFailures: num
   const signals: string[] = [];
   let nonFinite = drawFailures;
   let painted = false;
-  const measure = (element: Element, kind: FrameMeasure["items"][number]["kind"], rect: DOMRect) => {
+  const measure = (element: Element, kind: MeasuredItem["kind"], rect: DOMRect, fontSize?: number) => {
     const { x, y, width, height } = rect;
     if (![x, y, width, height].every(Number.isFinite)) {
       nonFinite++;
       return;
     }
     if (width === 0 && height === 0) return;
-    const id = element.id ? `#${element.id}` : element.localName;
-    items.push({ id, kind, rect: { x, y, width, height } });
+    const id = selector(root, element);
+    const line = Number(element.getAttribute("data-viz-line"));
+    items.push({
+      id, kind, rect: { x, y, width, height }, fontSize,
+      line: Number.isSafeInteger(line) && line > 0 ? line : undefined,
+      allowOverlap: element.getAttribute("data-viz-overlap") === "allow" || undefined,
+    });
     signals.push(`${id}:${x},${y},${width},${height}`);
   };
 
@@ -107,12 +144,16 @@ export function measureFrame(root: HTMLElement, label: string, drawFailures: num
     }
     if (!visible(element)) continue;
     const style = getComputedStyle(element);
-    const rect = element instanceof SVGGraphicsElement ? svgRect(element) : element.getBoundingClientRect();
+    const matrix = element instanceof SVGGraphicsElement ? element.getScreenCTM() : null;
+    const rect = element instanceof SVGGraphicsElement && matrix ? svgRect(element, matrix) : element.getBoundingClientRect();
     if (!rect || (rect.width === 0 && rect.height === 0)) continue;
     const control = element.matches(CONTROLS);
     const svgText = element instanceof SVGTextElement;
     const mark = element.matches(MARKS);
-    if (control || svgText || mark) measure(element, control ? "control" : svgText ? "text" : "mark", rect);
+    if (control || svgText || mark) {
+      const fontSize = control || svgText ? parseFloat(style.fontSize) * (matrix ? Math.hypot(matrix.c, matrix.d) : 1) : undefined;
+      measure(element, control ? "control" : svgText ? "text" : "mark", rect, fontSize);
+    }
 
     const appearance = [style.color, style.fill, style.stroke, style.strokeWidth, style.opacity,
       style.backgroundColor, style.backgroundImage, style.borderColor, style.transform];
@@ -130,7 +171,6 @@ export function measureFrame(root: HTMLElement, label: string, drawFailures: num
       painted ||= control || (element instanceof HTMLImageElement && element.naturalWidth > 0) ||
         hasColor(style.backgroundColor) || style.backgroundImage !== "none" || (border > 0 && hasColor(style.borderColor));
       signals.push(...appearance);
-      if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement) signals.push(element.value);
     }
   }
 
@@ -139,10 +179,11 @@ export function measureFrame(root: HTMLElement, label: string, drawFailures: num
   for (let node = text.nextNode(); node; node = text.nextNode()) {
     const element = node.parentElement;
     if (!element || element instanceof SVGElement || !node.textContent?.trim() || !visible(element)) continue;
+    const { color, fontSize } = getComputedStyle(element);
     range.selectNodeContents(node);
     for (const rect of range.getClientRects()) {
-      painted ||= rect.width > 0 && rect.height > 0 && hasColor(getComputedStyle(element).color);
-      if (!element.closest(CONTROLS)) measure(element, "text", rect);
+      painted ||= rect.width > 0 && rect.height > 0 && hasColor(color);
+      if (!element.closest(CONTROLS)) measure(element, "text", rect, parseFloat(fontSize));
       signals.push(node.textContent);
     }
   }

@@ -141,11 +141,33 @@ export type ProbeAction =
   | { kind: "input"; selector: string; value: number | string }
   | { kind: "click"; selector: string };
 
+export type ProbeControl = { selector: string } & ({ values: (number | string)[] } | { click: true });
+
+/** Available seek and control states, discovered after the frame mounts. */
+export interface ProbeInventory {
+  seek: boolean;
+  /** Optional normalized step boundaries. */
+  steps?: number[];
+  controls?: ProbeControl[];
+}
+
+export interface MeasuredItem {
+  id: string;
+  kind: "text" | "mark" | "control";
+  rect: { x: number; y: number; width: number; height: number };
+  /** Effective on-screen size in CSS pixels, including SVG scaling. */
+  fontSize?: number;
+  /** Model source line, if specified by data-viz-line. */
+  line?: number;
+  /** Intentional intersection, specified by data-viz-overlap="allow". */
+  allowOverlap?: boolean;
+}
+
 /** One measurement of what is drawn, taken inside the frame. */
 export interface FrameMeasure {
   label: string;
   /** Readable things (text, labels, marks) with their on-screen boxes. */
-  items: { id: string; kind: "text" | "mark" | "control"; rect: { x: number; y: number; width: number; height: number } }[];
+  items: MeasuredItem[];
   /** Whether anything was painted at all. */
   painted: boolean;
   /** Non-finite numbers found in SVG attributes or canvas draw calls. */
@@ -155,8 +177,8 @@ export interface FrameMeasure {
 }
 
 export type FrameToHost =
-  | { type: "ready"; session: string; height?: number }
-  | { type: "error"; session: string; message: string; line?: number }
+  | { type: "ready"; session: string; height?: number; probe?: ProbeInventory }
+  | { type: "error"; session: string; message: string; line?: number; code?: "mount-missing" }
   | { type: "measured"; session: string; measures: FrameMeasure[] }
   | { type: "captured"; session: string; png: string; width: number; height: number }
   | { type: "disposed"; session: string };

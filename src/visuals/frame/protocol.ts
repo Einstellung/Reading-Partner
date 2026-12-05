@@ -1,7 +1,7 @@
 import { PIXEL_RATIO_MAX, VISUAL_LIBRARIES, type FrameToHost, type HostToFrame } from "../contract";
 
 function object(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function finite(value: unknown): value is number {
@@ -47,22 +47,39 @@ export function isHostMessage(value: unknown, session: string): value is HostToF
   }
 }
 
+function sourceLine(value: unknown): boolean {
+  return value === undefined || (finite(value) && Number.isSafeInteger(value) && value > 0);
+}
+
+function inventory(value: unknown): boolean {
+  if (!object(value) || typeof value.seek !== "boolean") return false;
+  if (value.steps !== undefined && (!Array.isArray(value.steps) || !value.steps.every(progress))) return false;
+  return value.controls === undefined || (Array.isArray(value.controls) && value.controls.every((control) =>
+    object(control) && typeof control.selector === "string" && control.selector.length > 0 &&
+    (control.click === true || (Array.isArray(control.values) && control.values.every((value) =>
+      typeof value === "string" || finite(value))))));
+}
+
 function measurement(value: unknown): boolean {
   return object(value) && typeof value.label === "string" && typeof value.painted === "boolean" &&
-    finite(value.nonFinite) && value.nonFinite >= 0 && typeof value.fingerprint === "string" &&
+    finite(value.nonFinite) && Number.isSafeInteger(value.nonFinite) && value.nonFinite >= 0 && typeof value.fingerprint === "string" &&
     Array.isArray(value.items) && value.items.every((item) => object(item) && typeof item.id === "string" &&
       (item.kind === "text" || item.kind === "mark" || item.kind === "control") && object(item.rect) &&
-      finite(item.rect.x) && finite(item.rect.y) && finite(item.rect.width) && finite(item.rect.height));
+      [item.rect.x, item.rect.y, item.rect.width, item.rect.height].every((coordinate) => typeof coordinate === "number") &&
+      (item.fontSize === undefined || typeof item.fontSize === "number") && sourceLine(item.line) &&
+      (item.allowOverlap === undefined || typeof item.allowOverlap === "boolean"));
 }
 
 export function isFrameMessage(value: unknown, session: string): value is FrameToHost {
   if (!object(value) || value.session !== session) return false;
   switch (value.type) {
-    case "ready": return value.height === undefined || (finite(value.height) && value.height >= 0);
+    case "ready": return (value.height === undefined || (finite(value.height) && value.height >= 0)) &&
+      (value.probe === undefined || inventory(value.probe));
     case "error": return typeof value.message === "string" &&
-      (value.line === undefined || (finite(value.line) && Number.isInteger(value.line) && value.line > 0));
+      sourceLine(value.line) && (value.code === undefined || value.code === "mount-missing");
     case "captured": return typeof value.png === "string" && value.png.startsWith("data:image/png;base64,") &&
-      finite(value.width) && value.width > 0 && finite(value.height) && value.height > 0;
+      finite(value.width) && Number.isSafeInteger(value.width) && value.width > 0 &&
+      finite(value.height) && Number.isSafeInteger(value.height) && value.height > 0;
     case "measured": return Array.isArray(value.measures) && value.measures.every(measurement);
     case "disposed": return true;
     default: return false;

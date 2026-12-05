@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { PRECHECK_THEMES, PRECHECK_WIDTHS } from "../../../src/visuals/contract/index.ts";
 import { VISUAL_EXAMPLES } from "../../../src/visuals/guide/index.ts";
 
@@ -15,18 +15,42 @@ await mkdir(artifactDir, { recursive: true });
 const { chromium } = await import(pathToFileURL(join(dependencyDir, "playwright-core", "index.mjs")).href);
 
 const bundleDir = await mkdtemp(join(artifactDir, "bundle-"));
-const threeEntry = join(bundleDir, "entry.mjs");
+const threeEntry = join(bundleDir, "three.mjs");
+const precheckEntry = join(bundleDir, "precheck.mjs");
+const fromVisuals = path => fileURLToPath(new URL("../../../src/visuals/" + path, import.meta.url));
 const threeModule = join(dependencyDir, "three", "build", "three.module.js");
-await writeFile(threeEntry, "import * as THREE from " + JSON.stringify(threeModule) + "; globalThis.THREE = THREE;");
-const threeBundle = await Bun.build({ entrypoints: [threeEntry], target: "browser", format: "iife", minify: true })
-  .finally(async () => {
-    await unlink(threeEntry);
-    await rmdir(bundleDir);
-  });
-assert(threeBundle.success, threeBundle.logs.join("\n"));
+const orbitControls = join(dependencyDir, "three", "examples", "jsm", "controls", "OrbitControls.js");
+await writeFile(threeEntry, `
+  import * as THREE from ${JSON.stringify(threeModule)};
+  import { OrbitControls } from ${JSON.stringify(orbitControls)};
+  globalThis.THREE = { ...THREE, OrbitControls };
+`);
+await writeFile(precheckEntry, `
+  import { assembleFrameDocument } from ${JSON.stringify(fromVisuals("frame/document.ts"))};
+  import { livePrecheck } from ${JSON.stringify(fromVisuals("precheck/index.ts"))};
+  window.checkGuideExample = (spec, assets) => livePrecheck({
+    buildFrameDocument: (spec, view, session) => assembleFrameDocument(spec, view, session, assets),
+  })(spec);
+`);
+
+async function bundle(entry, format = "iife") {
+  const result = await Bun.build({ entrypoints: [entry], target: "browser", format, minify: true });
+  assert(result.success, result.logs.join("\n"));
+  return result.outputs[0].text();
+}
+
+const [threeScript, runtime, precheck] = await Promise.all([
+  bundle(threeEntry),
+  bundle(fromVisuals("frame/runtime.ts")),
+  bundle(precheckEntry, "esm"),
+]).finally(async () => {
+  await unlink(threeEntry);
+  await unlink(precheckEntry);
+  await rmdir(bundleDir);
+});
 const scripts = {
   d3: await readFile(join(dependencyDir, "d3", "dist", "d3.min.js"), "utf8"),
-  three: await threeBundle.outputs[0].text(),
+  three: threeScript,
   katex: await readFile(join(dependencyDir, "katex", "dist", "katex.min.js"), "utf8"),
 };
 
@@ -207,12 +231,51 @@ async function dragRange(page, control, forward) {
   await page.mouse.up();
 }
 
+async function checkExamplesThroughPrecheck(browser) {
+  const assets = { runtime, libraries: Object.fromEntries(Object.entries(scripts).map(([name, js]) => [name, { js }])) };
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 }, deviceScaleFactor: 1 });
+  try {
+    await page.addScriptTag({ content: precheck, type: "module" });
+    await page.waitForFunction(() => typeof window.checkGuideExample === "function");
+    for (const [index, { name, spec }] of VISUAL_EXAMPLES.entries()) {
+      const { snapshot, ...result } = await page.evaluate(async ({ spec, assets }) => {
+        const { snapshot, ...result } = await window.checkGuideExample(spec, assets);
+        return { ...result, snapshot: snapshot && { ...snapshot, bytes: Array.from(snapshot.bytes) } };
+      }, { spec, assets });
+      assert.deepEqual(result, { ok: true, issues: [] }, name);
+      assert.deepEqual([snapshot.width, snapshot.height], [680, 425], name + " placeholder size");
+      assert.equal(await page.locator("iframe").count(), 0);
+      if (fixtures[index].chart === "canvas") {
+        const painted = await page.evaluate(async bytes => {
+          const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: "image/png" }));
+          const canvas = new OffscreenCanvas(image.width, image.height);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          image.close();
+          const { data } = ctx.getImageData(16, 44, 648, 285);
+          let painted = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 1] - data[i] > 20 && data[i + 2] - data[i] > 20) painted++;
+          }
+          return painted;
+        }, snapshot.bytes);
+        assert(painted > 40, "The placeholder lost the teal WebGL lines");
+      }
+      await writeFile(join(artifactDir, fixtures[index].file + "-precheck.png"), Uint8Array.from(snapshot.bytes));
+      console.log(name, "passed live precheck");
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.VISUAL_GUIDE_CHROME,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 try {
+  await checkExamplesThroughPrecheck(browser);
   for (const [index, { spec }] of VISUAL_EXAMPLES.entries()) {
     const { file, chart } = fixtures[index];
     for (const width of PRECHECK_WIDTHS) {

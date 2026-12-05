@@ -61,8 +61,7 @@ let defaultSlotHeld = false;
 const defaultSlotQueue = new Set<() => void>();
 let sessionSequence = 0;
 
-// Every model program can create WebGL with or without a bundled library.
-// Standalone runs all compete for this one WebGL lease.
+// Standalone runs use a single lease when no page allocator is supplied.
 const acquireDefaultSlot: AcquirePrecheckSlot = ({ signal }) => new Promise((resolve, reject) => {
   signal.throwIfAborted();
   const cancel = () => {
@@ -89,7 +88,8 @@ const acquireDefaultSlot: AcquirePrecheckSlot = ({ signal }) => new Promise((res
   }
 });
 
-function acquireWithinBudget(acquireSlot: AcquirePrecheckSlot, signal: AbortSignal): Promise<() => void> {
+function acquireWithinBudget(acquireSlot: AcquirePrecheckSlot, request: Parameters<AcquirePrecheckSlot>[0]): Promise<() => void> {
+  const { signal } = request;
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const abort = () => {
@@ -97,7 +97,7 @@ function acquireWithinBudget(acquireSlot: AcquirePrecheckSlot, signal: AbortSign
       reject(signal.reason);
     };
     signal.addEventListener("abort", abort, { once: true });
-    void Promise.resolve().then(() => acquireSlot({ webgl: true, signal })).then((release) => {
+    void Promise.resolve().then(() => acquireSlot(request)).then((release) => {
       if (signal.aborted) {
         release();
       } else {
@@ -136,12 +136,10 @@ export function livePrecheck(options: LivePrecheckOptions = {}): Precheck {
     try {
       checkBudget();
       if (!doc) throw new Error("Visual precheck requires a browser document.");
-      for (const viewport of viewports(doc)) {
-        current = { width: viewport.width, theme: viewport.theme };
-        at = "waiting for a live frame slot";
-        checkBudget();
-        const release = await acquireWithinBudget(acquireSlot, signal);
-        try {
+      const release = await acquireWithinBudget(acquireSlot, { webgl: spec.libraries.includes("three"), signal });
+      try {
+        for (const viewport of viewports(doc)) {
+          current = { width: viewport.width, theme: viewport.theme };
           checkBudget();
           at = "mount";
           const session = `precheck-${++sessionSequence}`;
@@ -168,11 +166,11 @@ export function livePrecheck(options: LivePrecheckOptions = {}): Precheck {
           } finally {
             await frame.close();
           }
-        } finally {
-          release();
         }
-        checkBudget();
+      } finally {
+        release();
       }
+      checkBudget();
       result.ok = result.issues.length === 0;
     } catch (error) {
       if (signal.aborted && signal.reason !== timeout) throw signal.reason;

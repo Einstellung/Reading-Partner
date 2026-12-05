@@ -20,6 +20,7 @@ interface Scene {
 interface Renderer extends Disposable {
   render(scene: Scene, camera: unknown): void;
   forceContextLoss(): void;
+  getContext(): WebGLRenderingContext | WebGL2RenderingContext;
   setPixelRatio(ratio: number): void;
 }
 
@@ -89,7 +90,9 @@ export function manageThree(three: ThreeLibrary, maximumPixelRatio: () => number
       for (const resource of resources) report(() => resource.dispose());
       for (const renderer of renderers) {
         report(() => renderer.dispose());
-        report(() => renderer.forceContextLoss());
+        report(() => {
+          if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+        });
       }
       controls.clear();
       resources.clear();
@@ -114,7 +117,7 @@ export function limitWebGL(allowed: boolean) {
   return () => {
     // A visual may have called getContext directly instead of creating a renderer.
     const context = webglCanvas?.getContext("webgl2") ?? webglCanvas?.getContext("webgl");
-    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    if (context && !context.isContextLost()) context.getExtension("WEBGL_lose_context")?.loseContext();
     webglCanvas = undefined;
   };
 }

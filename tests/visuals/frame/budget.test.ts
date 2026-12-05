@@ -110,6 +110,18 @@ describe("visual frame budget", () => {
     expect(last()).toBe("mount WebGL");
   });
 
+  test("a 2D precheck leaves the manually activated WebGL card live", async () => {
+    const { add, budget, disposed, events, last } = harness();
+    add("SVG");
+    add("WebGL", true).activate();
+    const lease = budget.reserve({ webgl: false });
+    expect(events).toEqual(["mount SVG", "mount WebGL", "resume WebGL", "dispose SVG"]);
+    await disposed("SVG");
+    const release = await lease;
+    release();
+    expect(last()).toBe("mount SVG");
+  });
+
   test("a cancelled precheck leaves its waiting slot available to the live frame", async () => {
     const { add, budget, disposed, last } = harness();
     add("WebGL", true);

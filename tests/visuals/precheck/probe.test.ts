@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { checkMeasures, planProbe, type MeasuredFrame } from "../../../src/visuals/precheck/probe";
+import type { FrameMeasure } from "../../../src/visuals/contract";
+import { checkMeasures, planProbe } from "../../../src/visuals/precheck/probe";
 
 const viewport = { width: 320, height: 240, theme: "dark" } as const;
-const painted = { label: "initial", fingerprint: "unchanged", painted: true, nonFinite: 0, items: [] } satisfies MeasuredFrame;
+const painted = { label: "initial", fingerprint: "unchanged", painted: true, nonFinite: 0, items: [] } satisfies FrameMeasure;
 const box = { x: 20, y: 20, width: 70, height: 18 };
 
 describe("visual probe plan", () => {
@@ -33,7 +34,7 @@ describe("visual probe plan", () => {
 
 describe("visual measure diagnostics", () => {
   test("identifies empty frames, non-finite numbers, safe area and small text", () => {
-    const sample: MeasuredFrame = {
+    const sample: FrameMeasure = {
       ...painted,
       label: "t=0.5",
       painted: false,
@@ -58,7 +59,7 @@ describe("visual measure diagnostics", () => {
   });
 
   test("reports significant intersections between readable items of the same kind", () => {
-    const sample: MeasuredFrame = { ...painted, items: [
+    const sample: FrameMeasure = { ...painted, items: [
       { id: "#a", kind: "text", rect: box },
       { id: "#b", kind: "text", rect: { ...box, x: 50, y: 25 } },
       { id: "#cross-kind", kind: "control", rect: box },

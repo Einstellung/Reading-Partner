@@ -1,11 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { FrameToHost, HostToFrame, VisualSpec, VisualViewport } from "../../../src/visuals/contract";
 import { livePrecheck, type AcquirePrecheckSlot } from "../../../src/visuals/precheck";
-import type { ProbeInventory } from "../../../src/visuals/precheck/probe";
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mNgAAIAAAUAAarVyFEAAAAASUVORK5CYII=";
 const spec: VisualSpec = { code: "function mount() {}", caption: "Example", summary: "A test visual", libraries: [], data: null };
-type Reply = FrameToHost & { probe?: ProbeInventory; code?: string };
 
 class FakeFrame extends EventTarget {
   readonly attributes = new Map<string, string>();
@@ -46,7 +44,7 @@ function fakeBrowser(onCommand: (exchange: FrameExchange) => void = ({ normal })
         queueMicrotask(() => host.dispatchEvent(Object.assign(new Event("message"), { source, data })));
       };
       const { session } = command;
-      const answer = (reply: Reply) => send(reply);
+      const answer = (reply: FrameToHost) => send(reply);
       const normal = () => {
         switch (command.type) {
           case "init": answer({ type: "ready", session }); break;
@@ -77,7 +75,7 @@ function fakeBrowser(onCommand: (exchange: FrameExchange) => void = ({ normal })
 }
 
 describe("live visual precheck", () => {
-  test("captures before mutations and probes four real-sized sandbox frames with sequential leases", async () => {
+  test("captures before mutations and probes four real-sized sandbox frames under one retained page lease", async () => {
     const browser = fakeBrowser(({ command, send, normal }) => {
       if (command.type === "init") {
         send({ type: "error", session: command.session, message: "Wrong window" }, {});
@@ -89,7 +87,7 @@ describe("live visual precheck", () => {
     });
     const order: string[] = [];
     const acquireSlot: AcquirePrecheckSlot = async ({ webgl, signal }) => {
-      expect(webgl).toBe(true);
+      expect(webgl).toBe(false);
       expect(signal.aborted).toBe(false);
       order.push("lease");
       return () => {
@@ -111,7 +109,7 @@ describe("live visual precheck", () => {
     expect(inits[1].viewport.colors).toMatchObject({ fg: "#eeeeee", bg: "black" });
     expect(new Set(inits.map(({ session }) => session)).size).toBe(4);
     expect(browser.activeCounts).toEqual([1, 1, 1, 1]);
-    expect(order).toEqual(["lease", "release", "lease", "release", "lease", "release", "lease", "release"]);
+    expect(order).toEqual(["lease", "release"]);
     const first = browser.frames[0];
     expect(first.attributes.get("sandbox")).toBe("allow-scripts");
     expect(first.attributes.get("aria-hidden")).toBe("true");
@@ -145,7 +143,7 @@ describe("live visual precheck", () => {
     expect(await livePrecheck(partial)(spec)).toMatchObject({ ok: false, issues: [{ code: "runtime-error", at: "probe" }] });
 
     const wrongSize = fakeBrowser(({ command, send, normal }) => {
-      if (command.type === "capture") send({ type: "captured", session: command.session, png: PNG, width: 2, height: 1 });
+      if (command.type === "capture") send({ type: "captured", session: command.session, png: `data:image/png;base64,${PNG}`, width: 2, height: 1 });
       else normal();
     });
     const result = await livePrecheck(wrongSize)(spec);
@@ -156,8 +154,11 @@ describe("live visual precheck", () => {
   test("spends its budget waiting for a lease and immediately releases a late grant", async () => {
     const browser = fakeBrowser();
     let grant!: (release: () => void) => void;
-    const acquireSlot: AcquirePrecheckSlot = () => new Promise((resolve) => { grant = resolve; });
-    const result = await livePrecheck({ ...browser, budgetMs: 15, acquireSlot })(spec);
+    const acquireSlot: AcquirePrecheckSlot = ({ webgl }) => new Promise((resolve) => {
+      expect(webgl).toBe(true);
+      grant = resolve;
+    });
+    const result = await livePrecheck({ ...browser, budgetMs: 15, acquireSlot })({ ...spec, libraries: ["three"] });
     expect(result).toMatchObject({ ok: false, issues: [{ code: "timeout", at: "waiting for a live frame slot" }] });
     expect(browser.frames).toHaveLength(0);
     await new Promise<void>((released) => grant(released));
@@ -175,7 +176,18 @@ describe("live visual precheck", () => {
     const controller = new AbortController();
     let started!: () => void;
     const mounted = new Promise<void>((resolve) => { started = resolve; });
-    const stuck = fakeBrowser(({ command }) => { if (command.type === "init") started(); });
+    let dispose!: () => void;
+    const disposing = new Promise<void>((resolve) => {
+      dispose = resolve;
+    });
+    let acknowledgeDisposal!: () => void;
+    const stuck = fakeBrowser(({ command, normal }) => {
+      if (command.type === "init") started();
+      if (command.type === "dispose") {
+        acknowledgeDisposal = normal;
+        dispose();
+      }
+    });
     const next = fakeBrowser();
     const running = livePrecheck(stuck)(spec, { signal: controller.signal });
     await mounted;
@@ -183,6 +195,10 @@ describe("live visual precheck", () => {
     await Promise.resolve();
     expect(next.frames).toHaveLength(0);
     controller.abort();
+    await disposing;
+    expect(stuck.frames[0].attached).toBe(true);
+    expect(next.frames).toHaveLength(0);
+    acknowledgeDisposal();
     await expect(running).rejects.toMatchObject({ name: "AbortError" });
     expect(stuck.frames[0].attached).toBe(false);
     expect(await queued).toMatchObject({ ok: true });

@@ -1,7 +1,7 @@
 import { PRECHECK_BUDGET_MS, type FrameToHost, type HostToFrame, type ProbeAction, type VisualViewport } from "../contract";
 import { controlAnimation } from "./animation";
 import { captureFrame } from "./capture";
-import { measureFrame, monitorCanvasNumbers } from "./measure";
+import { inspectProbeControls, measureFrame, monitorCanvasNumbers } from "./measure";
 import { isHostMessage } from "./protocol";
 import { limitWebGL, manageThree } from "./webgl";
 
@@ -38,7 +38,7 @@ const three = globals.THREE && manageThree(globals.THREE, () => viewport.pixelRa
 const libs = { d3: globals.d3, THREE: three?.library, katex: globals.katex };
 let hooks: Hooks | void;
 let phase: "waiting" | "mounting" | "ready" | "disposed" = "waiting";
-let earlyError: { type: "error"; message: string; line?: number } | undefined;
+let earlyError: Extract<Outbound, { type: "error" }> | undefined;
 let pending = Promise.resolve();
 
 function send(message: Outbound) {
@@ -103,6 +103,24 @@ function disposed(): boolean {
   return phase === "disposed";
 }
 
+function waitForPaint(frames: number): Promise<void> {
+  return new Promise((resolve) => {
+    const onFrame = () => {
+      if (--frames > 0) {
+        scheduled = requestAnimationFrame(onFrame);
+      } else {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+    let scheduled = requestAnimationFrame(onFrame);
+    const timer = setTimeout(() => {
+      cancelAnimationFrame(scheduled);
+      resolve();
+    }, 80);
+  });
+}
+
 async function initialize(message: Extract<HostToFrame, { type: "init" }>) {
   if (phase !== "waiting") return;
   phase = "mounting";
@@ -119,7 +137,10 @@ async function initialize(message: Extract<HostToFrame, { type: "init" }>) {
     send(earlyError);
     return;
   }
-  if (typeof mount !== "function") throw new Error("The visual code must define mount({ root, data, libs, viewport })");
+  if (typeof mount !== "function") {
+    send({ type: "error", code: "mount-missing", message: "The visual code must define mount({ root, data, libs, viewport })" });
+    return;
+  }
   hooks = await mount({ root, data: message.spec.data, libs, viewport });
   if (disposed()) {
     hooks?.dispose?.();
@@ -128,13 +149,10 @@ async function initialize(message: Extract<HostToFrame, { type: "init" }>) {
   checkCanvas();
   // Give a model's initial drawing callback and bundled fonts a chance to settle.
   await document.fonts?.ready;
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 80);
-    requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
-  });
+  await waitForPaint(2);
   if (disposed()) return;
   phase = "ready";
-  send({ type: "ready", height: root.scrollHeight });
+  send({ type: "ready", height: root.scrollHeight, probe: inspectProbeControls(root, typeof hooks?.seek === "function") });
 }
 
 async function probe(actions: ProbeAction[]) {
@@ -144,7 +162,10 @@ async function probe(actions: ProbeAction[]) {
     switch (action.kind) {
       case "seek": hooks?.seek?.(action.t); break;
       case "wait": await new Promise((resolve) => setTimeout(resolve, Math.min(PRECHECK_BUDGET_MS, action.ms))); break;
-      case "measure": measures.push(measureFrame(root, action.label, drawFailures())); break;
+      case "measure":
+        await waitForPaint(2);
+        if (!disposed()) measures.push(measureFrame(root, action.label, drawFailures()));
+        break;
       case "input": {
         const element = root.querySelector(action.selector);
         if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)) {

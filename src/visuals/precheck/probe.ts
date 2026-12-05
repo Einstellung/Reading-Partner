@@ -1,27 +1,8 @@
-import type { FrameMeasure, PrecheckIssue, ProbeAction, VisualViewport } from "../contract";
+import type {
+  FrameMeasure, MeasuredItem, PrecheckIssue, ProbeAction, ProbeControl, ProbeInventory, VisualViewport,
+} from "../contract";
 
-type Control = { selector: string } & ({ values: (number | string)[] } | { click: true });
-
-/** The frame can send this under ready.probe. `seek` reports the mount hook,
- * steps are normalized to [0, 1], and control selectors target native inputs
- * or click targets. A values list gives the control states worth probing. */
-export interface ProbeInventory {
-  seek: boolean;
-  steps?: number[];
-  controls?: Control[];
-}
-
-type Rect = FrameMeasure["items"][number]["rect"];
-type MeasuredItem = FrameMeasure["items"][number] & {
-  /** Effective on-screen size in CSS pixels, including any SVG scaling. */
-  fontSize?: number;
-  /** Model source location, e.g. from data-viz-line. */
-  line?: number;
-  /** Intentional intersections, e.g. a grid or mask with data-viz-overlap="allow". */
-  allowOverlap?: boolean;
-};
-
-export type MeasuredFrame = Omit<FrameMeasure, "items"> & { items: MeasuredItem[] };
+type Rect = MeasuredItem["rect"];
 
 interface ChangeCheck {
   labels: string[];
@@ -34,7 +15,7 @@ interface ProbePlan {
 }
 
 // Reproduce interactions without always favoring the first control in DOM order.
-function controlOrder(controls: Control[]): Control[] {
+function controlOrder(controls: ProbeControl[]): ProbeControl[] {
   const ordered = [...controls];
   let seed = 0x1007;
   for (let index = ordered.length - 1; index > 0; index--) {
@@ -96,7 +77,7 @@ function intersection(left: Rect, right: Rect): Rect | undefined {
 
 export function checkMeasures(
   viewport: Pick<VisualViewport, "width" | "height" | "theme">,
-  measures: MeasuredFrame[],
+  measures: FrameMeasure[],
   changes: ChangeCheck[] = [],
 ): PrecheckIssue[] {
   const issues: PrecheckIssue[] = [];
