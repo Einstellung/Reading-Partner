@@ -141,7 +141,9 @@ When a point would land better as a picture, in this order:
 1. If a figure listed above already shows it, cite it as [fig:N] and explain
    that figure. It is the book's own picture, it costs nothing, and it is
    what the reader meets again on the page.
-2. Otherwise, describe it in words. You cannot draw in this conversation.
+2. Call render_visual when coordinates, scales, or state changes matter.
+   Call read_pages to get source references even when the pages are already in the prompt.
+If words are enough, describe it in words.
 
 When you are about to explain something an observation says this reader got
 stuck on, change the angle, not the wording: go down to the mechanism — what
@@ -313,7 +315,9 @@ When a point would land better as a picture, in this order:
 1. If a figure listed above already shows it, cite it as [fig:N] and explain
    that figure. It is the book's own picture, it costs nothing, and it is
    what the reader meets again on the page.
-2. Otherwise, describe it in words. You cannot draw in this conversation.
+2. Call render_visual when coordinates, scales, or state changes matter.
+   Call read_pages to get source references even when the pages are already in the prompt.
+If words are enough, describe it in words.
 
 When you are about to explain something an observation says this reader got
 stuck on, change the angle, not the wording: go down to the mechanism — what

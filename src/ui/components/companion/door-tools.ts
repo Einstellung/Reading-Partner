@@ -18,6 +18,8 @@ import { buildReadPageTool } from "../../../sources/read-page-tool";
 import { infoFetch } from "../../../workshop/extract/http";
 import { liveBackgroundStatusTool } from "../../../legion/status/live";
 import { DRAW_PICTURE_PROMPT, DRAW_PICTURE_TOOL } from "../../../pictures/tool";
+import { buildRenderVisualTool, RENDER_VISUAL_TOOL } from "../../../visuals/tool";
+import { VISUAL_GUIDE } from "../../../visuals/guide";
 
 export interface DoorToolPorts {
   /** The day's conversation and the day it is filed under. */
@@ -50,12 +52,16 @@ export function doorTools(ports: DoorToolPorts): AgentTool[] {
     // How background work is getting on: queued, running, finished, on which device (legion/status).
     liveBackgroundStatusTool(),
     ...(ports.drawing ?? []),
+    buildRenderVisualTool({ threadId: ports.threadId }),
   ];
 }
 
 /** What the door's tools need said beside them: when to search, or that the provider cannot (docs/info/24). */
 export function doorToolsPrompt(tools: readonly AgentTool[]): string {
   const names = tools.map((t) => t.name);
-  const search = webSearchPrompt(names);
-  return names.includes(DRAW_PICTURE_TOOL) ? `${search}\n\n${DRAW_PICTURE_PROMPT}` : search;
+  return [
+    webSearchPrompt(names),
+    ...(names.includes(DRAW_PICTURE_TOOL) ? [DRAW_PICTURE_PROMPT] : []),
+    ...(names.includes(RENDER_VISUAL_TOOL) ? [VISUAL_GUIDE] : []),
+  ].filter(Boolean).join("\n\n");
 }

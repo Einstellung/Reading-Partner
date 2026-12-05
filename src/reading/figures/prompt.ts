@@ -7,6 +7,7 @@
 // reason — it carries half this judgement.
 
 import { DRAW_PICTURE_TOOL } from "../../pictures/tool";
+import { RENDER_VISUAL_TOOL } from "../../visuals/tool";
 import { buildFigureCatalog } from "./catalog";
 import type { Figure } from "./types";
 
@@ -14,6 +15,8 @@ export interface VisualAidOptions {
   figures: Figure[];
   /** Whether the current turn holds draw_picture. */
   canDraw?: boolean;
+  canRenderVisual?: boolean;
+  canReadPages?: boolean;
   // When the catalog is capped, keep the figures nearest this 1-based page.
   currentPage?: number | null;
   max?: number;
@@ -38,7 +41,7 @@ export function buildVisualAidGuidance(opts: VisualAidOptions): string {
 
   const lines: string[] = [];
   if (catalog) lines.push(catalog, "");
-  if (opts.canDraw) {
+  if (opts.canDraw && !opts.canRenderVisual) {
     lines.push(
       `If the reader asks you to draw a picture, call ${DRAW_PICTURE_TOOL} to make a new illustration, even when the book has a figure on that topic.`,
       "",
@@ -63,10 +66,15 @@ export function buildVisualAidGuidance(opts: VisualAidOptions): string {
     lines.push("1. This document has no figure index, so there is no figure to cite.");
   }
 
-  lines.push(
-    opts.canDraw
+  if (opts.canRenderVisual) {
+    lines.push(`2. Call ${RENDER_VISUAL_TOOL} when coordinates, scales, or state changes matter.`);
+    if (opts.canReadPages) lines.push("   Call read_pages to get source references even when the pages are already in the prompt.");
+    if (opts.canDraw) lines.push(`3. Call ${DRAW_PICTURE_TOOL} for a scene or a metaphor that would help.`);
+    lines.push("If words are enough, describe it in words.");
+  } else {
+    lines.push(opts.canDraw
       ? `2. Otherwise, call ${DRAW_PICTURE_TOOL} if a new illustration would help the reader. If words are enough, use words.`
-      : "2. Otherwise, describe it in words. You cannot draw in this conversation.",
-  );
+      : "2. Otherwise, describe it in words. You cannot draw in this conversation.");
+  }
   return lines.join("\n");
 }

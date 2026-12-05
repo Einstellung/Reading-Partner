@@ -26,6 +26,8 @@ import type {
 } from "../../../platform/app/threads";
 import type { ThreadMessage } from "./types";
 import { persistedTrace, type Receipt, type ToolStatus } from "../../../ai/turn-view/tool-status";
+import type { VisualBody } from "../../../visuals/contract";
+import { parseVisualBody } from "../../../visuals/body";
 
 // The domain payload a card renders. Payload types stay in the domain layer
 // (reading/retell/cards.ts, reading/aside.ts); this
@@ -85,7 +87,9 @@ export type ChatPart =
   // receipt naming it: the drawing lands after the turn is over, so where it got
   // to is in the picture's record and not in this thread. Not a card part, which
   // would stand the row alone and hide the words the picture goes with.
-  | { type: "picture"; pictureId: string; caption: string };
+  | { type: "picture"; pictureId: string; caption: string }
+  // An interactive graphic whose body is stored on its tool receipt.
+  | { type: "visual"; id: string; body: VisualBody | null; summary: string };
 
 // The effects a card can ask of its host. The host's onCardAction owns
 // orchestration — a single user gesture may perform several of these — so cards
@@ -126,12 +130,30 @@ export interface CardComponentProps<P extends CardPayload = CardPayload> {
 // A quiet call is not derived either: the reader is shown nothing about it, and
 // its receipt stays where the trace keeps it, on disk.
 // The order is the order the calls finished in.
-function tracedReceipts(tools: readonly ToolStatus[]): ChatPart[] {
+const parsedVisuals = new WeakMap<object, VisualBody | null>();
+
+function visualBody(link: object): VisualBody | null {
+  const held = parsedVisuals.get(link);
+  if (held !== undefined) return held;
+  const body = parseVisualBody(link);
+  parsedVisuals.set(link, body);
+  return body;
+}
+
+function tracedReceipts(tools: readonly ToolStatus[], visuals: Set<string>): ChatPart[] {
   const out: ChatPart[] = [];
   for (const t of tools) {
-    if (t.quiet) continue;
+    if (!t || t.quiet) continue;
     if (t.state !== "done" || !t.receipt) continue;
     const link = t.receipt.link;
+    if (link?.kind === "visual") {
+      const id = typeof link.id === "string" ? link.id : `invalid-visual-${visuals.size}`;
+      if (visuals.has(id)) continue;
+      visuals.add(id);
+      const summary = typeof t.receipt.summary === "string" ? t.receipt.summary : "Interactive graphic";
+      out.push({ type: "visual", id, body: visualBody(link), summary });
+      continue;
+    }
     out.push(
       link && link.kind === "run"
         ? { type: "dispatch", runId: link.id, receipt: t.receipt }
@@ -156,10 +178,11 @@ function tracedReceipts(tools: readonly ToolStatus[]): ChatPart[] {
 export function messageToParts(m: ThreadMessage): ChatPart[] {
   const base = m.parts ?? legacyParts(m);
   const out: ChatPart[] = [];
+  const visuals = new Set<string>();
   let derived = 0;
   for (const p of base) {
     if (p.type === "tool-trace") {
-      const receipts = tracedReceipts(p.tools);
+      const receipts = tracedReceipts(p.tools, visuals);
       derived += receipts.length;
       out.push(...receipts);
     }

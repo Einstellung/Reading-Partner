@@ -210,6 +210,7 @@
 
 ## 存储与数据目录
 
+- [1010-a-durable-draft-cannot-leave-its-commit](./storage/1010-a-durable-draft-cannot-leave-its-commit.md) — `tx.doc` 的嵌套草稿提交后抛 `Cannot use a settled overlay`，事务内转成独立的 JSON 值再返回。
 - [368-appendcustomentry-queues-while-a-run-is-open](./storage/368-appendcustomentry-queues-while-a-run-is-open.md) — lane 上还有 operation 开着的时候 `appendCustomEntry` 只写 pending value 进 inbox，等 run 跑到 drain 边界才落成 entry，`findEntries` 这段窗口里查不到；数「试过几次」要把 `lane.watch()` 快照里的 `queues` 一起数，否则每次都死在模型调用之前的回合永远是试过 0 次，每次启动再 resume 一遍
 - [367-a-bad-line-in-the-middle-of-a-session-file-is-fatal-forever](./storage/367-a-bad-line-in-the-middle-of-a-session-file-is-fatal-forever.md) — pi 的 `JsonlStorage.open` 把整份 session 从头回放，只自愈没有结尾换行的最后一行，中间坏一行就永远抛（`Invalid JSONL storage …: line 67408`）；我们抛完只把 handle 清掉让下个回合重试同一份文件，于是每个 soul 回合都死在同一行，用户只能清 app 数据。打不开就 rename 成 `.corrupt-<now>`（`list` 只认 `.jsonl`）再新建一份，不删；盘读不出来（`cause` 链上有 `FileError`）照旧抛，不挪
 - [391-recover-lands-only-what-the-resumed-run-said](./storage/391-recover-lands-only-what-the-resumed-run-said.md) — 被杀的回合 resume 回来只落最后一轮的字：`turnText` 只拼这次调用里 `after_response` 见过的轮，死前 commit 进 session 的那几轮正文不重发，读者看到一句没头没尾的收尾。resume 前先从 transcript 里 `reading-partner.delivery` 印记之后的 assistant text 读出来拼在前面，不花额外 token

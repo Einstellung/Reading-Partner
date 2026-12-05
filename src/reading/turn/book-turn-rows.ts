@@ -8,7 +8,7 @@
 // all the runtime's; this only maps them and reports the ending.
 
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
-import type { Receipt, ToolStatus } from "../../ai/turn-view/tool-status";
+import { isVisualReceipt, type Receipt, type ToolStatus } from "../../ai/turn-view/tool-status";
 import { applyRowChange } from "../../ai/turn-view/turn-rows";
 import type { TurnResult } from "../../legion/durable/extension";
 import type { WithdrawnSteer } from "../../legion/durable/turn";
@@ -131,6 +131,11 @@ export function turnEnd(
   rows: CallRow[],
   stopped: WithdrawnSteer[] | undefined,
 ): Exclude<BookTurnEnd, { kind: "stalled" }> {
+  if (stopped || result?.status !== "done" || result.refusal !== undefined) {
+    rows = rows.map((row) => row.tools?.some((tool) => isVisualReceipt(tool.receipt))
+      ? { ...row, tools: row.tools.filter((tool) => !isVisualReceipt(tool.receipt)) }
+      : row);
+  }
   if (result?.refusal !== undefined) return { kind: "refused", rows, message: result.refusal };
   if (stopped) return { kind: "stopped", rows, steers: stopped };
   if (!result) return { kind: "failed", rows, message: "the turn did not finish" };

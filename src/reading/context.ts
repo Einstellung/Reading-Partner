@@ -4,12 +4,13 @@
 // this module stays headless and unit-testable. Full-text helpers are 1-based.
 
 import { Type } from "typebox";
-import type { AgentTool } from "../legion/durable/contract";
+import type { AgentTool, ToolSource } from "../legion/durable/contract";
 import { clipToTokens } from "../legion/subagent/brief";
 import { estimateTextTokens } from "../budget";
 import { clipWords } from "../platform/std/text";
 import {
   formatPages,
+  formattedPageRange,
   formatSearch,
   MAX_PAGES,
   type PageLabel,
@@ -18,6 +19,7 @@ import {
 import type { Fulltext } from "../fulltext/types";
 import { PAGE_WINDOW_RADIUS } from "./figures/page-window";
 import { pageRangeLabel } from "../ai/turn-view/tool-labels";
+import { issueVisualSource } from "../visuals/sources";
 
 // Engine annotation page (0-based position.pageIndex) -> 1-based page for the
 // full-text helpers. Defined with the annotation shape it reads so the units
@@ -191,17 +193,36 @@ export function buildReadingTools(ctx: {
   // The book's supplements (docs/67). Searched alongside the topic; read with
   // read_supplement, which is mounted elsewhere.
   supplements?: TopicMaterial[];
+  visualSource?: { documentId: string; title: string };
 }): AgentTool[] {
-  const { currentFulltext, materials, pageAnchor, supplements = [] } = ctx;
+  const { currentFulltext, materials, pageAnchor, supplements = [], visualSource } = ctx;
   const searchable = [...materials, ...supplements];
   const tools: AgentTool[] = [];
 
   if (currentFulltext?.status === "ok") {
+    const source = (args: Record<string, unknown>, text: string): ToolSource | undefined => {
+      if (!visualSource || text.trim() === "") return undefined;
+      const { lo, hi } = formattedPageRange(currentFulltext.pages.length, Math.round(Number(args.from)), Math.round(Number(args.to)));
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return undefined;
+      const { documentId, title } = visualSource;
+      const pages = lo === hi ? `p. ${lo}` : `pp. ${lo}–${hi}`;
+      return {
+        label: title ? `${title.slice(0, 65)}, ${pages}` : pages,
+        value: {
+          documentId,
+          revision: `${documentId}:${currentFulltext.version}:${currentFulltext.paginationVersion ?? 0}`,
+          from: lo,
+          to: hi,
+          text,
+        },
+      };
+    };
     tools.push({
       name: "read_pages",
       replay: "safe",
       label: (args) => pageRangeLabel(args),
       effect: "read",
+      ...(visualSource ? { turnScoped: true as const, source } : {}),
       description:
         "Read a page range from the book the user is currently in. Pages are 1-based and inclusive; at most " +
         `${MAX_PAGES} pages per call.`,
@@ -211,13 +232,16 @@ export function buildReadingTools(ctx: {
       }),
       // Each page header carries the citation shorthand for that page, so the
       // model copies an anchor it can see rather than assembling one.
-      execute: async (args) =>
-        formatPages(
+      async execute(args, call) {
+        const text = formatPages(
           currentFulltext,
           Math.round(Number(args.from)),
           Math.round(Number(args.to)),
           (p) => `=== Page ${p} === ${pageAnchor ? pageAnchor(p) : `[p.${p}]`}`,
-        ),
+        );
+        const data = call && source(args, text);
+        return data ? text + await issueVisualSource(call, data.label, data.value) : text;
+      },
     });
   }
 

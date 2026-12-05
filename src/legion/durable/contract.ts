@@ -5,6 +5,7 @@
 // soul's catalogue) imports a file with no runtime in it.
 
 import type { TSchema } from "typebox";
+import type { JsonValue } from "@earendil-works/chord/json";
 import type { ResponseHead, StreamOutcome } from "../../ai/providers";
 import type { Receipt } from "../../ai/turn-view/tool-status";
 
@@ -45,6 +46,20 @@ export type ToolEffect = "read" | "write";
 // the whole of its visibility.
 export type ToolGate = "card" | "trial" | "instruction";
 
+/** Data a read can attest it actually returned, for a program using that read. */
+export interface ToolSource {
+  label: string;
+  value: JsonValue;
+}
+
+/** The durable invocation and a transaction over state private to this turn. */
+export interface TurnToolCall {
+  id: string;
+  turn: string;
+  signal: AbortSignal | undefined;
+  update<T>(key: string, change: (value: JsonValue | undefined) => { state: JsonValue; result: T }): Promise<T>;
+}
+
 // A tool the model can call. `parameters` is a TypeBox schema (e.g.
 // Type.Object({...}) / StringEnum(...)) — the same shape pi's Tool expects.
 // `execute` receives arguments already validated/coerced against that schema and
@@ -66,9 +81,15 @@ export interface AgentTool {
   // Safe to run a second time when a process died with this call in flight. A
   // turn finished by a later process (legion/durable/recover.ts) runs such a call
   // again; every other tool is handed pi's synthetic "execution was
-  // interrupted" result instead, whatever it had already done. Only for tools
-  // that read: running one twice must cost nothing but the read.
+  // interrupted" result instead, whatever it had already done. A tool
+  // must be safe to repeat with the same call id and arguments.
   replay?: "safe";
+  // Request the current durable turn and its cancellation signal when mounted.
+  turnScoped?: true;
+  // Provenance for a successful read, independent of its model-facing text.
+  source?(args: Record<string, unknown>, text: string): ToolSource | undefined;
+  // A tool on the desk can consume run_code's returned JSON and the reads it used.
+  captureProgramResult?(value: unknown, sources: readonly string[], call: TurnToolCall): Promise<string>;
   // The reader is not shown this call: no phase, no trace line, no receipt; it
   // stays in the stored trace. For bookkeeping the app does on its own behalf —
   // the memory writes — which is a record of the turn and not something the
@@ -77,7 +98,7 @@ export interface AgentTool {
   // record is complete, it is only unshown, and a quiet call that fails keeps
   // its red line like any other.
   quiet?: true;
-  execute(args: Record<string, any>): Promise<string | ToolResult>;
+  execute(args: Record<string, any>, call?: TurnToolCall): Promise<string | ToolResult>;
 }
 
 export interface AgentToolStart {

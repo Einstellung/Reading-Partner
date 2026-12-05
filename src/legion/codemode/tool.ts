@@ -19,6 +19,7 @@ import type { CodemodeJsonSchema, CodemodeResult, CodemodeTool } from "@earendil
 import { t } from "../../i18n";
 import type { AgentTool } from "../durable/contract";
 import type { DurableTool } from "../durable/tools";
+import { toolLabel } from "../durable/tool-result";
 import { defaultRunner, runProgram, type SandboxLimits, type SandboxRunner } from "./sandbox";
 import { appQuickJsWasm, type QuickJsWasm } from "./wasm";
 
@@ -79,34 +80,40 @@ export function codemodeReach(tools: readonly AgentTool[]): AgentTool[] {
 /** `tools` with run_code added over them, when there is a read for it to call and it is not there already. */
 export function withCodemode(tools: readonly AgentTool[], deps: CodemodeDeps = {}): AgentTool[] {
   if (tools.some((tool) => tool.name === CODEMODE_TOOL)) return [...tools];
-  if (codemodeReach(tools).length === 0) return [...tools];
+  if (codemodeReach(tools).length === 0 && !tools.some((tool) => tool.captureProgramResult)) return [...tools];
   return [...tools, buildCodemodeTool(tools, deps)];
 }
 
 /** run_code over the reads among `tools`, which is the turn's final list. */
 export function buildCodemodeTool(tools: readonly AgentTool[], deps: CodemodeDeps = {}): AgentTool {
   const reach = codemodeReach(tools);
+  const capture = tools.find((tool) => tool.captureProgramResult)?.captureProgramResult;
   return {
     name: CODEMODE_TOOL,
     label: () => t("chat.runCode.running"),
     effect: "read",
     // A program can only read, so running it again costs the reads and nothing else.
     replay: "safe",
+    ...(capture ? { turnScoped: true as const } : {}),
     description: CODEMODE_DESCRIPTION,
     parameters: Type.Object({ code: Type.String({ description: CODE_PARAMETER_DESCRIPTION }) }),
-    execute: async (args) => {
+    execute: async (args, call) => {
       const code = String(args.code ?? "");
       if (code.trim() === "") throw new Error(`${CODEMODE_TOOL} needs a program in code.`);
       const max = deps.maxCalls ?? CODEMODE_CALLS;
       const calls = { left: max, max };
+      const sources = call && capture ? new Set<string>() : undefined;
       const result = await runProgram(code, {
-        tools: reach.map((tool) => sandboxTool(tool, calls)),
+        tools: reach.map((tool) => sandboxTool(tool, calls, sources)),
         wasm: deps.wasm ?? appQuickJsWasm,
         limits: { ...CODEMODE_LIMITS, ...deps.limits },
         runner: deps.runner ?? defaultRunner(),
         ...(deps.spawn ? { spawn: deps.spawn } : {}),
       });
-      return reportResult(result, deps.outputChars ?? CODEMODE_OUTPUT_CHARS);
+      const text = reportResult(result, deps.outputChars ?? CODEMODE_OUTPUT_CHARS);
+      return call && capture && sources && result.ok && result.value !== undefined
+        ? text + await capture(result.value, [...sources], call)
+        : text;
     },
   };
 }
@@ -114,7 +121,7 @@ export function buildCodemodeTool(tools: readonly AgentTool[], deps: CodemodeDep
 // One read as the VM sees it. Arguments are checked and coerced against the
 // tool's schema the way the turn's own loop does before `execute`; the result
 // is the text the model would have been handed, images left out.
-export function sandboxTool(tool: AgentTool, calls: { left: number; max: number }): CodemodeTool {
+export function sandboxTool(tool: AgentTool, calls: { left: number; max: number }, sources?: Set<string>): CodemodeTool {
   const inputSchema = tool.parameters as unknown as CodemodeJsonSchema;
   const outputSchema: CodemodeJsonSchema = { type: "string" };
   return {
@@ -135,7 +142,12 @@ export function sandboxTool(tool: AgentTool, calls: { left: number; max: number 
         arguments: (args ?? {}) as Parameters<typeof validateToolArguments>[1]["arguments"],
       }) as Record<string, unknown>;
       const result = await tool.execute(validated);
-      return typeof result === "string" ? result : result.text;
+      const text = typeof result === "string" ? result : result.text;
+      if (sources && text.trim() !== "") {
+        const label = tool.source ? tool.source(validated, text)?.label : toolLabel(tool, validated);
+        if (label) sources.add(label);
+      }
+      return text;
     },
   };
 }

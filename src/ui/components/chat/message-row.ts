@@ -7,7 +7,7 @@ import type { ChatPart } from './chatParts';
 
 export type CardPart = Extract<ChatPart, { type: 'card' }>;
 export type TextPart = Extract<ChatPart, { type: 'text' }>;
-export type TicketPart = Extract<ChatPart, { type: 'receipt' } | { type: 'dispatch' } | { type: 'picture' }>;
+export type TicketPart = Extract<ChatPart, { type: 'receipt' | 'dispatch' | 'picture' | 'visual' }>;
 
 // `tools` is the whole trace when any of it is visible, null when there is none
 // to draw: a trace of nothing but quiet calls draws nothing at all, and must not
@@ -59,7 +59,7 @@ export function messageRowLayout(
 	// What this round wrote down and what it sent off, between the words and the
 	// trace: the records of the turn, in the order the calls finished.
 	const tickets = parts.filter(
-		(p): p is TicketPart => p.type === 'receipt' || p.type === 'dispatch' || p.type === 'picture',
+		(p): p is TicketPart => p.type === 'receipt' || p.type === 'dispatch' || p.type === 'picture' || p.type === 'visual',
 	);
 	const tools = toolPart && visibleTrace(toolPart.tools).length ? toolPart.tools : null;
 

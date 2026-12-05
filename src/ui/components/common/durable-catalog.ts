@@ -38,6 +38,7 @@ import { buildMealsCatalogTools } from "../../../meals/tools";
 import { buildBackgroundStatusTool } from "../../../legion/status/tool";
 import { buildWebSearchTool } from "../../../websearch/tool";
 import { buildDrawPictureTool } from "../../../pictures/tool";
+import { buildRenderVisualTool } from "../../../visuals/tool";
 import { buildCodemodeTool } from "../../../legion/codemode";
 import { buildEditTools } from "../../../housekeeper/write";
 import type { AgentTool } from "../../../legion/durable/contract";
@@ -77,6 +78,7 @@ export function appToolCatalog(): AgentTool[] {
     buildReadPageTool(inert({ fetchFn: noFetch })),
     buildWebSearchTool(inert({ search: async () => ({ text: "", sources: [] }) })),
     buildDrawPictureTool({ start: async () => "" }),
+    buildRenderVisualTool({ threadId: "catalog" }),
     subagentTool(buildResearchAgent(inert({})), inert({})),
     buildTakeLinkTool(inert({ links: () => [], origin: { place: "door", date: "" } })),
     ...buildMealsCatalogTools(inert({ threadId: "", ports: {} })),

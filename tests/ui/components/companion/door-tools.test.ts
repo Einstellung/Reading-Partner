@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS } from "../../../../src/platform/app/settings";
 import { openDoorTurn } from "../../../../src/soul";
 import { ABOUT_APP_TOOL } from "../../../../src/soul/intro";
 import { doorTools, doorToolsPrompt, type DoorToolPorts } from "../../../../src/ui/components/companion/door-tools";
+import { VISUAL_GUIDE } from "../../../../src/visuals/guide";
 import { WEB_SEARCH_PROMPT, WEB_SEARCH_UNAVAILABLE_PROMPT } from "../../../../src/websearch/prompt";
 import { installAppData } from "../../../support/appdata-fake";
 import { toolText } from "../../../support/tool-text";
@@ -31,13 +32,13 @@ test("the door says when to search where it can, and that it cannot where it can
   const names = searching.map((t) => t.name);
   expect(names).toContain("web_search");
   expect(names).toContain("read_page");
-  expect(doorToolsPrompt(searching)).toBe(WEB_SEARCH_PROMPT);
+  expect(doorToolsPrompt(searching)).toBe([WEB_SEARCH_PROMPT, VISUAL_GUIDE].filter(Boolean).join("\n\n"));
 
   const notSearching = doorTools(
     ports({ defaultProviderId: "groq", defaultModelId: providers.groq.getModels()[0].id, everydayModelId: null }),
   );
   expect(notSearching.map((t) => t.name)).not.toContain("web_search");
-  expect(doorToolsPrompt(notSearching)).toBe(WEB_SEARCH_UNAVAILABLE_PROMPT);
+  expect(doorToolsPrompt(notSearching)).toBe([WEB_SEARCH_UNAVAILABLE_PROMPT, VISUAL_GUIDE].filter(Boolean).join("\n\n"));
 });
 
 test("about_app at the door lists draw_picture when the surface mounts it", async () => {
@@ -57,5 +58,8 @@ test("about_app at the door lists draw_picture when the surface mounts it", asyn
     expect(turn!.tools.some((tool) => tool.name === "draw_picture")).toBe(ready);
     expect(turn!.systemPrompt.includes(DRAW_PICTURE_PROMPT)).toBe(ready);
     expect(toolText(await about.execute({})).includes("- draw_picture: Draw a picture")).toBe(ready);
+    expect(turn!.tools.map((tool) => tool.name)).toContain("render_visual");
+    expect(turn!.systemPrompt).toContain(VISUAL_GUIDE);
+    expect(toolText(await about.execute({}))).toContain("- render_visual: Place one interactive explanation");
   }
 });
