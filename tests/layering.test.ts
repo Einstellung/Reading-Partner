@@ -273,6 +273,13 @@ const LAYER: Record<string, Layer> = {
   // The explanatory visuals the companion writes as code (docs/reading/1007):
   // the render_visual tool, the frame runtime and the precheck.
   visuals: "domain",
+  // Below visuals: the shared types, the sandboxed frame, the precheck that
+  // drives it, and the model's writing guide. Top-level visuals (the tool)
+  // imports these; none of them imports the top level.
+  "visuals/contract": "domain",
+  "visuals/frame": "domain",
+  "visuals/precheck": "domain",
+  "visuals/guide": "domain",
   reading: "domain",
   "reading/chapters": "domain",
   // A reading turn's own corner: the desk assembly's tool set and history
