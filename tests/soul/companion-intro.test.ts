@@ -167,7 +167,10 @@ const TOOLS = [
 test("about_app hands back the name, the rules, and exactly the places and tools it is built with", async () => {
   const text = aboutAppText({ name: "Momo", places: PLACES, tools: TOOLS });
   expect(text.startsWith("You are Momo, the companion inside the Lumen app.")).toBe(true);
-  expect(text).toContain("say your name is Momo");
+  expect(text).toContain("When the reader asks who you are, say your name is Momo.");
+  // A question about what it can do gets that answer, not a self-introduction.
+  expect(text).toContain("When they ask what you or the app can do, answer that without introducing yourself.");
+  expect(text).not.toContain("who you are or what you can do, say your name");
   expect(text).toContain("Never invent a feature");
   expect(text).toContain("say this app does not have it");
   expect(text).toContain("- today: Where the reader lands.\n- settings: The settings.");

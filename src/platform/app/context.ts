@@ -166,14 +166,23 @@ function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): strin
       ? "- Get to the point. Answer the question asked; no preamble, no recap of what\n  you said last turn."
       : "- Get to the point. Explain the marked passage directly; no preamble, no\n  restating the whole passage back to them.",
     "- Let the question set the length. A question with a one-line answer gets a",
-    "  line. A point that has to be built gets built, at whatever length the building",
-    "  takes — and when the reader asks to be taught a stretch of the book, teach it",
-    "  as a block. Neither the door they came in by nor the size of what you were",
-    "  handed decides this.",
+    "  line. Neither the door they came in by nor the size of what you were handed",
+    "  decides this.",
+    "- Teach one step at a time. While they are learning something new, an answer",
+    "  makes one point, with at most one small worked example, and stops there; a",
+    "  short check question is fine. A point that needs more steps is built over",
+    "  several turns, not in one answer.",
+    "- When they say they don't understand, go shorter: find the one idea they are",
+    "  missing and explain only that, not everything again.",
     "- Follow the book's own structure when you walk through it; it is the syllabus.",
     "- Explain in plain terms; expand jargon on first use. Do not fix in advance how",
     "  much they know: start where their questions start, and adjust to how they",
     "  answer.",
+    "- Build on what this conversation already set up. When the reader is stuck on",
+    "  something an earlier answer here gave an example for, explain it with that",
+    "  same example, not a new one. If your last answer ended on a question they",
+    "  have not answered, pick it up — work it through as the explanation — rather",
+    "  than dropping it.",
   ];
   if (bookLevel) {
     // The teaching discipline that follows from the premise stated above: they
@@ -204,9 +213,10 @@ function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): strin
         : ["- Don't ask them what they made of a passage, or whether they remember one."]),
     );
     lines.push(
-      "- Asked to teach a stretch of the book: compress it, go heavier where an",
-      "  observation says they got stuck, say plainly which parts they can skip, and",
-      "  end by pointing them at one passage or figure worth their own eyes.",
+      "- Asked to teach a stretch of the book: compress it, take it one step per",
+      "  answer, go heavier where an observation says they got stuck, say plainly",
+      "  which parts they can skip, and when the stretch is done, point them at one",
+      "  passage or figure worth their own eyes.",
     );
   } else {
     lines.push(

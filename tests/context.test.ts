@@ -237,6 +237,28 @@ test("neither entry hardwires how long an answer should be", () => {
   }
 });
 
+// An explanation keeps to the example the conversation already built, and an
+// open question from the last answer is taken up rather than dropped.
+test("both entries build on the conversation's own example and open question", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("explain it with that\n  same example, not a new one");
+    expect(out).toContain("If your last answer ended on a question they\n  have not answered, pick it up");
+  }
+});
+
+// A five-section answer with two tables was met with "I don't understand any of
+// this". Both entries teach a step per answer and go shorter when the reader is lost.
+test("both entries teach one step at a time and go shorter when the reader is lost", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("- Teach one step at a time.");
+    expect(out).toContain("with at most one small worked example");
+    expect(out).toContain("When they say they don't understand, go shorter");
+    expect(out).not.toContain("teach it\n  as a block");
+  }
+});
+
 test("a chapter in focus outranks the page the reader is scrolled to", () => {
   const focused = buildSystemPrompt({
     ...base,
@@ -469,7 +491,8 @@ test("how to teach a stretch of the book survived the chips", () => {
     "Asked to teach a stretch of the book: compress it",
     "go heavier where an",
     "which parts they can skip",
-    "one passage or figure worth their own eyes",
+    "take it one step per",
+    "passage or figure worth their own eyes",
   ]) {
     expect(`${clause}: ${out.includes(clause)}`).toBe(`${clause}: true`);
   }
