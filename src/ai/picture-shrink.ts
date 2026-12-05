@@ -8,8 +8,8 @@
 // the rule is testable without one. A picture that will not decode or encode is
 // kept as the provider sent it: failing to shrink never loses the picture.
 
-import { decodeBlob, scaledSize } from "../../ai/image-utils";
-import { sniffImageType } from "../../ai/image-generation";
+import { decodeBlob, scaledSize } from "./image-utils";
+import { sniffImageType } from "./image-generation";
 
 export const MAX_PICTURE_EDGE = 1024;
 export const PICTURE_JPEG_QUALITY = 0.85;

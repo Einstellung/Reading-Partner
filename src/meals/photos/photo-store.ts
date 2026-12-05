@@ -17,7 +17,7 @@ import { bytesToBase64 } from "../../platform/std/base64";
 import { isObject } from "../../platform/std/json";
 import { dishDrawingKey, withoutPhoto, type PhotoCache } from "./dish-photos";
 import { DRAWINGS_DIR, drawingPath, withClaimsReleased } from "./dish-drawing";
-import { shrinkDrawnPicture, webviewPictureResizer, type PictureResizer } from "./picture-shrink";
+import { shrinkDrawnPicture, webviewPictureResizer, type PictureResizer } from "../../ai/picture-shrink";
 import { isDishDrawing, MEALS_VERSION, type DishPhotoEntry } from "../plan/types";
 
 /** The byte half of the store: where a drawn picture's file is put and read back. */
