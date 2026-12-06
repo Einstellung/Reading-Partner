@@ -42,7 +42,7 @@ impl LocalSlot {
         let mut guard = self.engine.lock().unwrap_or_else(|p| p.into_inner());
         if guard.is_none() {
             let cfg = crate::moss_nano::engine::Config {
-                threads: 4,
+                threads: 2,
                 speed: DEFAULT_SPEED,
                 execution: crate::moss_nano::engine::ExecutionMode::Cpu,
                 ..Default::default()

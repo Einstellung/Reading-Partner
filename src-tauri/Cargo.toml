@@ -88,7 +88,7 @@ rusqlite = { version = "0.40.2", features = ["bundled"] }
 # On-device Kokoro TTS (plugins/voice/src/kokoro) is linked on iOS only: the
 # ONNX Runtime static library is fetched by ort-sys's build script.
 [target.'cfg(target_os = "ios")'.dependencies]
-tauri-plugin-voice = { path = "../plugins/voice", features = ["kokoro", "moss-nano", "apple-coreml"] }
+tauri-plugin-voice = { path = "../plugins/voice", features = ["kokoro", "moss-nano"] }
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-haptics = "2"
