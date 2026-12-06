@@ -69,6 +69,11 @@ const buttonVariants = cva(
         // rather than ink, so the choice shows without a heavy block.
         "soft-selected":
           "border-0 bg-accent-line/22 font-medium text-accent-line can-hover:enabled:hover:bg-accent-line/28",
+        // A notice that is also a control (the desktop's Update pill): the
+        // accent's line around a faint wash of it, so it reads as news rather
+        // than as one more tool in the bar.
+        "accent-outline":
+          "border border-accent-line/45 bg-accent-line/8 font-medium text-accent-line can-hover:enabled:hover:bg-accent-line/15",
         // Voice chat with the companion (companion/DoorChat.tsx): the blue of his light,
         // greyed where a call cannot start, and the dark end that replaces it
         // during a call (also the hang-up on his body).

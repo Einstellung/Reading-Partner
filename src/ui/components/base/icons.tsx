@@ -201,6 +201,9 @@ export function IconSend({ size = 16 }: IconProps) {
 	);
 }
 
+// The same up arrow on the desktop's Update pill.
+export const IconArrowUp = IconSend;
+
 // Down arrow for a transcript's jump to its newest message: the send arrow turned.
 export function IconArrowDown({ size = 16 }: IconProps) {
 	return (
@@ -765,23 +768,6 @@ export function IconChevronRight({ size = 20 }: IconProps) {
 			strokeLinejoin="round"
 		>
 			<path d="M7.5 4.5L13 10L7.5 15.5" />
-		</svg>
-	);
-}
-
-// The shell sidebar's "Restart to update" (docs/76): an arrow coming round to
-// where it started.
-export function IconRestart({ size = 20 }: IconProps) {
-	return (
-		<svg
-			{...svgProps(size)}
-			stroke="currentColor"
-			strokeWidth="1.4"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M16 10A6 6 0 1 1 13.8 5.35" />
-			<path d="M14.2 2.8V5.7H11.3" />
 		</svg>
 	);
 }

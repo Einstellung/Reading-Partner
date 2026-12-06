@@ -30,7 +30,12 @@ const tauriHost: UpdateHost = {
     if (!update) return null;
     return {
       version: update.version,
-      download: () => update.download(),
+      download: (onEvent) =>
+        update.download((e) => {
+          if (e.event === "Started") onEvent({ kind: "started", total: e.data.contentLength ?? null });
+          else if (e.event === "Progress") onEvent({ kind: "progress", bytes: e.data.chunkLength });
+          else onEvent({ kind: "finished" });
+        }),
       install: () => update.install(),
       close: () => update.close(),
     };

@@ -15,8 +15,7 @@ import { useRef } from "react";
 
 import appIcon from "../../assets/app-icon.png";
 import { useT } from "../../../i18n";
-import { IconBooks, IconMeals, IconGear, IconRestart, IconSidebar, IconToday } from "../base/icons";
-import { restartLabel, type UpdateState } from "../../../platform/app/update-policy";
+import { IconBooks, IconMeals, IconGear, IconSidebar, IconToday } from "../base/icons";
 import { shellNavItems, type ShellNavId } from "../base/shell-nav";
 import {
   SIDEBAR_ROW_ACTIVE,
@@ -46,7 +45,6 @@ function Row(props: {
   collapsed: boolean;
   active?: boolean;
   title?: string;
-  disabled?: boolean;
   onClick: () => void;
   children?: React.ReactNode;
 }) {
@@ -64,7 +62,6 @@ function Row(props: {
       title={props.title ?? props.label}
       aria-label={props.title ?? props.label}
       aria-current={props.active ? "page" : undefined}
-      disabled={props.disabled}
       onClick={props.onClick}
     >
       <Icon size={20} />
@@ -109,12 +106,6 @@ export default function AppSidebar(props: {
   // anything from `lg` up; below it the class strings resolve to the rail
   // either way.
   collapsed: boolean;
-  // A new desktop version downloaded and waiting (docs/76). The row appears
-  // only then, above Settings, and restarts into it on a click. Omitted, or
-  // "none", draws nothing — which is every phone and every check that found
-  // nothing.
-  update?: UpdateState;
-  onApplyUpdate?: () => void;
   // Whether the meals line is shown (the Meals experiment, docs/73). Off, and
   // its row is not in the column at all.
   meals?: boolean;
@@ -150,17 +141,6 @@ export default function AppSidebar(props: {
       ))}
 
       <span className="flex-1" />
-
-      {props.update && restartLabel(props.update) && (
-        <Row
-          label={props.update.kind === "installing" ? t("shell.sidebar.updating") : t("shell.sidebar.restartToUpdate")}
-          icon={IconRestart}
-          collapsed={collapsed}
-          title={restartLabel(props.update) ?? undefined}
-          disabled={props.update.kind === "installing"}
-          onClick={() => props.onApplyUpdate?.()}
-        />
-      )}
 
       <Row
         label={t("shell.nav.settings")}
