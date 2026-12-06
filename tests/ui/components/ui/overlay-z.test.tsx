@@ -125,37 +125,37 @@ function openConfirm(node: ReactNode): { box: string[]; backdrop: string[] } {
   };
 }
 
-test("a confirm opened from a floating surface clears that surface", () => {
-  const { box, backdrop } = openConfirm(
-    <OverlaySurface layer="floating">
-      <DeleteThreadButton onDelete={() => {}} />
-    </OverlaySurface>,
-  );
+test("a confirm opened from a floater clears it, with no surface to declare", () => {
+  // The bubble used to wrap itself in a "floating" surface to lift its
+  // confirms. The dialog rung now sits above every floater, so the same
+  // confirm lands there wherever it was opened.
+  const { box, backdrop } = openConfirm(<DeleteThreadButton onDelete={() => {}} />);
   // The backdrop too, and on the same rung: it is what makes the bubble read as
   // out of play while the question is up.
-  expect(box).toEqual([OVERLAY_Z.floatingDialog]);
-  expect(backdrop).toEqual([OVERLAY_Z.floatingDialog]);
-});
-
-test("the same confirm on the app's own surface stays on the dialog rung", () => {
-  const { box, backdrop } = openConfirm(<DeleteThreadButton onDelete={() => {}} />);
   expect(box).toEqual([OVERLAY_Z.dialog]);
   expect(backdrop).toEqual([OVERLAY_Z.dialog]);
 });
 
-test("the floating dialog rung clears the floaters and stays under the anchored one", () => {
-  const rung = (name: keyof typeof OVERLAY_Z) => Number(/^z-\[?(\d+)/.exec(OVERLAY_Z[name])![1]);
-  // Above floatingTop as well as floating: a modal box with a reachable control
-  // still painting over it is not modal.
-  expect(rung("floatingDialog")).toBeGreaterThan(rung("floatingTop"));
-  // And under the anchored rung, or a Select opened inside the confirm would
-  // open behind it — the original bug, one level in (docs/pitfall/103).
-  expect(rung("floatingDialog")).toBeLessThan(rung("anchored"));
+test("a confirm on the license gate clears the gate", () => {
+  const { box, backdrop } = openConfirm(
+    <OverlaySurface layer="lock">
+      <DeleteThreadButton onDelete={() => {}} />
+    </OverlaySurface>,
+  );
+  expect(box).toEqual([OVERLAY_Z.lockDialog]);
+  expect(backdrop).toEqual([OVERLAY_Z.lockDialog]);
 });
 
-test("the reading bubble says which rung it stands on", () => {
-  // Where the fix lives. The confirm is portalled to <body> and cannot tell what
-  // opened it; the surface is the only thing that knows.
-  const source = readFileSync(join(SRC, "ui/components/chat/call/CallBubble.tsx"), "utf8");
-  expect(source).toContain('<OverlaySurface layer="floating">');
+// The third bug of the shape: Lumen's call key stands on floatingTop on every
+// page, so any dialog on a lower rung had a live-looking, dead call key painted
+// over its veil (docs/pitfall/1020).
+test("the dialog rung clears every non-modal surface and stays under the anchored one", () => {
+  const rung = (name: keyof typeof OVERLAY_Z) => Number(/^z-\[?(\d+)/.exec(OVERLAY_Z[name])![1]);
+  for (const below of ["toast", "page", "floating", "floatingTop"] as const) {
+    expect(rung("dialog")).toBeGreaterThan(rung(below));
+  }
+  // And under the anchored rung, or a Select opened inside a dialog would open
+  // behind it — the original bug, one level in (docs/pitfall/103).
+  expect(rung("dialog")).toBeLessThan(rung("anchored"));
+  expect(rung("lockDialog")).toBeGreaterThan(rung("lock"));
 });

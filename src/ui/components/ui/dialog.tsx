@@ -4,9 +4,10 @@
 //   the two things everything portalled out of this directory has to do
 //   (ui/overlay.tsx). The generated `z-50` is gone from both contents and the
 //   overlay: the layer comes from the scale, so a caller never invents one, and
-//   which rung of it comes from the surface the dialog was opened from — a
-//   dialog opened from one of the hand-placed floaters has to cover that floater
-//   (useDialogLayer, docs/pitfall/211). The full-screen page is the exception:
+//   which rung of it comes from the surface the dialog was opened from — the
+//   dialog rung, above every floater, except on the license gate, which sits
+//   above the whole scale (useDialogLayer, docs/pitfall/211 and 1020). The
+//   full-screen page is the exception:
 //   it is a surface in its own right and names its own rung.
 // - the width is the caller's, and it is a `w-*`. max-width belongs to the
 //   safe-area utility alone — two of them at equal specificity would be settled

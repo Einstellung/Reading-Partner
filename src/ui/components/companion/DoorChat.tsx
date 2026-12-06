@@ -57,7 +57,7 @@ import { holdInView } from "../common/stick-to-bottom";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { ShellKeyboardContext, useShellKeyboard, type ShellKeyboard } from "../common/useKeyboardInset";
-import { BottomSheetLayer, OVERLAY_Z, OverlaySurface } from "../ui/overlay";
+import { BottomSheetLayer, OVERLAY_Z } from "../ui/overlay";
 import { SHEET_INSET, SHEET_RADIUS_PX } from "../base/shell-sheet";
 import { sidebarEdge } from "../base/sidebar-edge";
 import { fullPadding, panelPadding } from "./door-panel";
@@ -407,46 +407,42 @@ export function DoorChat({
 
 	if (form === "page") {
 		return (
-			<OverlaySurface layer="floating">
-				<div
-					role="dialog"
-					aria-label={t("shell.door.title", { name: companionName })}
-					className={cn(
-						"flex flex-col bg-chat-surface motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
-						// Beside the sidebar it is a page like the others, on the sheet's
-						// footprint (base/shell-sheet.ts), so the safe area is outside it.
-						besideSidebar ? "overflow-hidden" : "inset-0 p-safe",
-						inSettings ? "fixed" : "absolute",
-						OVERLAY_Z.floating,
-					)}
-					style={besideSidebar ? SHEET_FOOTPRINT : undefined}
-				>
-					{view}
-				</div>
-			</OverlaySurface>
+			<div
+				role="dialog"
+				aria-label={t("shell.door.title", { name: companionName })}
+				className={cn(
+					"flex flex-col bg-chat-surface motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+					// Beside the sidebar it is a page like the others, on the sheet's
+					// footprint (base/shell-sheet.ts), so the safe area is outside it.
+					besideSidebar ? "overflow-hidden" : "inset-0 p-safe",
+					inSettings ? "fixed" : "absolute",
+					OVERLAY_Z.floating,
+				)}
+				style={besideSidebar ? SHEET_FOOTPRINT : undefined}
+			>
+				{view}
+			</div>
 		);
 	}
 
 	if (form === "sheet") {
+		// Two boxes: the rise is a CSS animation, and an animation's transform
+		// would win over the pull's inline one under it.
 		return (
-			<OverlaySurface layer="floating">
-				{/* Two boxes: the rise is a CSS animation, and an animation's
-				    transform would win over the pull's inline one under it. */}
-				<div
-					role="dialog"
-					aria-label={t("shell.door.title", { name: companionName })}
-					className={cn(
-						"inset-0 motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300",
-						inSettings ? "fixed" : "absolute",
-						OVERLAY_Z.floating,
-					)}
-				>
-					<div ref={sheetRef} className="flex h-full flex-col bg-chat-surface p-safe">
-						<BottomSheetLayer />
-						{view}
-					</div>
+			<div
+				role="dialog"
+				aria-label={t("shell.door.title", { name: companionName })}
+				className={cn(
+					"inset-0 motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300",
+					inSettings ? "fixed" : "absolute",
+					OVERLAY_Z.floating,
+				)}
+			>
+				<div ref={sheetRef} className="flex h-full flex-col bg-chat-surface p-safe">
+					<BottomSheetLayer />
+					{view}
 				</div>
-			</OverlaySurface>
+			</div>
 		);
 	}
 
@@ -454,31 +450,29 @@ export function DoorChat({
 	// pads for none; only the shell's `cramped` still applies.
 	const inPanel: ShellKeyboard = { covered: 0, cramped: shellKeyboard?.cramped ?? false };
 	return (
-		<OverlaySurface layer="floating">
+		<div
+			className={cn(
+				"pointer-events-none absolute inset-0 flex flex-col justify-end",
+				full ? "items-stretch" : mirrored ? "items-start pl-safe-4" : "items-end pr-safe-4",
+				OVERLAY_Z.floating,
+			)}
+			style={full ? fullPadding(shellKeyboard) : panelPadding(shellKeyboard, liftPx)}
+		>
 			<div
+				role="dialog"
+				aria-label={t("shell.door.title", { name: companionName })}
 				className={cn(
-					"pointer-events-none absolute inset-0 flex flex-col justify-end",
-					full ? "items-stretch" : mirrored ? "items-start pl-safe-4" : "items-end pr-safe-4",
-					OVERLAY_Z.floating,
+					"pointer-events-auto flex min-h-0 flex-col overflow-hidden bg-chat-surface",
+					full
+						? "h-full w-full"
+						: "h-[36rem] max-h-full w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border shadow-lg",
 				)}
-				style={full ? fullPadding(shellKeyboard) : panelPadding(shellKeyboard, liftPx)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") onClose();
+				}}
 			>
-				<div
-					role="dialog"
-					aria-label={t("shell.door.title", { name: companionName })}
-					className={cn(
-						"pointer-events-auto flex min-h-0 flex-col overflow-hidden bg-chat-surface",
-						full
-							? "h-full w-full"
-							: "h-[36rem] max-h-full w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border shadow-lg",
-					)}
-					onKeyDown={(event) => {
-						if (event.key === "Escape") onClose();
-					}}
-				>
-					<ShellKeyboardContext.Provider value={inPanel}>{view}</ShellKeyboardContext.Provider>
-				</div>
+				<ShellKeyboardContext.Provider value={inPanel}>{view}</ShellKeyboardContext.Provider>
 			</div>
-		</OverlaySurface>
+		</div>
 	);
 }
