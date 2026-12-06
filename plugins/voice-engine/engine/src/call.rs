@@ -163,11 +163,19 @@ impl ModelPaths {
     }
 
     pub fn missing(&self) -> Vec<PathBuf> {
-        [&self.silero, &self.smart_turn, &self.asr_model, &self.asr_mmproj, &self.kokoro_model]
+        let mut out: Vec<PathBuf> = [&self.silero, &self.smart_turn, &self.asr_model, &self.asr_mmproj]
             .into_iter()
             .filter(|p| !p.is_file())
             .cloned()
-            .collect()
+            .collect();
+        let has_moss = self
+            .moss_nano_dir
+            .as_deref()
+            .is_some_and(moss_nano_onnx::manifest::is_ready);
+        if !has_moss && !self.kokoro_model.is_file() {
+            out.push(self.kokoro_model.clone());
+        }
+        out
     }
 }
 
@@ -391,7 +399,9 @@ impl Engine {
         let end = smart_turn::SmartTurn::load(&paths.smart_turn, threads.smart_turn).map_err(|e| self.fail(&e))?;
         let recogniser = Arc::new(asr::Recogniser::spawn(&paths.asr_model, &paths.asr_mmproj, threads.asr));
         recogniser.set_context(contextual_strings);
-        self.ensure_kokoro(&paths.kokoro_model, threads.kokoro);
+        if paths.kokoro_model.is_file() {
+            self.ensure_kokoro(&paths.kokoro_model, threads.kokoro);
+        }
         if let Some(dir) = &paths.moss_nano_dir {
             self.ensure_moss_nano(dir, threads.kokoro);
         }

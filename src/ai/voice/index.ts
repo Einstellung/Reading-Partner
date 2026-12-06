@@ -118,6 +118,7 @@ export const ttsEngineBridge: TtsEngineBridge = { invoke };
 
 export {
   TTS_ENGINE_COMMANDS,
+  checkTtsEngineUpdate,
   engineDownloadState,
   runMossNanoBench,
   selectTtsEngine,

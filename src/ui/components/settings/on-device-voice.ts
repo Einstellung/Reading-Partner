@@ -1,33 +1,27 @@
 // The "On-device voice" row of the Voice output section on iOS and of the Voice
-// call section on Android: the Kokoro weights download, and on Android the
-// listening models with it (ai/voice/kokoro.ts). What the row shows is a function of
-// the plugin's status, and the plugin is polled rather than heard from, so the
-// polling loop is here too, with its clock as a parameter.
+// call section on Android: downloads/verifies the latest MOSS-TTS-Nano voice
+// pack (+ Android listening models), checks Hugging Face for model updates, and
+// offers one-click "Replace with latest" when an older/legacy pack is installed.
 
 import {
-  kokoroStatus,
-  startKokoroDownload,
-  type KokoroBridge,
-  type KokoroStatus,
-  type KokoroVariant,
-} from "../../../ai/voice/kokoro";
+  checkTtsEngineUpdate,
+  startTtsEngineDownload,
+  ttsEngineStatus,
+  type TtsEngineBridge,
+  type TtsEnginesStatus,
+} from "../../../ai/voice/tts-engine";
 import { currentPlatform } from "../../../platform/app/platform";
 
-// The one variant the app speaks with. Not the user's to pick.
-export const VOICE_VARIANT: KokoroVariant = "fp32";
+// plugins/voice-engine/moss-nano-onnx/src/manifest.rs total (10 files).
+export const FALLBACK_TOTAL_BYTES = 362_420_402;
 
-// plugins/voice-engine/kokoro-onnx/src/manifest.rs: the fp32 model plus the two voice
-// files. Only for the hint before the first status read lands, or when it
-// never does; every number on screen otherwise comes from the plugin.
-export const FALLBACK_TOTAL_BYTES = 339_369_442 + 2 * 522_240;
-
-// Android downloads the listening models too (docs/companion/89, "Model
-// files"): Kokoro 340,413,922 + Qwen3-ASR 484,216,288 + its mmproj 214,392,480
+// Android listening models: Qwen3-ASR 484,216,288 + mmproj 214,392,480
 // + Silero 2,327,524 + Smart Turn int8 8,679,182.
-export const ANDROID_FALLBACK_TOTAL_BYTES = 1_050_029_396;
+export const ANDROID_LISTEN_TOTAL_BYTES = 484_216_288 + 214_392_480 + 2_327_524 + 8_679_182;
 
-// Whether this host's voice is a call (listening and speaking) rather than
-// speech alone.
+// Total initial Android download: MOSS-Nano (362,420,402) + listening pack (709,615,474).
+export const ANDROID_FALLBACK_TOTAL_BYTES = FALLBACK_TOTAL_BYTES + ANDROID_LISTEN_TOTAL_BYTES;
+
 export function isCallVoice(host: string = currentPlatform()): boolean {
   return host === "android";
 }
@@ -36,83 +30,92 @@ export function fallbackTotalBytes(host: string = currentPlatform()): number {
   return isCallVoice(host) ? ANDROID_FALLBACK_TOTAL_BYTES : FALLBACK_TOTAL_BYTES;
 }
 
-// Whether every file the host needs is on disk and verified: the Kokoro
-// variant, and where there is a listening package, that too. An absent
-// `listenReady` is iOS (or an older plugin), which has no such package.
-export function voiceReady(s: KokoroStatus | null, variant: KokoroVariant = VOICE_VARIANT): boolean {
-  if (!s) return false;
-  return s.ready.includes(variant) && (s.listenReady ?? true);
+export function voiceReady(status: TtsEnginesStatus | null): boolean {
+  if (!status) return false;
+  if (!status.latestReady && !status.usingLegacy) return false;
+  return !isCallVoice() || status.listenReady;
 }
 
-const VARIANT_FILE: Record<KokoroVariant, string> = {
-  fp32: "onnx/model.onnx",
-  fp16: "onnx/model_fp16.onnx",
-  int8: "onnx/model_int8.onnx",
-};
-
-// Bytes on disk and in all for one variant, read off the per-file list rather
-// than off haveBytes/totalBytes: those two count only what this process was
-// asked to fetch, so after a relaunch they are zero even with half the model
-// already on disk.
-export function variantBytes(
-  s: KokoroStatus,
-  variant: KokoroVariant,
-): { have: number; total: number } {
-  let have = 0;
-  let total = 0;
-  for (const f of s.files) {
-    if (f.path !== VARIANT_FILE[variant] && !f.path.startsWith("voices/")) continue;
-    have += f.have;
-    total += f.size;
+export function voiceBytes(status: TtsEnginesStatus): { have: number; total: number } {
+  const mossTotal = status.mossNano.totalBytes > 0 ? status.mossNano.totalBytes : FALLBACK_TOTAL_BYTES;
+  const mossHave = status.mossNano.haveBytes;
+  if (!isCallVoice()) {
+    return { have: Math.min(mossHave, mossTotal), total: mossTotal };
   }
-  for (const f of s.listen ?? []) {
-    have += f.have;
-    total += f.size;
-  }
-  if (total === 0) return { have: 0, total: fallbackTotalBytes() };
+  const listenTotal =
+    status.listenTotalBytes > 0 ? status.listenTotalBytes : ANDROID_LISTEN_TOTAL_BYTES;
+  const listenHave = status.listenHaveBytes;
+  const total = mossTotal + listenTotal;
+  const have = mossHave + listenHave;
   return { have: Math.min(have, total), total };
 }
 
 export type VoiceRowView =
   | { kind: "idle"; totalMB: number; resumable: boolean; percent: number }
   | { kind: "starting"; totalMB: number }
-  | { kind: "downloading"; percent: number; haveMB: number; totalMB: number }
-  | { kind: "failed"; error: string; percent: number; haveMB: number; totalMB: number }
+  | { kind: "downloading"; percent: number; haveMB: number; totalMB: number; replacing: boolean }
+  | { kind: "update-available"; updateMB: number; totalMB: number; legacy: boolean }
+  | { kind: "failed"; error: string; percent: number; haveMB: number; totalMB: number; replacing: boolean }
   | { kind: "ready" };
 
 export function megabytes(bytes: number): number {
   return Math.round(bytes / 1_000_000);
 }
 
-// Floored, and held under 100 until the plugin says the variant is verified:
-// the last file can be all on disk and still fail its checksum.
 export function percentOf(have: number, total: number): number {
   if (total <= 0) return 0;
   return Math.min(99, Math.floor((have / total) * 100));
 }
 
-// What the row says. `status` is null until the first read succeeds (or when
-// it never does: off iOS, or before the plugin is up), which reads as idle.
-// `startError` is a failed invoke of the download command itself, which the
-// plugin's status never learns about. `starting` is the moment between the
-// press and the first status that shows the download running.
 export function voiceRowView(
-  status: KokoroStatus | null,
+  status: TtsEnginesStatus | null,
   opts: { startError?: string | null; starting?: boolean } = {},
 ): VoiceRowView {
-  const bytes = status ? variantBytes(status, VOICE_VARIANT) : { have: 0, total: fallbackTotalBytes() };
+  const bytes = status ? voiceBytes(status) : { have: 0, total: fallbackTotalBytes() };
   const totalMB = megabytes(bytes.total);
   const percent = percentOf(bytes.have, bytes.total);
   const haveMB = megabytes(bytes.have);
-  if (voiceReady(status)) return { kind: "ready" };
-  if (status?.running) return { kind: "downloading", percent, haveMB, totalMB };
+
+  if (!status) {
+    if (opts.startError) {
+      return { kind: "failed", error: opts.startError, percent: 0, haveMB: 0, totalMB, replacing: false };
+    }
+    if (opts.starting) return { kind: "starting", totalMB };
+    return { kind: "idle", totalMB, resumable: false, percent: 0 };
+  }
+
+  const call = isCallVoice();
+  const hasInstalled = status.latestReady || status.usingLegacy;
+  const running = status.mossNano.running || (call && status.kokoro.running);
+  if (running) {
+    return { kind: "downloading", percent, haveMB, totalMB, replacing: hasInstalled };
+  }
   if (opts.starting) return { kind: "starting", totalMB };
-  const error = opts.startError ?? status?.error ?? null;
-  if (error) return { kind: "failed", error, percent, haveMB, totalMB };
+
+  const error = opts.startError ?? status.mossNano.error ?? (call ? status.kokoro.error : null);
+  if (error) {
+    return { kind: "failed", error, percent, haveMB, totalMB, replacing: hasInstalled };
+  }
+
+  const listenOk = !call || status.listenReady;
+  if (status.latestReady && !status.updateAvailable && listenOk) {
+    return { kind: "ready" };
+  }
+
+  if (hasInstalled && (status.updateAvailable || status.usingLegacy) && listenOk) {
+    const rawUpdate = status.updateBytes > 0 ? status.updateBytes : status.mossNano.totalBytes;
+    const updateMB = Math.max(1, megabytes(rawUpdate || FALLBACK_TOTAL_BYTES));
+    return {
+      kind: "update-available",
+      updateMB,
+      totalMB,
+      legacy: status.usingLegacy,
+    };
+  }
+
   return { kind: "idle", totalMB, resumable: bytes.have > 0, percent };
 }
 
-// The scheduler, so tests can step the loop by hand.
 export interface Clock {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
@@ -121,28 +124,25 @@ export interface Clock {
 export const POLL_MS = 1000;
 
 export interface VoicePoller {
-  // Read now, and keep reading every POLL_MS while the download runs.
   kick(): void;
-  // Ask for the download, then poll it. Resolves once the command answered;
-  // a refusal is passed to onError, not thrown.
   start(): Promise<void>;
   stop(): void;
 }
 
-// One read on open (which also picks up a download already running from
-// before the settings view opened), then a read a second while `running`, and
-// nothing while idle, failed or ready. A read that throws is skipped quietly:
-// off iOS there is no plugin, and on iOS the first read can land before it is
-// up; the row then stays on whatever it last showed.
+function isRunning(s: TtsEnginesStatus): boolean {
+  return s.mossNano.running || (isCallVoice() && s.kokoro.running);
+}
+
 export function createVoicePoller(
-  bridge: KokoroBridge,
-  onStatus: (s: KokoroStatus) => void,
+  bridge: TtsEngineBridge,
+  onStatus: (s: TtsEnginesStatus) => void,
   onError: (message: string) => void,
   clock: Clock = globalThis,
 ): VoicePoller {
   let timer: unknown = null;
   let stopped = false;
   let generation = 0;
+  let checkedRemote = false;
 
   const clear = () => {
     if (timer !== null) clock.clearTimeout(timer);
@@ -150,15 +150,28 @@ export function createVoicePoller(
   };
 
   const read = async (gen: number) => {
-    let s: KokoroStatus;
+    let s: TtsEnginesStatus;
     try {
-      s = await kokoroStatus(bridge);
+      s = await ttsEngineStatus(bridge);
     } catch {
       return;
     }
     if (stopped || gen !== generation) return;
     onStatus(s);
-    if (s.running) timer = clock.setTimeout(() => void read(gen), POLL_MS);
+
+    if (!checkedRemote && !isRunning(s)) {
+      checkedRemote = true;
+      void checkTtsEngineUpdate(bridge)
+        .then((updated) => {
+          if (stopped || gen !== generation) return;
+          onStatus(updated);
+        })
+        .catch(() => {});
+    }
+
+    if (isRunning(s)) {
+      timer = clock.setTimeout(() => void read(gen), POLL_MS);
+    }
   };
 
   const kick = () => {
@@ -172,8 +185,9 @@ export function createVoicePoller(
     kick,
     async start() {
       if (stopped) return;
+      checkedRemote = true;
       try {
-        const s = await startKokoroDownload(bridge, [VOICE_VARIANT]);
+        const s = await startTtsEngineDownload(bridge, { engine: "moss-nano" });
         if (stopped) return;
         onStatus(s);
       } catch (e) {

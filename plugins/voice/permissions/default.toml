@@ -27,6 +27,7 @@ permissions = [
   "allow-kokoro-download",
   "allow-kokoro-bench",
   "allow-tts-engine-status",
+  "allow-tts-engine-check-update",
   "allow-tts-engine-select",
   "allow-tts-engine-download",
   "allow-moss-nano-bench",

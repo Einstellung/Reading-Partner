@@ -36,6 +36,7 @@ const COMMANDS: &[&str] = &[
     "kokoro_download",
     "kokoro_bench",
     "tts_engine_status",
+    "tts_engine_check_update",
     "tts_engine_select",
     "tts_engine_download",
     "moss_nano_bench",

@@ -151,6 +151,8 @@ export default {
   "optional.onDeviceVoiceFailed": "Der Download ist bei {percent} % stehen geblieben. „Erneut versuchen“ macht dort weiter.",
   "optional.onDeviceVoiceRetry": "Erneut versuchen",
   "optional.onDeviceVoiceReady": "Heruntergeladen",
+  "optional.onDeviceVoiceReplace": "Durch neueste ersetzen",
+  "optional.onDeviceVoiceUpdateHint": "Ein neueres lokales Sprachmodell ist verfügbar ({mb} MB). Zum Aktualisieren ersetzen.",
   "optional.sttKey": "Spracherkennungs-API-Schlüssel",
   "optional.sttKeyReplace": "Spracherkennungs-API-Schlüssel ersetzen",
   "optional.model": "Modell",

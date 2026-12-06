@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   TTS_ENGINE_COMMANDS,
+  checkTtsEngineUpdate,
   engineDownloadState,
   runMossNanoBench,
   selectTtsEngine,
@@ -18,6 +19,13 @@ function makeStatus(overrides: Partial<TtsEnginesStatus> = {}): TtsEnginesStatus
   return {
     active: "moss-nano",
     selected: null,
+    latestReady: false,
+    usingLegacy: true,
+    updateAvailable: true,
+    updateBytes: 362_420_402,
+    listenReady: true,
+    listenHaveBytes: 0,
+    listenTotalBytes: 0,
     engines: [
       {
         id: "moss-nano",
@@ -46,11 +54,15 @@ function makeStatus(overrides: Partial<TtsEnginesStatus> = {}): TtsEnginesStatus
       packVersion: "ep2-q4q8-v1",
       source: {
         hfHost: "https://huggingface.co",
-        ttsRepo: "org/moss-nano-serena",
-        ttsRevision: "main",
+        ttsRepo: "Hu-Lu/lumen-moss-nano-serena",
+        ttsRevision: "d033e313890848c6787daee2b3816a567db30761",
       },
       configured: true,
       root: "/tmp/voice-models/moss-nano-serena/ep2-q4q8-v1",
+      installedRevision: null,
+      latestRevision: "d033e313890848c6787daee2b3816a567db30761",
+      updateAvailable: false,
+      updateBytes: 0,
       running: false,
       current: null,
       error: null,
@@ -103,15 +115,17 @@ describe("tts-engine bridge and ACL alignment", () => {
     };
 
     await ttsEngineStatus(bridge);
+    await checkTtsEngineUpdate(bridge);
     await selectTtsEngine(bridge, "kokoro");
     await startTtsEngineDownload(bridge, {
       engine: "moss-nano",
       source: { hfHost: "https://huggingface.co", ttsRepo: "u/repo", ttsRevision: "main" },
     });
-    await runMossNanoBench(bridge, { texts: ["你好"], threads: [4], useCoreml: true });
+    await runMossNanoBench(bridge, { texts: ["你好"], threads: [2], useCoreml: false });
 
     expect(calls).toEqual([
       { command: "plugin:voice|tts_engine_status", args: undefined },
+      { command: "plugin:voice|tts_engine_check_update", args: undefined },
       { command: "plugin:voice|tts_engine_select", args: { engine: "kokoro" } },
       {
         command: "plugin:voice|tts_engine_download",
@@ -122,7 +136,7 @@ describe("tts-engine bridge and ACL alignment", () => {
       },
       {
         command: "plugin:voice|moss_nano_bench",
-        args: { args: { texts: ["你好"], threads: [4], useCoreml: true } },
+        args: { args: { texts: ["你好"], threads: [2], useCoreml: false } },
       },
     ]);
   });

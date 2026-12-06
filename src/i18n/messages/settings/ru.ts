@@ -156,6 +156,8 @@ export default {
   "optional.onDeviceVoiceFailed": "Загрузка остановилась на {percent}%. Повтор продолжит с того же места.",
   "optional.onDeviceVoiceRetry": "Повторить",
   "optional.onDeviceVoiceReady": "Загружено",
+  "optional.onDeviceVoiceReplace": "Заменить на новейшую",
+  "optional.onDeviceVoiceUpdateHint": "Доступна новая локальная голосовая модель ({mb} МБ). Замените для обновления.",
   "optional.sttKey": "API-ключ распознавания речи",
   "optional.sttKeyReplace": "Заменить API-ключ распознавания речи",
   "optional.model": "Модель",

@@ -114,6 +114,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::kokoro_download,
             commands::kokoro_bench,
             commands::tts_engine_status,
+            commands::tts_engine_check_update,
             commands::tts_engine_select,
             commands::tts_engine_download,
             commands::moss_nano_bench
@@ -125,8 +126,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             #[cfg(target_os = "android")]
             let (voice, models, moss_models, link) = {
                 let voice = android::init(app, api)?;
-                let (models, link) = (voice.models(), voice.link());
-                let moss_models = Arc::new(moss_nano::download::Downloader::new(voice.base_dir()));
+                let (models, moss_models, link) =
+                    (voice.models(), voice.moss_models(), voice.link());
                 (voice, models, moss_models, Some(link))
             };
             #[cfg(not(target_os = "android"))]

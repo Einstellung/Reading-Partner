@@ -1,4 +1,4 @@
-// Pluggable on-device TTS engine bridge (`MOSS-TTS-Nano` + `Kokoro`).
+// Pluggable on-device TTS engine bridge (`MOSS-TTS-Nano` + legacy `Kokoro`).
 // Every function accepts a `TtsEngineBridge` parameter so all command shapes
 // and state transitions can be tested directly under `bun`.
 
@@ -6,6 +6,7 @@ import type { KokoroStatus, KokoroVariant } from "./kokoro";
 
 export const TTS_ENGINE_COMMANDS = {
   status: "plugin:voice|tts_engine_status",
+  checkUpdate: "plugin:voice|tts_engine_check_update",
   select: "plugin:voice|tts_engine_select",
   download: "plugin:voice|tts_engine_download",
   benchMossNano: "plugin:voice|moss_nano_bench",
@@ -31,6 +32,10 @@ export interface MossNanoStatus {
   source: MossNanoSource;
   configured: boolean;
   root: string;
+  installedRevision: string | null;
+  latestRevision: string;
+  updateAvailable: boolean;
+  updateBytes: number;
   running: boolean;
   current: string | null;
   error: string | null;
@@ -55,6 +60,13 @@ export interface TtsEngineEntry {
 export interface TtsEnginesStatus {
   active: TtsEngineId;
   selected: TtsEngineId | null;
+  latestReady: boolean;
+  usingLegacy: boolean;
+  updateAvailable: boolean;
+  updateBytes: number;
+  listenReady: boolean;
+  listenHaveBytes: number;
+  listenTotalBytes: number;
   engines: TtsEngineEntry[];
   mossNano: MossNanoStatus;
   kokoro: KokoroStatus;
@@ -74,6 +86,10 @@ export interface TtsEngineBridge {
 
 export function ttsEngineStatus(bridge: TtsEngineBridge): Promise<TtsEnginesStatus> {
   return bridge.invoke<TtsEnginesStatus>(TTS_ENGINE_COMMANDS.status);
+}
+
+export function checkTtsEngineUpdate(bridge: TtsEngineBridge): Promise<TtsEnginesStatus> {
+  return bridge.invoke<TtsEnginesStatus>(TTS_ENGINE_COMMANDS.checkUpdate);
 }
 
 export function selectTtsEngine(

@@ -151,6 +151,8 @@ export default {
   "optional.onDeviceVoiceFailed": "Le téléchargement s’est arrêté à {percent} %. Réessayer reprend là où il s’est arrêté.",
   "optional.onDeviceVoiceRetry": "Réessayer",
   "optional.onDeviceVoiceReady": "Téléchargée",
+  "optional.onDeviceVoiceReplace": "Remplacer par la dernière",
+  "optional.onDeviceVoiceUpdateHint": "Un modèle vocal local plus récent est disponible ({mb} Mo). Remplacez pour mettre à jour.",
   "optional.sttKey": "Clé API de transcription",
   "optional.sttKeyReplace": "Remplacer la clé API de transcription",
   "optional.model": "Modèle",

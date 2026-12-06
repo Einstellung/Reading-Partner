@@ -55,6 +55,13 @@ pub struct TtsEngineEntry {
 pub struct TtsEnginesStatus {
     pub active: TtsEngineId,
     pub selected: Option<TtsEngineId>,
+    pub latest_ready: bool,
+    pub using_legacy: bool,
+    pub update_available: bool,
+    pub update_bytes: u64,
+    pub listen_ready: bool,
+    pub listen_have_bytes: u64,
+    pub listen_total_bytes: u64,
     pub engines: Vec<TtsEngineEntry>,
     pub moss_nano: MossNanoStatus,
     pub kokoro: KokoroModelStatus,
@@ -147,8 +154,24 @@ impl TtsRegistry {
         let kokoro_status = self.kokoro_models.status();
         let active = self.active_engine();
         let selected = *self.selected.lock().unwrap();
-
         let kokoro_ready = kokoro_status.ready.contains(&KokoroVariant::Fp32);
+        let latest_ready = moss_status.ready;
+        let using_legacy = !latest_ready && kokoro_ready;
+        let update_available = if moss_status.ready {
+            moss_status.update_available
+        } else {
+            using_legacy
+        };
+        let update_bytes = if moss_status.ready {
+            moss_status.update_bytes
+        } else if using_legacy {
+            moss_status.total_bytes
+        } else {
+            0
+        };
+        let listen_have_bytes: u64 = kokoro_status.listen.iter().map(|f| f.have).sum();
+        let listen_total_bytes: u64 = kokoro_status.listen.iter().map(|f| f.size).sum();
+
         let kokoro_have: u64 = kokoro_status
             .files
             .iter()
@@ -173,7 +196,7 @@ impl TtsRegistry {
                 supported: self.moss_voice.is_some(),
                 configured: moss_status.configured,
                 ready: moss_status.ready,
-                downloading: moss_status.running,
+                downloading: moss_status.running || (!kokoro_status.listen_ready && kokoro_status.running),
                 have_bytes: moss_status.have_bytes,
                 total_bytes: moss_status.total_bytes,
                 error: moss_status.error.clone(),
@@ -194,6 +217,13 @@ impl TtsRegistry {
         TtsEnginesStatus {
             active,
             selected,
+            latest_ready,
+            using_legacy,
+            update_available,
+            update_bytes,
+            listen_ready: kokoro_status.listen_ready,
+            listen_have_bytes,
+            listen_total_bytes,
             engines,
             moss_nano: moss_status,
             kokoro: kokoro_status,

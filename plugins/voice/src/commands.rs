@@ -420,6 +420,18 @@ pub(crate) async fn tts_engine_status<R: Runtime>(
         .status())
 }
 
+/// Query Hugging Face for the latest MOSS-Nano pack metadata and return updated status.
+#[command]
+pub(crate) async fn tts_engine_check_update<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<crate::tts::registry::TtsEnginesStatus> {
+    let models = app.state::<crate::moss_nano::MossNanoModels>().0.clone();
+    let _ = models.check_remote_update().await;
+    Ok(app
+        .state::<std::sync::Arc<crate::tts::registry::TtsRegistry>>()
+        .status())
+}
+
 /// Persist and switch the active on-device TTS engine.
 #[command]
 pub(crate) async fn tts_engine_select<R: Runtime>(
@@ -431,7 +443,7 @@ pub(crate) async fn tts_engine_select<R: Runtime>(
         .map_err(crate::Error::Speech)
 }
 
-/// Start background download for the requested TTS engine.
+/// Start background download for the requested TTS engine (or replace with latest).
 #[command]
 pub(crate) async fn tts_engine_download<R: Runtime>(
     app: AppHandle<R>,
@@ -445,6 +457,13 @@ pub(crate) async fn tts_engine_download<R: Runtime>(
             let root = models.prepare_root()?.to_path_buf();
             app.voice().exclude_from_backup(root.display().to_string()).await?;
             models.start(source);
+            #[cfg(target_os = "android")]
+            {
+                let kokoro = app.state::<crate::kokoro::KokoroModels>().0.clone();
+                if !kokoro.listen_ready() {
+                    kokoro.start_listen_only();
+                }
+            }
         }
         crate::tts::registry::TtsEngineId::Kokoro => {
             let models = app.state::<crate::kokoro::KokoroModels>().0.clone();

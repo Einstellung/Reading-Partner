@@ -148,6 +148,8 @@ export default {
   "optional.onDeviceVoiceFailed": "다운로드가 {percent}%에서 멈췄습니다. 다시 시도하면 멈춘 곳부터 이어받습니다.",
   "optional.onDeviceVoiceRetry": "다시 시도",
   "optional.onDeviceVoiceReady": "다운로드됨",
+  "optional.onDeviceVoiceReplace": "최신 버전으로 교체",
+  "optional.onDeviceVoiceUpdateHint": "새 기기 내 음성 모델(약 {mb} MB)이 있습니다. 교체하면 최신 버전으로 업데이트됩니다.",
   "optional.sttKey": "음성 인식 API 키",
   "optional.sttKeyReplace": "음성 인식 API 키 교체",
   "optional.model": "모델",

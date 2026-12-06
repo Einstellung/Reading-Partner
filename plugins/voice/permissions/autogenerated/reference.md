@@ -30,6 +30,7 @@ Dictate on the device: start, stop and cancel a hold, let the microphone go when
 - `allow-kokoro-download`
 - `allow-kokoro-bench`
 - `allow-tts-engine-status`
+- `allow-tts-engine-check-update`
 - `allow-tts-engine-select`
 - `allow-tts-engine-download`
 - `allow-moss-nano-bench`
@@ -689,6 +690,32 @@ Enables the stop_speaking command without any pre-configured scope.
 <td>
 
 Denies the stop_speaking command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-tts-engine-check-update`
+
+</td>
+<td>
+
+Enables the tts_engine_check_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-tts-engine-check-update`
+
+</td>
+<td>
+
+Denies the tts_engine_check_update command without any pre-configured scope.
 
 </td>
 </tr>

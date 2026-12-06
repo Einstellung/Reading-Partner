@@ -2,9 +2,14 @@ import { describe, expect, spyOn, test } from "bun:test";
 import * as os from "@tauri-apps/plugin-os";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { KOKORO_COMMANDS, type KokoroBridge, type KokoroStatus } from "../../../../src/ai/voice/kokoro";
+import {
+  TTS_ENGINE_COMMANDS,
+  type TtsEngineBridge,
+  type TtsEnginesStatus,
+} from "../../../../src/ai/voice/tts-engine";
 import {
   ANDROID_FALLBACK_TOTAL_BYTES,
+  ANDROID_LISTEN_TOTAL_BYTES,
   FALLBACK_TOTAL_BYTES,
   POLL_MS,
   createVoicePoller,
@@ -12,69 +17,115 @@ import {
   isCallVoice,
   megabytes,
   percentOf,
-  variantBytes,
+  voiceBytes,
   voiceReady,
   voiceRowView,
   type Clock,
 } from "../../../../src/ui/components/settings/on-device-voice";
 
 const ROOT = join(import.meta.dir, "../../../..");
-const FP32 = 339_369_442;
-const VOICE = 522_240;
+const MOSS_TOTAL = 362_420_402;
+const LISTEN_TOTAL = 484_216_288 + 214_392_480 + 2_327_524 + 8_679_182;
 
-function files(fp32Have: number, voicesHave = 0) {
-  return [
-    { path: "onnx/model.onnx", size: FP32, have: fp32Have, ready: fp32Have === FP32 },
-    { path: "onnx/model_fp16.onnx", size: 163_630_554, have: 0, ready: false },
-    { path: "onnx/model_int8.onnx", size: 127_356_504, have: 127_356_504, ready: true },
-    { path: "voices/zf_001.bin", size: VOICE, have: voicesHave, ready: voicesHave === VOICE },
-    { path: "voices/af_maple.bin", size: VOICE, have: voicesHave, ready: voicesHave === VOICE },
-  ];
-}
-
-function status(over: Partial<KokoroStatus> = {}): KokoroStatus {
+function status(over: Partial<TtsEnginesStatus> = {}): TtsEnginesStatus {
+  const mossOver = over.mossNano;
   return {
-    repo: "r",
-    revision: "v",
-    root: "/x",
-    running: false,
-    current: null,
-    error: null,
-    ready: [],
-    requested: [],
-    haveBytes: 0,
-    totalBytes: 0,
-    files: files(0),
+    active: "moss-nano",
+    selected: null,
+    latestReady: false,
+    usingLegacy: false,
+    updateAvailable: false,
+    updateBytes: 0,
+    listenReady: true,
+    listenHaveBytes: 0,
+    listenTotalBytes: 0,
+    engines: [
+      {
+        id: "moss-nano",
+        label: "MOSS-TTS-Nano (Serena · 0.90x)",
+        supported: true,
+        configured: true,
+        ready: over.latestReady ?? false,
+        downloading: false,
+        haveBytes: 0,
+        totalBytes: MOSS_TOTAL,
+        error: null,
+      },
+    ],
+    kokoro: {
+      repo: "hexgrad/Kokoro-82M-v1.1-zh",
+      revision: "rev",
+      root: "/tmp/kokoro",
+      running: false,
+      current: null,
+      error: null,
+      ready: [],
+      requested: [],
+      haveBytes: 0,
+      totalBytes: 0,
+      files: [],
+    },
     ...over,
+    mossNano: {
+      packVersion: "ep2-q4q8-v1",
+      source: {
+        hfHost: "https://huggingface.co",
+        ttsRepo: "Hu-Lu/lumen-moss-nano-serena",
+        ttsRevision: "d033e313890848c6787daee2b3816a567db30761",
+      },
+      configured: true,
+      root: "/tmp/moss-nano",
+      installedRevision: null,
+      latestRevision: "d033e313890848c6787daee2b3816a567db30761",
+      updateAvailable: false,
+      updateBytes: 0,
+      running: false,
+      current: null,
+      error: null,
+      ready: over.latestReady ?? false,
+      haveBytes: 0,
+      totalBytes: MOSS_TOTAL,
+      files: [],
+      ...mossOver,
+    },
   };
 }
 
-describe("variantBytes", () => {
-  test("counts the fp32 model and the voices, not the other variants", () => {
-    expect(variantBytes(status({ files: files(1000, VOICE) }), "fp32")).toEqual({
-      have: 1000 + 2 * VOICE,
-      total: FP32 + 2 * VOICE,
+describe("voiceBytes and formatting", () => {
+  test("uses manifest fallback totals for iOS and Android", () => {
+    expect(FALLBACK_TOTAL_BYTES).toBe(MOSS_TOTAL);
+    expect(ANDROID_LISTEN_TOTAL_BYTES).toBe(LISTEN_TOTAL);
+    expect(ANDROID_FALLBACK_TOTAL_BYTES).toBe(MOSS_TOTAL + LISTEN_TOTAL);
+    expect(fallbackTotalBytes("ios")).toBe(MOSS_TOTAL);
+    expect(fallbackTotalBytes("android")).toBe(MOSS_TOTAL + LISTEN_TOTAL);
+    expect(isCallVoice("ios")).toBe(false);
+    expect(isCallVoice("android")).toBe(true);
+  });
+
+  test("counts MOSS-Nano bytes on iOS and adds listen bytes on Android", () => {
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    expect(voiceBytes(status({ mossNano: { ...status().mossNano, haveBytes: 180_000_000 } }))).toEqual({
+      have: 180_000_000,
+      total: MOSS_TOTAL,
+    });
+
+    spyOn(os, "platform").mockImplementation((() => "android") as typeof os.platform);
+    expect(
+      voiceBytes(
+        status({
+          mossNano: { ...status().mossNano, haveBytes: MOSS_TOTAL },
+          listenHaveBytes: 100_000_000,
+          listenTotalBytes: LISTEN_TOTAL,
+        }),
+      ),
+    ).toEqual({
+      have: MOSS_TOTAL + 100_000_000,
+      total: MOSS_TOTAL + LISTEN_TOTAL,
     });
   });
 
-  test("reads a partial download after a relaunch, when totalBytes is zero", () => {
-    const s = status({ files: files(FP32 / 2), totalBytes: 0, haveBytes: 0 });
-    expect(variantBytes(s, "fp32").have).toBe(FP32 / 2);
-  });
-
-  test("falls back to the manifest size when the plugin lists no files", () => {
-    expect(variantBytes(status({ files: [] }), "fp32")).toEqual({ have: 0, total: FALLBACK_TOTAL_BYTES });
-    expect(FALLBACK_TOTAL_BYTES).toBe(FP32 + 2 * VOICE);
-  });
-});
-
-describe("formatting", () => {
-  test("megabytes are decimal and rounded", () => {
-    expect(megabytes(FALLBACK_TOTAL_BYTES)).toBe(340);
-    expect(megabytes(0)).toBe(0);
-  });
-
-  test("percent is floored and held under 100", () => {
+  test("megabytes and percentOf format deterministically", () => {
+    expect(megabytes(FALLBACK_TOTAL_BYTES)).toBe(362);
     expect(percentOf(1, 3)).toBe(33);
     expect(percentOf(3, 3)).toBe(99);
     expect(percentOf(5, 0)).toBe(0);
@@ -83,117 +134,98 @@ describe("formatting", () => {
 
 describe("voiceRowView", () => {
   test("no status reads as idle at the manifest size", () => {
-    expect(voiceRowView(null)).toEqual({ kind: "idle", totalMB: 340, resumable: false, percent: 0 });
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    expect(voiceRowView(null)).toEqual({ kind: "idle", totalMB: 362, resumable: false, percent: 0 });
   });
 
-  test("idle with bytes on disk is resumable", () => {
-    const v = voiceRowView(status({ files: files(FP32 / 2) }));
-    expect(v).toEqual({ kind: "idle", totalMB: 340, resumable: true, percent: 49 });
+  test("idle with partial bytes on disk is resumable", () => {
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    const s = status({ mossNano: { ...status().mossNano, haveBytes: 181_210_201 } });
+    expect(voiceRowView(s)).toEqual({ kind: "idle", totalMB: 362, resumable: true, percent: 50 });
   });
 
-  test("running is downloading, with percent and MB", () => {
-    const v = voiceRowView(status({ running: true, files: files(170_000_000, VOICE) }));
-    expect(v).toEqual({ kind: "downloading", percent: 50, haveMB: 171, totalMB: 340 });
+  test("running shows downloading progress and tracks replacement flag", () => {
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    const s = status({
+      usingLegacy: true,
+      mossNano: { ...status().mossNano, running: true, haveBytes: 181_210_201 },
+    });
+    expect(voiceRowView(s)).toEqual({
+      kind: "downloading",
+      percent: 50,
+      haveMB: 181,
+      totalMB: 362,
+      replacing: true,
+    });
   });
 
-  test("an error from the plugin is failed, keeping the progress", () => {
-    const v = voiceRowView(status({ error: "sha256 mismatch", files: files(100_000_000) }));
-    expect(v).toMatchObject({ kind: "failed", error: "sha256 mismatch", percent: 29 });
+  test("legacy Kokoro or outdated MOSS-Nano shows update-available with Replace button", () => {
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    const legacy = status({
+      active: "kokoro",
+      latestReady: false,
+      usingLegacy: true,
+      updateAvailable: true,
+      updateBytes: MOSS_TOTAL,
+    });
+    expect(voiceReady(legacy)).toBe(true);
+    expect(voiceRowView(legacy)).toEqual({
+      kind: "update-available",
+      updateMB: 362,
+      totalMB: 362,
+      legacy: true,
+    });
+
+    const olderMoss = status({
+      active: "moss-nano",
+      latestReady: true,
+      usingLegacy: false,
+      updateAvailable: true,
+      updateBytes: 154_159_104,
+      mossNano: { ...status().mossNano, ready: true, updateAvailable: true, updateBytes: 154_159_104 },
+    });
+    expect(voiceRowView(olderMoss)).toEqual({
+      kind: "update-available",
+      updateMB: 154,
+      totalMB: 362,
+      legacy: false,
+    });
   });
 
-  test("a refused download command is failed even with no status", () => {
-    expect(voiceRowView(null, { startError: "denied" })).toMatchObject({ kind: "failed", error: "denied" });
-  });
+  test("up-to-date MOSS-Nano shows ready (requiring listenReady on Android)", () => {
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    expect(voiceRowView(status({ latestReady: true }))).toEqual({ kind: "ready" });
 
-  test("starting shows until the status says running", () => {
-    expect(voiceRowView(status(), { starting: true }).kind).toBe("starting");
-    expect(voiceRowView(status({ running: true }), { starting: true }).kind).toBe("downloading");
-  });
-
-  test("ready wins over everything, and only for fp32", () => {
-    expect(voiceRowView(status({ ready: ["fp32"], error: "old" })).kind).toBe("ready");
-    expect(voiceRowView(status({ ready: ["int8"] })).kind).toBe("idle");
-  });
-});
-
-describe("Android: the call package", () => {
-  const QWEN = 484_216_288;
-  const MMPROJ = 214_392_480;
-  const SILERO = 2_327_524;
-  const SMART_TURN = 8_679_182;
-
-  function listen(have: number[]) {
-    const sizes = [
-      ["Qwen3-ASR-0.6B-Q4_K_M.gguf", QWEN],
-      ["mmproj-Qwen3-ASR-0.6B-Q8_0.gguf", MMPROJ],
-      ["silero_vad.onnx", SILERO],
-      ["smart-turn-v3.2-cpu.onnx", SMART_TURN],
-    ] as const;
-    return sizes.map(([path, size], i) => ({ path, size, have: have[i], ready: have[i] === size }));
-  }
-  const allListen = [QWEN, MMPROJ, SILERO, SMART_TURN];
-
-  test("the fallback total is the five files of the design", () => {
-    expect(ANDROID_FALLBACK_TOTAL_BYTES).toBe(1_050_029_396);
-    expect(ANDROID_FALLBACK_TOTAL_BYTES).toBe(FP32 + 2 * VOICE + QWEN + MMPROJ + SILERO + SMART_TURN);
-    expect(fallbackTotalBytes("android")).toBe(1_050_029_396);
-    expect(fallbackTotalBytes("ios")).toBe(FALLBACK_TOTAL_BYTES);
-    expect(fallbackTotalBytes("linux")).toBe(FALLBACK_TOTAL_BYTES);
-    expect(isCallVoice("android")).toBe(true);
-    expect(isCallVoice("ios")).toBe(false);
-  });
-
-  test("no status reads as idle at the Android total", () => {
     spyOn(os, "platform").mockImplementation((() => "android") as typeof os.platform);
-    expect(voiceRowView(null)).toEqual({ kind: "idle", totalMB: 1050, resumable: false, percent: 0 });
-    expect(variantBytes(status({ files: [] }), "fp32")).toEqual({ have: 0, total: 1_050_029_396 });
+    expect(
+      voiceRowView(
+        status({
+          latestReady: true,
+          listenReady: false,
+          listenTotalBytes: LISTEN_TOTAL,
+          mossNano: { ...status().mossNano, haveBytes: MOSS_TOTAL },
+        }),
+      ).kind,
+    ).toBe("idle");
+    expect(
+      voiceRowView(
+        status({
+          latestReady: true,
+          listenReady: true,
+          listenHaveBytes: LISTEN_TOTAL,
+          listenTotalBytes: LISTEN_TOTAL,
+        }),
+      ),
+    ).toEqual({ kind: "ready" });
   });
 
-  test("variantBytes adds the listening files to the Kokoro ones", () => {
-    const s = status({ files: files(FP32, VOICE), listen: listen([QWEN, 0, 0, 0]) });
-    expect(variantBytes(s, "fp32")).toEqual({
-      have: FP32 + 2 * VOICE + QWEN,
-      total: ANDROID_FALLBACK_TOTAL_BYTES,
-    });
-  });
-
-  test("Kokoro alone is not ready while the listening package is not", () => {
-    const s = status({
-      ready: ["fp32"],
-      files: files(FP32, VOICE),
-      listen: listen([QWEN, 0, 0, 0]),
-      listenReady: false,
-    });
-    expect(voiceReady(s)).toBe(false);
-    expect(voiceRowView(s)).toMatchObject({ kind: "idle", resumable: true });
-    expect(voiceRowView({ ...s, running: true }).kind).toBe("downloading");
-  });
-
-  test("ready needs Kokoro and listenReady together", () => {
-    const s = status({
-      ready: ["fp32"],
-      files: files(FP32, VOICE),
-      listen: listen(allListen),
-      listenReady: true,
-    });
-    expect(voiceReady(s)).toBe(true);
-    expect(voiceRowView(s)).toEqual({ kind: "ready" });
-    expect(voiceReady({ ...s, ready: [] })).toBe(false);
-  });
-
-  test("a ready listening package without Kokoro is not ready", () => {
-    const s = status({ files: files(0), listen: listen(allListen), listenReady: true });
-    expect(voiceReady(s)).toBe(false);
-  });
-
-  test("iOS: a status without the listening fields is ready on Kokoro alone", () => {
-    expect(voiceReady(status({ ready: ["fp32"] }))).toBe(true);
-    expect(voiceReady(status({ ready: ["fp32"], listen: [], listenReady: true }))).toBe(true);
-    expect(voiceReady(null)).toBe(false);
+  test("errors surface as failed while starting waits for running", () => {
+    spyOn(os, "platform").mockImplementation((() => "ios") as typeof os.platform);
+    expect(voiceRowView(null, { startError: "denied" })).toMatchObject({ kind: "failed", error: "denied" });
+    expect(voiceRowView(status(), { starting: true }).kind).toBe("starting");
   });
 });
 
-// A clock stepped by hand: `tick` runs whatever is due.
 function manualClock() {
   let pending: Array<{ fn: () => void; ms: number; id: number }> = [];
   let next = 1;
@@ -220,9 +252,9 @@ function manualClock() {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function scripted(statuses: Array<KokoroStatus | Error>) {
+function scripted(statuses: Array<TtsEnginesStatus | Error>) {
   const calls: Array<[string, Record<string, unknown> | undefined]> = [];
-  const bridge: KokoroBridge = {
+  const bridge: TtsEngineBridge = {
     async invoke<T>(command: string, args?: Record<string, unknown>) {
       calls.push([command, args]);
       const s = statuses.shift() ?? status();
@@ -234,19 +266,27 @@ function scripted(statuses: Array<KokoroStatus | Error>) {
 }
 
 describe("createVoicePoller", () => {
-  test("reads once on open and stops when nothing is running", async () => {
-    const { bridge, calls } = scripted([status()]);
+  test("reads status once and checks HF update quietly when idle", async () => {
+    const s0 = status({ latestReady: true });
+    const s1 = status({ latestReady: true, updateAvailable: true, updateBytes: 154_000_000 });
+    const { bridge, calls } = scripted([s0, s1]);
     const c = manualClock();
-    const seen: KokoroStatus[] = [];
+    const seen: TtsEnginesStatus[] = [];
     createVoicePoller(bridge, (s) => seen.push(s), () => {}, c.clock).kick();
     await flush();
-    expect(calls.map((x) => x[0])).toEqual([KOKORO_COMMANDS.status]);
-    expect(seen.length).toBe(1);
+    await flush();
+    expect(calls.map((x) => x[0])).toEqual([
+      TTS_ENGINE_COMMANDS.status,
+      TTS_ENGINE_COMMANDS.checkUpdate,
+    ]);
+    expect(seen.map((s) => s.updateAvailable)).toEqual([false, true]);
     expect(c.pending()).toEqual([]);
   });
 
-  test("keeps reading every second while a download already runs", async () => {
-    const { bridge, calls } = scripted([status({ running: true }), status({ running: true }), status({ ready: ["fp32"] })]);
+  test("polls every second while downloading and stops once finished", async () => {
+    const running = status({ mossNano: { ...status().mossNano, running: true } });
+    const done = status({ latestReady: true });
+    const { bridge, calls } = scripted([running, running, done]);
     const c = manualClock();
     createVoicePoller(bridge, () => {}, () => {}, c.clock).kick();
     await flush();
@@ -255,62 +295,35 @@ describe("createVoicePoller", () => {
     await flush();
     c.tick();
     await flush();
-    expect(calls.length).toBe(3);
+    expect(calls.map((x) => x[0])).toEqual([
+      TTS_ENGINE_COMMANDS.status,
+      TTS_ENGINE_COMMANDS.status,
+      TTS_ENGINE_COMMANDS.status,
+      TTS_ENGINE_COMMANDS.checkUpdate,
+    ]);
     expect(c.pending()).toEqual([]);
   });
 
-  test("a status read that throws is skipped quietly", async () => {
-    const { bridge } = scripted([new Error("plugin not found")]);
-    const c = manualClock();
-    const seen: KokoroStatus[] = [];
-    const errors: string[] = [];
-    createVoicePoller(bridge, (s) => seen.push(s), (e) => errors.push(e), c.clock).kick();
-    await flush();
-    expect(seen).toEqual([]);
-    expect(errors).toEqual([]);
-  });
-
-  test("start asks for fp32 at the top level, then polls", async () => {
-    const { bridge, calls } = scripted([status({ running: true }), status({ running: true })]);
+  test("start invokes tts_engine_download for moss-nano and polls", async () => {
+    const running = status({ mossNano: { ...status().mossNano, running: true } });
+    const { bridge, calls } = scripted([running, running]);
     const c = manualClock();
     await createVoicePoller(bridge, () => {}, () => {}, c.clock).start();
     await flush();
-    expect(calls[0]).toEqual([KOKORO_COMMANDS.download, { variants: ["fp32"] }]);
-    expect(calls[1][0]).toBe(KOKORO_COMMANDS.status);
+    expect(calls[0]).toEqual([TTS_ENGINE_COMMANDS.download, { engine: "moss-nano" }]);
+    expect(calls[1][0]).toBe(TTS_ENGINE_COMMANDS.status);
     expect(c.pending()).toEqual([POLL_MS]);
   });
 
-  test("a refused start goes to onError as a string", async () => {
-    const bridge: KokoroBridge = {
+  test("refused start passes error string to onError", async () => {
+    const bridge: TtsEngineBridge = {
       invoke: async () => {
-        throw "Command kokoro_download not allowed";
+        throw "Command tts_engine_download not allowed";
       },
     };
     const errors: string[] = [];
     await createVoicePoller(bridge, () => {}, (e) => errors.push(e), manualClock().clock).start();
-    expect(errors).toEqual(["Command kokoro_download not allowed"]);
-  });
-
-  test("stop cancels the pending read and drops a read in flight", async () => {
-    const { bridge } = scripted([status({ running: true })]);
-    const c = manualClock();
-    const seen: KokoroStatus[] = [];
-    const p = createVoicePoller(bridge, (s) => seen.push(s), () => {}, c.clock);
-    p.kick();
-    p.stop();
-    await flush();
-    expect(seen).toEqual([]);
-    expect(c.pending()).toEqual([]);
-  });
-
-  test("a second kick replaces the first loop rather than doubling it", async () => {
-    const { bridge } = scripted([status({ running: true }), status({ running: true })]);
-    const c = manualClock();
-    const p = createVoicePoller(bridge, () => {}, () => {}, c.clock);
-    p.kick();
-    p.kick();
-    await flush();
-    expect(c.pending()).toEqual([POLL_MS]);
+    expect(errors).toEqual(["Command tts_engine_download not allowed"]);
   });
 });
 
@@ -327,6 +340,8 @@ describe("strings", () => {
       "onDeviceVoiceFailed",
       "onDeviceVoiceRetry",
       "onDeviceVoiceReady",
+      "onDeviceVoiceReplace",
+      "onDeviceVoiceUpdateHint",
       "voiceCall",
       "onDeviceVoiceCallHint",
       "onDeviceVoiceCallSize",

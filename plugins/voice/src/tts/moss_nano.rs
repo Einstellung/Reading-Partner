@@ -2,7 +2,8 @@
 //! both in-process ONNX Runtime (iOS, behind `moss-nano` feature) and remote
 //! streaming over the `:voice` socket (Android via `EngineLink`).
 
-use std::path::{Path, PathBuf};
+#[cfg(feature = "moss-nano")]
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 #[cfg(feature = "moss-nano")]
 use std::sync::{
@@ -29,28 +30,42 @@ pub fn model_name() -> String {
 }
 
 #[cfg(feature = "moss-nano")]
+struct LoadedEngine {
+    dir: PathBuf,
+    engine: crate::moss_nano::engine::Engine,
+}
+
+#[cfg(feature = "moss-nano")]
 struct LocalSlot {
-    root: PathBuf,
-    engine: Mutex<Option<crate::moss_nano::engine::Engine>>,
-    loaded: AtomicBool,
+    models: Arc<Downloader>,
+    loaded: Mutex<Option<LoadedEngine>>,
+    ready_flag: AtomicBool,
     warming: AtomicBool,
 }
 
 #[cfg(feature = "moss-nano")]
 impl LocalSlot {
-    fn load_if_needed(&self) -> Result<(), String> {
-        let mut guard = self.engine.lock().unwrap_or_else(|p| p.into_inner());
-        if guard.is_none() {
+    fn ensure_dir(&self) -> Result<PathBuf, String> {
+        let dir = self
+            .models
+            .active_dir()
+            .unwrap_or_else(|| self.models.root().to_path_buf());
+        let mut guard = self.loaded.lock().unwrap_or_else(|p| p.into_inner());
+        let needs_reload = guard.as_ref().is_none_or(|cur| cur.dir != dir);
+        if needs_reload {
+            // Drop any older model version before loading replacement weights into RAM.
+            *guard = None;
             let cfg = crate::moss_nano::engine::Config {
                 threads: 2,
                 speed: DEFAULT_SPEED,
                 execution: crate::moss_nano::engine::ExecutionMode::Cpu,
                 ..Default::default()
             };
-            *guard = Some(crate::moss_nano::engine::Engine::load(&self.root, cfg)?);
-            self.loaded.store(true, Ordering::Release);
+            let engine = crate::moss_nano::engine::Engine::load(&dir, cfg)?;
+            *guard = Some(LoadedEngine { dir: dir.clone(), engine });
+            self.ready_flag.store(true, Ordering::Release);
         }
-        Ok(())
+        Ok(dir)
     }
 }
 
@@ -58,7 +73,7 @@ enum Mode {
     #[cfg(feature = "moss-nano")]
     Local(Arc<LocalSlot>),
     Remote {
-        root: PathBuf,
+        models: Arc<Downloader>,
         link: Arc<crate::engine_link::EngineLink>,
     },
 }
@@ -70,21 +85,21 @@ pub struct MossNanoBackend {
 
 impl MossNanoBackend {
     #[cfg(feature = "moss-nano")]
-    pub fn from_files(root: &Path) -> Self {
+    pub fn from_downloader(models: Arc<Downloader>) -> Self {
         Self {
             mode: Mode::Local(Arc::new(LocalSlot {
-                root: root.to_path_buf(),
-                engine: Mutex::new(None),
-                loaded: AtomicBool::new(false),
+                models,
+                loaded: Mutex::new(None),
+                ready_flag: AtomicBool::new(false),
                 warming: AtomicBool::new(false),
             })),
             model: model_name(),
         }
     }
 
-    pub fn remote(root: &Path, link: Arc<crate::engine_link::EngineLink>) -> Self {
+    pub fn remote_downloader(models: Arc<Downloader>, link: Arc<crate::engine_link::EngineLink>) -> Self {
         Self {
-            mode: Mode::Remote { root: root.to_path_buf(), link },
+            mode: Mode::Remote { models, link },
             model: model_name(),
         }
     }
@@ -92,12 +107,12 @@ impl MossNanoBackend {
     pub fn warm(&self) {
         #[cfg(feature = "moss-nano")]
         if let Mode::Local(slot) = &self.mode {
-            if slot.loaded.load(Ordering::Acquire) || slot.warming.swap(true, Ordering::AcqRel) {
+            if slot.warming.swap(true, Ordering::AcqRel) {
                 return;
             }
             let bg = Arc::clone(slot);
             let spawned = std::thread::Builder::new().name("moss-nano-warm".into()).spawn(move || {
-                let _ = bg.load_if_needed();
+                let _ = bg.ensure_dir();
                 bg.warming.store(false, Ordering::Release);
             });
             if spawned.is_err() {
@@ -147,12 +162,13 @@ impl TtsBackend for MossNanoBackend {
             Mode::Local(slot) => {
                 let slot = Arc::clone(slot);
                 tokio::task::spawn_blocking(move || {
-                    slot.load_if_needed().map_err(TtsError::Engine)?;
-                    let mut guard = slot.engine.lock().unwrap_or_else(|p| p.into_inner());
-                    let engine = guard
+                    slot.ensure_dir().map_err(TtsError::Engine)?;
+                    let mut guard = slot.loaded.lock().unwrap_or_else(|p| p.into_inner());
+                    let entry = guard
                         .as_mut()
                         .ok_or_else(|| TtsError::Engine("MOSS-Nano engine missing after load".into()))?;
-                    let stats = engine
+                    let stats = entry
+                        .engine
                         .synthesize_streaming(&text, DEFAULT_SPEED, |samples| {
                             if samples.is_empty() {
                                 return !out.is_closed();
@@ -169,9 +185,12 @@ impl TtsBackend for MossNanoBackend {
                 .await
                 .map_err(|e| TtsError::Engine(e.to_string()))?
             }
-            Mode::Remote { root, link } => {
+            Mode::Remote { models, link } => {
+                let root = models
+                    .active_dir()
+                    .unwrap_or_else(|| models.root().to_path_buf());
                 let mut stream = link
-                    .synthesize_text_stream("moss-nano", root, &text, DEFAULT_SPEED)
+                    .synthesize_text_stream("moss-nano", &root, &text, DEFAULT_SPEED)
                     .await
                     .map_err(TtsError::Engine)?;
                 loop {
@@ -226,18 +245,18 @@ impl MossNanoVoice {
 
     #[cfg(feature = "moss-nano")]
     pub fn on_disk(models: Arc<Downloader>) -> Self {
-        let root = models.root().to_path_buf();
+        let check = Arc::clone(&models);
         Self::new(
-            Box::new(move || models.is_ready()),
-            Box::new(move || MossNanoBackend::from_files(&root)),
+            Box::new(move || check.is_ready()),
+            Box::new(move || MossNanoBackend::from_downloader(Arc::clone(&models))),
         )
     }
 
     pub fn remote(models: Arc<Downloader>, link: Arc<crate::engine_link::EngineLink>) -> Self {
-        let root = models.root().to_path_buf();
+        let check = Arc::clone(&models);
         Self::new(
-            Box::new(move || models.is_ready()),
-            Box::new(move || MossNanoBackend::remote(&root, Arc::clone(&link))),
+            Box::new(move || check.is_ready()),
+            Box::new(move || MossNanoBackend::remote_downloader(Arc::clone(&models), Arc::clone(&link))),
         )
     }
 }

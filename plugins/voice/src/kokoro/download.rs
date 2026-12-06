@@ -319,6 +319,40 @@ impl Downloader {
         true
     }
 
+    /// Fetch only the Android listening pack (Qwen3-ASR, mmproj, Silero, Smart Turn)
+    /// when speaking uses MOSS-TTS-Nano rather than Kokoro.
+    pub fn start_listen_only(self: &Arc<Self>) -> bool {
+        {
+            let mut st = self.state.lock().unwrap();
+            if st.running || self.listen.is_empty() {
+                return false;
+            }
+            st.running = true;
+            st.error = None;
+            st.current = None;
+            st.requested.clear();
+        }
+        let this = Arc::clone(self);
+        tauri::async_runtime::spawn(async move {
+            let result = this.run_listen_only().await;
+            let mut st = this.state.lock().unwrap();
+            st.running = false;
+            st.current = None;
+            st.error = result.err();
+        });
+        true
+    }
+
+    fn wanted_listen(&self) -> impl Iterator<Item = Fetch> + '_ {
+        self.listen.iter().map(|f| Fetch {
+            name: f.path.clone(),
+            url: f.url.clone(),
+            dst: self.models.join(&f.path),
+            size: f.size,
+            sha256: f.sha256.clone(),
+        })
+    }
+
     fn wanted(&self, variants: &[Variant]) -> Vec<Fetch> {
         let kokoro = manifest::files_for(variants).into_iter().map(|f| Fetch {
             name: f.path.to_string(),
@@ -327,14 +361,7 @@ impl Downloader {
             size: f.size,
             sha256: f.sha256.to_string(),
         });
-        let listen = self.listen.iter().map(|f| Fetch {
-            name: f.path.clone(),
-            url: f.url.clone(),
-            dst: self.models.join(&f.path),
-            size: f.size,
-            sha256: f.sha256.clone(),
-        });
-        kokoro.chain(listen).collect()
+        kokoro.chain(self.wanted_listen()).collect()
     }
 
     /// The whole download in the caller's task. `start` is this on a spawn.
@@ -344,6 +371,18 @@ impl Downloader {
             .build()
             .map_err(|e| format!("No HTTP client: {e}"))?;
         for file in self.wanted(variants) {
+            self.state.lock().unwrap().current = Some(file.name.clone());
+            fetch(&client, file).await?;
+        }
+        Ok(())
+    }
+
+    async fn run_listen_only(&self) -> Result<(), String> {
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(20))
+            .build()
+            .map_err(|e| format!("No HTTP client: {e}"))?;
+        for file in self.wanted_listen() {
             self.state.lock().unwrap().current = Some(file.name.clone());
             fetch(&client, file).await?;
         }

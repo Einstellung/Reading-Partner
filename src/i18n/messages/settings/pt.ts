@@ -152,6 +152,8 @@ export default {
   "optional.onDeviceVoiceFailed": "O download parou em {percent}%. Tentar de novo continua de onde parou.",
   "optional.onDeviceVoiceRetry": "Tentar de novo",
   "optional.onDeviceVoiceReady": "Baixada",
+  "optional.onDeviceVoiceReplace": "Substituir pela mais recente",
+  "optional.onDeviceVoiceUpdateHint": "Há um modelo de voz local mais recente ({mb} MB). Substitua para atualizar.",
   "optional.sttKey": "Chave de API de STT",
   "optional.sttKeyReplace": "Substituir chave de API de STT",
   "optional.model": "Modelo",

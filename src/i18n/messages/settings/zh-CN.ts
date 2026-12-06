@@ -145,6 +145,8 @@ export default {
   "optional.onDeviceVoiceFailed": "下载在 {percent}% 处中断。重试会从中断处接着下载。",
   "optional.onDeviceVoiceRetry": "重试",
   "optional.onDeviceVoiceReady": "已下载",
+  "optional.onDeviceVoiceReplace": "替换为最新",
+  "optional.onDeviceVoiceUpdateHint": "仓库已有新版离线语音模型（约 {mb} MB），点击替换即可更新到最新版。",
   "optional.sttKey": "语音识别 API 密钥",
   "optional.sttKeyReplace": "替换语音识别 API 密钥",
   "optional.model": "模型",

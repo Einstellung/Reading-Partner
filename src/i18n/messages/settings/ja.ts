@@ -151,6 +151,8 @@ export default {
   "optional.onDeviceVoiceFailed": "ダウンロードは {percent}% で止まりました。再試行すると中断したところから続けます。",
   "optional.onDeviceVoiceRetry": "再試行",
   "optional.onDeviceVoiceReady": "ダウンロード済み",
+  "optional.onDeviceVoiceReplace": "最新版に置き換える",
+  "optional.onDeviceVoiceUpdateHint": "新しい端末内音声モデル（約 {mb} MB）があります。置き換えると最新版に更新されます。",
   "optional.sttKey": "音声認識 API キー",
   "optional.sttKeyReplace": "音声認識 API キーを置き換える",
   "optional.model": "モデル",

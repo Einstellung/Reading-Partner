@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { kokoroBridge } from "../../../ai/voice";
-import type { KokoroBridge, KokoroStatus } from "../../../ai/voice/kokoro";
+import { ttsEngineBridge } from "../../../ai/voice";
+import type { TtsEngineBridge, TtsEnginesStatus } from "../../../ai/voice/tts-engine";
 import { useT } from "../../../i18n";
 import { Button } from "../ui/button";
 import { CARD } from "./cardStyles";
 import { createVoicePoller, isCallVoice, voiceRowView, type VoicePoller } from "./on-device-voice";
 
-// The voice output card on iOS: the on-device voice's one-time download
-// (on-device-voice.ts holds the states and the polling).
-export default function OnDeviceVoiceCard({ bridge = kokoroBridge }: { bridge?: KokoroBridge }) {
+// The voice output card on iOS (and Voice call card on Android): downloads the
+// latest MOSS-TTS-Nano pack once, checks Hugging Face for newer weights, and
+// lets users replace an older/legacy pack with a single click.
+export default function OnDeviceVoiceCard({
+  bridge = ttsEngineBridge,
+}: {
+  bridge?: TtsEngineBridge;
+}) {
   const t = useT();
-  const [status, setStatus] = useState<KokoroStatus | null>(null);
+  const [status, setStatus] = useState<TtsEnginesStatus | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const poller = useRef<VoicePoller | null>(null);
@@ -46,6 +51,11 @@ export default function OnDeviceVoiceCard({ bridge = kokoroBridge }: { bridge?: 
         {view.kind === "starting" && (
           <Button type="button" variant="outline" disabled>
             {t("settings.optional.onDeviceVoiceStarting")}
+          </Button>
+        )}
+        {view.kind === "update-available" && (
+          <Button type="button" variant="outline" onClick={download}>
+            {t("settings.optional.onDeviceVoiceReplace")}
           </Button>
         )}
         {view.kind === "failed" && (
@@ -84,9 +94,11 @@ export default function OnDeviceVoiceCard({ bridge = kokoroBridge }: { bridge?: 
       <p className="m-0 text-xs text-faint-foreground">
         {view.kind === "ready"
           ? t(call ? "settings.optional.onDeviceVoiceCallHint" : "settings.optional.onDeviceVoiceHint")
-          : t(call ? "settings.optional.onDeviceVoiceCallSize" : "settings.optional.onDeviceVoiceSize", {
-              mb: view.totalMB,
-            })}
+          : view.kind === "update-available"
+            ? t("settings.optional.onDeviceVoiceUpdateHint", { mb: view.updateMB })
+            : t(call ? "settings.optional.onDeviceVoiceCallSize" : "settings.optional.onDeviceVoiceSize", {
+                mb: view.totalMB,
+              })}
       </p>
 
       {view.kind === "failed" && (
