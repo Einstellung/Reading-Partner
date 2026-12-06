@@ -107,6 +107,8 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
   installDemoAi(scenario.replies);
   const { installDemoVoice } = await import("./voice");
   installDemoVoice(scenario.voice);
+  const { installDemoUpdate, wantsDemoUpdate } = await import("./update");
+  if (wantsDemoUpdate(location.search)) await installDemoUpdate();
 
   // For a person or an agent at the console: which scenario this is, and the
   // files the app has written, so a state made by hand (a mark, a box item) can

@@ -115,7 +115,13 @@ import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
 import { useOpenDoubtJobs } from "./ui/components/common/useOpenDoubtJobs";
 import type { OpenDoubt } from "./reading/session/open-doubt";
-import { SHEET_CLASS, useShellSheet } from "./ui/components/base/shell-sheet";
+import {
+  SHEET_CLASS,
+  SHEET_UPDATE_ALONE,
+  SHEET_UPDATE_BESIDE_CALL,
+  SHEET_UPDATE_CLASS,
+  useShellSheet,
+} from "./ui/components/base/shell-sheet";
 import { boxCardGesture, withLessonBoxCards } from "./ui/components/companion/box-timeline";
 import { followBoxIntake } from "./ui/components/companion/box-follow";
 import { leaveDoor } from "./ui/components/companion/door-leave";
@@ -137,7 +143,8 @@ import { shellPlaces } from "./ui/components/base/places";
 import { registerPlaces } from "./desk";
 import { useShellBootstrap } from "./ui/components/common/useShellBootstrap";
 import { useBackgroundServices } from "./ui/components/common/useBackgroundServices";
-import { applyAppUpdate, useAppUpdate } from "./ui/components/common/useAppUpdate";
+import { startAppUpdate, useAppUpdate } from "./ui/components/common/useAppUpdate";
+import UpdateEntry from "./ui/components/common/UpdateEntry";
 import { clearScrollMemory } from "./ui/components/common/scroll-memory";
 import type { Annotation as PopupAnnotation, ToolType } from "./ui/components/reader/types";
 import type { PendingImage } from "./ui/components/chat/types";
@@ -1503,6 +1510,7 @@ export default function App() {
             onOpenBookThread={openBookThread}
             onOpenSettings={openSettings}
             settingsAlert={syncReport.alert !== "none"}
+            update={<UpdateEntry update={appUpdateState} onUpdate={startAppUpdate} />}
           />
         </header>
       )}
@@ -1526,8 +1534,6 @@ export default function App() {
             }}
             settingsAlert={syncReport.alert !== "none"}
             collapsed={shellSidebarCollapsed}
-            update={appUpdateState}
-            onApplyUpdate={applyAppUpdate}
             meals={mealsOn}
           />
         )}
@@ -1636,6 +1642,14 @@ export default function App() {
             under him (companion/LumenTop.tsx sets the property). */}
         <div className={inReader ? "contents" : SHEET_CLASS}>
         {!inReader && !doorOpen && <ShellSidebarToggle collapsed={shellSidebarCollapsed} onToggle={toggleShellSidebar} />}
+        {/* Across from the toggle, left of Lumen's call key when he is out. */}
+        {!inReader && !doorOpen && (
+          <UpdateEntry
+            update={appUpdateState}
+            onUpdate={startAppUpdate}
+            className={`${SHEET_UPDATE_CLASS} ${gates.companion ? SHEET_UPDATE_BESIDE_CALL : SHEET_UPDATE_ALONE}`}
+          />
+        )}
         <div
           className={inReader ? "contents" : "absolute inset-x-0 bottom-0"}
           style={inReader ? undefined : { top: "max(var(--lumen-free-room, 0px), var(--shell-sheet-tools-room, 0px))" }}

@@ -150,7 +150,7 @@ if (import.meta.env.VITE_SMOKE === "1") {
   // when the answer lands, and a failed ask leaves them off.
   void loadVoiceCapability();
 
-  // Look for a new desktop version now and every six hours after (docs/76).
+  // Look for a new desktop version now and every hour after (docs/76).
   // Here for the same reason as autostart: the installed bundle is the
   // machine's, whichever shell is showing. A no-op on mobile and in dev.
   startUpdateChecks();

@@ -1,5 +1,5 @@
 // The reader's top bar: navigation on the left, the annotation rack in the
-// middle, the call controls, AI entry and "More" on the right. The page number
+// middle, the Update pill, the call controls, AI entry and "More" on the right. The page number
 // is not here: it is the footer line of the reader's left panel (Sidebar).
 // While a conversation fills the page under it, the bar is that conversation's:
 // the sidebar key and one way back to the page on the left, the call controls
@@ -8,7 +8,7 @@
 // App.
 
 import { cn } from "../lib/utils";
-import { useMemo, type Ref, type RefObject } from "react";
+import { useMemo, type ReactNode, type Ref, type RefObject } from "react";
 import type { ViewInstance, ViewStats } from "../../../platform/app/reader-contract";
 import type { LevelGate } from "../../../reading/turn/call-state";
 import { useT } from "../../../i18n";
@@ -62,6 +62,8 @@ export default function ReaderTopBar(props: {
   // Lumen owns the voice session and mounts its controls here over the book.
   callControlsRef?: Ref<HTMLDivElement>;
   conversation?: ReaderBarConversation | null;
+  // The desktop's Update pill (common/UpdateEntry.tsx), first on the right.
+  update?: ReactNode;
 }) {
   const t = useT();
   const { view, stats, sidebarOpen, gate, conversation } = props;
@@ -194,6 +196,7 @@ export default function ReaderTopBar(props: {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 min-[900px]:gap-1">
+        {props.update && <div className="mr-1 flex empty:hidden">{props.update}</div>}
         {props.callControlsRef && (
           <div ref={props.callControlsRef} className="empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
         )}
