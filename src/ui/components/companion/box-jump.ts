@@ -60,19 +60,11 @@ export function stateAfterFollow(item: Pick<BoxItem, "kind" | "body">): BoxItemS
 /**
  * The cards of a line whose experiment is off are not drawn (platform/experiments):
  * one from the meals page while meals is hidden. They stay in the box untouched
- * and come back with the switch. The briefing's (Intel, removed 2026-11), by
- * origin or as a brief's issue, are never drawn; they stay in the box untouched.
+ * and come back with the switch.
  */
-const BRIEF_ISSUE_KIND = "brief-issue";
-
 export function shownBoxItems<T extends Pick<BoxItem, "origin" | "kind" | "body">>(
   items: readonly T[],
   gates: Pick<ExperimentGates, "meals">,
 ): T[] {
-  return items.filter(
-    (item) =>
-      (gates.meals || item.origin.place !== "meals") &&
-      item.origin.place !== "briefing" &&
-      item.kind !== BRIEF_ISSUE_KIND,
-  );
+  return items.filter((item) => gates.meals || item.origin.place !== "meals");
 }

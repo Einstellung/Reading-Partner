@@ -33,5 +33,6 @@ test("an item travels, merges as a lattice, and is never inferred away", () => {
   expect(isLatticeRegistered("box-item")).toBe(true);
   expect(latticeFor(SAMPLE)).not.toBeNull();
   expect(neverInferDelete(SAMPLE)).toBe(true);
-  expect(rowOf("box-item").retention).toEqual({ rule: "never" });
+  // Only Intel's leftovers are reclaimed, by the box-intel marker (src/box/intel-marker.ts).
+  expect(rowOf("box-item").retention).toEqual({ rule: "marker", marker: "box-intel" });
 });

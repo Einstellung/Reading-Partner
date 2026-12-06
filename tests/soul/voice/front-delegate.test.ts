@@ -41,7 +41,7 @@ function setup() {
     backend: bindCallBack({
       backend,
       callId: "c1",
-      deliverTo: { place: "briefing", date: "2026-10-15" },
+      deliverTo: { place: "meals" },
       kinds: () => [THINK_KIND],
     }),
     place: () => "Today's briefing.",

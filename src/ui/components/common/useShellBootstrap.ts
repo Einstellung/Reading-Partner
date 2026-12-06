@@ -73,6 +73,7 @@ import { registerRehearsalDesk } from "../../../reading/rehearsal/desk";
 import { registerRetellDesk } from "../../../reading/retell/desk";
 import type { SyncHealthReport } from "../../../platform/sync";
 import { HOUSEKEEPER_JOB, registerGarbageMarker } from "../../../housekeeper";
+import { boxIntelMarker } from "../../../box/intel-marker";
 import { bellMarker } from "../../../legion/bell";
 import { LEDGER_FOLD_JOB, runFilesMarker } from "../../../legion/ledger";
 import { registerUpkeepJob } from "../../../legion/schedule";
@@ -301,6 +302,7 @@ export function bootDomains(): void {
   registerGarbageMarker(runFilesMarker());
   registerGarbageMarker(bellMarker);
   registerGarbageMarker(liveLibraryGcMarker());
+  registerGarbageMarker(boxIntelMarker);
 }
 
 export interface ShellBootstrap {

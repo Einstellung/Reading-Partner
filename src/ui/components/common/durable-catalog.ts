@@ -82,7 +82,6 @@ export function appToolCatalog(): AgentTool[] {
     subagentTool(buildResearchAgent(inert({})), inert({})),
     buildTakeLinkTool(inert({ links: () => [], origin: { place: "door", date: "" } })),
     ...buildMealsCatalogTools(inert({ threadId: "", ports: {} })),
-    // The door's topic-search tools (docs/info/88): drafting, confirming, changing, stopping, resuming X.
     // The door's look at background work (legion/status).
     buildBackgroundStatusTool(inert({})),
     // run_code, which every soul turn and sub-agent mounts over its reads (docs/soul/686).

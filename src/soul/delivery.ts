@@ -168,9 +168,9 @@ function originOf(value: unknown): BoxOrigin | null {
       ...(typeof o.page === "number" ? { page: o.page } : {}),
     };
   }
-  if (o.place === "door" || o.place === "briefing") {
+  if (o.place === "door") {
     if (typeof o.date !== "string") return null;
-    return { place: o.place, date: o.date };
+    return { place: "door", date: o.date };
   }
   if (o.place === "meals") return { place: "meals" };
   return null;
@@ -187,7 +187,6 @@ export function originLabel(origin: BoxOrigin): string {
       ? "a book you were reading"
       : `a book you were reading, p. ${origin.page}`;
   }
-  if (origin.place === "briefing") return `the briefing of ${origin.date}`;
   if (origin.place === "meals") return "the meals conversation";
   if (origin.place === "talk") return "coaching a talk";
   if (origin.place === "retell") return "a retell";

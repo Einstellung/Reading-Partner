@@ -43,7 +43,6 @@ function originalAddress(origin: Exclude<BoxOrigin, { place: "book" }>): { key: 
     case "meals": return { key: MEALS_BOOK_ID, threadId: MEALS_THREAD_ID };
     case "talk": return { key: talkThreadKey(origin.outlineId), threadId: origin.outlineId };
     case "retell": return { key: retellThreadKey(origin.retellId), threadId: origin.retellId };
-    case "briefing": return null;
   }
 }
 

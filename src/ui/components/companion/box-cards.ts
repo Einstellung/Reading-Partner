@@ -27,7 +27,7 @@ export function badgeCount(openCount: number): number | null {
 
 /** Saved failure covers may carry the durable runtime's auth wrapper. */
 export function boxCover(item: BoxItem): string {
-  if (!item.needsDecision || item.source === "cable") return item.cover;
+  if (!item.needsDecision) return item.cover;
   return aiDisabledReply(item.cover) ?? item.cover;
 }
 
@@ -47,8 +47,6 @@ export function originLabel(origin: BoxOrigin, title: string | null): string {
     }
     case "door":
       return t("shell.box.originDoor", { date: origin.date });
-    case "briefing":
-      return t("shell.box.originBriefing", { date: origin.date });
     case "meals":
       return t("shell.box.originMeals");
     case "talk":
