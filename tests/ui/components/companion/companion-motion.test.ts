@@ -27,12 +27,7 @@ import {
 	MOUTH_SHUT,
 	MOUTH_VOICE_LEVEL,
 	REST,
-	SCAN_BEAT_MS,
-	SCAN_CYCLE_MS,
-	SCAN_DOWN,
-	SCAN_HOPS,
-	SCAN_HOP_MS,
-	SCAN_REACH,
+	EYE_TARGET,
 	actEase,
 	actFor,
 	actGaze,
@@ -46,7 +41,6 @@ import {
 	companionVisual,
 	mouthOpenness,
 	noiseAt,
-	scanGaze,
 	stepBlink,
 	stepMouth,
 	wanderGaze,
@@ -283,54 +277,61 @@ test("a level that is not a number leaves the body where it was", () => {
 	expect(Number.isFinite(v.glow)).toBe(true);
 });
 
-test("the eyes look up to think, down to check and back for the answer", () => {
-	expect(actGaze("think", 0).y).toBeLessThan(-0.5);
-	expect(Math.abs(actGaze("think", 0).x)).toBeGreaterThan(0.4);
-	expect(actGaze("check", 0).y).toBeGreaterThan(0.5);
-	expect(Math.abs(actGaze("speak", 0).y)).toBeLessThan(0.2);
-	expect(actGaze("speak", 0).x).toBe(0);
-	// Only the check moves inside its own act.
-	expect(actGaze("think", 0)).toEqual(actGaze("think", 5000));
-});
-
-test("the scan hops left and right twice and then holds a beat", () => {
-	const xs: number[] = [];
-	for (let hop = 0; hop < SCAN_HOPS; hop++) xs.push(scanGaze(hop * SCAN_HOP_MS + 10).x);
-	expect(xs).toEqual([-SCAN_REACH, SCAN_REACH, -SCAN_REACH, SCAN_REACH]);
-	// Every hop is on the desk, not on the viewer.
-	for (let t = 0; t < SCAN_CYCLE_MS; t += 20) expect(scanGaze(t).y).toBeCloseTo(SCAN_DOWN, 6);
-	// And then the beat, in the middle, for the rest of the cycle.
-	expect(scanGaze(SCAN_HOPS * SCAN_HOP_MS + 10).x).toBe(0);
-	expect(scanGaze(SCAN_CYCLE_MS - 1).x).toBe(0);
-	expect(SCAN_BEAT_MS).toBeGreaterThan(SCAN_HOP_MS * 2);
-	// Deterministic and periodic: a test states a moment and reads the hop.
-	expect(scanGaze(37)).toEqual(scanGaze(37 + SCAN_CYCLE_MS));
-	expect(scanGaze(-5)).toEqual(scanGaze(0));
-	expect(scanGaze(NaN)).toEqual(scanGaze(0));
-});
-
-test("the scan is the one place the eyes are allowed to snap", () => {
-	// A hop that eased at the resting rate would still be halfway across when
-	// the next one started.
-	expect(GAZE_K_ACT.check).toBeGreaterThan(GAZE_K_ACT.think * 2);
-	expect(GAZE_K_ACT.check).toBeGreaterThan(GAZE_K_ACT.speak * 2);
-});
-
-test("the brows are there for the work and nowhere else", () => {
-	expect(companionVisual({ ...AWAKE, act: "think" }).browOpacity).toBe(1);
-	expect(companionVisual({ ...AWAKE, act: "check" }).browOpacity).toBe(1);
-	for (const act of ["rest", "listen", "speak"] as const) {
-		expect(companionVisual({ ...AWAKE, act }).browOpacity).toBe(0);
+test("the eyes rest low to think, go to the laptop to check and come back to answer", () => {
+	// Thinking looks at nothing: nearly straight ahead, a little low, never up
+	// and away.
+	expect(Math.abs(actGaze("think").x)).toBeLessThan(0.1);
+	expect(actGaze("think").y).toBeGreaterThan(0);
+	expect(actGaze("think").y).toBeLessThan(0.35);
+	// Checking looks down and to the right, where the laptop stands.
+	expect(actGaze("check").x).toBeGreaterThan(0.4);
+	expect(actGaze("check").y).toBeGreaterThan(0.4);
+	expect(Math.hypot(actGaze("check").x, actGaze("check").y)).toBeLessThanOrEqual(1);
+	expect(Math.abs(actGaze("speak").y)).toBeLessThan(0.2);
+	expect(actGaze("speak").x).toBe(0);
+	for (const act of ["rest", "listen", "think", "check", "speak"] as const) {
+		expect(actGaze(act)).toEqual(EYE_TARGET[act]);
 	}
-	// Asleep has no brows either, however it got there.
-	expect(companionVisual({ ...AWAKE, act: "think", rest: 1 }).browOpacity).toBe(0);
 });
 
-test("the mouth has three shapes and thinking is the flat one", () => {
+test("no act moves the eyes on its own: each holds one direction for as long as it lasts", () => {
+	// The gaze is eased toward a fixed target and nothing else, so a minute
+	// into the check the eyes are where they were a second in.
+	let gaze = { x: 0, y: 0 };
+	const at: { x: number; y: number }[] = [];
+	for (let i = 0; i < 3600; i++) {
+		gaze = easeGaze(gaze, actGaze("check"), 1000 / 60, GAZE_K_ACT.check);
+		if (i === 60 || i === 3599) at.push(gaze);
+	}
+	expect(at[0].x).toBeCloseTo(at[1].x, 3);
+	expect(at[0].y).toBeCloseTo(at[1].y, 3);
+	// And the glance onto the laptop lands in about the time the laptop takes
+	// to come out, not snapping and not drifting there.
+	let g = { x: 0, y: 0 };
+	for (let i = 0; i < 18; i++) g = easeGaze(g, actGaze("check"), 1000 / 60, GAZE_K_ACT.check);
+	expect(g.x / actGaze("check").x).toBeGreaterThan(0.85);
+	g = easeGaze({ x: 0, y: 0 }, actGaze("check"), 1000 / 60, GAZE_K_ACT.check);
+	expect(g.x / actGaze("check").x).toBeLessThan(0.3);
+});
+
+test("thinking and checking hold still: no sway of their own", () => {
+	for (const act of ["think", "check"] as const) {
+		expect(ACT[act].swayAmp).toBe(0);
+		expect(ACT[act].swayMs).toBe(0);
+		// The breath is the resting one's period, not a quick pulse.
+		expect(ACT[act].periodMs).toBeGreaterThanOrEqual(ACT.rest.periodMs);
+	}
+	expect(ACT.check.idleMix).toBeLessThan(ACT.think.idleMix);
+});
+
+test("the mouth has three shapes and working softens the smile", () => {
 	expect(companionVisual({ ...AWAKE, act: "rest" }).mouthCurve).toBe(1);
 	expect(companionVisual({ ...AWAKE, act: "listen" }).mouthCurve).toBe(1);
-	expect(companionVisual({ ...AWAKE, act: "think" }).mouthCurve).toBe(0);
-	expect(companionVisual({ ...AWAKE, act: "check" }).mouthCurve).toBe(0);
+	for (const act of ["think", "check"] as const) {
+		const curve = companionVisual({ ...AWAKE, act }).mouthCurve;
+		expect(curve).toBeGreaterThan(0);
+		expect(curve).toBeLessThan(1);
+	}
 	// Speaking is the round one: the stroke gives way to it entirely.
 	expect(companionVisual({ ...AWAKE, act: "speak" }).mouthMix).toBe(1);
 	for (const act of ["rest", "listen", "think", "check"] as const) {
@@ -376,7 +377,7 @@ test("one act dissolves into the next over its own ramp", () => {
 	expect(blendVisual(from, to, 0)).toEqual(from);
 	expect(blendVisual(from, to, 1)).toEqual(to);
 	const half = blendVisual(from, to, 0.5);
-	expect(half.browOpacity).toBeCloseTo(0.5, 6);
+	expect(half.gaze.y).toBeCloseTo((from.gaze.y + to.gaze.y) / 2, 6);
 	expect(half.mouthMix).toBeCloseTo(0.5, 6);
 	expect(half.core).toBeCloseTo((from.core + to.core) / 2, 6);
 	// Out of range is clamped rather than extrapolated.
@@ -479,7 +480,6 @@ test("every field a frame writes is a finite number", () => {
 				v.gaze.x,
 				v.gaze.y,
 				v.eyeScale,
-				v.browOpacity,
 				v.mouthCurve,
 				v.mouthMix,
 				v.mouthOpen,

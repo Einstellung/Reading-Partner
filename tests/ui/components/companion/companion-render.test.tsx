@@ -16,7 +16,8 @@ import {
 	type VoiceCallHandle,
 	type OrbPhase,
 } from "../../../../src/ui/components/orb/orb";
-import { ACT, ACT_EASE_MS, SCAN_HOP_MS } from "../../../../src/ui/components/companion/companion-motion";
+import { ACT, ACT_EASE_MS, EYE_TARGET } from "../../../../src/ui/components/companion/companion-motion";
+import { LAPTOP_IN_MS, LAPTOP_OUT_MS } from "../../../../src/ui/components/companion/laptop-act";
 import { useDom } from "../../../support/dom";
 
 const { cleanup, fireEvent, render } = await useDom();
@@ -151,7 +152,7 @@ test("a frame writes the whole pose onto one element", () => {
 	expect(num(el, "--companion-glow")).toBeCloseTo(ACT.listen.glowBase, 2);
 });
 
-test("the acts reach the element: brows, mouth and where the eyes are", () => {
+test("the acts reach the element: mouth, laptop and where the eyes are", () => {
 	// Past the crossfade in every case, so what is read back is the act itself
 	// and not a frame on the way into it.
 	const settle = (from: number) => {
@@ -163,7 +164,7 @@ test("the acts reach the element: brows, mouth and where the eyes are", () => {
 	const listen = render(<Companion handle={listening.handle} />);
 	let now = settle(0);
 	const a = body(listen.container);
-	expect(num(a, "--companion-brow")).toBe(0);
+	expect(num(a, "--companion-laptop")).toBe(0);
 	expect(num(a, "--companion-mouth-curve")).toBe(1);
 	expect(num(a, "--companion-mouth-mix")).toBe(0);
 	expect(num(a, "--companion-eye-scale")).toBeGreaterThan(1);
@@ -172,18 +173,20 @@ test("the acts reach the element: brows, mouth and where the eyes are", () => {
 	const think = render(<Companion handle={thinking.handle} />);
 	now = settle(now);
 	const b = body(think.container);
-	expect(num(b, "--companion-brow")).toBeCloseTo(1, 3);
-	expect(num(b, "--companion-mouth-curve")).toBeCloseTo(0, 3);
-	// Up and to one side.
-	expect(num(b, "--companion-gy")).toBeLessThan(-0.3);
+	expect(num(b, "--companion-mouth-curve")).toBeCloseTo(ACT.think.mouthCurve, 3);
+	// Thinking brings no laptop, and looks at nothing: a little low, ahead.
+	expect(num(b, "--companion-laptop")).toBe(0);
+	expect(num(b, "--companion-gy")).toBeGreaterThan(0);
+	expect(Math.abs(num(b, "--companion-gx"))).toBeLessThan(0.1);
 
 	const checking = session("thinking");
 	const check = render(<Companion handle={checking.handle} attention="work" />);
-	// The scan snaps, so a couple of hops is enough to have the eyes down.
-	for (let i = 0; i <= 30; i++) frame(now + i * SCAN_HOP_MS / 4);
+	now = settle(now);
 	const c = body(check.container);
-	expect(num(c, "--companion-brow")).toBeCloseTo(1, 3);
+	// At the laptop, eyes down and to the right on its screen.
+	expect(num(c, "--companion-laptop")).toBe(1);
 	expect(num(c, "--companion-gy")).toBeGreaterThan(0.3);
+	expect(num(c, "--companion-gx")).toBeGreaterThan(0.3);
 
 	const talking = session("speaking");
 	const speak = render(<Companion handle={talking.handle} />);
@@ -191,7 +194,7 @@ test("the acts reach the element: brows, mouth and where the eyes are", () => {
 	talking.level(0.9);
 	for (let i = 0; i <= 30; i++) frame(now + i * (1000 / 60));
 	const d = body(speak.container);
-	expect(num(d, "--companion-brow")).toBeCloseTo(0, 3);
+	expect(num(d, "--companion-laptop")).toBe(0);
 	expect(num(d, "--companion-mouth-mix")).toBeCloseTo(1, 3);
 	// The round mouth is the act's; how far it opens is the voice's. This call
 	// has handed no sentence over, and a loud room does not open it — see
@@ -372,6 +375,44 @@ test("a barge-in takes the queued sentence away", () => {
 	expect(num(s.el, "--companion-mouth-open")).toBe(0);
 });
 
+test("the laptop comes out for a tool and goes away after it, and the eyes hold on it", () => {
+	const s = session("thinking");
+	const view = render(<Companion handle={s.handle} attention="work" />);
+	const el = body(view.container);
+	// Already working on the first frame: it is there, not brought out.
+	frame(0);
+	expect(num(el, "--companion-laptop")).toBe(1);
+
+	view.rerender(<Companion handle={s.handle} attention="reader" />);
+	frame(16);
+	frame(16 + LAPTOP_OUT_MS / 2);
+	const leaving = num(el, "--companion-laptop");
+	expect(leaving).toBeGreaterThan(0);
+	expect(leaving).toBeLessThan(1);
+	// It drops as it goes, back toward the desk.
+	expect(parseFloat(el.style.getPropertyValue("--companion-laptop-y"))).toBeGreaterThan(0);
+	frame(16 + LAPTOP_OUT_MS + 1);
+	expect(num(el, "--companion-laptop")).toBe(0);
+
+	const back = 1000;
+	frame(back);
+	view.rerender(<Companion handle={s.handle} attention="work" />);
+	frame(back + LAPTOP_IN_MS / 2);
+	const coming = num(el, "--companion-laptop");
+	expect(coming).toBeGreaterThan(0);
+	expect(parseFloat(el.style.getPropertyValue("--companion-laptop-y"))).toBeGreaterThan(0);
+	// Then it stands, and the eyes are on it and stay there.
+	const gazes: number[] = [];
+	for (let i = 1; i <= 240; i++) {
+		frame(back + LAPTOP_IN_MS / 2 + i * (1000 / 60));
+		if (i > 60) gazes.push(num(el, "--companion-gx"));
+	}
+	expect(num(el, "--companion-laptop")).toBe(1);
+	expect(parseFloat(el.style.getPropertyValue("--companion-laptop-y"))).toBe(0);
+	expect(Math.max(...gazes) - Math.min(...gazes)).toBeLessThan(0.02);
+	expect(gazes[gazes.length - 1]).toBeCloseTo(EYE_TARGET.check.x, 1);
+});
+
 // The case (docs/68). Beside an open book the breath loop never starts, so the
 // reach has to bring a frame loop of its own — and hand the body back upright
 // when the case is down.
@@ -384,9 +425,9 @@ test("a call beside a book moves the face, and hanging up puts the resting pose 
 	frame(400);
 	const el = body(view.container);
 	expect(el.style.getPropertyValue("--companion-mouth-open")).not.toBe("");
-	expect(el.style.getPropertyValue("--companion-brow")).not.toBe("");
+	expect(el.style.getPropertyValue("--companion-laptop")).not.toBe("");
 	view.rerender(<Companion handle={s.handle} still />);
-	for (const name of ["--companion-mouth-open", "--companion-brow", "--companion-gx", "--companion-sx", "--companion-tilt"]) {
+	for (const name of ["--companion-mouth-open", "--companion-laptop", "--companion-gx", "--companion-sx", "--companion-tilt"]) {
 		expect(el.style.getPropertyValue(name)).toBe("");
 	}
 	// And the loop that wrote them is cancelled, not left to write them again.
