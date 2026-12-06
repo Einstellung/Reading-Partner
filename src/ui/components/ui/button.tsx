@@ -69,11 +69,12 @@ const buttonVariants = cva(
         // rather than ink, so the choice shows without a heavy block.
         "soft-selected":
           "border-0 bg-accent-line/22 font-medium text-accent-line can-hover:enabled:hover:bg-accent-line/28",
-        // A notice that is also a control (the desktop's Update pill): the
-        // accent's line around a faint wash of it, so it reads as news rather
-        // than as one more tool in the bar.
-        "accent-outline":
-          "border border-accent-line/45 bg-accent-line/8 font-medium text-accent-line can-hover:enabled:hover:bg-accent-line/15",
+        // A notice that is also a control (the desktop's Update pill), beside
+        // Lumen's call key and in the same material: the soft white of
+        // LumenTop's call surface, with the label in the accent so it reads as
+        // news rather than as one more tool.
+        notice:
+          "border-0 bg-popover font-medium text-accent-line shadow-[0_3px_16px_rgb(37_41_34/0.09)] can-hover:enabled:hover:bg-[color-mix(in_srgb,var(--muted)_65%,var(--popover))]",
         // Voice chat with the companion (companion/DoorChat.tsx): the blue of his light,
         // greyed where a call cannot start, and the dark end that replaces it
         // during a call (also the hang-up on his body).
@@ -97,6 +98,10 @@ const buttonVariants = cva(
         // The one large call to action on a page (Today's Continue reading): 48px
         // tall, so already a touch target on every pointer.
         pill: "h-12 rounded-full px-6 text-[15px]",
+        // The capsule that stands beside a `float` key (the Update pill): as
+        // tall as the key's visible circle on every pointer, with the 44px
+        // target grown around it rather than out of it.
+        "float-capsule": `relative h-9 rounded-full px-3.5 text-[13px] ${HIT_44}`,
         // A chip in a row of choices, as a capsule.
         "chip-capsule": "h-8 rounded-full px-3.5 text-[13px] coarse:h-11 coarse:px-4",
         // A footnote row in a transcript (the aside receipt): packed tight

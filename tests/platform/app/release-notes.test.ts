@@ -6,6 +6,7 @@ import {
   parseVersion,
   RELEASES_API,
   releasesBetween,
+  splitReleaseItem,
   type GitHubRelease,
 } from "../../../src/platform/app/release-notes";
 
@@ -74,6 +75,40 @@ describe("parseReleaseBody", () => {
 
   test("an empty body has no blocks", () => {
     expect(parseReleaseBody("")).toEqual([]);
+  });
+});
+
+describe("splitReleaseItem", () => {
+  test("splits a short lead term off the bullet", () => {
+    expect(splitReleaseItem("Voice-first input: every chat input now opens as a Hold to Talk bar.")).toEqual({
+      term: "Voice-first input",
+      text: "every chat input now opens as a Hold to Talk bar.",
+    });
+    expect(splitReleaseItem("Fixed: a door chat reply could be missing.")).toEqual({
+      term: "Fixed",
+      text: "a door chat reply could be missing.",
+    });
+  });
+
+  test("keeps a sentence whose colon comes late", () => {
+    const item = "Desktop voice input is back on macOS and Windows: the microphone records.";
+    expect(splitReleaseItem(item)).toEqual({ term: null, text: item });
+    const clause = "Books without a cover image, including every PDF, get a typeset cover: a soft tint.";
+    expect(splitReleaseItem(clause)).toEqual({ term: null, text: clause });
+  });
+
+  test("keeps a bullet with no colon, or a colon inside the text", () => {
+    expect(splitReleaseItem("Scrollbars are hidden everywhere.")).toEqual({
+      term: null,
+      text: "Scrollbars are hidden everywhere.",
+    });
+    const inner = "Pictures use your provider (ChatGPT sign-in: gpt-image-2).";
+    expect(splitReleaseItem(inner)).toEqual({ term: null, text: inner });
+  });
+
+  test("needs text after the colon", () => {
+    expect(splitReleaseItem("Voice calls:")).toEqual({ term: null, text: "Voice calls:" });
+    expect(splitReleaseItem("Time: 10:30 is the slot")).toEqual({ term: "Time", text: "10:30 is the slot" });
   });
 });
 

@@ -112,6 +112,32 @@ export function parseReleaseBody(body: string): ReleaseBlock[] {
   return blocks.filter((b) => (b.kind === "list" ? b.items.length > 0 : b.text !== ""));
 }
 
+/** A bullet split into its lead term and the rest ("Voice calls: a call that…"). */
+export interface ReleaseItem {
+  /** The short label before the colon, or null when the bullet has none. */
+  term: string | null;
+  text: string;
+}
+
+// A term is a label, not a clause: a few words with no sentence punctuation
+// before the first colon. "Desktop voice input is back on macOS and Windows:"
+// is a sentence that happens to have a colon in it, and stays whole.
+const TERM_MAX_WORDS = 4;
+const TERM_MAX_CHARS = 32;
+const TERM = /^([^:.,;!?()]+):\s+(\S.*)$/s;
+
+/** Split a bullet's leading "Term: " off its text, when it opens with one. */
+export function splitReleaseItem(item: string): ReleaseItem {
+  const m = TERM.exec(item);
+  if (m) {
+    const term = m[1].trim();
+    if (term.length <= TERM_MAX_CHARS && term.split(/\s+/).length <= TERM_MAX_WORDS) {
+      return { term, text: m[2] };
+    }
+  }
+  return { term: null, text: item };
+}
+
 /**
  * The published releases after `current` up to and including `next`, newest
  * first and capped. A `current` that is not a version (a dev build) bounds

@@ -22,6 +22,8 @@
 // - DialogSheetContent is added, for a box that sits on the bottom edge and
 //   spans the screen rather than floating in the middle of it. Its departures
 //   are argued at the component too.
+// - DialogContent takes an overlayClassName: the backdrop is rendered inside it,
+//   so a dialog that wants a different veil has no other way to reach it.
 // - every wrapper that renders a DOM node is a forwardRef. The generated file is
 //   written for React 19, where `ref` is an ordinary prop; on React 18 the ref
 //   never reaches the Radix part underneath and nothing says so
@@ -89,12 +91,12 @@ const DialogOverlay = React.forwardRef<
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentProps<typeof DialogPrimitive.Content>
->(function DialogContent({ className, children, ...props }, ref) {
+  React.ComponentProps<typeof DialogPrimitive.Content> & { overlayClassName?: string }
+>(function DialogContent({ className, overlayClassName, children, ...props }, ref) {
   const layer = useDialogLayer()
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         ref={ref}
         data-slot="dialog-content"
