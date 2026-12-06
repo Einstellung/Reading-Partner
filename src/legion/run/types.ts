@@ -69,8 +69,8 @@ export interface Run {
   // What two devices derive the same file name from, so the run they both mean
   // converges into one file rather than two. `batchId` + ":" + `step` on a
   // sub-run a program worker fanned out; otherwise whatever the delegator
-  // named, which is how the day's collect round is one run per anchor however
-  // many devices and processes ask for it (docs/55).
+  // named, which is how a round keyed by its date is one run however many
+  // devices and processes ask for it (docs/55).
   idempotencyKey?: string;
   /** The type the domain registered. legion knows nothing else about the work. */
   kind: string;

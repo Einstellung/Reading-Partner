@@ -75,7 +75,9 @@
 
 ## 不做
 
-语音、深色、划线和 Marks、备课（prep）、页图、EPUB 阅读器里的 AI（`reader-gate.ts` 不动，那个闸仍然关着）。课堂屏不经过 reader-gate。
+深色、划线和 Marks、备课（prep）、页图、EPUB 阅读器里的 AI（`reader-gate.ts` 不动，那个闸仍然关着）。课堂屏不经过 reader-gate。
+
+语音原先也在不做之列（课堂输入框传 `voice={false}`）。2026-12-05 起全场景语音优先，课堂和其他聊天一样打开就是按住说话，见 [15](../companion/15-语音输入.md)。
 
 ## 已知风险
 

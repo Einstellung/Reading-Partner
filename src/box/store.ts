@@ -25,6 +25,7 @@ import {
   type RecordDirIo,
 } from "../platform/app/record-dir";
 import { asBoxItem } from "./merge";
+import { isIntelLeftover } from "./retired";
 import {
   isExit,
   isOpen,
@@ -131,7 +132,9 @@ export function createBoxStore(io: BoxIo): BoxStore {
     for (const listener of [...listeners]) listener(item);
   }
 
-  const get = createRecordReader(io, ID, asBoxItem);
+  // Intel's items (retired.ts) are read past: the marker takes them off the
+  // disk, and until it has, nothing on screen should count or draw one.
+  const get = createRecordReader(io, ID, (raw) => (isIntelLeftover(raw) ? null : asBoxItem(raw)));
 
   async function put(item: BoxItem): Promise<BoxItem> {
     await io.write(recordFileName(item.id), JSON.stringify(item, null, 2));

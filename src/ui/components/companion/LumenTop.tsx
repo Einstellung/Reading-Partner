@@ -19,7 +19,8 @@
 // reader bar draws his head alone, with neither the pill nor the box's case.
 //
 // The call key grows the head in place into a haloed circle on the phone and
-// on the wide shell's sheet. The phone capsule's third key toggles the circle
+// on the wide shell's sheet; in the reader bar it grows him by a quarter in a
+// small halo that stays off the book's text. The phone capsule's third key toggles the circle
 // with a half-screen card, with Lumen large and the name pill at the top. A
 // swipe up on the card collapses it. Hang-up shrinks him back to the idle
 // head. The page under him stays as it was; a tap on Lumen opens the call's
@@ -63,11 +64,14 @@ import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
 import {
+	BAR_HALO_RING_PX,
 	CALL_CIRCLE_MOTION,
+	COMPACT_ART_INSET_PX,
 	PHONE_ART_INSET_PX,
 	PHONE_CARD_HANDLE_INSET_PX,
 	PHONE_CARD_RADIUS_PX,
 	WIDE_KEY_TOP_PX,
+	barCallLayout,
 	callCircleStage,
 	phoneCallLayout,
 	wideCallLayout,
@@ -118,7 +122,7 @@ const CALL_BUTTON = "text-muted-foreground can-hover:hover:bg-muted/65 focus-vis
 const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[1.4]";
 
 const FIGURE_SMALL = { "--companion-figure-inset": `-${PHONE_ART_INSET_PX}px` } as CSSProperties;
-const FIGURE_COMPACT = { "--companion-figure-inset": "-2px" } as CSSProperties;
+const FIGURE_COMPACT = { "--companion-figure-inset": `-${COMPACT_ART_INSET_PX}px` } as CSSProperties;
 // Leaving the top for the hero and coming back: the same pace as HomeLumen's fade.
 const TOP_FADE = "motion-safe:transition-[opacity,visibility] motion-safe:duration-300";
 const TOP_AWAY = "invisible opacity-0";
@@ -243,6 +247,7 @@ export function LumenTop({
 	const stage = callCircleStage(circleLive, asPhone && expanded);
 	const phoneLayout = phoneCallLayout(stage, viewport);
 	const circleLayout = asPhone ? phoneLayout : wideCircleLayout(circleLive);
+	const barCall = barCallLayout(live);
 
 	// A conversation the reader opens themselves takes the call's place.
 	useLayoutEffect(() => {
@@ -749,7 +754,30 @@ export function LumenTop({
 					<div className={cn("flex flex-col items-center", TOP_FADE, atHome && TOP_AWAY)}>
 						<div className="relative">
 							<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
-								{avatar}
+								{/* In the bar a call grows him a quarter in a small halo, over the bar and off the text. */}
+								{inBar && <div
+									aria-hidden
+									className={cn(
+										"absolute left-1/2 rounded-full bg-[radial-gradient(circle,var(--color-card)_42%,oklch(from_var(--color-primary)_l_c_h_/_0.10))] motion-safe:transition-[opacity,scale]",
+										CALL_CIRCLE_MOTION,
+										!live && "opacity-0",
+									)}
+									style={{
+										top: barCall.haloTop,
+										width: barCall.halo,
+										height: barCall.halo,
+										marginLeft: -barCall.halo / 2,
+										boxShadow: `0 0 0 ${BAR_HALO_RING_PX}px oklch(from var(--color-card) l c h / 0.55), 0 1px 6px rgb(37 41 34 / 0.10)`,
+										// A string: React would put "px" after a bare number (docs/pitfall 788).
+										scale: `${barCall.haloScale}`,
+									}}
+								/>}
+								<div
+									className={cn("relative h-full w-full", inBar && cn("motion-safe:transition-[scale]", CALL_CIRCLE_MOTION))}
+									style={inBar ? { scale: `${barCall.scale}` } : undefined}
+								>
+									{avatar}
+								</div>
 							</div>
 							{/* The reader's bar draws his head alone: no case, no name. */}
 							{!wideFull && !inBar && caseButton}

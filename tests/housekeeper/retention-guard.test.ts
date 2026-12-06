@@ -13,6 +13,7 @@ import {
   isGenericRule,
   registerGarbageMarker,
 } from "../../src/housekeeper";
+import { boxIntelMarker } from "../../src/box/intel-marker";
 import { bellMarker } from "../../src/legion/bell";
 import { runFilesMarker } from "../../src/legion/ledger";
 import { liveLibraryGcMarker } from "../../src/reading/delete/library-gc";
@@ -109,6 +110,7 @@ function withDomainMarkers<T>(body: () => T): T {
     registerGarbageMarker(runFilesMarker()),
     registerGarbageMarker(bellMarker),
     registerGarbageMarker(liveLibraryGcMarker()),
+    registerGarbageMarker(boxIntelMarker),
   ];
   try {
     return body();

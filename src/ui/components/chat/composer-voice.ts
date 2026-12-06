@@ -37,6 +37,13 @@ export function resolveComposerVoice(
 	return { glossary: voice?.glossary ?? '' };
 }
 
+// Whether a composer on a dictating host opens on the hold bar (docs/15). Voice
+// first, unless it already holds something to send: typed text or a staged
+// image only go out through the keyboard row's Send.
+export function opensInVoice(content: { text: string; images: number }): boolean {
+	return !content.text.trim() && content.images === 0;
+}
+
 // The cleanup model the composer's voice input runs on: the default chat model
 // at the chat's thinking level. Null when no default provider/model is
 // configured (the mic then skips the polish pass and keeps the raw transcript).

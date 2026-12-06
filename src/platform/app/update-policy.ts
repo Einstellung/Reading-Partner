@@ -4,22 +4,30 @@
 //
 // The desktop app is resident — it starts with the machine and closes to the
 // tray — so a check at launch alone would leave most machines on whatever
-// version they booted with. It checks at start and then every six hours,
-// downloads a new version in the background, and holds it until the user picks
-// "Restart to update". Installing waits for that click because on Linux a
-// .deb or .rpm install asks for the admin password, and on every platform the
-// app goes away while it happens.
+// version they booted with. It checks at start and then every hour. A newer
+// version is only announced ("available"); nothing is fetched until the user
+// picks Update. Then it downloads, reporting progress, and installs and
+// relaunches on its own as soon as the download is in, because the app goes
+// away while it installs either way.
 //
-// A failed check or download is logged and forgotten; the next scheduled check
-// is the retry.
+// A failed check is logged and forgotten; the next scheduled check is the
+// retry. A failed download or install goes back to "available" with the
+// error named, so the user can try again.
 
-export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+// What a download reports, in the updater plugin's three steps. `total` is
+// null when the server sent no length.
+export type DownloadEvent =
+  | { kind: "started"; total: number | null }
+  | { kind: "progress"; bytes: number }
+  | { kind: "finished" };
 
 // A version the host has found and can fetch. `close` releases the host-side
 // handle of one that is not going to be used.
 export interface FoundUpdate {
   version: string;
-  download(): Promise<void>;
+  download(onEvent: (event: DownloadEvent) => void): Promise<void>;
   install(): Promise<void>;
   close(): Promise<void>;
 }
@@ -35,25 +43,50 @@ export interface UpdateClock {
   every(fn: () => void, ms: number): () => void;
 }
 
-// What the UI shows. `ready` is a version downloaded and waiting for the
-// restart; `installing` is the click having been made.
+export type UpdateError = "download" | "install";
+
+// What the UI shows. `available` is a newer version found and not fetched
+// (with the error of the last try, if it failed); `downloading` is the user
+// having picked Update; `installing` follows on its own and ends in a relaunch.
 export type UpdateState =
   | { kind: "none" }
-  | { kind: "ready"; version: string }
+  | { kind: "available"; version: string; error?: UpdateError }
+  | { kind: "downloading"; version: string; received: number; total: number | null }
   | { kind: "installing"; version: string };
 
 export interface UpdateRunner {
   start(): void;
   stop(): void;
-  // One check-and-download pass. Exposed for tests; start() schedules it.
+  // One check. Exposed for tests; start() schedules it.
   checkNow(): Promise<void>;
-  // Install the downloaded version and relaunch into it.
-  applyNow(): Promise<void>;
+  // Download the available version, install it and relaunch into it.
+  updateNow(): Promise<void>;
   snapshot(): UpdateState;
   subscribe(listener: () => void): () => void;
 }
 
 const NONE: UpdateState = { kind: "none" };
+const MB = 1024 * 1024;
+
+/** Whole percent of a download, or null when its size is unknown. */
+export function downloadPercent(received: number, total: number | null): number | null {
+  if (!total || total <= 0) return null;
+  return Math.min(100, Math.floor((received / total) * 100));
+}
+
+/** Bytes as megabytes with one decimal, for "6.8 MB of 15.1 MB". */
+export function megabytes(bytes: number): string {
+  return (bytes / MB).toFixed(1);
+}
+
+// Whether a step of the download is worth a render: a new whole percent, or
+// with no size known, a new tenth of a megabyte. A chunk is a few kilobytes,
+// and a listener per chunk would redraw the pill thousands of times.
+function visibleStep(before: number, after: number, total: number | null): boolean {
+  const percent = downloadPercent(after, total);
+  if (percent !== null) return percent !== downloadPercent(before, total);
+  return Math.floor(after / (MB / 10)) !== Math.floor(before / (MB / 10));
+}
 
 export function createUpdateRunner(
   host: UpdateHost,
@@ -61,14 +94,14 @@ export function createUpdateRunner(
   log: (message: string, error: unknown) => void = (m, e) => console.warn(m, e),
 ): UpdateRunner {
   let state: UpdateState = NONE;
-  let ready: FoundUpdate | null = null;
+  let held: FoundUpdate | null = null;
   let checking = false;
   let cancel: (() => void) | null = null;
   const listeners = new Set<() => void>();
 
-  // A function rather than a field read, so the check below is not narrowed
-  // away by the one made before the await it has to see past.
-  const installing = (): boolean => state.kind === "installing";
+  // A function rather than a field read, so the checks below are not narrowed
+  // away by the one made before the await they have to see past.
+  const busy = (): boolean => state.kind === "downloading" || state.kind === "installing";
 
   function set(next: UpdateState): void {
     state = next;
@@ -84,28 +117,23 @@ export function createUpdateRunner(
   }
 
   async function checkNow(): Promise<void> {
-    // A download can outlast the interval; the pass in flight covers this one.
-    // Once the click has been made the app is on its way out.
-    if (checking || installing()) return;
+    // Once Update has been picked, the version in hand is the one going in.
+    if (checking || busy()) return;
     checking = true;
     try {
       const found = await host.check();
+      if (busy()) {
+        if (found) await discard(found);
+        return;
+      }
       if (!found) return;
-      // Already downloaded and waiting: nothing new to fetch.
-      if (ready && ready.version === found.version) {
+      if (held && held.version === found.version) {
         await discard(found);
         return;
       }
-      await found.download();
-      // The click may have landed while this one downloaded; it installs the
-      // older one, and this one is surplus.
-      if (installing()) {
-        await discard(found);
-        return;
-      }
-      const previous = ready;
-      ready = found;
-      set({ kind: "ready", version: found.version });
+      const previous = held;
+      held = found;
+      set({ kind: "available", version: found.version });
       if (previous) await discard(previous);
     } catch (e) {
       log("update check failed", e);
@@ -114,20 +142,51 @@ export function createUpdateRunner(
     }
   }
 
-  async function applyNow(): Promise<void> {
-    const update = ready;
-    if (!update || state.kind !== "ready") return;
-    set({ kind: "installing", version: update.version });
+  async function updateNow(): Promise<void> {
+    if (state.kind !== "available" || busy()) return;
+    const version = state.version;
+    let received = 0;
+    let total: number | null = null;
+    set({ kind: "downloading", version, received, total });
+    let step: UpdateError = "download";
     try {
+      // A failed try dropped its handle; a fresh check brings a new one.
+      let update = held;
+      if (!update) {
+        update = await host.check();
+        if (!update) {
+          set(NONE);
+          return;
+        }
+        held = update;
+      }
+      const current = update;
+      await current.download((event) => {
+        if (event.kind === "started") {
+          total = event.total;
+          set({ kind: "downloading", version: current.version, received, total });
+        } else if (event.kind === "progress") {
+          const before = received;
+          received += event.bytes;
+          if (visibleStep(before, received, total)) {
+            set({ kind: "downloading", version: current.version, received, total });
+          }
+        }
+      });
+      step = "install";
+      set({ kind: "installing", version: current.version });
       // On Windows install() hands over to the installer and the app exits
-      // here; macOS and Linux replace the bundle in place and need the relaunch.
-      await update.install();
+      // here; macOS replaces the bundle in place and needs the relaunch.
+      await current.install();
       await host.relaunch();
     } catch (e) {
-      // A refused admin password lands here. The download is still good, so
-      // the entry comes back for another try.
-      log("update install failed", e);
-      set({ kind: "ready", version: update.version });
+      // A dropped connection or a refused admin password lands here. The
+      // plugin's handles may be spent, so the next try starts from a check.
+      log(`update ${step} failed`, e);
+      const spent = held;
+      held = null;
+      if (spent) await discard(spent);
+      set({ kind: "available", version, error: step });
     }
   }
 
@@ -142,19 +201,11 @@ export function createUpdateRunner(
       cancel = null;
     },
     checkNow,
-    applyNow,
+    updateNow,
     snapshot: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
   };
-}
-
-// The label of the entry, one string so the rail's tooltip and the column's
-// text agree.
-export function restartLabel(state: UpdateState): string | null {
-  if (state.kind === "ready") return `Restart to update (v${state.version})`;
-  if (state.kind === "installing") return `Updating to v${state.version}…`;
-  return null;
 }

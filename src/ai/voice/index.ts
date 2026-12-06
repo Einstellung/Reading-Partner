@@ -48,6 +48,7 @@ export {
   type Transcript,
 } from "./dictation";
 export { isHolding, setHolding, subscribeHolding } from "./hold-signal";
+export { holdNativeCall, nativeCallHeld, releasesOnUnmount } from "./call-signal";
 export {
   FINISH_TIMEOUT_MS,
   NO_SPEECH_HINT,

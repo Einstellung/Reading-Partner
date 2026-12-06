@@ -1,0 +1,7 @@
+{
+  "charsPerSecond": 8,
+  "lines": [
+    { "who": "user", "text": "帮我看看第 1 章讲了什么。", "pauseMs": 900 },
+    { "who": "user", "text": "再看一遍第 1 章开头。", "pauseMs": 2500 }
+  ]
+}

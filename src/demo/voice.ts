@@ -57,12 +57,13 @@ export function installDemoVoice(voice: ScenarioVoice): void {
     });
   };
 
-  // Lumen's line for whatever was just said: the next "ai" line in the script.
+  // Lumen's line for whatever was just said: the script's next line when it is
+  // Lumen's. When the next line is the reader's again, the turn is left to
+  // replies.json, so a script can have the front reach for a tool there.
   setVoiceAnswer(() => {
     if (!running) return null;
-    while (cursor < voice.lines.length && voice.lines[cursor].who !== "ai") cursor++;
     const line = voice.lines[cursor];
-    if (!line) return null;
+    if (!line || line.who !== "ai") return null;
     cursor++;
     return line.text;
   });

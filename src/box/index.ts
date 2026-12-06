@@ -41,3 +41,5 @@ export {
   type BoxStore,
   type PutBoxItemInput,
 } from "./store";
+export { isIntelLeftover } from "./retired";
+export { BOX_INTEL_MARKER, boxIntelMarker } from "./intel-marker";

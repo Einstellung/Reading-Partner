@@ -25,7 +25,7 @@ import type { CSSProperties } from "react";
 
 import { showsCase } from "./box-cards";
 import { BODY_INK_PX, BODY_RASTER_PX, CASE_HIT_PAD_PX, caseRect, type CaseRect } from "./case-box";
-import { GAZE_K_ACT, SCAN_DOWN, clampGaze, type Gaze } from "./companion-motion";
+import { clampGaze, type Gaze } from "./companion-motion";
 
 function clamp01(n: number): number {
   if (!Number.isFinite(n)) return 0;
@@ -223,10 +223,10 @@ export interface CaseReach {
  * to the left as an iris goes. The case stands off the body's left edge, so the
  * direction is the corner of the socket and the clamp is what puts it there.
  */
-export const CASE_LOOK: Gaze = clampGaze({ x: -0.75, y: SCAN_DOWN });
+export const CASE_LOOK: Gaze = clampGaze({ x: -0.75, y: 0.8 });
 
-/** The pull on the eyes, taken from the act the motion is borrowed from. */
-export const CASE_LOOK_K = GAZE_K_ACT.check;
+/** The pull on the eyes: quick, so they are on the case before it moves far. */
+export const CASE_LOOK_K = 0.45;
 
 /**
  * How far the body leans over the case at the height of the reach. Negative is

@@ -16,7 +16,7 @@ import {
   type CallNote,
 } from "../../src/soul/think";
 
-const PLACE = { place: "briefing" as const, date: "2026-10-14" };
+const PLACE = { place: "meals" as const };
 
 // think is declared verbatim when it is registered (kind.ts); here, by hand.
 let undeclare: () => void = () => {};

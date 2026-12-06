@@ -10,7 +10,7 @@ import type { ThreadMessage } from "../chat/types";
 import { useVoiceRows } from "../chat/voice-rows";
 import { useKeyboardRoom } from "../common/useKeyboardInset";
 import { cn } from "../lib/utils";
-import { OVERLAY_Z, OverlaySurface } from "../ui/overlay";
+import { OVERLAY_Z } from "../ui/overlay";
 import { CallTranscript } from "./CallTranscript";
 import { PHONE_ROW_PX } from "./phone-row";
 import type { BoxItems } from "./use-box-items";
@@ -94,32 +94,30 @@ function PhoneCallScreen({
 	}, [pendingBox, tap]);
 
 	return (
-		<OverlaySurface layer="floating">
-			<div data-lumen-call="phone" className={cn(CALL_SURFACE, "p-safe", OVERLAY_Z.floating)}>
-				<CallView
-					messages={chatBox.messages}
-					voiceThread={thread}
-					historyPending={!storedThread}
-					focusComposerRef={chatBox.focusComposerRef}
-					onCardAction={chatBox.onCardAction}
-					onSend={(text) => {
-						if (conversation?.send) conversation.send(text);
-						else {
-							const writer = phoneVoiceThread();
-							if (writer?.bookId === bookId) writer.send(text);
-						}
-					}}
-					onHangUp={onClose}
-					voice={composerVoiceDuringCall(live)}
-					emptyTitle={t("shell.door.empty")}
-					placeholder={placeholder}
-					scalable={false}
-					topRoom={topRoom}
-					header={<div aria-hidden className="flex-none" style={{ height: live ? 0 : PHONE_ROW_PX }} />}
-					stickKey={thread && `phone-call:${thread.threadId}`}
-					revealLatest={chatBox.revealLatest}
-				/>
-			</div>
-		</OverlaySurface>
+		<div data-lumen-call="phone" className={cn(CALL_SURFACE, "p-safe", OVERLAY_Z.floating)}>
+			<CallView
+				messages={chatBox.messages}
+				voiceThread={thread}
+				historyPending={!storedThread}
+				focusComposerRef={chatBox.focusComposerRef}
+				onCardAction={chatBox.onCardAction}
+				onSend={(text) => {
+					if (conversation?.send) conversation.send(text);
+					else {
+						const writer = phoneVoiceThread();
+						if (writer?.bookId === bookId) writer.send(text);
+					}
+				}}
+				onHangUp={onClose}
+				voice={composerVoiceDuringCall(live)}
+				emptyTitle={t("shell.door.empty")}
+				placeholder={placeholder}
+				scalable={false}
+				topRoom={topRoom}
+				header={<div aria-hidden className="flex-none" style={{ height: live ? 0 : PHONE_ROW_PX }} />}
+				stickKey={thread && `phone-call:${thread.threadId}`}
+				revealLatest={chatBox.revealLatest}
+			/>
+		</div>
 	);
 }

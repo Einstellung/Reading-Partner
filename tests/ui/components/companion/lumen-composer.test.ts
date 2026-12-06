@@ -46,6 +46,11 @@ function screen(shell: "phone" | "desktop", platform: "ios" | "macos") {
   const dialog = () => view.getByRole("dialog");
   const field = () => dialog().querySelector<HTMLTextAreaElement>("textarea")!;
   const mic = () => dialog().querySelector<HTMLButtonElement>(`button[aria-label="${t("chat.composer.switchToVoice")}"]`);
+  const keyboardSwitch = () => dialog().querySelector<HTMLButtonElement>(`button[aria-label="${t("chat.composer.switchToKeyboard")}"]`);
+  // Voice first (docs/15): the hold bar, the switch to the keyboard, no field.
+  const onVoice = () => Boolean(keyboardSwitch()) && (dialog().textContent ?? "").includes("Hold to Talk") && !dialog().querySelector("textarea");
+  // The composer's row, in either mode: the field's parent or the switch's.
+  const row = () => (dialog().querySelector("textarea") ?? keyboardSwitch())!.parentElement!;
   const tapLumen = async () => {
     await act(async () => fireEvent.click(key("head")));
     expect(dialog().textContent).toContain("The door's history");
@@ -60,12 +65,14 @@ function screen(shell: "phone" | "desktop", platform: "ios" | "macos") {
     fireEvent.click(keyboard);
     expect(Boolean(field())).toBe(true);
   };
-  return { ...view, key, dialog, field, mic, tapLumen, start, toggleVoice };
+  return { ...view, key, dialog, field, mic, keyboardSwitch, onVoice, row, tapLumen, start, toggleVoice };
 }
 
 test("the phone call circle opens the normal door composer and keeps it after hang-up", async () => {
   const ui = screen("phone", "ios");
   await ui.tapLumen();
+  expect(ui.onVoice()).toBe(true);
+  fireEvent.click(ui.keyboardSwitch()!);
   const baseline = ui.field().parentElement?.outerHTML;
   expect(Boolean(ui.mic())).toBe(true);
   fireEvent.click(ui.key("close"));
@@ -76,8 +83,10 @@ test("the phone call circle opens the normal door composer and keeps it after ha
   const field = ui.field();
   expect(document.activeElement === field).toBe(true);
   expect(Boolean(ui.mic())).toBe(false);
+  expect(Boolean(ui.keyboardSwitch())).toBe(false);
   fireEvent.click(ui.key("end"));
 
+  // The field was focused during the call, so the keyboard stays the choice.
   expect(ui.dialog() === door).toBe(true);
   expect(ui.field() === field).toBe(true);
   expect(ui.field().parentElement?.outerHTML).toBe(baseline);
@@ -87,6 +96,8 @@ test("the phone call circle opens the normal door composer and keeps it after ha
 test("a door already open on the phone keeps its draft and gets dictation back", async () => {
   const ui = screen("phone", "ios");
   await ui.tapLumen();
+  expect(ui.onVoice()).toBe(true);
+  fireEvent.click(ui.keyboardSwitch()!);
   fireEvent.change(ui.field(), { target: { value: "A draft" } });
   fireEvent.click(ui.mic()!);
 
@@ -96,8 +107,8 @@ test("a door already open on the phone keeps its draft and gets dictation back",
   expect(Boolean(ui.dialog().querySelector(`button[aria-label="${t("chat.composer.send")}"]`))).toBe(true);
   fireEvent.click(ui.key("end"));
 
-  const keyboard = ui.dialog().querySelector<HTMLButtonElement>(`button[aria-label="${t("chat.composer.switchToKeyboard")}"]`)!;
-  fireEvent.click(keyboard);
+  expect(ui.onVoice()).toBe(true);
+  fireEvent.click(ui.keyboardSwitch()!);
   expect(ui.field().value).toBe("A draft");
   ui.toggleVoice();
 });
@@ -105,21 +116,24 @@ test("a door already open on the phone keeps its draft and gets dictation back",
 test.each(["ios", "macos"] as const)("wide full call returns to the door composer on %s", async (platform) => {
   const ui = screen("desktop", platform);
   await ui.tapLumen();
-  const baseline = ui.field().parentElement?.outerHTML;
   const canDictate = platform === "ios";
-  expect(Boolean(ui.mic())).toBe(canDictate);
+  expect(ui.onVoice()).toBe(canDictate);
+  const baseline = ui.row().outerHTML;
   fireEvent.click(ui.key("close"));
 
   await ui.start();
   await ui.tapLumen();
   fireEvent.click(ui.key("expand"));
   expect(Boolean(ui.container.querySelector('[data-lumen-call="full"]'))).toBe(true);
-  const field = ui.field();
+  const row = ui.row();
   fireEvent.click(ui.key("end"));
 
   expect(Boolean(ui.container.querySelector('[data-lumen-call="full"]'))).toBe(false);
-  expect(ui.field() === field).toBe(true);
-  expect(ui.field().parentElement?.outerHTML).toBe(baseline);
-  expect(Boolean(ui.mic())).toBe(canDictate);
-  if (canDictate) ui.toggleVoice();
+  expect(ui.row() === row).toBe(true);
+  expect(ui.row().outerHTML).toBe(baseline);
+  expect(ui.onVoice()).toBe(canDictate);
+  if (canDictate) {
+    fireEvent.click(ui.keyboardSwitch()!);
+    ui.toggleVoice();
+  }
 });

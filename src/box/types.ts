@@ -1,8 +1,8 @@
 // What is in a Red Box (docs/60).
 //
 // A box is one delivery — a legion batch, or a single run — and an item is one
-// thing that delivery put in front of the reader: a run's output today, a cable
-// once the pipeline lands. The box itself is not stored. Whether a box is open
+// thing that delivery put in front of the reader: a run's output, or an answer
+// to the reader's own question. The box itself is not stored. Whether a box is open
 // is read off the states of the items in it, so there is no second mutable file
 // for two devices to disagree about (docs/59's lesson, restated in docs/60).
 //
@@ -57,21 +57,20 @@ export function isBoxItemState(value: unknown): value is BoxItemState {
 
 /**
  * What put the item in the box. A `run` is a delegated piece of work coming
- * back and a `cable` is the pipeline's; a `turn` is the reader's own question,
- * answered while they were looking at something else (docs/68).
+ * back; a `turn` is the reader's own question, answered while they were looking
+ * at something else (docs/68).
  */
-export type BoxItemSource = "run" | "cable" | "turn";
+export type BoxItemSource = "run" | "turn";
 
-/** Whether a string off a file is one of the three. */
+/** Whether a string off a file is one of the two. */
 export function isBoxSource(value: unknown): value is BoxItemSource {
-  return value === "run" || value === "cable" || value === "turn";
+  return value === "run" || value === "turn";
 }
 
 /** Where the item came from, in the reader's terms: what they were doing. */
 export type BoxOrigin =
   | { place: "book"; bookId: string; threadId: string; annotationId?: string; page?: number }
   | { place: "door"; date: string }
-  | { place: "briefing"; date: string }
   // The standing meals conversation: one thread, in a file of its own.
   | { place: "meals" }
   // A talk's coaching conversation (docs/44) and a retell (docs/31), each the one
@@ -88,9 +87,8 @@ export interface BoxItem {
   /** One line, written once. */
   cover: string;
   /**
-   * The whole of what arrived, or a reference to it: a run's output is the text
-   * of it, because an item travels between devices and the output file does
-   * not; a cable's is an anchor into the day's briefing, which travels.
+   * The whole of what arrived: a run's output is the text of it, because an
+   * item travels between devices and the output file does not.
    */
   body?: string;
   origin: BoxOrigin;

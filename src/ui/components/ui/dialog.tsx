@@ -4,9 +4,10 @@
 //   the two things everything portalled out of this directory has to do
 //   (ui/overlay.tsx). The generated `z-50` is gone from both contents and the
 //   overlay: the layer comes from the scale, so a caller never invents one, and
-//   which rung of it comes from the surface the dialog was opened from — a
-//   dialog opened from one of the hand-placed floaters has to cover that floater
-//   (useDialogLayer, docs/pitfall/211). The full-screen page is the exception:
+//   which rung of it comes from the surface the dialog was opened from — the
+//   dialog rung, above every floater, except on the license gate, which sits
+//   above the whole scale (useDialogLayer, docs/pitfall/211 and 1020). The
+//   full-screen page is the exception:
 //   it is a surface in its own right and names its own rung.
 // - the width is the caller's, and it is a `w-*`. max-width belongs to the
 //   safe-area utility alone — two of them at equal specificity would be settled
@@ -22,6 +23,8 @@
 // - DialogSheetContent is added, for a box that sits on the bottom edge and
 //   spans the screen rather than floating in the middle of it. Its departures
 //   are argued at the component too.
+// - DialogContent takes an overlayClassName: the backdrop is rendered inside it,
+//   so a dialog that wants a different veil has no other way to reach it.
 // - every wrapper that renders a DOM node is a forwardRef. The generated file is
 //   written for React 19, where `ref` is an ordinary prop; on React 18 the ref
 //   never reaches the Radix part underneath and nothing says so
@@ -89,12 +92,12 @@ const DialogOverlay = React.forwardRef<
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentProps<typeof DialogPrimitive.Content>
->(function DialogContent({ className, children, ...props }, ref) {
+  React.ComponentProps<typeof DialogPrimitive.Content> & { overlayClassName?: string }
+>(function DialogContent({ className, overlayClassName, children, ...props }, ref) {
   const layer = useDialogLayer()
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         ref={ref}
         data-slot="dialog-content"

@@ -13,8 +13,8 @@ export const BACKGROUND_STATUS_TOOL = "background_status";
 /** The door's rule, said the same way in the prompt and the description. */
 export const BACKGROUND_STATUS_RULE =
   "When the reader asks whether background work came back, finished, started or is still running " +
-  "(a topic search's first look or a retry of it, a nightly run, today's briefing, anything handed " +
-  "off), call background_status first and answer from it. Conversation search is not a source for " +
+  "(a literature search, a link being taken in, a nightly run, anything handed off), " +
+  "call background_status first and answer from it. Conversation search is not a source for " +
   "run state. Say the state, elapsed time and progress it gives; never promise when a run will finish.";
 
 export type BackgroundStatusDeps = Omit<StatusInput, "runs" | "deviceId" | "now" | "lastSyncAt" | "syncing"> & {
@@ -33,17 +33,17 @@ export function buildBackgroundStatusTool(deps: BackgroundStatusDeps): AgentTool
     effect: "read",
     label: () => t("chat.backgroundStatus.checking"),
     description:
-      "How background work is getting on: queued, running and recently finished runs (topic searches, " +
-      "briefings, links being taken in, anything handed off), with the state, which device runs it, " +
+      "How background work is getting on: queued, running and recently finished runs (literature " +
+      "searches, links being taken in, anything handed off), with the state, which device runs it, " +
       "when it started and how long it has run, its last report, a failure's reason, and what the kind " +
-      `adds (a topic search's X, arXiv and Hugging Face progress, result and brief issue). ${BACKGROUND_STATUS_RULE}`,
+      `adds. ${BACKGROUND_STATUS_RULE}`,
     parameters: Type.Object({
       which: Type.Optional(
         Type.String({ description: "\"running\" for queued and running only; \"recent\" (default) adds what finished in the last 48 hours." }),
       ),
-      kind: Type.Optional(Type.String({ description: "Only runs of this kind, e.g. \"topic-search\"." })),
+      kind: Type.Optional(Type.String({ description: "Only runs of this kind, e.g. \"research-literature\"." })),
       about: Type.Optional(
-        Type.String({ description: "Only runs about this subject: a topic search's id (ts-…) or name. Finished runs of any age are then included." }),
+        Type.String({ description: "Only runs about this subject, as the kind names it. Finished runs of any age are then included." }),
       ),
     }),
     execute: async (args) => {

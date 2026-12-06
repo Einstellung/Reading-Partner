@@ -1,0 +1,23 @@
+Task: generate exactly ONE image with your image generation tool, then save it as a PNG file at ./out/v4a.png (relative to the current working directory). Do not write, change or delete any other file. Do not edit the image afterwards with code; save the generated image as it is.
+
+The three attached images are references, in this order: (1) a character sheet of the character LUMEN, (2) the front view of LUMEN, (3) LUMEN with a red briefcase, used only as a reference for how a solid object is painted next to LUMEN.
+
+Ask the image tool for a transparent background (PNG with alpha). If a transparent background is not possible, use a plain flat paper colour #faf9f6 background with nothing else on it.
+
+The image prompt:
+
+A polished 2.5D mascot illustration, soft volumetric light, no hard outlines, no line art, on a fully transparent background: no floor, no ground plate, no cast shadow slab, no scenery, no background colour at all.
+
+Exactly two objects in one frame:
+
+1) LUMEN, the character in the first two reference images, drawn identical to them: a chubby round translucent blue-white glowing body, a brighter glowing core inside, one flame tuft on top curling to the viewer's right exactly as in the reference, two big glossy eyes with bright highlights, a small closed smile, no arms, no hands, no legs, no feet. Same face, same tuft curl, same proportions and same palette as the reference. Lumen has no limbs of any kind: no arms, no hands, no tentacles, no paws, nothing reaching out of the body. Nothing touches the laptop.
+
+2) A SMALL LAPTOP that Lumen has just set down on the ground. Toy proportions: a thick rounded base and a thick rounded lid, all corners and edges softly rounded, the lid about as thick as the base. Surface: matte muted sage olive green, desaturated, close to #6f7d68, never bright, never glossy plastic, never metallic silver; painted with the same soft volumetric light and soft airbrushed shading as the briefcase in the third reference image, and catching a cool blue-white rim light along the edges that face Lumen. The body of the laptop is opaque and does not glow. The screen glows with a soft plain pale cool-white light, and that light falls onto Lumen's face and lower body as a gentle brighter patch. The screen is completely blank: no text, no letters, no numbers, no windows, no icons, no cursor, no logo, no apple, no symbol anywhere on the lid or the base. No keys drawn individually: the keyboard area, where visible, is one flat slightly recessed rounded panel. No trackpad line, no stickers, no ports, no cables.
+
+The third reference image is a style reference for how a solid object is painted next to Lumen. Do not draw its briefcase: there is no briefcase in this picture.
+
+Lumen looks down at the laptop screen: both pupils sit low in the eyes, gaze directed at the screen, the small closed smile unchanged, an attentive calm face.
+
+Colour world: paper #faf9f6 and ink #252922, one olive green as the only accent. Nothing else in the frame. Both objects sit in the lower two thirds with a small margin below them, the laptop's bottom edge level with Lumen's bottom edge.
+
+This variant: seen from the front at eye level, slightly from above. Lumen stands a little right of centre. The open laptop stands on the ground at Lumen's lower left (the viewer's left), turned about 45 degrees so its screen faces up and to the right, toward Lumen. The viewer sees the glowing blank screen at an angle as a soft pale rectangle, and the base below it. The open lid is about 40% of Lumen's body height. The laptop overlaps the left edge of Lumen's body by about a tenth of its width. Lumen's gaze goes down and to the viewer's left, to the screen.

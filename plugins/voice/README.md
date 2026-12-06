@@ -67,6 +67,9 @@ Lifecycle the native side honours, because the webview depends on all of it:
   no session at all.
 - `release_microphone` resolves whatever it finds, including nothing, and is
   what ends a voice mode. See below: without it the microphone stays open.
+  With a call live it ends the hold only and leaves the call, its voice and
+  the stack alone: a call is ended by `stop_conversation` and nothing else
+  (docs/pitfall/1019).
 - A run tears down from `stop_dictation` alone: unmounting during the flush
   sends no cancel.
 - `start_dictation` may arrive while a previous `stop_dictation` is still
@@ -376,7 +379,8 @@ What the playback path promises:
 - **Speaking lights the orange indicator too.** It is the same engine, so the
   cost of one form is the cost of both: whoever opens a mouth owes a
   `release_microphone`. That command now stops the voice as well — an engine
-  about to be torn down cannot go on speaking through.
+  about to be torn down cannot go on speaking through — except under a live
+  call, where it tears nothing down.
 - A dictation hold that wants no player is served by a stack that has one, so
   speaking first and then holding to talk costs no rebuild. Holding first and
   then speaking costs one, and it is recorded in `timing.reuseSkipped`.

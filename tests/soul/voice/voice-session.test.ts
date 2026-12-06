@@ -9,7 +9,8 @@
 //
 // Run: bun test tests/soul/voice/voice-session.test.ts
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { resetNativeCall } from "../../../src/ai/voice/call-signal";
 import {
   createNativeConversation,
   type ConversationBridge,
@@ -23,6 +24,10 @@ import {
   type VoiceSession,
   type VoiceTurn,
 } from "../../../src/soul/voice/voice-session";
+
+// Some cases here start a call and never stop it; the signal it holds is a
+// module singleton and would outlive this file (ai/voice/call-signal.ts).
+afterEach(resetNativeCall);
 
 // A reply with a boundary in the middle of it. The splitter can only freeze text
 // that has something after the boundary, so a sentence goes out mid-stream only

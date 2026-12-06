@@ -66,22 +66,23 @@ export const OVERLAY_Z = {
   // The toast stack, below the dialogs, so a notice never covers what the user
   // opened.
   toast: "z-30",
-  // A dialog and its backdrop.
-  dialog: "z-50",
   // A page that covers the whole app rather than a box floating over it
   // (Settings).
   page: "z-[70]",
-  // A dialog raised over such a page.
-  pageDialog: "z-[80]",
   // The app's own hand-placed floaters: the call bubble, the annotation editor,
-  // the provider hint.
+  // the provider hint, and Lumen's top row (call key, avatar), which is on
+  // screen on every page.
   floating: "z-[1000]",
   // A control that has to stay reachable over those.
   floatingTop: "z-[1001]",
-  // A dialog raised over one of those floaters, the same relation pageDialog has
-  // to page. Above floatingTop as well: a dialog is modal, and a control left
-  // painting over a modal box is a control the reader can reach while it is up.
-  floatingDialog: "z-[1050]",
+  // A modal dialog and its backdrop, from wherever it was opened. Above every
+  // surface that is not modal: the floaters are not only things opened over
+  // the app — Lumen's call key stands on floatingTop on every page — so a
+  // dialog anywhere lower leaves a control painting over its veil, live-looking
+  // and dead, since Radix takes pointer events off everything outside the box
+  // (docs/pitfall/1020). Under the anchored rung, or a Select opened inside the
+  // dialog would open behind it (docs/pitfall/103).
+  dialog: "z-[1050]",
   // Anchored to a trigger: Select and DropdownMenu. Above the whole scale,
   // because a trigger can sit on any surface in it.
   anchored: "z-[1100]",
@@ -95,26 +96,23 @@ export const OVERLAY_Z = {
 
 // Which rung the surface a dialog is opened from stands on.
 //
-// A modal dialog cannot work this out for itself. It is portalled to <body>, so
-// its DOM position says nothing about what opened it, and the ladder above is
-// ordered by surface, not by shape: a confirm opened from the call bubble
-// (OVERLAY_Z.floating) sits 950 layers under the thing it was opened from, which
-// is how a Delete confirmation ended up half-covered with its Cancel unreachable
-// (docs/pitfall/211). So the surface says which rung it is on, and every dialog
-// inside it — now and later — reads that off the context rather than each call
-// site remembering to raise itself.
-export type OverlaySurfaceLayer = "base" | "floating" | "lock";
+// A modal dialog cannot work this out for itself: it is portalled to <body>, so
+// its DOM position says nothing about what opened it. Every surface the app
+// can show sits under the dialog rung (docs/pitfall/211, 1020) except the
+// license gate, which blocks the whole app, anchored overlays included; a
+// confirm raised from that page has to clear it. So that page says which rung
+// it is on, and every dialog inside it reads that off the context.
+export type OverlaySurfaceLayer = "base" | "lock";
 
 const DIALOG_LAYER: Record<OverlaySurfaceLayer, string> = {
   base: OVERLAY_Z.dialog,
-  floating: OVERLAY_Z.floatingDialog,
   lock: OVERLAY_Z.lockDialog,
 };
 
 const OverlaySurfaceContext = createContext<OverlaySurfaceLayer>("base");
 
-// Wraps a hand-placed floater's whole subtree, triggers included. Renders no DOM
-// of its own, and crosses portals: context follows the React tree, which is
+// Wraps a surface's whole subtree, triggers included. Renders no DOM of its
+// own, and crosses portals: context follows the React tree, which is
 // where the trigger and the portalled content are still parent and child.
 export function OverlaySurface({
   layer,

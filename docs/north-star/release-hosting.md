@@ -10,7 +10,7 @@
 
 ## 将来做时已知的事实
 
-- 现在的更新地址是 GitHub Releases 的 `latest.json`（`src-tauri/tauri.conf.json` 的 `updater.endpoints`）。仓库私有后匿名请求 404，已装桌面版每 6 小时检查一次，失败被静默忽略，用户收不到更新也不报错。更新地址写死在已装的包里，改不了。
+- 现在的更新地址是 GitHub Releases 的 `latest.json`（`src-tauri/tauri.conf.json` 的 `updater.endpoints`）。仓库私有后匿名请求 404，已装桌面版定时检查（现为每小时一次），失败被静默忽略，用户收不到更新也不报错。更新地址写死在已装的包里，改不了。
 - iOS（TestFlight）不经过 GitHub，不受影响。README 的 releases 链接和 Android APK 下载会受影响。
 - 私有仓库的 Actions 按分钟计费，macOS runner 折算 10 倍，Windows 2 倍，Linux 1 倍；iOS 的 TestFlight 构建也跑在 macOS 上。打算是 macOS 桌面包发得慢一点，iOS 和 Android 发得勤一点；iOS 同样吃 macOS 额度，Android 便宜。免费额度（Free 2000 分钟/月，Pro 3000）和当前实际用量没核对过，在 GitHub Settings → Billing 看。
 - 调研结论（[发布产物托管调研](../research/发布产物托管调研.md)）：首选 Cloudflare R2（绑自定义域名）加 Pages，备选新建公开产物仓库放 Releases 加 GitHub Pages。候选对比和额度估算见调研。

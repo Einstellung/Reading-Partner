@@ -46,7 +46,7 @@ test("the door appender writes the soul's reply into the day's door thread, stam
 
 test("an origin that is not the door is left alone", async () => {
   const r = rig();
-  const ok = await appendDoorReply({ origin: { place: "briefing", date: DATE }, text: "x", runId: "r", at: 1 }, r.deps);
+  const ok = await appendDoorReply({ origin: { place: "meals" }, text: "x", runId: "r", at: 1 }, r.deps);
   expect(ok).toBe(false);
   expect(r.opened).toEqual([]);
   expect(r.written).toEqual([]);
