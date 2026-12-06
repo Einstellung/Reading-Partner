@@ -4,7 +4,8 @@
 // A call grows the head into a haloed circle on the phone and off the book on
 // iPad and desktop. A tap opens the call's conversation under him. The phone
 // also has a half-screen card, while iPad and desktop have a full-screen stage
-// and keep the head inside the reader bar over the book.
+// and keep the head inside the reader bar over the book, a quarter larger in a
+// small halo for the call (call-screen-layout.ts barCallLayout).
 
 export type WideStage = "small" | "page" | "full";
 export type ReaderChatPage = "lesson" | "thread";
