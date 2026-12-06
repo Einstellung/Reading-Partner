@@ -126,7 +126,6 @@ function topBar(gate: LevelGate) {
       onOpenSettings={() => {}}
       settingsAlert={false}
       companionShown={true}
-      onToggleCompanion={() => {}}
     />,
   );
   const button = (label: string) =>

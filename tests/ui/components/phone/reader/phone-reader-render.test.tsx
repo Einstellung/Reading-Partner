@@ -637,18 +637,15 @@ test("the sheet's choices reach the pane and the slot on this device", async () 
   expect(JSON.parse(localStorage.getItem(FLOW_DISPLAY_KEY) as string)).toEqual(displays[2]);
 });
 
-test("the sheet opens on Layout, with three stepped tracks that read as sliders", async () => {
+test("the sheet has three stepped tracks that read as sliders", async () => {
   localStorage.removeItem(FLOW_DISPLAY_KEY);
   displays.length = 0;
   const { getByLabelText } = await openReader();
   await act(async () => {
     fireEvent.click(getByLabelText("Display"));
   });
-  const tabs = [...document.body.querySelectorAll('[role="tab"]')];
-  expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
-    ["Layout", "true"],
-    ["More", "false"],
-  ]);
+  // One panel, no tabs.
+  expect(document.body.querySelectorAll('[role="tab"]').length).toBe(0);
   const sliders = [...document.body.querySelectorAll('[role="slider"]')];
   expect(
     sliders.map((s) => [

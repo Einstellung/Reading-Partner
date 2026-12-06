@@ -24,7 +24,6 @@ export default {
   "top.zoomIn": "Zoomer",
   "top.zoomOut": "Dézoomer",
   "top.pagedFlip": "Défilement par page",
-  "top.companion": "{name}",
   "top.settings": "Réglages",
   "top.closePanel": "Fermer le panneau",
   "top.openPanel": "Ouvrir le panneau",

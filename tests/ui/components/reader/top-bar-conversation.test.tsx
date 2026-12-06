@@ -31,7 +31,6 @@ function bar(conversation: ReaderBarConversation | null) {
       onOpenSettings={() => {}}
       settingsAlert={false}
       companionShown
-      onToggleCompanion={() => {}}
       conversation={conversation}
     />,
   ).container;

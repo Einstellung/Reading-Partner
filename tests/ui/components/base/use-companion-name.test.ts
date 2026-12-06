@@ -39,16 +39,10 @@ test("a set name is read through companionNameOf and reaches subscribers once", 
 });
 
 const COMPANION_KEYS = [
-  "shell.companion.show",
-  "shell.companion.hide",
   "shell.companion.tapToChat",
   "shell.companion.inCall",
   "shell.door.title",
   "shell.door.placeholder",
-  "settings.features.companionShow",
-  "settings.features.companionShowHint",
-  "reader.top.companion",
-  "phone.displaySheet.companion",
 ];
 
 test("every label that means the companion carries the name in every language", () => {

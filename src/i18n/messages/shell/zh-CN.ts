@@ -31,8 +31,6 @@ export default {
   "sidebar.updating": "正在更新…",
   "sidebar.restartToUpdate": "重启以更新",
 
-  "companion.show": "显示 {name}",
-  "companion.hide": "隐藏 {name}",
   "companion.needsDecision": "需要你定",
   "companion.callCardClose": "关闭",
   "companion.tapToChat": "{name}：点一下聊天",

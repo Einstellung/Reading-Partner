@@ -40,7 +40,6 @@ import SettingsButton from "./ui/components/common/SettingsButton";
 import PhoneBackButton from "./ui/components/common/PhoneBackButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
-import { useCompanionShown } from "./ui/components/companion/use-companion-shown";
 import { useExperimentGates } from "./ui/components/common/use-experiment";
 import { PullToAsk } from "./ui/components/phone/gesture/PullToAsk";
 import PhoneReader from "./ui/components/phone/reader/PhoneReader";
@@ -114,13 +113,11 @@ export default function PhoneApp({
 } = {}) {
   const t = useT();
   const [stack, setStack] = useState<NavStack>(INITIAL_STACK);
-  // The corner companion, per device (docs/68). The phone keeps its own answer:
-  // a reader who put the companion away here has not put it away on the desk.
   // Settings › Experiments (platform/experiments): which of meals, Intel's
   // Briefs and studies, and the companion this device draws. Off hides the
   // entries and the screens; nothing behind them is stopped.
   const gates = useExperimentGates();
-  const companionShown = useCompanionShown() && gates.companion;
+  const companionShown = gates.companion;
   // Where it stands. Every conversation on this shell is the whole screen, so
   // any composer that reports itself is one sitting on the bottom edge, and the
   // corner rises above it (companion/corner-placement.ts) — the meals call, the

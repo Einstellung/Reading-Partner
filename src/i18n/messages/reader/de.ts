@@ -24,7 +24,6 @@ export default {
   "top.zoomIn": "Vergrößern",
   "top.zoomOut": "Verkleinern",
   "top.pagedFlip": "Seitenweise blättern",
-  "top.companion": "{name}",
   "top.settings": "Einstellungen",
   "top.closePanel": "Bereich schließen",
   "top.openPanel": "Bereich öffnen",

@@ -31,8 +31,6 @@ export default {
   "sidebar.updating": "업데이트 중…",
   "sidebar.restartToUpdate": "재시작하여 업데이트",
 
-  "companion.show": "{name} 표시",
-  "companion.hide": "{name} 숨기기",
   "companion.needsDecision": "결정이 필요합니다",
   "companion.callCardClose": "닫기",
   "companion.tapToChat": "{name}: 탭하면 채팅",

@@ -31,7 +31,6 @@ export default {
   "top.zoomIn": "Zoom in",
   "top.zoomOut": "Zoom out",
   "top.pagedFlip": "Paged flip",
-  "top.companion": "{name}",
   "top.settings": "Settings",
   "top.closePanel": "Close panel",
   "top.openPanel": "Open panel",

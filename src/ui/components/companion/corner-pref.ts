@@ -1,12 +1,11 @@
-// Whether the corner companion is on this device's screen (docs/68).
+// Where the corner companion stands on this device's screen (docs/68).
 //
 // localStorage, like the shell sidebar's width and the reader's panel: a
 // per-device view choice, read synchronously so the first frame is already the
 // one the reader left. Not the settings file — the settings file syncs, and a
-// reader who put the companion away on the phone has not put it away on the desk.
-//
-// Hidden means the corner draws nothing. The box goes on filling behind it; the
-// count is waiting when the logo is pressed again.
+// corner dragged aside on the phone has not been dragged aside on the desk.
+// Whether the companion is drawn at all is not stored here: that is the
+// Companion experiment's switch in Settings.
 
 import type { PrefStore } from "../base/pref-store";
 import {
@@ -16,35 +15,13 @@ import {
   type CornerSpot,
 } from "./corner-drag";
 
-// The stored key values keep their historical "lumen" spelling so a reader's saved
-// choices survive the rename of the identifiers.
-export const COMPANION_CORNER_KEY = "shell.lumenCorner";
-
-// Where it stands, beside whether it stands at all. The same kind of choice and
-// the same reason for the same storage: a corner dragged out of the way of the
+// The stored key value keeps its historical "lumen" spelling so a reader's saved
+// choice survives the rename of the identifiers.
+// The same kind of choice and the same reason for the same storage: a corner
+// dragged out of the way of the
 // phone's Display sheet has not been dragged out of the way of anything on the
 // desk (docs/68).
 export const COMPANION_CORNER_SPOT_KEY = "shell.lumenCornerSpot";
-
-// Shown unless the slot holds exactly the marker for hidden. The companion is
-// the app's own entry to the box, so an unreadable or hand-edited value must
-// not quietly take it away.
-export function readCompanionCornerShown(store: PrefStore | null): boolean {
-  try {
-    return store?.getItem(COMPANION_CORNER_KEY) !== "0";
-  } catch {
-    // A storage that throws on read is a storage that is not there.
-    return true;
-  }
-}
-
-export function writeCompanionCornerShown(store: PrefStore | null, shown: boolean): void {
-  try {
-    store?.setItem(COMPANION_CORNER_KEY, shown ? "1" : "0");
-  } catch {
-    // Full or disabled storage: the choice still holds for this session.
-  }
-}
 
 export function readCompanionCornerSpot(store: PrefStore | null): CornerSpot {
   try {

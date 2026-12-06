@@ -37,7 +37,6 @@ function Screen({ page }: { page: "home" | "book" | ReaderChatPage }) {
 						onOpenSettings={() => {}}
 						settingsAlert={false}
 						companionShown
-						onToggleCompanion={() => {}}
 						callControlsRef={setReaderCallTarget}
 					/>
 				</header>

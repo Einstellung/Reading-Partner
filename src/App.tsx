@@ -127,7 +127,6 @@ import { useChatBox } from "./ui/components/companion/use-chat-box";
 import { visibleReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
-import { toggleCompanionShown, useCompanionShown } from "./ui/components/companion/use-companion-shown";
 import { useExperimentGates } from "./ui/components/common/use-experiment";
 import {
   readSidebarCollapsed,
@@ -307,20 +306,16 @@ export default function App() {
   const [shellSidebarCollapsed, setShellSidebarCollapsed] = useState(() =>
     readSidebarCollapsed(browserPrefStore(window)),
   );
-  // The corner companion, per device (docs/68). Read synchronously for the
-  // same reason the sidebar's width is: the first frame should already be the
-  // screen the reader left.
   // Settings › Experiments (platform/experiments): which of meals, Intel's
   // Briefs and studies, and the companion this device draws. Off hides the
   // entries and the screens; nothing behind them is stopped.
   const gates = useExperimentGates();
-  const companionShown = useCompanionShown() && gates.companion;
+  const companionShown = gates.companion;
   // The box's open items, drawn as cards in the book's lesson after the passage
   // brought in (companion/box-timeline.ts withLessonBoxCards).
   const lessonBox = useBoxItems();
   const lessonBoxRef = useRef(lessonBox);
   lessonBoxRef.current = lessonBox;
-  const toggleCompanion = toggleCompanionShown;
 
   const toggleShellSidebar = useCallback(() => {
     setShellSidebarCollapsed((collapsed) => {
@@ -1485,8 +1480,6 @@ export default function App() {
             onToolChange={(t) => setPickedTool(t.type)}
             gate={gate}
             companionShown={companionShown}
-            onToggleCompanion={toggleCompanion}
-            companionAvailable={gates.companion}
             callControlsRef={setReaderCallTarget}
             conversation={
               call?.view === "chat-main"
@@ -1533,12 +1526,9 @@ export default function App() {
             }}
             settingsAlert={syncReport.alert !== "none"}
             collapsed={shellSidebarCollapsed}
-            companionShown={companionShown}
-            onToggleCompanion={toggleCompanion}
             update={appUpdateState}
             onApplyUpdate={applyAppUpdate}
             meals={mealsOn}
-            companionAvailable={gates.companion}
           />
         )}
         {/* Sidebar sits on the LEFT (Zotero iPad Annotations position); the

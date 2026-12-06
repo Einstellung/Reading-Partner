@@ -31,8 +31,6 @@ export default {
   "sidebar.updating": "Actualizando…",
   "sidebar.restartToUpdate": "Reiniciar para actualizar",
 
-  "companion.show": "Mostrar {name}",
-  "companion.hide": "Ocultar {name}",
   "companion.needsDecision": "Necesita una decisión",
   "companion.callCardClose": "Cerrar",
   "companion.tapToChat": "{name}: toca para escribir",

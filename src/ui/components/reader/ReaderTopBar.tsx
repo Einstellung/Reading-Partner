@@ -11,7 +11,6 @@ import { cn } from "../lib/utils";
 import { useMemo, type Ref, type RefObject } from "react";
 import type { ViewInstance, ViewStats } from "../../../platform/app/reader-contract";
 import type { LevelGate } from "../../../reading/turn/call-state";
-import { useCompanionName } from "../base/use-companion-name";
 import { useT } from "../../../i18n";
 import type { ToolType } from "./types";
 import {
@@ -29,7 +28,6 @@ import { zoomResetLabel } from "./reader-zoom-keys";
 import PenToolbar from "./PenToolbar";
 import { hasTouchInput, rackOmits } from "./reader-tool";
 import { Button } from "../ui/button";
-import companionIcon from "../companion/companion-icon.webp";
 import DeleteThreadButton from "../chat/call/DeleteThreadButton";
 
 // The conversation on the page under the bar (App's chat-main view).
@@ -38,21 +36,6 @@ export interface ReaderBarConversation {
   back: { label: string; detail?: string | null; onClick: () => void };
   // Absent = this conversation offers no delete.
   onDelete?: () => void;
-}
-
-// The companion's row in the overflow menu wears the companion's own face: the hand-drawn
-// water drop on a transparent ground, strokes thickened so they hold up at
-// menu size. Every other row there carries a line glyph.
-function IconCompanion({ size = 20 }: { size?: number }) {
-  return (
-    <img
-      src={companionIcon}
-      alt=""
-      width={size}
-      height={size}
-      style={{ width: size, height: size }}
-    />
-  );
 }
 
 export default function ReaderTopBar(props: {
@@ -74,19 +57,13 @@ export default function ReaderTopBar(props: {
   onOpenSettings: () => void;
   // Something in Settings needs attention (today: sync is not running).
   settingsAlert: boolean;
-  // The corner companion's switch (docs/68). In the reader it is a row in the
-  // "More" menu, not a control in the bar: it is the one thing here that is not
-  // about the open book.
+  // The corner companion is out: the bar's left half leaves it room.
   companionShown: boolean;
-  onToggleCompanion: () => void;
-  // False while the companion experiment is off: there is no switch for it.
-  companionAvailable?: boolean;
   // Lumen owns the voice session and mounts its controls here over the book.
   callControlsRef?: Ref<HTMLDivElement>;
   conversation?: ReaderBarConversation | null;
 }) {
   const t = useT();
-  const companionName = useCompanionName();
   const { view, stats, sidebarOpen, gate, conversation } = props;
   // Read once: the pointers a device has do not change under a reading session.
   const omit = useMemo(
@@ -98,7 +75,7 @@ export default function ReaderTopBar(props: {
   const paged = stats?.layout === "paged";
 
   // The "More" overflow: low-frequency view controls collapsed out of the main
-  // bar (zoom, fit, the paged-flip opt-in, the companion's switch).
+  // bar (zoom, fit, the paged-flip opt-in).
   const moreItems: MoreItem[] = [
     {
       kind: "action",
@@ -130,20 +107,6 @@ export default function ReaderTopBar(props: {
       disabled: !props.viewReady,
       onClick: () => view.current?.setLayout(paged ? "vertical" : "paged"),
     },
-    // Not drawn while the companion experiment is off (platform/experiments).
-    ...(props.companionAvailable === false
-      ? []
-      : [
-          {
-            // The name alone, not companionToggleTitle's "Hide <name>": the row names the thing
-            // and the On/Off on its right says which way it stands.
-            kind: "toggle" as const,
-            label: t("reader.top.companion", { name: companionName }),
-            icon: IconCompanion,
-            on: props.companionShown,
-            onClick: props.onToggleCompanion,
-          },
-        ]),
     { kind: "divider" },
     {
       kind: "action",

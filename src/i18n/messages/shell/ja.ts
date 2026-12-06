@@ -31,8 +31,6 @@ export default {
   "sidebar.updating": "更新中…",
   "sidebar.restartToUpdate": "再起動して更新",
 
-  "companion.show": "{name} を表示",
-  "companion.hide": "{name} を隠す",
   "companion.needsDecision": "判断が必要です",
   "companion.callCardClose": "閉じる",
   "companion.tapToChat": "{name}：タップでチャット",

@@ -15,8 +15,6 @@ import { useRef } from "react";
 
 import appIcon from "../../assets/app-icon.png";
 import { useT } from "../../../i18n";
-import { companionToggleTitle } from "../base/companion-toggle";
-import { useCompanionName } from "../base/use-companion-name";
 import { IconBooks, IconMeals, IconGear, IconRestart, IconSidebar, IconToday } from "../base/icons";
 import { restartLabel, type UpdateState } from "../../../platform/app/update-policy";
 import { shellNavItems, type ShellNavId } from "../base/shell-nav";
@@ -111,11 +109,6 @@ export default function AppSidebar(props: {
   // anything from `lg` up; below it the class strings resolve to the rail
   // either way.
   collapsed: boolean;
-  // The corner companion's switch (docs/68). The app icon and its name are the
-  // one thing on every shell that is not a destination, which is why the toggle
-  // hangs off them rather than off a control of its own.
-  companionShown: boolean;
-  onToggleCompanion: () => void;
   // A new desktop version downloaded and waiting (docs/76). The row appears
   // only then, above Settings, and restarts into it on a click. Omitted, or
   // "none", draws nothing — which is every phone and every check that found
@@ -125,11 +118,8 @@ export default function AppSidebar(props: {
   // Whether the meals line is shown (the Meals experiment, docs/73). Off, and
   // its row is not in the column at all.
   meals?: boolean;
-  // False while the companion experiment is off: the wordmark toggles nothing.
-  companionAvailable?: boolean;
 }) {
   const t = useT();
-  const companionName = useCompanionName();
   const collapsed = props.collapsed;
   const navRef = useRef<HTMLElement | null>(null);
   useSidebarEdge(navRef);
@@ -143,22 +133,7 @@ export default function AppSidebar(props: {
   return (
     <nav id={SIDEBAR_ID} ref={navRef} aria-label={t("shell.sidebar.sections")} className={sidebarNavClass(collapsed)}>
       <div className={sidebarWordmarkClass(collapsed)}>
-        {/* While the companion experiment is off the wordmark is only a
-            wordmark: there is no companion for it to show or hide. */}
-        {props.companionAvailable === false ? (
-          <div className="flex min-w-0 flex-1 items-center">{wordmark}</div>
-        ) : (
-          <button
-            type="button"
-            className="flex min-w-0 flex-1 items-center rounded-md bg-transparent p-0 text-left"
-            title={companionToggleTitle(props.companionShown, companionName)}
-            aria-label={companionToggleTitle(props.companionShown, companionName)}
-            aria-pressed={props.companionShown}
-            onClick={props.onToggleCompanion}
-          >
-            {wordmark}
-          </button>
-        )}
+        <div className="flex min-w-0 flex-1 items-center">{wordmark}</div>
       </div>
 
       {shellNavItems({

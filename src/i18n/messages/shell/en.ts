@@ -46,8 +46,6 @@ export default {
   "sidebar.restartToUpdate": "Restart to update",
 
   // The companion in the corner, and the case she carries the box in.
-  "companion.show": "Show {name}",
-  "companion.hide": "Hide {name}",
   "companion.needsDecision": "Needs a decision",
   "companion.callCardClose": "Close",
   "companion.tapToChat": "{name}: tap to chat",

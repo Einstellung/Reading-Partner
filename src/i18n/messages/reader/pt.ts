@@ -24,7 +24,6 @@ export default {
   "top.zoomIn": "Aumentar zoom",
   "top.zoomOut": "Diminuir zoom",
   "top.pagedFlip": "Virar por página",
-  "top.companion": "{name}",
   "top.settings": "Ajustes",
   "top.closePanel": "Fechar painel",
   "top.openPanel": "Abrir painel",

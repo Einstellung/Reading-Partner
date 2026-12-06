@@ -31,8 +31,6 @@ export default {
   "sidebar.updating": "Обновление…",
   "sidebar.restartToUpdate": "Перезапустить для обновления",
 
-  "companion.show": "Показать {name}",
-  "companion.hide": "Скрыть {name}",
   "companion.needsDecision": "Требуется решение",
   "companion.callCardClose": "Закрыть",
   "companion.tapToChat": "{name}: нажмите, чтобы написать",
