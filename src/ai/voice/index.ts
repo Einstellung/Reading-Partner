@@ -10,6 +10,7 @@ import { cleanTauriFetch } from "../../platform/app/tauri-fetch";
 import type { CleanupRunner } from "./cleanup";
 import type { SttFetch } from "./stt";
 import type { KokoroBridge } from "./kokoro";
+import type { TtsEngineBridge } from "./tts-engine";
 
 export {
   DEFAULT_STT_BASE,
@@ -113,3 +114,22 @@ export const chatCleanupRunner: CleanupRunner = (model, systemPrompt, userText, 
 // The on-device voice's commands over the real IPC (ai/voice/kokoro.ts takes
 // the bridge as a parameter so it runs under bun).
 export const kokoroBridge: KokoroBridge = { invoke };
+export const ttsEngineBridge: TtsEngineBridge = { invoke };
+
+export {
+  TTS_ENGINE_COMMANDS,
+  engineDownloadState,
+  runMossNanoBench,
+  selectTtsEngine,
+  startTtsEngineDownload,
+  ttsEngineStatus,
+  type EngineDownloadState,
+  type MossNanoBenchArgs,
+  type MossNanoFileStatus,
+  type MossNanoSource,
+  type MossNanoStatus,
+  type TtsEngineBridge,
+  type TtsEngineEntry,
+  type TtsEngineId,
+  type TtsEnginesStatus,
+} from "./tts-engine";

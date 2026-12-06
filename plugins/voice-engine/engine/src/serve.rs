@@ -13,9 +13,10 @@
 // event the engine sent before an answer is read before it: `state opened`
 // arrives ahead of `Open`'s `Done`.
 
+use std::collections::HashMap;
 use std::io::{self, Read, Write};
-use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -36,9 +37,23 @@ pub trait Models: Send + Sync + 'static {
         style: &[f32],
         speed: f32,
     ) -> Result<Vec<f32>, String>;
+
+    #[allow(clippy::too_many_arguments)]
+    fn synthesize_text(
+        &self,
+        _engine: &Engine,
+        _engine_id: &str,
+        _model_dir: &Path,
+        _text: &str,
+        _speed: f32,
+        _cancel: &AtomicBool,
+        _on_chunk: &mut dyn FnMut(&[i16]) -> bool,
+    ) -> Result<(), String> {
+        Err("synthesize_text not implemented".into())
+    }
 }
 
-/// The files `Open` names, Kokoro through `kokoro-onnx`.
+/// The files `Open` names, Kokoro through `kokoro-onnx` and MOSS-Nano through `moss-nano-onnx`.
 pub struct OnDisk;
 
 impl Models for OnDisk {
@@ -58,6 +73,25 @@ impl Models for OnDisk {
         let mut kokoro = kokoro.lock().unwrap_or_else(|p| p.into_inner());
         kokoro.synthesize_style(phonemes, style, speed)
     }
+
+    fn synthesize_text(
+        &self,
+        engine: &Engine,
+        engine_id: &str,
+        model_dir: &Path,
+        text: &str,
+        speed: f32,
+        cancel: &AtomicBool,
+        on_chunk: &mut dyn FnMut(&[i16]) -> bool,
+    ) -> Result<(), String> {
+        if engine_id != "moss-nano" {
+            return Err(format!("Unknown synthesis engine '{engine_id}'."));
+        }
+        let moss = engine.moss_nano_at(model_dir, Threads::default().kokoro)?;
+        let mut moss = moss.lock().unwrap_or_else(|p| p.into_inner());
+        moss.synthesize_streaming(text, speed, |pcm| !cancel.load(Ordering::Acquire) && on_chunk(pcm))?;
+        Ok(())
+    }
 }
 
 impl From<&ModelFiles> for ModelPaths {
@@ -68,6 +102,7 @@ impl From<&ModelFiles> for ModelPaths {
             asr_model: f.asr_model.clone().into(),
             asr_mmproj: f.asr_mmproj.clone().into(),
             kokoro_model: f.kokoro_model.clone().into(),
+            moss_nano_dir: f.moss_nano_dir.as_ref().map(PathBuf::from),
         }
     }
 }
@@ -135,12 +170,19 @@ pub struct Server {
     outlet: Arc<Outlet>,
     models: Arc<dyn Models>,
     connections: AtomicU64,
+    synth_cancels: Mutex<HashMap<u64, Arc<AtomicBool>>>,
 }
 
 impl Server {
     /// `engine` must emit through `outlet` (`Outlet::emit`).
     pub fn new(engine: Arc<Engine>, outlet: Arc<Outlet>, models: Arc<dyn Models>) -> Arc<Self> {
-        Arc::new(Self { engine, outlet, models, connections: AtomicU64::new(0) })
+        Arc::new(Self {
+            engine,
+            outlet,
+            models,
+            connections: AtomicU64::new(0),
+            synth_cancels: Mutex::new(HashMap::new()),
+        })
     }
 
     /// The device's server: the engine on `host`, the models from disk.
@@ -238,6 +280,45 @@ impl Server {
                     Err(message) => send(out, ToMain::Error { id, message }),
                 }
             }
+            ToEngine::SynthesizeText { id, engine, model_dir, text, speed } => {
+                let cancel = self
+                    .synth_cancels
+                    .lock()
+                    .unwrap()
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+                let mut send_err: Option<String> = None;
+                let res = self.models.synthesize_text(
+                    &self.engine,
+                    &engine,
+                    Path::new(&model_dir),
+                    &text,
+                    speed,
+                    &cancel,
+                    &mut |samples| {
+                        let pcm = wire::pcm_bytes(samples);
+                        match encode(&ToMain::PcmChunk { id, last: false }, Some(&pcm)) {
+                            Ok(bytes) => out.send(bytes).is_ok(),
+                            Err(e) => {
+                                send_err = Some(e.to_string());
+                                false
+                            }
+                        }
+                    },
+                );
+                self.synth_cancels.lock().unwrap().remove(&id);
+                match res {
+                    Ok(()) => {
+                        if let Some(message) = send_err {
+                            send(out, ToMain::Error { id, message });
+                        } else if let Ok(bytes) = encode(&ToMain::PcmChunk { id, last: true }, Some(&[])) {
+                            let _ = out.send(bytes);
+                        }
+                    }
+                    Err(message) => send(out, ToMain::Error { id, message }),
+                }
+            }
             other => unreachable!("the reader answers {other:?} itself"),
         }
     }
@@ -272,6 +353,18 @@ impl Server {
                 }
                 ToEngine::Synthesize { .. } => {
                     let _ = synth.send(msg);
+                }
+                ToEngine::SynthesizeText { id, .. } => {
+                    self.synth_cancels
+                        .lock()
+                        .unwrap()
+                        .insert(id, Arc::new(AtomicBool::new(false)));
+                    let _ = synth.send(msg);
+                }
+                ToEngine::CancelSynthesize { id } => {
+                    if let Some(flag) = self.synth_cancels.lock().unwrap().get(&id).cloned() {
+                        flag.store(true, Ordering::Release);
+                    }
                 }
                 ToEngine::Enqueue { id, utterance, index, chars, last, part, complete, sample_rate, marks: _ } => {
                     let answer = engine.enqueue(utterance, index, chars, last, part, complete, sample_rate, &pcm);
@@ -312,6 +405,9 @@ impl Server {
             }
         };
         if current {
+            for flag in self.synth_cancels.lock().unwrap().values() {
+                flag.store(true, Ordering::Release);
+            }
             self.engine.close();
             self.engine.stop_speaking("closed");
         }
@@ -362,11 +458,18 @@ mod tests {
         gate: Mutex<bool>,
         open: Condvar,
         contexts: Mutex<Vec<Vec<String>>>,
+        stream_gate: Mutex<bool>,
+        stream_cv: Condvar,
+        emitted_chunks: std::sync::atomic::AtomicUsize,
     }
     impl Fake {
         fn release(&self) {
             *self.gate.lock().unwrap() = true;
             self.open.notify_all();
+        }
+        fn release_stream(&self) {
+            *self.stream_gate.lock().unwrap() = true;
+            self.stream_cv.notify_all();
         }
     }
     impl Models for Fake {
@@ -386,6 +489,42 @@ mod tests {
             assert_eq!(style.len(), 256);
             Ok((0..phonemes.len()).map(|i| i as f32 / 1000.0).collect())
         }
+        fn synthesize_text(
+            &self,
+            _: &Engine,
+            engine_id: &str,
+            _: &Path,
+            text: &str,
+            _: f32,
+            cancel: &AtomicBool,
+            on_chunk: &mut dyn FnMut(&[i16]) -> bool,
+        ) -> Result<(), String> {
+            if engine_id != "moss-nano" {
+                return Err(format!("unknown engine {engine_id}"));
+            }
+            let total_chunks = text.chars().count().max(1);
+            for i in 0..total_chunks {
+                if cancel.load(Ordering::Acquire) {
+                    break;
+                }
+                if i == 1 {
+                    let mut g = self.stream_gate.lock().unwrap();
+                    while !*g && !cancel.load(Ordering::Acquire) {
+                        let (next, _) = self.stream_cv.wait_timeout(g, Duration::from_millis(5)).unwrap();
+                        g = next;
+                    }
+                }
+                if cancel.load(Ordering::Acquire) {
+                    break;
+                }
+                let sample = (i as i16) + 10;
+                self.emitted_chunks.fetch_add(1, Ordering::Relaxed);
+                if !on_chunk(&[sample, sample + 1]) {
+                    break;
+                }
+            }
+            Ok(())
+        }
     }
 
     fn files() -> ModelFiles {
@@ -395,6 +534,7 @@ mod tests {
             asr_model: "/a".into(),
             asr_mmproj: "/p".into(),
             kokoro_model: "/k".into(),
+            moss_nano_dir: None,
         }
     }
 
@@ -514,5 +654,65 @@ mod tests {
         let (_server, _fake, mut main, _device) = rig();
         wire::write_frames(&mut main, &wire::message(b"{\"type\":\"nope\"}", None).unwrap()).unwrap();
         assert!(wire::read_frame(&mut main).unwrap().is_none(), "the engine closed its end");
+    }
+
+    #[test]
+    fn synthesize_text_streams_chunks_and_terminates() {
+        let (_server, fake, mut main, _device) = rig();
+        fake.release_stream();
+        put(
+            &mut main,
+            &ToEngine::SynthesizeText {
+                id: 21,
+                engine: "moss-nano".into(),
+                model_dir: "/m/moss".into(),
+                text: "abc".into(),
+                speed: 0.9,
+            },
+            None,
+        );
+        let mut received = Vec::new();
+        loop {
+            let (msg, pcm) = answer(&mut main);
+            match msg {
+                ToMain::PcmChunk { id: 21, last: false } => received.push(pcm.unwrap()),
+                ToMain::PcmChunk { id: 21, last: true } => {
+                    assert!(pcm.unwrap().is_empty());
+                    break;
+                }
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        assert_eq!(received, vec![vec![10, 11], vec![11, 12], vec![12, 13]]);
+    }
+
+    #[test]
+    fn cancel_synthesize_stops_stream_early() {
+        let (_server, fake, mut main, _device) = rig();
+        put(
+            &mut main,
+            &ToEngine::SynthesizeText {
+                id: 33,
+                engine: "moss-nano".into(),
+                model_dir: "/m/moss".into(),
+                text: "abcdefghij".into(),
+                speed: 0.9,
+            },
+            None,
+        );
+        // First chunk arrives before stream_gate opens for chunk 1.
+        let (msg, pcm) = answer(&mut main);
+        assert_eq!(msg, ToMain::PcmChunk { id: 33, last: false });
+        assert_eq!(pcm.unwrap(), vec![10, 11]);
+
+        put(&mut main, &ToEngine::CancelSynthesize { id: 33 }, None);
+        loop {
+            let (msg, pcm) = answer(&mut main);
+            if matches!(msg, ToMain::PcmChunk { id: 33, last: true }) {
+                assert!(pcm.unwrap().is_empty());
+                break;
+            }
+        }
+        assert_eq!(fake.emitted_chunks.load(Ordering::Relaxed), 1);
     }
 }

@@ -409,3 +409,79 @@ pub(crate) async fn kokoro_bench<R: Runtime>(
         ))
     }
 }
+
+/// Pluggable TTS engines status (MOSS-TTS-Nano + Kokoro).
+#[command]
+pub(crate) async fn tts_engine_status<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<crate::tts::registry::TtsEnginesStatus> {
+    Ok(app
+        .state::<std::sync::Arc<crate::tts::registry::TtsRegistry>>()
+        .status())
+}
+
+/// Persist and switch the active on-device TTS engine.
+#[command]
+pub(crate) async fn tts_engine_select<R: Runtime>(
+    app: AppHandle<R>,
+    engine: crate::tts::registry::TtsEngineId,
+) -> Result<crate::tts::registry::TtsEnginesStatus> {
+    app.state::<std::sync::Arc<crate::tts::registry::TtsRegistry>>()
+        .select(engine)
+        .map_err(crate::Error::Speech)
+}
+
+/// Start background download for the requested TTS engine.
+#[command]
+pub(crate) async fn tts_engine_download<R: Runtime>(
+    app: AppHandle<R>,
+    engine: crate::tts::registry::TtsEngineId,
+    source: Option<moss_nano_onnx::manifest::ModelSource>,
+    variants: Option<Vec<crate::kokoro::manifest::Variant>>,
+) -> Result<crate::tts::registry::TtsEnginesStatus> {
+    match engine {
+        crate::tts::registry::TtsEngineId::MossNano => {
+            let models = app.state::<crate::moss_nano::MossNanoModels>().0.clone();
+            let root = models.prepare_root()?.to_path_buf();
+            app.voice().exclude_from_backup(root.display().to_string()).await?;
+            models.start(source);
+        }
+        crate::tts::registry::TtsEngineId::Kokoro => {
+            let models = app.state::<crate::kokoro::KokoroModels>().0.clone();
+            let root = models.prepare_root()?.to_path_buf();
+            app.voice().exclude_from_backup(root.display().to_string()).await?;
+            models.start(variants.unwrap_or_else(|| vec![crate::kokoro::manifest::Variant::Fp32]));
+        }
+    }
+    Ok(app
+        .state::<std::sync::Arc<crate::tts::registry::TtsRegistry>>()
+        .status())
+}
+
+/// On-device MOSS-Nano benchmark (debug builds with `moss-nano` feature only).
+#[command]
+pub(crate) async fn moss_nano_bench<R: Runtime>(
+    app: AppHandle<R>,
+    args: serde_json::Value,
+) -> Result<serde_json::Value> {
+    #[cfg(all(debug_assertions, feature = "moss-nano"))]
+    {
+        let args: crate::moss_nano::bench::BenchArgs = serde_json::from_value(args)
+            .map_err(|e| crate::Error::Speech(format!("Bench arguments: {e}")))?;
+        let root = app.state::<crate::moss_nano::MossNanoModels>().0.root().to_path_buf();
+        let report = tauri::async_runtime::spawn_blocking(move || {
+            crate::moss_nano::bench::run(&root, &args)
+        })
+        .await
+        .map_err(|e| crate::Error::Speech(e.to_string()))?
+        .map_err(crate::Error::Speech)?;
+        serde_json::to_value(report).map_err(|e| crate::Error::Speech(e.to_string()))
+    }
+    #[cfg(not(all(debug_assertions, feature = "moss-nano")))]
+    {
+        let _ = (app, args);
+        Err(crate::Error::Speech(
+            "The MOSS-Nano bench requires debug builds with the moss-nano feature.".to_string(),
+        ))
+    }
+}

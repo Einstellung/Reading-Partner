@@ -23,8 +23,10 @@ pub mod cues;
 mod error;
 mod format;
 pub mod kokoro;
+pub mod moss_nano;
 mod opening;
 mod player;
+pub mod registry;
 mod relay;
 mod trim;
 

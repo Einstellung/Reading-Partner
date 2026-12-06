@@ -65,12 +65,16 @@ enum Answer {
 }
 
 type Reply = std::result::Result<Answer, String>;
+type StreamItem = std::result::Result<(Vec<i16>, bool), String>;
+type StreamTx = tokio::sync::mpsc::UnboundedSender<StreamItem>;
 
 struct Conn {
     /// The writer thread's queue; None once the connection is over.
     out: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
     /// Requests waiting for their answer; None once the connection is over.
     pending: Mutex<Option<HashMap<u64, oneshot::Sender<Reply>>>>,
+    /// Active streaming `SynthesizeText` requests; None once the connection is over.
+    streams: Mutex<Option<HashMap<u64, StreamTx>>>,
     next: AtomicU64,
 }
 
@@ -101,10 +105,63 @@ impl Conn {
         Ok(rx)
     }
 
+    fn request_stream(
+        &self,
+        make: impl FnOnce(u64) -> ToEngine,
+    ) -> std::result::Result<(u64, tokio::sync::mpsc::UnboundedReceiver<StreamItem>), String> {
+        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        let json = serde_json::to_vec(&make(id)).map_err(|e| e.to_string())?;
+        let bytes = wire::message(&json, None).map_err(|e| e.to_string())?;
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        match self.streams.lock().unwrap().as_mut() {
+            Some(waiting) => {
+                waiting.insert(id, tx);
+            }
+            None => return Err(EXITED.into()),
+        }
+        let sent = self.out.lock().unwrap().as_ref().is_some_and(|out| out.send(bytes).is_ok());
+        if !sent {
+            if let Some(tx) = self.streams.lock().unwrap().as_mut().and_then(|s| s.remove(&id)) {
+                let _ = tx.send(Err(EXITED.into()));
+            }
+            return Err(EXITED.into());
+        }
+        Ok((id, rx))
+    }
+
+    fn send_chunk(&self, id: u64, chunk: Vec<i16>, last: bool) {
+        let mut streams = self.streams.lock().unwrap();
+        let Some(map) = streams.as_mut() else { return };
+        let remove = match map.get(&id) {
+            Some(tx) => tx.send(Ok((chunk, last))).is_err() || last,
+            None => false,
+        };
+        if remove {
+            map.remove(&id);
+        }
+    }
+
+    fn cancel_stream(&self, id: u64) {
+        if let Ok(json) = serde_json::to_vec(&ToEngine::CancelSynthesize { id }) {
+            if let Ok(bytes) = wire::message(&json, None) {
+                if let Some(out) = self.out.lock().unwrap().as_ref() {
+                    let _ = out.send(bytes);
+                }
+            }
+        }
+    }
+
     fn answer(&self, id: u64, reply: Reply) {
         let waiter = self.pending.lock().unwrap().as_mut().and_then(|w| w.remove(&id));
         if let Some(tx) = waiter {
             let _ = tx.send(reply);
+            return;
+        }
+        if let Err(err) = reply {
+            let stream = self.streams.lock().unwrap().as_mut().and_then(|s| s.remove(&id));
+            if let Some(tx) = stream {
+                let _ = tx.send(Err(err));
+            }
         }
     }
 
@@ -112,8 +169,12 @@ impl Conn {
     /// request after this.
     fn end(&self) {
         let waiting = self.pending.lock().unwrap().take();
+        let streams = self.streams.lock().unwrap().take();
         self.out.lock().unwrap().take();
         for (_, tx) in waiting.into_iter().flatten() {
+            let _ = tx.send(Err(EXITED.into()));
+        }
+        for (_, tx) in streams.into_iter().flatten() {
             let _ = tx.send(Err(EXITED.into()));
         }
     }
@@ -215,6 +276,7 @@ impl EngineLink {
         let conn = Arc::new(Conn {
             out: Mutex::new(Some(out)),
             pending: Mutex::new(Some(HashMap::new())),
+            streams: Mutex::new(Some(HashMap::new())),
             next: AtomicU64::new(0),
         });
         let Pipe { reader, mut writer } = pipe;
@@ -378,6 +440,25 @@ impl EngineLink {
         }
     }
 
+    /// Start streaming raw-text synthesis (`"moss-nano"`) over `:voice`.
+    pub async fn synthesize_text_stream(
+        &self,
+        engine: &str,
+        model_dir: &Path,
+        text: &str,
+        speed: f32,
+    ) -> std::result::Result<RemoteTextStream, String> {
+        let conn = self.conn_async().await?;
+        let (id, rx) = conn.request_stream(|id| ToEngine::SynthesizeText {
+            id,
+            engine: engine.to_string(),
+            model_dir: model_dir.display().to_string(),
+            text: text.to_string(),
+            speed,
+        })?;
+        Ok(RemoteTextStream { conn, id, rx, done: false })
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn enqueue(
         &self,
@@ -477,6 +558,7 @@ fn read(link: Weak<EngineLink>, conn: Arc<Conn>, mut reader: Box<dyn Read + Send
                 }
                 ToMain::Done { id } => conn.answer(id, Ok(Answer::Done)),
                 ToMain::Pcm { id } => conn.answer(id, Ok(Answer::Pcm(pcm))),
+                ToMain::PcmChunk { id, last } => conn.send_chunk(id, pcm, last),
                 ToMain::Enqueued { id, ack } => conn.answer(id, Ok(Answer::Enqueued(ack))),
                 ToMain::Position { id, position } => conn.answer(id, Ok(Answer::Position(position))),
                 ToMain::Error { id, message } => conn.answer(id, Err(message)),
@@ -515,6 +597,39 @@ impl SpeechOut for Arc<EngineLink> {
 
     async fn stop_speaking(&self, reason: String) -> Result<SpeechPosition> {
         EngineLink::stop_speaking(self, reason).await.map_err(Error::Speech)
+    }
+}
+
+/// Streaming text-synthesis handle over `:voice`; dropping before completion sends
+/// fire-and-forget `CancelSynthesize`.
+pub struct RemoteTextStream {
+    conn: Arc<Conn>,
+    id: u64,
+    rx: tokio::sync::mpsc::UnboundedReceiver<StreamItem>,
+    done: bool,
+}
+
+impl RemoteTextStream {
+    pub async fn recv(&mut self) -> Option<StreamItem> {
+        let item = self.rx.recv().await;
+        match &item {
+            Some(Ok((_, true))) | Some(Err(_)) | None => self.done = true,
+            _ => {}
+        }
+        item
+    }
+
+    pub fn cancel(&mut self) {
+        if !self.done {
+            self.done = true;
+            self.conn.cancel_stream(self.id);
+        }
+    }
+}
+
+impl Drop for RemoteTextStream {
+    fn drop(&mut self) {
+        self.cancel();
     }
 }
 

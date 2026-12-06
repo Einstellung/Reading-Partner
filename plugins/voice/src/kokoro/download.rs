@@ -251,6 +251,7 @@ impl Downloader {
             asr_model: at(QWEN_FILE),
             asr_mmproj: at(MMPROJ_FILE),
             kokoro_model: self.path_of(&Variant::Fp32.file()).display().to_string(),
+            moss_nano_dir: None,
         }
     }
 

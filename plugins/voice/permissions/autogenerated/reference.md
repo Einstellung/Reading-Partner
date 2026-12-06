@@ -29,6 +29,10 @@ Dictate on the device: start, stop and cancel a hold, let the microphone go when
 - `allow-kokoro-status`
 - `allow-kokoro-download`
 - `allow-kokoro-bench`
+- `allow-tts-engine-status`
+- `allow-tts-engine-select`
+- `allow-tts-engine-download`
+- `allow-moss-nano-bench`
 
 ## Permission Table
 
@@ -165,6 +169,32 @@ Enables the kokoro_status command without any pre-configured scope.
 <td>
 
 Denies the kokoro_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-moss-nano-bench`
+
+</td>
+<td>
+
+Enables the moss_nano_bench command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-moss-nano-bench`
+
+</td>
+<td>
+
+Denies the moss_nano_bench command without any pre-configured scope.
 
 </td>
 </tr>
@@ -659,6 +689,84 @@ Enables the stop_speaking command without any pre-configured scope.
 <td>
 
 Denies the stop_speaking command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-tts-engine-download`
+
+</td>
+<td>
+
+Enables the tts_engine_download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-tts-engine-download`
+
+</td>
+<td>
+
+Denies the tts_engine_download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-tts-engine-select`
+
+</td>
+<td>
+
+Enables the tts_engine_select command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-tts-engine-select`
+
+</td>
+<td>
+
+Denies the tts_engine_select command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-tts-engine-status`
+
+</td>
+<td>
+
+Enables the tts_engine_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-tts-engine-status`
+
+</td>
+<td>
+
+Denies the tts_engine_status command without any pre-configured scope.
 
 </td>
 </tr>

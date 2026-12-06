@@ -1,0 +1,18 @@
+[package]
+name = "moss-nano-onnx"
+version = "0.1.0"
+authors = ["Reading-Partner"]
+description = "On-device MOSS-TTS-Nano (0.1B, Serena Q4+Q8): pure-Rust SentencePiece + ORT streaming inference + 24 kHz WSOLA"
+edition = "2021"
+rust-version = "1.77.2"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1"
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "download-binaries", "tls-rustls"], optional = true }
+
+[features]
+ort = ["dep:ort"]
+# Optional Apple Silicon Neural Engine execution provider (CPUAndNeuralEngine only; never GPU).
+coreml = ["ort", "ort/coreml"]

@@ -142,6 +142,7 @@ pub struct ModelPaths {
     pub asr_model: PathBuf,
     pub asr_mmproj: PathBuf,
     pub kokoro_model: PathBuf,
+    pub moss_nano_dir: Option<PathBuf>,
 }
 
 impl ModelPaths {
@@ -157,6 +158,7 @@ impl ModelPaths {
             asr_model: dir.join(asr::MODEL_FILE),
             asr_mmproj: dir.join(asr::MMPROJ_FILE),
             kokoro_model: kokoro.join(manifest::Variant::Fp32.file().path),
+            moss_nano_dir: None,
         }
     }
 
@@ -205,6 +207,20 @@ enum Kokoro {
 struct KokoroSlot {
     model: Option<PathBuf>,
     state: Kokoro,
+}
+
+pub type MossNanoEngine = Arc<Mutex<moss_nano_onnx::engine::Engine>>;
+
+enum MossNano {
+    Empty,
+    Loading,
+    Ready(MossNanoEngine),
+    Failed(String),
+}
+
+struct MossNanoSlot {
+    dir: Option<PathBuf>,
+    state: MossNano,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -304,6 +320,8 @@ struct Shared {
     judged: Condvar,
     kokoro: Mutex<KokoroSlot>,
     kokoro_ready: Condvar,
+    moss_nano: Mutex<MossNanoSlot>,
+    moss_nano_ready: Condvar,
 }
 
 /// The engine `:voice` keeps for its life: the models, the playback, the call.
@@ -338,6 +356,8 @@ impl Engine {
             judged: Condvar::new(),
             kokoro: Mutex::new(KokoroSlot { model: None, state: Kokoro::Empty }),
             kokoro_ready: Condvar::new(),
+            moss_nano: Mutex::new(MossNanoSlot { dir: None, state: MossNano::Empty }),
+            moss_nano_ready: Condvar::new(),
         });
         let weak = Arc::downgrade(&shared);
         let settler = thread::Builder::new().name("settler".into()).spawn(move || settler(weak)).expect("spawn settler");
@@ -372,6 +392,9 @@ impl Engine {
         let recogniser = Arc::new(asr::Recogniser::spawn(&paths.asr_model, &paths.asr_mmproj, threads.asr));
         recogniser.set_context(contextual_strings);
         self.ensure_kokoro(&paths.kokoro_model, threads.kokoro);
+        if let Some(dir) = &paths.moss_nano_dir {
+            self.ensure_moss_nano(dir, threads.kokoro);
+        }
         self.shared.install(Listeners { vad: Box::new(vad), end_of_turn: Box::new(end), recogniser });
         self.shared.state.lock().unwrap().loaded = Some(paths.clone());
         self.shared.begin_call()
@@ -452,6 +475,57 @@ impl Engine {
     pub fn kokoro_at(&self, model: &Path, threads: usize) -> Result<KokoroEngine, String> {
         self.ensure_kokoro(model, threads);
         self.kokoro()
+    }
+
+    fn ensure_moss_nano(&self, dir: &Path, threads: usize) {
+        {
+            let mut m = self.shared.moss_nano.lock().unwrap();
+            if m.dir.as_deref() == Some(dir) && matches!(m.state, MossNano::Loading | MossNano::Ready(_)) {
+                return;
+            }
+            m.dir = Some(dir.to_path_buf());
+            m.state = MossNano::Loading;
+        }
+        let weak = Arc::downgrade(&self.shared);
+        let dir = dir.to_path_buf();
+        thread::Builder::new()
+            .name("moss-nano-load".into())
+            .spawn(move || {
+                let cfg = moss_nano_onnx::engine::Config {
+                    threads: threads.max(1),
+                    ..Default::default()
+                };
+                let loaded = moss_nano_onnx::engine::Engine::load(&dir, cfg);
+                if let Some(sh) = weak.upgrade() {
+                    let mut m = sh.moss_nano.lock().unwrap();
+                    if m.dir.as_deref() == Some(dir.as_path()) {
+                        m.state = match loaded {
+                            Ok(e) => MossNano::Ready(Arc::new(Mutex::new(e))),
+                            Err(e) => MossNano::Failed(e),
+                        };
+                    }
+                    drop(m);
+                    sh.moss_nano_ready.notify_all();
+                }
+            })
+            .expect("spawn moss-nano loader");
+    }
+
+    pub fn moss_nano(&self) -> Result<MossNanoEngine, String> {
+        let mut m = self.shared.moss_nano.lock().unwrap();
+        loop {
+            match &m.state {
+                MossNano::Loading => m = self.shared.moss_nano_ready.wait(m).unwrap(),
+                MossNano::Ready(e) => return Ok(Arc::clone(e)),
+                MossNano::Failed(e) => return Err(e.clone()),
+                MossNano::Empty => return Err("MOSS-Nano is not loaded.".into()),
+            }
+        }
+    }
+
+    pub fn moss_nano_at(&self, dir: &Path, threads: usize) -> Result<MossNanoEngine, String> {
+        self.ensure_moss_nano(dir, threads);
+        self.moss_nano()
     }
 
     // --- The device side (host.rs's table) ---------------------------------

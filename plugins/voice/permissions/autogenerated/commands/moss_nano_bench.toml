@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-moss-nano-bench"
+description = "Enables the moss_nano_bench command without any pre-configured scope."
+commands.allow = ["moss_nano_bench"]
+
+[[permission]]
+identifier = "deny-moss-nano-bench"
+description = "Denies the moss_nano_bench command without any pre-configured scope."
+commands.deny = ["moss_nano_bench"]

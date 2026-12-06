@@ -72,6 +72,7 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
     Ok(Voice {
         link: EngineLink::new(Box::new(move || open_engine(opener.as_ref()))),
         models: Arc::new(Downloader::for_host(&base)),
+        base,
         kotlin,
         desktop: fallback::Voice::new(app),
     })
@@ -92,6 +93,7 @@ pub struct Voice<R: Runtime> {
     kotlin: Option<PluginHandle<R>>,
     link: Arc<EngineLink>,
     models: Arc<Downloader>,
+    base: PathBuf,
     /// The answers for what Android does not do: dictation and the bench.
     desktop: fallback::Voice<R>,
 }
@@ -99,6 +101,10 @@ pub struct Voice<R: Runtime> {
 impl<R: Runtime> Voice<R> {
     pub fn link(&self) -> Arc<EngineLink> {
         self.link.clone()
+    }
+
+    pub fn base_dir(&self) -> &std::path::Path {
+        &self.base
     }
 
     /// Both packs, under `noBackupDir`.

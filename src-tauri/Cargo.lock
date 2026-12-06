@@ -2606,6 +2606,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "moss-nano-onnx"
+version = "0.1.0"
+dependencies = [
+ "ort",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5054,6 +5063,7 @@ dependencies = [
  "brotli-decompressor",
  "kokoro-onnx",
  "libc",
+ "moss-nano-onnx",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
