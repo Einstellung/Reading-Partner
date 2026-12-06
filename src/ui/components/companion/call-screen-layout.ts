@@ -1,5 +1,5 @@
 import { PHONE_KEY_TOP_PX, PHONE_ROW_PX, PHONE_TOUCH_PX } from "./phone-row";
-import { FREE_ROOM_PX } from "./lumen-stage";
+import { BAR_HEAD_TOP_PX, COMPACT_HEAD_PX, FREE_ROOM_PX } from "./lumen-stage";
 
 // The wide character, including its tallest pose, fits a 2:3 portrait frame.
 // The room below the frame includes the name pill and a gap before the transcript.
@@ -98,6 +98,39 @@ export function phoneCallLayout(stage: CallCircleStage, viewport: { width: numbe
 
 export function wideCircleLayout(live: boolean): CallCircleLayout {
 	return circleLayout(live, WIDE_CIRCLE_PX, WIDE_KEY_TOP_PX, FREE_ROOM_PX);
+}
+
+/** The reader bar's head draws its art this far past each edge of its box. */
+export const COMPACT_ART_INSET_PX = 2;
+// In the reader bar a call grows the head by a quarter, about its own centre,
+// so the halo stays over the bar and clear of the page's text.
+const BAR_CALL_SCALE = 1.25;
+/** The halo's light ring, past its edge. With it the halo still ends inside the bar. */
+export const BAR_HALO_RING_PX = 1;
+
+export interface BarCallLayout {
+	/** The head's scale about its centre. */
+	scale: number;
+	/** The halo's diameter and top, from the head box's top. */
+	halo: number;
+	haloTop: number;
+	/** The halo's scale: shrunk to the head's size and hidden outside a call. */
+	haloScale: number;
+	/** The halo's lower edge, its ring included, from the bar's top. */
+	haloBottom: number;
+}
+
+export function barCallLayout(live: boolean): BarCallLayout {
+	const art = (COMPACT_HEAD_PX + 2 * COMPACT_ART_INSET_PX) * BAR_CALL_SCALE;
+	const halo = Math.round((PAINT_BOTTOM - PAINT_TOP) * art / ART_FILL);
+	const haloTop = (COMPACT_HEAD_PX - halo) / 2;
+	return {
+		scale: live ? BAR_CALL_SCALE : 1,
+		halo,
+		haloTop,
+		haloScale: live ? 1 : COMPACT_HEAD_PX / halo,
+		haloBottom: BAR_HEAD_TOP_PX + haloTop + halo + BAR_HALO_RING_PX,
+	};
 }
 
 /** A swipe up on the card puts Lumen back in the circle; anything shorter or sideways is a tap. */

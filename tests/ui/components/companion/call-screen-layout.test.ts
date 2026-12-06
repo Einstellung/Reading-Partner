@@ -1,16 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
+	COMPACT_ART_INSET_PX,
 	PHONE_ART_INSET_PX,
 	PHONE_CALL_PILL_PX,
 	PHONE_CARD_HANDLE_INSET_PX,
 	WIDE_KEY_TOP_PX,
+	barCallLayout,
 	callCircleStage,
 	phoneCallLayout,
 	swipeCollapses,
 	wideCallLayout,
 	wideCircleLayout,
 } from "../../../../src/ui/components/companion/call-screen-layout";
-import { FREE_ROOM_PX } from "../../../../src/ui/components/companion/lumen-stage";
+import { BAR_HEAD_TOP_PX, BAR_HEIGHT_PX, COMPACT_HEAD_PX, FREE_ROOM_PX } from "../../../../src/ui/components/companion/lumen-stage";
 import { PHONE_KEY_TOP_PX, PHONE_ROW_PX, PHONE_TOUCH_PX } from "../../../../src/ui/components/companion/phone-row";
 
 describe("call layouts", () => {
@@ -119,5 +121,42 @@ describe("call layouts", () => {
 		expect(wide["--call-portrait-width"]).toStartWith("min(40dvh, 360px,");
 		expect(wide["--call-portrait-width"]).toContain(" - 8rem) / 1.5");
 		expect(wide["--call-hero-height"]).toBe("calc(var(--call-portrait-top) + var(--call-portrait-height) + 2.75rem)");
+	});
+});
+
+describe("the reader bar's call", () => {
+	// The live poses' reach, as fractions of the art's box (call-screen-layout.ts PAINT_*).
+	const reach = (layout: ReturnType<typeof barCallLayout>) => {
+		const art = (COMPACT_HEAD_PX + 2 * COMPACT_ART_INSET_PX) * layout.scale;
+		const centre = COMPACT_HEAD_PX / 2;
+		return { top: centre - art / 2 + 0.055 * art, bottom: centre - art / 2 + 0.947 * art };
+	};
+
+	test("outside a call the head is the bar's own size and the halo shrinks into it, hidden", () => {
+		const idle = barCallLayout(false);
+		expect(idle.scale).toBe(1);
+		expect(idle.halo * idle.haloScale).toBe(COMPACT_HEAD_PX);
+	});
+
+	test("a call grows him a quarter about his centre, in a halo the size the call circle gives him", () => {
+		const call = barCallLayout(true);
+		expect(call.scale).toBe(1.25);
+		expect(call.haloScale).toBe(1);
+		expect(call.halo).toBe(barCallLayout(false).halo);
+		// Centred on the head, and so on the bar.
+		expect(call.haloTop + call.halo / 2).toBe(COMPACT_HEAD_PX / 2);
+		expect(BAR_HEAD_TOP_PX + COMPACT_HEAD_PX / 2).toBe(BAR_HEIGHT_PX / 2);
+		const art = reach(call);
+		expect(art.top).toBeGreaterThan(call.haloTop);
+		expect(art.bottom).toBeLessThan(call.haloTop + call.halo);
+		// Filling it as he fills the call circle.
+		expect((art.bottom - art.top) / call.halo).toBeCloseTo(0.85, 2);
+	});
+
+	test("the halo and its ring stay inside the bar, off the book's first line", () => {
+		const call = barCallLayout(true);
+		expect(BAR_HEAD_TOP_PX + call.haloTop).toBeGreaterThanOrEqual(0);
+		expect(call.haloBottom).toBeLessThanOrEqual(BAR_HEIGHT_PX);
+		expect(BAR_HEAD_TOP_PX + reach(call).bottom).toBeLessThan(BAR_HEIGHT_PX);
 	});
 });
