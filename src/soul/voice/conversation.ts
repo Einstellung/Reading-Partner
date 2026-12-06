@@ -30,6 +30,7 @@
 
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { joinSpeech } from "../../ai/voice/dictation";
+import { holdNativeCall } from "../../ai/voice/call-signal";
 import { hasNativeSpeech } from "../../platform/app/platform";
 
 // --- the events -------------------------------------------------------------
@@ -389,6 +390,10 @@ export interface ConversationSource {
 
 class NativeConversation implements ConversationSource {
   private listener: { unregister(): Promise<void> } | null = null;
+  // Held from before the start is invoked until the stop has answered, so a
+  // hold bar torn down meanwhile leaves the microphone to the call
+  // (ai/voice/call-signal.ts).
+  private line: (() => void) | null = null;
 
   constructor(
     private readonly options: ConversationOptions,
@@ -396,8 +401,9 @@ class NativeConversation implements ConversationSource {
   ) {}
 
   async start(onEvent: (e: ConversationEvent) => void): Promise<void> {
-    this.listener = await this.bridge.subscribe(VOICE_PLUGIN, CONVERSATION_EVENT, onEvent);
+    this.line ??= holdNativeCall();
     try {
+      this.listener = await this.bridge.subscribe(VOICE_PLUGIN, CONVERSATION_EVENT, onEvent);
       await this.bridge.invoke<void>(START_CONVERSATION, {
         locale: this.options.locale,
         contextualStrings: this.options.contextualStrings,
@@ -439,6 +445,8 @@ class NativeConversation implements ConversationSource {
   private drop(): void {
     void this.listener?.unregister().catch(() => {});
     this.listener = null;
+    this.line?.();
+    this.line = null;
   }
 }
 

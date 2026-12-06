@@ -31,6 +31,7 @@ import {
 	holdReducer,
 	nativeDictation,
 	releaseDictationMicrophone,
+	releasesOnUnmount,
 	setHolding,
 	type DictationSource,
 	type HoldEffect,
@@ -77,8 +78,8 @@ export function HoldToTalk({
 	const dispatchRef = useRef<(event: HoldEvent) => void>(() => {});
 	const sourceRef = useRef<DictationSource | null>(null);
 	// Set by the first hold. A bar that was never held has nothing to release,
-	// and the release would also end a native call or a read-aloud that some
-	// other surface started (VoicePlugin.releaseMicrophone).
+	// and the release would also stop a read-aloud that some other surface
+	// started (VoicePlugin.releaseMicrophone).
 	const heldRef = useRef(false);
 	const cancelRef = useRef<Box | null>(null);
 	const editRef = useRef<Box | null>(null);
@@ -194,11 +195,13 @@ export function HoldToTalk({
 	// composer with it. A live recognizer is cancelled first, then the microphone
 	// itself goes — the native side was keeping it for a next hold that is not
 	// coming, and the orange indicator over it has to go out now rather than
-	// whenever something else happens to want the microphone.
+	// whenever something else happens to want the microphone. Not while a call
+	// holds it: on the phone a call starting is what unmounts the bar, and the
+	// release would land right behind the call's start (releasesOnUnmount).
 	useEffect(
 		() => () => {
 			dispatchRef.current({ type: 'unmount' });
-			if (heldRef.current) void releaseDictationMicrophone();
+			if (releasesOnUnmount(heldRef.current)) void releaseDictationMicrophone();
 		},
 		[],
 	);

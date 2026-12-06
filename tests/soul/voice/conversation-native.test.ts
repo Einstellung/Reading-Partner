@@ -8,7 +8,8 @@
 //
 // Run: bun test tests/soul/voice/conversation-native.test.ts
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { nativeCallHeld, resetNativeCall } from "../../../src/ai/voice/call-signal";
 import {
   EMPTY_CONVERSATION,
   applyConversationEvent,
@@ -23,6 +24,10 @@ interface Call {
   command: string;
   args?: Record<string, unknown>;
 }
+
+// Some cases here start a call and never stop it; the signal it holds is a
+// module singleton and would outlive this file (ai/voice/call-signal.ts).
+afterEach(resetNativeCall);
 
 function bridge(answers: Record<string, unknown> = {}) {
   const calls: Call[] = [];
@@ -114,6 +119,51 @@ test("stop drops the listener whether or not the command answers", async () => {
   await expect(call.stop()).rejects.toThrow("gone");
   expect(b.unregistered()).toBe(1);
   expect(b.calls[1].command).toBe("plugin:voice|stop_conversation");
+});
+
+// The hold bar asks the call signal before it sends `release_microphone`
+// (HoldToTalk.tsx). On the phone the bar is unmounted because a call went live,
+// so the signal has to be up before `start_conversation` is even sent, and stay
+// up until the stop has answered (docs/pitfall/1019).
+test("a call holds the signal from before its start is sent until its stop answers", async () => {
+  const seen: Record<string, boolean> = {};
+  const b = bridge();
+  const invoke = b.it.invoke.bind(b.it);
+  b.it.invoke = async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+    seen[command] = nativeCallHeld();
+    return invoke<T>(command, args);
+  };
+  const call = createNativeConversation({}, b.it);
+
+  const starting = call.start(() => {});
+  expect(nativeCallHeld()).toBe(true);
+  await starting;
+  expect(seen["plugin:voice|start_conversation"]).toBe(true);
+  expect(nativeCallHeld()).toBe(true);
+
+  await call.stop();
+  expect(seen["plugin:voice|stop_conversation"]).toBe(true);
+  expect(nativeCallHeld()).toBe(false);
+});
+
+test("a start or a subscribe that fails lets the signal go", async () => {
+  const refused = createNativeConversation({}, bridge({ "plugin:voice|start_conversation": new Error("no microphone") }).it);
+  await expect(refused.start(() => {})).rejects.toThrow("no microphone");
+  expect(nativeCallHeld()).toBe(false);
+
+  const b = bridge();
+  b.it.subscribe = async () => {
+    throw new Error("no plugin");
+  };
+  await expect(createNativeConversation({}, b.it).start(() => {})).rejects.toThrow("no plugin");
+  expect(nativeCallHeld()).toBe(false);
+});
+
+test("a stop that rejects still lets the signal go", async () => {
+  const call = createNativeConversation({}, bridge({ "plugin:voice|stop_conversation": new Error("gone") }).it);
+  await call.start(() => {});
+  await expect(call.stop()).rejects.toThrow("gone");
+  expect(nativeCallHeld()).toBe(false);
 });
 
 test("events reach the callback the start registered", async () => {
