@@ -120,7 +120,7 @@ export default {
     "Desactivado de forma predeterminada. Actívalo en el equipo que quieras que recopile tus fuentes todo el día: junto con el icono de la bandeja, tus boletines se preparan tanto si abres la app como si no. Este ajuste es de este ordenador y no pasa a tus otros dispositivos.",
 
   "optional.intro":
-    "Claves para servicios externos, todas opcionales. La clave de entrada de voz se guarda con las credenciales de este dispositivo y nunca se sincroniza, así que cada dispositivo necesita la suya.",
+    "Claves para servicios externos y descargas en el dispositivo, todas opcionales.",
   "optional.meals": "Comidas",
   "optional.mealsHint":
     "Planifica los desayunos, almuerzos y cenas de la semana, lleva la lista de la compra y avisa cuando hayas comido otra cosa.",
@@ -138,7 +138,7 @@ export default {
   "optional.voiceCall": "Llamada de voz",
   "optional.dictationLanguage": "Idioma del dictado",
   "optional.dictationHint":
-    "El idioma que escucha el iPhone cuando mantienes pulsada la barra y hablas. La voz se transcribe en el teléfono y nunca se sube. Hablar en otro idioma no da una transcripción aproximada, sino una equivocada que parece correcta, así que elige el idioma que de verdad hablas.",
+    "El idioma que escucha este dispositivo cuando mantienes pulsado para hablar. La voz se transcribe en el dispositivo y nunca se sube. Hablar en otro idioma no da una transcripción aproximada, sino una equivocada que parece correcta, así que elige el idioma que de verdad hablas.",
   "optional.onDeviceVoice": "Voz en el dispositivo",
   "optional.onDeviceVoiceHint": "La voz que lee las respuestas en voz alta se ejecuta en este dispositivo.",
   "optional.onDeviceVoiceSize": "La voz que lee las respuestas en voz alta se ejecuta en este dispositivo. Una descarga única de {mb} MB desde Hugging Face. Hasta que termine, las respuestas no se leen en voz alta.",
@@ -153,12 +153,6 @@ export default {
   "optional.onDeviceVoiceReady": "Descargada",
   "optional.onDeviceVoiceReplace": "Reemplazar con la última",
   "optional.onDeviceVoiceUpdateHint": "Hay un modelo de voz local más reciente ({mb} MB). Reemplázalo para actualizar.",
-  "optional.sttKey": "Clave de API de STT",
-  "optional.sttKeyReplace": "Reemplazar clave de API de STT",
-  "optional.model": "Modelo",
-  "optional.baseUrl": "URL base",
-  "optional.sttHint":
-    "Mantén pulsado el micrófono en el cuadro de chat para hablar. El plan SenseVoice de SiliconFlow es gratuito y su clave de API funciona sin más; también sirve cualquier servicio de transcripción compatible con OpenAI.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

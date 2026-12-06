@@ -56,7 +56,11 @@
 
 import AVFoundation
 import Foundation
-import UIKit
+#if os(iOS)
+    import UIKit
+#elseif os(macOS)
+    import AppKit
+#endif
 
 /// How far up the audio stack the indicator probe stops, and stays.
 ///
@@ -505,14 +509,16 @@ final class AudioFront {
         timing: TimingLog,
         sink: ((AVAudioPCMBuffer) -> Void)?
     ) throws -> Opened {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playback, mode: .default, options: [])
-            try session.setActive(true)
-        } catch {
-            throw DictationError(
-                "The bench's playback session would not start: \(DictationError.describe(error))")
-        }
+        #if os(iOS)
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try session.setCategory(.playback, mode: .default, options: [])
+                try session.setActive(true)
+            } catch {
+                throw DictationError(
+                    "The bench's playback session would not start: \(DictationError.describe(error))")
+            }
+        #endif
         sessionActive = true
         timing.mark("session", since: pressedAt)
 
@@ -541,8 +547,12 @@ final class AudioFront {
             self?.deliver(buffer)
         }
         timing.recordReuse(false)
-        VoiceHarness.shared.stackBuilt(
-            outputLatencyMs: (session.outputLatency + session.ioBufferDuration) * 1000)
+        #if os(iOS)
+            let harnessLatencyMs = (session.outputLatency + session.ioBufferDuration) * 1000
+        #else
+            let harnessLatencyMs = 0.0
+        #endif
+        VoiceHarness.shared.stackBuilt(outputLatencyMs: harnessLatencyMs)
         NSLog(
             "RP-DICT front built for the harness: no microphone, main mixer at %.2f",
             engine.mainMixerNode.outputVolume)
@@ -688,41 +698,51 @@ final class AudioFront {
     /// answer for now outlives every run, so a per-run subscription would leave
     /// the parked window uncovered — which is the window that got longer.
     private func observeLifecycle() {
-        let center = NotificationCenter.default
-        let session = AVAudioSession.sharedInstance()
+        #if os(iOS)
+            let center = NotificationCenter.default
+            let session = AVAudioSession.sharedInstance()
 
-        lifecycleObservers.append(
-            center.addObserver(
-                forName: AVAudioSession.interruptionNotification, object: session, queue: nil
-            ) { [weak self] note in
-                guard
-                    let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                    let type = AVAudioSession.InterruptionType(rawValue: raw),
-                    type == .began
-                else { return }
-                // Only `.began` is acted on. Nothing here resumes on `.ended`:
-                // iOS refuses to start recording from the background (docs/33),
-                // and a press is what the next microphone waits for.
-                self?.lose("an interruption began")
-            })
+            lifecycleObservers.append(
+                center.addObserver(
+                    forName: AVAudioSession.interruptionNotification, object: session, queue: nil
+                ) { [weak self] note in
+                    guard
+                        let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                        let type = AVAudioSession.InterruptionType(rawValue: raw),
+                        type == .began
+                    else { return }
+                    // Only `.began` is acted on. Nothing here resumes on `.ended`:
+                    // iOS refuses to start recording from the background (docs/33),
+                    // and a press is what the next microphone waits for.
+                    self?.lose("an interruption began")
+                })
 
-        lifecycleObservers.append(
-            center.addObserver(
-                forName: AVAudioSession.routeChangeNotification, object: session, queue: nil
-            ) { [weak self] _ in
-                self?.loseIfInputRouteWentAway()
-            })
+            lifecycleObservers.append(
+                center.addObserver(
+                    forName: AVAudioSession.routeChangeNotification, object: session, queue: nil
+                ) { [weak self] _ in
+                    self?.loseIfInputRouteWentAway()
+                })
 
-        // A locked screen backgrounds the app and takes the input route with it
-        // without ever posting an interruption (docs/pitfall/162). It is also
-        // the app switcher, and either way a kept engine is about to be one iOS
-        // has stopped feeding — with the indicator still lit over it.
-        lifecycleObservers.append(
-            center.addObserver(
-                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
-            ) { [weak self] _ in
-                self?.lose("the app left the screen")
-            })
+            // A locked screen backgrounds the app and takes the input route with it
+            // without ever posting an interruption (docs/pitfall/162). It is also
+            // the app switcher, and either way a kept engine is about to be one iOS
+            // has stopped feeding — with the indicator still lit over it.
+            lifecycleObservers.append(
+                center.addObserver(
+                    forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
+                ) { [weak self] _ in
+                    self?.lose("the app left the screen")
+                })
+        #elseif os(macOS)
+            let center = NSWorkspace.shared.notificationCenter
+            lifecycleObservers.append(
+                center.addObserver(
+                    forName: NSWorkspace.willSleepNotification, object: nil, queue: nil
+                ) { [weak self] _ in
+                    self?.lose("the Mac is going to sleep")
+                })
+        #endif
     }
 
     private func lose(_ why: String) {
@@ -741,18 +761,20 @@ final class AudioFront {
     /// changes on the way in, while the session is being configured, and it is
     /// legitimately empty for part of that. By the time this runs, whoever was
     /// building has finished and the route is whatever it settled on.
-    private func loseIfInputRouteWentAway() {
-        lifecycleQueue.async { [weak self] in
-            guard let self = self else { return }
-            self.lock.lock()
-            defer { self.lock.unlock() }
-            // A bench stack runs under `.playback`, which has no input route at all.
-            guard !self.harnessBuilt,
-                AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
-            else { return }
-            self.loseLocked("the input route went away")
+    #if os(iOS)
+        private func loseIfInputRouteWentAway() {
+            lifecycleQueue.async { [weak self] in
+                guard let self = self else { return }
+                self.lock.lock()
+                defer { self.lock.unlock() }
+                // A bench stack runs under `.playback`, which has no input route at all.
+                guard !self.harnessBuilt,
+                    AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
+                else { return }
+                self.loseLocked("the input route went away")
+            }
         }
-    }
+    #endif
 
     private func loseLocked(_ why: String) {
         if holding {
@@ -870,11 +892,18 @@ final class AudioFront {
     /// What the probe is doing right now, as the plugin answers it. Counts and a
     /// level; there is no path from here to anything the user said.
     private func stateLocked() -> IndicatorProbeState {
-        let session = AVAudioSession.sharedInstance()
         sinkLock.lock()
         let buffers = probeBuffers
         let level = probeLevel
         sinkLock.unlock()
+        #if os(iOS)
+            let inputs = AVAudioSession.sharedInstance().currentRoute.inputs.map {
+                $0.portType.rawValue
+            }.joined(separator: ", ")
+        #else
+            let inputs = (engine?.outputNode.outputFormat(forBus: 0).sampleRate ?? 0) > 0
+                ? "default" : ""
+        #endif
         return IndicatorProbeState(
             stage: stage.rawValue,
             sessionActive: sessionActive,
@@ -882,8 +911,7 @@ final class AudioFront {
             tapInstalled: tapInstalled,
             buffers: buffers,
             level: Double(level),
-            inputs: session.currentRoute.inputs.map { $0.portType.rawValue }.joined(
-                separator: ", "))
+            inputs: inputs)
     }
 
     private func countProbeBuffer(_ buffer: AVAudioPCMBuffer, reading: Bool) {
@@ -936,22 +964,24 @@ final class AudioFront {
     /// Voice processing came up on every one of the six, so it is not what
     /// constrains this.
     private func configureSessionLocked() throws {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(
-                .playAndRecord, mode: .voiceChat,
-                options: [.defaultToSpeaker, .allowBluetooth])
-        } catch {
-            throw DictationError(
-                "The microphone is in use by something else: \(DictationError.describe(error))")
-        }
+        #if os(iOS)
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try session.setCategory(
+                    .playAndRecord, mode: .voiceChat,
+                    options: [.defaultToSpeaker, .allowBluetooth])
+            } catch {
+                throw DictationError(
+                    "The microphone is in use by something else: \(DictationError.describe(error))")
+            }
 
-        do {
-            try session.setActive(true)
-        } catch {
-            throw DictationError(
-                "The microphone is in use by something else: \(DictationError.describe(error))")
-        }
+            do {
+                try session.setActive(true)
+            } catch {
+                throw DictationError(
+                    "The microphone is in use by something else: \(DictationError.describe(error))")
+            }
+        #endif
         sessionActive = true
     }
 
@@ -983,11 +1013,16 @@ final class AudioFront {
                 player != nil
                 ? " The player is connected at \(describeFormat(SpeechOut.playbackFormat))."
                 : ""
+            #if os(iOS)
+                let sessionRate = AVAudioSession.sharedInstance().sampleRate
+            #else
+                let sessionRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+            #endif
             throw DictationError(
                 "The microphone stopped as it started. The output chain accepts "
                     + "\(describeFormat(engine.outputNode.inputFormat(forBus: 0))) while its "
                     + "hardware is \(describeFormat(engine.outputNode.outputFormat(forBus: 0))) "
-                    + "and the session runs at \(AVAudioSession.sharedInstance().sampleRate) Hz."
+                    + "and the session runs at \(sessionRate) Hz."
                     + playing)
         }
     }
@@ -1032,12 +1067,14 @@ final class AudioFront {
         self.engine = nil
         format = nil
         if sessionActive {
-            do {
-                try AVAudioSession.sharedInstance().setActive(
-                    false, options: [.notifyOthersOnDeactivation])
-            } catch {
-                NSLog("RP-DICT deactivate failed: %@", DictationError.describe(error))
-            }
+            #if os(iOS)
+                do {
+                    try AVAudioSession.sharedInstance().setActive(
+                        false, options: [.notifyOthersOnDeactivation])
+                } catch {
+                    NSLog("RP-DICT deactivate failed: %@", DictationError.describe(error))
+                }
+            #endif
             sessionActive = false
         }
 

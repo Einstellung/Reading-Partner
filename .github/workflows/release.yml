@@ -14,7 +14,7 @@ jobs:
         include:
           # Apple silicon only; Intel Macs are not built. latest.json then
           # carries darwin-aarch64 and darwin-aarch64-app, no x86_64 keys.
-          - platform: macos-latest
+          - platform: macos-26
             args: "--target aarch64-apple-darwin"
           # One installer: the NSIS setup.exe. Tauri's "all" would also build
           # the MSI. Linux is not built.
@@ -28,11 +28,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pin Xcode on macOS 26 so the macOS 26 SpeechAnalyzer SDK and CoreML
+      # compiler are available cleanly regardless of runner default updates.
+      - name: Pin Xcode
+        if: matrix.platform == 'macos-26'
+        env:
+          XCODE_VERSION: "26.5"
+        run: |
+          sudo xcode-select --switch "/Applications/Xcode_${XCODE_VERSION}.app" || {
+            echo "Xcode ${XCODE_VERSION} is not on this runner image. Installed:"
+            ls /Applications | grep -i '^Xcode' || true
+            exit 1
+          }
+          xcodebuild -version
+
       - uses: oven-sh/setup-bun@v2
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-26' && 'aarch64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -46,6 +60,13 @@ jobs:
         shell: bash
         run: bun run wasm
 
+      # CoreML voice models (Silero VAD + Smart Turn), bundled into macOS .app
+      # resources via src-tauri/tauri.macos.conf.json.
+      - name: Fetch the voice models
+        if: matrix.platform == 'macos-26'
+        shell: bash
+        run: bun run voice-models
+
       # Developer ID signing and notarization for the macOS bundle (docs/76).
       # Exported to the job only when the certificate secret exists: tauri
       # treats a set-but-empty APPLE_CERTIFICATE as a certificate to import and
@@ -53,7 +74,7 @@ jobs:
       # reuses the App Store Connect API key the iOS workflow uses, and is only
       # attempted on a signed build.
       - name: macOS signing and notarization
-        if: matrix.platform == 'macos-latest'
+        if: matrix.platform == 'macos-26'
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE }}
           CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}

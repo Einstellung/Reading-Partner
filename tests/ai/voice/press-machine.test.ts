@@ -7,7 +7,6 @@
 import { test, expect } from "bun:test";
 import {
   INITIAL_PRESS_STATE,
-  NEEDS_KEY_HINT,
   NO_SPEECH_HINT,
   beginPress,
   pressReducer,
@@ -68,11 +67,11 @@ test("a release during arming is not undone by a later transcribed event", () =>
   expect(r.kinds).not.toContain("insert");
 });
 
-// Rule 2, machine half: the failure hint still fires after the press was released.
-test("a missing key still reports its hint when the press was already released", () => {
-  const r = run([{ type: "down" }, { type: "up" }, { type: "failed", message: NEEDS_KEY_HINT }]);
+// Failure hint still fires after the press was released.
+test("a failure still reports its hint when the press was already released", () => {
+  const r = run([{ type: "down" }, { type: "up" }, { type: "failed", message: "mic denied" }]);
   expect(r.status).toBe("idle");
-  expect(r.effects).toContainEqual({ type: "hint", message: NEEDS_KEY_HINT });
+  expect(r.effects).toContainEqual({ type: "hint", message: "mic denied" });
 });
 
 test("a silent give-up after a release says nothing", () => {
@@ -186,25 +185,9 @@ test("a pipeline failure surfaces its message and returns to idle", () => {
   expect(last(r.effects)).toEqual({ type: "hint", message: "stt 401" });
 });
 
-// Rule 2, pipeline half: the config load and its report come before the machine
-// is asked whether the press was already released.
-test("beginPress reports a missing key even when the press was already released", async () => {
+test("beginPress gives up silently when the press was already released", async () => {
   let started = false;
   const out = await beginPress({
-    loadConfig: async () => null,
-    aborted: () => true,
-    startRecording: async () => {
-      started = true;
-    },
-  });
-  expect(out).toEqual({ type: "failed", message: NEEDS_KEY_HINT });
-  expect(started).toBe(false);
-});
-
-test("beginPress gives up silently when the press was released and a key exists", async () => {
-  let started = false;
-  const out = await beginPress({
-    loadConfig: async () => ({ key: "k" }),
     aborted: () => true,
     startRecording: async () => {
       started = true;
@@ -214,34 +197,24 @@ test("beginPress gives up silently when the press was released and a key exists"
   expect(started).toBe(false);
 });
 
-test("beginPress starts the recorder and hands back the config", async () => {
-  const config = { key: "k" };
+test("beginPress starts dictation when still pressed", async () => {
+  let started = false;
   const out = await beginPress({
-    loadConfig: async () => config,
     aborted: () => false,
-    startRecording: async () => {},
+    startRecording: async () => {
+      started = true;
+    },
   });
-  expect(out).toEqual({ type: "started", config });
+  expect(out).toEqual({ type: "started" });
+  expect(started).toBe(true);
 });
 
-test("beginPress reports a recorder failure", async () => {
+test("beginPress reports a dictation start failure", async () => {
   const out = await beginPress({
-    loadConfig: async () => ({ key: "k" }),
     aborted: () => false,
     startRecording: async () => {
       throw new Error("no microphone");
     },
   });
   expect(out).toEqual({ type: "failed", message: "no microphone" });
-});
-
-test("beginPress reports a config load failure instead of hanging the button", async () => {
-  const out = await beginPress({
-    loadConfig: async () => {
-      throw new Error("keychain locked");
-    },
-    aborted: () => false,
-    startRecording: async () => {},
-  });
-  expect(out).toEqual({ type: "failed", message: "keychain locked" });
 });

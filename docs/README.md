@@ -79,6 +79,7 @@
 - [89 安卓语音](./companion/89-安卓语音.md) — 安卓上和 iOS 一样的通话：独立 `:voice` 进程跑共享 Rust 引擎（Silero、Smart Turn、Qwen3-ASR、Kokoro），8 GB 以下不给入口；七个切片
 - [90 桌宠的名字与自我介绍](./companion/90-桌宠的名字与自我介绍.md) — 可设的名字（默认 Kris）随账号同步；每回合 prompt 开头三句常驻身份，能做什么由 about_app 工具按 places 和工具清单生成
 - [136 混合语音架构](./companion/136-混合语音架构.md) — 快的前台陪聊、难题 delegate 给后台，结果落盒再念
+- [1021 macOS原生语音与下线云端STT](./companion/1021-macOS原生语音与下线云端STT.md) — macOS 26+ 补齐苹果原生语音，全 PC 下线硅基流动与 cpal 录音
 
 ## ui
 

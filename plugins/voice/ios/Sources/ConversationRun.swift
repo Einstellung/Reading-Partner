@@ -46,7 +46,11 @@
 import AVFoundation
 import Foundation
 import Speech
-import UIKit
+#if os(iOS)
+    import UIKit
+#elseif os(macOS)
+    import AppKit
+#endif
 
 /// The `conversation` event's payload. One struct for every kind, with the
 /// fields a kind does not carry left nil and so absent on the wire — the
@@ -92,6 +96,7 @@ struct SpeechRange: Encodable {
     let endMs: Double
 }
 
+@available(macOS 26.0, iOS 26.0, *)
 final class ConversationRun {
     typealias Emit = (ConversationEvent) -> Void
 
@@ -232,7 +237,7 @@ final class ConversationRun {
             contextualStrings.count)
         guard SpeechTranscriber.isAvailable else {
             throw DictationError(
-                "This iPhone cannot transcribe on device. It needs iOS 26 on an iPhone 12 or later.")
+                "This device cannot transcribe on device. It needs OS 26 or later.")
         }
         // The bench never opens the microphone, and a permission prompt is a
         // tap nobody is there to give.
@@ -363,6 +368,9 @@ final class ConversationRun {
         NSLog("RP-CALL stop reason=%@", reason)
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
+            #if os(macOS)
+                NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            #endif
         }
         observers = []
 
@@ -450,40 +458,51 @@ final class ConversationRun {
     /// leaving the screen ends the call rather than continuing it, and the
     /// webview hears `state { running: false }` rather than silence.
     private func observe() {
-        let center = NotificationCenter.default
-        let session = AVAudioSession.sharedInstance()
+        #if os(iOS)
+            let center = NotificationCenter.default
+            let session = AVAudioSession.sharedInstance()
 
-        observers.append(
-            center.addObserver(
-                forName: AVAudioSession.interruptionNotification, object: session, queue: .main
-            ) { [weak self] note in
-                guard
-                    let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                    let type = AVAudioSession.InterruptionType(rawValue: raw),
-                    type == .began
-                else { return }
-                NSLog("RP-CALL interrupted")
-                Task { [weak self] in await self?.stop(reason: "interrupted") }
-            })
+            observers.append(
+                center.addObserver(
+                    forName: AVAudioSession.interruptionNotification, object: session, queue: .main
+                ) { [weak self] note in
+                    guard
+                        let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                        let type = AVAudioSession.InterruptionType(rawValue: raw),
+                        type == .began
+                    else { return }
+                    NSLog("RP-CALL interrupted")
+                    Task { [weak self] in await self?.stop(reason: "interrupted") }
+                })
 
-        observers.append(
-            center.addObserver(
-                forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
-            ) { [weak self] _ in
-                guard let self = self, self.isLive, !AudioFront.shared.isHarnessStack,
-                    AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
-                else { return }
-                NSLog("RP-CALL the microphone went away")
-                Task { [weak self] in await self?.stop(reason: "lost") }
-            })
+            observers.append(
+                center.addObserver(
+                    forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
+                ) { [weak self] _ in
+                    guard let self = self, self.isLive, !AudioFront.shared.isHarnessStack,
+                        AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
+                    else { return }
+                    NSLog("RP-CALL the microphone went away")
+                    Task { [weak self] in await self?.stop(reason: "lost") }
+                })
 
-        observers.append(
-            center.addObserver(
-                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
-            ) { [weak self] _ in
-                NSLog("RP-CALL the app left the screen")
-                Task { [weak self] in await self?.stop(reason: "lost") }
-            })
+            observers.append(
+                center.addObserver(
+                    forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+                ) { [weak self] _ in
+                    NSLog("RP-CALL the app left the screen")
+                    Task { [weak self] in await self?.stop(reason: "lost") }
+                })
+        #elseif os(macOS)
+            let center = NSWorkspace.shared.notificationCenter
+            observers.append(
+                center.addObserver(
+                    forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+                ) { [weak self] _ in
+                    NSLog("RP-CALL the Mac is going to sleep")
+                    Task { [weak self] in await self?.stop(reason: "lost") }
+                })
+        #endif
     }
 
     // MARK: - The audio thread

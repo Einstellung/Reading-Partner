@@ -120,7 +120,7 @@ export default {
     "Standardmäßig aus. Schalte es auf dem Rechner ein, der deine Quellen den ganzen Tag sammeln soll – zusammen mit dem Symbol in der Menüleiste bzw. im Infobereich entstehen deine Briefs, ob du die App geöffnet hast oder nicht. Diese Einstellung gehört zu diesem Computer und wird nicht auf deine anderen Geräte übertragen.",
 
   "optional.intro":
-    "Schlüssel für externe Dienste, alle optional. Der Schlüssel für die Spracheingabe wird mit den Zugangsdaten dieses Geräts gespeichert und nie synchronisiert, daher braucht jedes Gerät seinen eigenen.",
+    "Schlüssel für externe Dienste und optionale Downloads auf dem Gerät, alle optional.",
   "optional.meals": "Mahlzeiten",
   "optional.mealsHint":
     "Plane Frühstück, Mittag- und Abendessen der Woche, führe die Einkaufsliste und sag Bescheid, wenn du etwas anderes gegessen hast.",
@@ -138,7 +138,7 @@ export default {
   "optional.voiceCall": "Sprachanruf",
   "optional.dictationLanguage": "Diktiersprache",
   "optional.dictationHint":
-    "Die Sprache, auf die das iPhone hört, wenn du die Leiste gedrückt hältst und sprichst. Die Sprache wird auf dem Telefon transkribiert und nie hochgeladen. Wer eine andere Sprache spricht, bekommt keine grobe Abschrift, sondern eine überzeugend falsche – stell also die Sprache ein, die du wirklich sprichst.",
+    "Die Sprache, auf die dieses Gerät hört, wenn du gedrückt hältst und sprichst. Die Sprache wird auf dem Gerät transkribiert und nie hochgeladen. Wer eine andere Sprache spricht, bekommt keine grobe Abschrift, sondern eine überzeugend falsche – stell also die Sprache ein, die du wirklich sprichst.",
   "optional.onDeviceVoice": "Stimme auf dem Gerät",
   "optional.onDeviceVoiceHint": "Die Stimme, die Antworten vorliest, läuft auf diesem Gerät.",
   "optional.onDeviceVoiceSize": "Die Stimme, die Antworten vorliest, läuft auf diesem Gerät. Ein einmaliger Download von {mb} MB von Hugging Face. Bis er fertig ist, werden Antworten nicht vorgelesen.",
@@ -153,12 +153,6 @@ export default {
   "optional.onDeviceVoiceReady": "Heruntergeladen",
   "optional.onDeviceVoiceReplace": "Durch neueste ersetzen",
   "optional.onDeviceVoiceUpdateHint": "Ein neueres lokales Sprachmodell ist verfügbar ({mb} MB). Zum Aktualisieren ersetzen.",
-  "optional.sttKey": "Spracherkennungs-API-Schlüssel",
-  "optional.sttKeyReplace": "Spracherkennungs-API-Schlüssel ersetzen",
-  "optional.model": "Modell",
-  "optional.baseUrl": "Basis-URL",
-  "optional.sttHint":
-    "Halte das Mikrofon im Chatfeld gedrückt, um zu sprechen. Der SenseVoice-Tarif von SiliconFlow ist kostenlos und sein API-Schlüssel funktioniert sofort; jeder OpenAI-kompatible Transkriptionsdienst geht ebenfalls.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

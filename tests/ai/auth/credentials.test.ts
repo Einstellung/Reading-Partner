@@ -35,7 +35,7 @@ test("activating openai drops the Anthropic API key and deepseek", () => {
 });
 
 test("the OpenAI platform key and ChatGPT sign-in round trip as separate active providers", async () => {
-	let bytes = JSON.stringify({ openai: oauth, voiceStt: key("stt") });
+	let bytes = JSON.stringify({ openai: oauth });
 	const create = () => createCredentialsStore({
 		read: async () => ({ status: "ok", value: JSON.parse(bytes) as CredentialStore }),
 		write: async (contents) => { bytes = contents; },
@@ -44,11 +44,11 @@ test("the OpenAI platform key and ChatGPT sign-in round trip as separate active 
 	await create().update((store) => withActiveCredential(store, "openai-api", platformKey));
 	const platform = await create().load();
 	expect(activeProviderId(platform)).toBe("openai-api");
-	expect(platform).toEqual({ "openai-api": platformKey, voiceStt: key("stt") });
+	expect(platform).toEqual({ "openai-api": platformKey });
 	await create().update((store) => withActiveCredential(store, "openai", oauth));
 	const chatgpt = await create().load();
 	expect(activeProviderId(chatgpt)).toBe("openai");
-	expect(chatgpt).toEqual({ openai: oauth, voiceStt: key("stt") });
+	expect(chatgpt).toEqual({ openai: oauth });
 });
 
 test("activating deepseek drops the Anthropic API key and openai", () => {
@@ -59,13 +59,13 @@ test("activating deepseek drops the Anthropic API key and openai", () => {
 	expect(after.openai).toBeUndefined();
 });
 
-test("the device key (voiceStt) survives a provider switch", () => {
-	const before: CredentialStore = {
+test("unknown keys in credentials.json survive a provider switch", () => {
+	const before = {
 		"anthropic-api": key("sk"),
-		voiceStt: key("stt"),
-	};
+		extraKey: key("keep"),
+	} as CredentialStore;
 	const after = withActiveCredential(before, "deepseek", key("dk"));
-	expect(after.voiceStt).toEqual(key("stt"));
+	expect((after as Record<string, unknown>).extraKey).toEqual(key("keep"));
 	expect(after["anthropic-api"]).toBeUndefined();
 });
 
@@ -99,16 +99,15 @@ test("a key saved for one of the newer providers signs the previous one out", ()
 	expect(activeProviderId(after)).toBe("xai");
 });
 
-test("the device key survives a switch between two of the newer providers", () => {
-	const before: CredentialStore = {
+test("an unknown key survives a switch between two of the newer providers", () => {
+	const before = {
 		"kimi-coding": key("kimi"),
-		voiceStt: key("stt"),
-	};
+		extraKey: key("keep"),
+	} as CredentialStore;
 	const after = withActiveCredential(before, "cerebras", key("cb"));
-	expect(after.voiceStt).toEqual(key("stt"));
+	expect((after as Record<string, unknown>).extraKey).toEqual(key("keep"));
 	expect(after["kimi-coding"]).toBeUndefined();
-	// Nor does the device key ever count as the active provider.
-	expect(activeProviderId({ voiceStt: key("stt") })).toBeNull();
+	expect(activeProviderId({ extraKey: key("keep") } as CredentialStore)).toBeNull();
 });
 
 // --- legacy multi-provider read rule ---------------------------------------
@@ -191,13 +190,13 @@ test("a second store's mutation does not queue behind the first store's unfinish
 	const landed = await Promise.race([
 		second
 			.update((s) => {
-				s.voiceStt = key("stt");
+				s.deepseek = key("dk");
 			})
 			.then(() => "landed"),
 		Bun.sleep(100).then(() => "still queued behind the other store"),
 	]);
 	expect(landed).toBe("landed");
-	expect((JSON.parse(file.text) as CredentialStore).voiceStt).toEqual(key("stt"));
+	expect((JSON.parse(file.text) as CredentialStore).deepseek).toEqual(key("dk"));
 
 	release();
 	await stuck;

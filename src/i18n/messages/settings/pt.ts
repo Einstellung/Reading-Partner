@@ -121,7 +121,7 @@ export default {
     "Desativado por padrão. Ative na máquina que você quer que colete suas fontes o dia todo: junto com o ícone da bandeja, os seus boletins são montados quer você abra o app ou não. Este ajuste pertence a este computador e não vai para os seus outros dispositivos.",
 
   "optional.intro":
-    "Chaves para serviços externos, todas opcionais. A chave de entrada de voz fica com as credenciais deste dispositivo e nunca é sincronizada, então cada dispositivo precisa da sua.",
+    "Chaves para serviços externos e downloads locais, todos opcionais.",
   "optional.meals": "Refeições",
   "optional.mealsHint":
     "Planeje os cafés da manhã, almoços e jantares da semana, mantenha a lista de compras e avise quando comer outra coisa.",
@@ -139,7 +139,7 @@ export default {
   "optional.voiceCall": "Chamada de voz",
   "optional.dictationLanguage": "Idioma do ditado",
   "optional.dictationHint":
-    "O idioma que o iPhone escuta quando você segura a barra e fala. A fala é transcrita no celular e nunca é enviada. Falar outro idioma não gera uma transcrição imprecisa, e sim uma errada que parece certa, então escolha o idioma que você realmente fala.",
+    "O idioma que este dispositivo escuta quando você segura para falar. A fala é transcrita no dispositivo e nunca é enviada. Falar outro idioma não gera uma transcrição imprecisa, e sim uma errada que parece certa, então escolha o idioma que você realmente fala.",
   "optional.onDeviceVoice": "Voz no dispositivo",
   "optional.onDeviceVoiceHint": "A voz que lê as respostas em voz alta funciona neste dispositivo.",
   "optional.onDeviceVoiceSize": "A voz que lê as respostas em voz alta funciona neste dispositivo. Um download único de {mb} MB do Hugging Face. Até terminar, as respostas não são lidas em voz alta.",
@@ -154,12 +154,6 @@ export default {
   "optional.onDeviceVoiceReady": "Baixada",
   "optional.onDeviceVoiceReplace": "Substituir pela mais recente",
   "optional.onDeviceVoiceUpdateHint": "Há um modelo de voz local mais recente ({mb} MB). Substitua para atualizar.",
-  "optional.sttKey": "Chave de API de STT",
-  "optional.sttKeyReplace": "Substituir chave de API de STT",
-  "optional.model": "Modelo",
-  "optional.baseUrl": "URL base",
-  "optional.sttHint":
-    "Segure o microfone na caixa de chat para falar. O plano SenseVoice da SiliconFlow é gratuito e a chave de API funciona direto; qualquer serviço de transcrição compatível com OpenAI também serve.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

@@ -1,0 +1,91 @@
+# Build and verify the macOS native voice stack on Apple Silicon (macos-26):
+# compiles the Swift static library in plugins/voice, runs Rust plugin tests
+# with kokoro + moss-nano enabled, builds the unsigned .app bundle, and checks
+# CoreML voice models, weak Speech.framework linkage, minos 14.0, and rpaths.
+
+name: macOS Voice Smoke
+
+on:
+  push:
+    branches: [feat/macos-voice-and-drop-stt]
+  workflow_dispatch:
+
+concurrency:
+  group: macos-voice-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pin Xcode
+        env:
+          XCODE_VERSION: "26.5"
+        run: |
+          sudo xcode-select --switch "/Applications/Xcode_${XCODE_VERSION}.app" || {
+            echo "Xcode ${XCODE_VERSION} is not on this runner image. Installed:"
+            ls /Applications | grep -i '^Xcode' || true
+            exit 1
+          }
+          xcodebuild -version
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: bun install --frozen-lockfile
+
+      - name: Copy pdfium.wasm
+        run: bun run wasm
+
+      - name: Fetch the voice models
+        run: bun run voice-models
+
+      - name: Test voice plugin with Swift + TTS engines
+        run: cargo test --manifest-path plugins/voice/Cargo.toml --features "kokoro moss-nano"
+
+      - name: Build macOS .app bundle
+        run: bun tauri build --target aarch64-apple-darwin --bundles app
+
+      - name: Verify bundle resources, deployment target, rpath and weak Speech linkage
+        run: |
+          set -euo pipefail
+          APP=$(ls -d src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app 2>/dev/null | head -1)
+          if [ -z "$APP" ]; then
+            echo "::error::no macOS .app produced"
+            find src-tauri/target/aarch64-apple-darwin/release/bundle -maxdepth 3 || true
+            exit 1
+          fi
+          echo "app: $APP"
+
+          for m in silero-vad smart-turn; do
+            [ -f "$APP/Contents/Resources/voice-models/$m.mlmodelc/model.mil" ] \
+              || { echo "::error::$m.mlmodelc is missing from Contents/Resources/voice-models"; ls -la "$APP/Contents/Resources" || true; exit 1; }
+          done
+
+          BIN=$(find "$APP/Contents/MacOS" -maxdepth 1 -type f | head -1)
+          [ -n "$BIN" ] || { echo "::error::binary missing from $APP/Contents/MacOS"; exit 1; }
+          echo "bin: $BIN"
+
+          echo "=== otool -L ==="
+          otool -L "$BIN"
+          echo "=== otool -l (LC_BUILD_VERSION / LC_RPATH) ==="
+          otool -l "$BIN" | grep -A4 -E "cmd LC_(BUILD_VERSION|RPATH)"
+
+          otool -L "$BIN" | grep -q "Speech.framework" \
+            || { echo "::error::Speech.framework missing from otool -L"; exit 1; }
+          otool -l "$BIN" | grep -q "/usr/lib/swift" \
+            || { echo "::error::/usr/lib/swift rpath missing from LC_RPATH"; exit 1; }
+          otool -l "$BIN" | grep -A4 "cmd LC_BUILD_VERSION" | grep -q "minos 14.0" \
+            || { echo "::error::expected minos 14.0 in LC_BUILD_VERSION"; exit 1; }
+
+          echo "macOS Voice Smoke checks passed."

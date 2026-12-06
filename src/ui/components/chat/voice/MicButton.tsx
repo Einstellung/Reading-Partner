@@ -1,15 +1,14 @@
-// Push-to-talk voice input (docs/15). Hold to record, release to transcribe and
-// clean up; the polished text lands in the composer for review, not auto-sent.
-// Recording runs in Rust (WebKitGTK's getUserMedia is unreliable on Linux); this
-// component only drives the pointer gesture and the STT -> cleanup pipeline.
+// Push-to-talk voice input on macOS 26+ (docs/15, docs/1021). Hold to dictate
+// on device via SpeechAnalyzer, release to insert the raw transcript into the
+// composer for review (never auto-sent, no cloud STT or LLM cleanup).
 //
 // Gesture: pointerdown starts, releasing anywhere stops. If the pointer leaves
 // the button first, releasing cancels (a slide-off "never mind"); Escape cancels
 // too. No pointer capture — a window pointerup catches releases outside the
 // button, which keeps the leave/enter cancel gesture working.
 //
-// The gesture's states and its four races live in ai/voice/press-machine.ts;
-// what is left here is pointer binding, the elapsed timer and JSX.
+// The gesture's states and its races live in ai/voice/press-machine.ts; what is
+// left here is pointer binding, the elapsed timer and JSX.
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
@@ -17,27 +16,22 @@ import { IconMic } from '../../base/icons';
 import {
 	INITIAL_PRESS_STATE,
 	beginPress,
-	cancelRecording,
-	chatCleanupRunner,
-	cleanupTranscript,
 	errMsg,
-	loadSttConfig,
+	nativeDictation,
 	pressReducer,
-	sttFetch,
-	startRecording,
-	stopRecording,
-	transcribe,
-	type CleanupModel,
+	releaseDictationMicrophone,
+	releasesOnUnmount,
+	type DictationSource,
 	type PressEffect,
 	type PressEvent,
 	type PressState,
-	type SttConfig,
 } from '../../../../ai/voice';
+import type { DictationLocale } from '../../../../platform/app/settings';
 
 export function MicButton({
 	onInsert,
 	glossary,
-	cleanupModel,
+	locale,
 	onHint,
 	size = 'lg',
 	conversation = false,
@@ -45,7 +39,7 @@ export function MicButton({
 }: {
 	onInsert(text: string): void;
 	glossary: string;
-	cleanupModel: CleanupModel | null;
+	locale?: DictationLocale;
 	// Surface a one-line hint/error to the composer (amber row); null clears it.
 	onHint(message: string | null): void;
 	size?: 'sm' | 'lg';
@@ -62,7 +56,8 @@ export function MicButton({
 	// listeners and the unmount cleanup can reach with today's callbacks.
 	const stateRef = useRef(state);
 	const dispatchRef = useRef<(event: PressEvent) => void>(() => {});
-	const configRef = useRef<SttConfig | null>(null);
+	const sourceRef = useRef<DictationSource | null>(null);
+	const heldRef = useRef(false);
 
 	const dispatch = (event: PressEvent) => {
 		const { effects, ...next } = pressReducer(stateRef.current, event);
@@ -81,7 +76,8 @@ export function MicButton({
 				onInsert(effect.text);
 				return;
 			case 'cancel':
-				void cancelRecording().catch(() => {});
+				void sourceRef.current?.cancel().catch(() => {});
+				sourceRef.current = null;
 				return;
 			case 'begin':
 				void arm();
@@ -93,36 +89,63 @@ export function MicButton({
 	}
 
 	async function arm() {
-		const outcome = await beginPress<SttConfig>({
-			loadConfig: loadSttConfig,
+		heldRef.current = true;
+		const contextualStrings = glossary
+			? glossary
+					.split(/[;\n]+/)
+					.map((s) => s.trim())
+					.filter(Boolean)
+			: undefined;
+		const source = nativeDictation({
+			locale,
+			contextualStrings: contextualStrings && contextualStrings.length > 0 ? contextualStrings : undefined,
+		});
+		if (!source) {
+			dispatch({ type: 'failed', message: 'This device cannot dictate.' });
+			return;
+		}
+		sourceRef.current = source;
+
+		const outcome = await beginPress({
 			aborted: () => stateRef.current.status === 'aborting',
-			startRecording,
+			startRecording: () => source.start(() => {}),
 		});
 		if (outcome.type === 'failed') {
+			sourceRef.current = null;
 			dispatch(outcome);
 			return;
 		}
-		configRef.current = outcome.config;
 		dispatch({ type: 'started' });
 	}
 
 	async function collect() {
+		const source = sourceRef.current;
+		sourceRef.current = null;
+		if (!source) {
+			dispatch({ type: 'failed', message: null });
+			return;
+		}
 		try {
-			const wav = await stopRecording();
-			const raw = await transcribe(configRef.current!, wav, sttFetch);
-			const polished = await cleanupTranscript(raw, glossary, cleanupModel, chatCleanupRunner);
-			dispatch({ type: 'transcribed', text: polished });
+			const text = await source.stop();
+			dispatch({ type: 'transcribed', text });
 		} catch (e) {
 			dispatch({ type: 'failed', message: errMsg(e) });
 		}
 	}
 
-	// Cancel a live recording if the component unmounts mid-press.
-	useEffect(() => () => dispatchRef.current({ type: 'unmount' }), []);
+	// Cancel a live recording if the component unmounts mid-press, and release the
+	// microphone if a hold ever opened it.
+	useEffect(
+		() => () => {
+			dispatchRef.current({ type: 'unmount' });
+			if (releasesOnUnmount(heldRef.current)) void releaseDictationMicrophone();
+		},
+		[],
+	);
 
-	// While recording, a release anywhere or Escape ends the gesture.
+	// While arming or recording, a release anywhere or Escape ends the gesture.
 	useEffect(() => {
-		if (state.status !== 'recording') return;
+		if (state.status !== 'arming' && state.status !== 'recording') return;
 		const onUp = () => dispatchRef.current({ type: 'up' });
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') dispatchRef.current({ type: 'escape' });

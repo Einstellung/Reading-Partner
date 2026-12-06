@@ -93,8 +93,6 @@ test("loadSettings round-trips a fully persisted object", async () => {
     prepThinking: "off",
     briefingScreenThinking: "off",
     briefingThinking: "low",
-    sttApiBase: "https://stt.test",
-    sttModel: "sense",
     dictationLocale: "en-US",
     aiLanguage: "zh-CN",
     meals: true,

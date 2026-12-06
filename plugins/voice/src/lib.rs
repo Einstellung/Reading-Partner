@@ -18,14 +18,16 @@ use tauri::{
 pub use models::*;
 
 // Split by target_os rather than by tauri's desktop/mobile cfg: iOS goes to
-// Swift, Android to its voice process (docs/companion/89), and everything else
-// refuses. Android borrows the desktop's refusals for dictation.
+// Swift, macOS to Swift over C-ABI, Android to its voice process
+// (docs/companion/89), and everything else refuses.
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
 mod fallback;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg(target_os = "macos")]
+mod macos;
 
 mod commands;
 /// The main process's end of the socket to the Android voice process
@@ -63,10 +65,12 @@ pub use speaker::{DevicePlayer, DeviceSpeakers, Speakers};
 
 #[cfg(target_os = "android")]
 use android::Voice;
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
 use fallback::Voice;
 #[cfg(target_os = "ios")]
 use ios::Voice;
+#[cfg(target_os = "macos")]
+use macos::Voice;
 
 /// Extensions to [`tauri::App`], [`tauri::AppHandle`] and [`tauri::Window`] to access the voice APIs.
 pub trait VoiceExt<R: Runtime> {
@@ -134,7 +138,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             let (voice, models, moss_models, link) = {
                 #[cfg(target_os = "ios")]
                 let voice = ios::init(app, api)?;
-                #[cfg(not(target_os = "ios"))]
+                #[cfg(target_os = "macos")]
+                let voice = macos::init(app, api)?;
+                #[cfg(not(any(target_os = "ios", target_os = "macos")))]
                 let voice = fallback::init(app, api)?;
                 let base = app.path().app_local_data_dir()?;
                 let models = Arc::new(kokoro::download::Downloader::for_host(&base));

@@ -203,9 +203,13 @@ impl Listeners {
     /// `trigger` sends.
     pub fn emit(&self, event: &str, payload: &impl Serialize) {
         let Ok(json) = serde_json::to_string(payload) else { return };
+        self.emit_json(event, &json);
+    }
+
+    pub fn emit_json(&self, event: &str, json: &str) {
         for (name, channel) in self.channels.lock().unwrap().iter() {
             if name == event {
-                let _ = channel.send(InvokeResponseBody::Json(json.clone()));
+                let _ = channel.send(InvokeResponseBody::Json(json.to_string()));
             }
         }
     }

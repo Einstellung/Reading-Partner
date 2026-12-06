@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import * as os from "@tauri-apps/plugin-os";
-import { hasNativeSpeech, hasOnDeviceDictation } from "../../../src/platform/app/platform";
+import { dictationControl, hasNativeSpeech, hasOnDeviceDictation } from "../../../src/platform/app/platform";
 import {
   VOICE_CAPABILITY_COMMAND,
   androidVoiceCapable,
   loadVoiceCapability,
+  macosVoiceCapable,
   resetVoiceCapability,
   subscribeVoiceCapability,
   voiceCallCapable,
@@ -34,24 +35,67 @@ function asking(answer: () => Promise<unknown>) {
   return { calls, call };
 }
 
-test("iOS can always call, without asking the plugin", async () => {
+test("iOS can always call and dictate with the hold bar, without asking the plugin", async () => {
   host = "ios";
   const { calls, call } = asking(async () => ({ call: false }));
   await loadVoiceCapability(call);
   expect(calls).toEqual([]);
   expect(voiceCallCapable()).toBe(true);
   expect(hasNativeSpeech()).toBe(true);
+  expect(hasOnDeviceDictation()).toBe(true);
+  expect(dictationControl()).toBe("bar");
 });
 
-test("desktop and a plain browser can never call", async () => {
-  for (const h of ["linux", "macos", "windows", "throws"]) {
+test("Windows, Linux, and a plain browser never probe and cannot call or dictate", async () => {
+  for (const h of ["linux", "windows", "throws"]) {
     host = h;
     const { calls, call } = asking(async () => ({ call: true }));
     await loadVoiceCapability(call);
     expect(calls).toEqual([]);
     expect(voiceCallCapable()).toBe(false);
     expect(hasNativeSpeech()).toBe(false);
+    expect(hasOnDeviceDictation()).toBe(false);
+    expect(dictationControl()).toBeNull();
   }
+});
+
+test("macOS starts false until the command answers, then flips both call and button dictation", async () => {
+  host = "macos";
+  expect(macosVoiceCapable()).toBe(false);
+  expect(voiceCallCapable()).toBe(false);
+  expect(hasNativeSpeech()).toBe(false);
+  expect(hasOnDeviceDictation()).toBe(false);
+  expect(dictationControl()).toBeNull();
+
+  let heard = 0;
+  const unsub = subscribeVoiceCapability(() => heard++);
+  const { calls, call } = asking(async () => ({ call: true }));
+  await loadVoiceCapability(call);
+  unsub();
+
+  expect(calls).toEqual([VOICE_CAPABILITY_COMMAND]);
+  expect(heard).toBe(1);
+  expect(macosVoiceCapable()).toBe(true);
+  expect(voiceCallCapable()).toBe(true);
+  expect(hasNativeSpeech()).toBe(true);
+  expect(hasOnDeviceDictation()).toBe(true);
+  expect(dictationControl()).toBe("button");
+});
+
+test("macOS stays false/null when the plugin reports false or rejects", async () => {
+  host = "macos";
+  await loadVoiceCapability(asking(async () => ({ call: false })).call);
+  expect(macosVoiceCapable()).toBe(false);
+  expect(hasNativeSpeech()).toBe(false);
+  expect(hasOnDeviceDictation()).toBe(false);
+  expect(dictationControl()).toBeNull();
+
+  resetVoiceCapability();
+  await loadVoiceCapability(asking(async () => Promise.reject(new Error("not allowed"))).call);
+  expect(macosVoiceCapable()).toBe(false);
+  expect(hasNativeSpeech()).toBe(false);
+  expect(hasOnDeviceDictation()).toBe(false);
+  expect(dictationControl()).toBeNull();
 });
 
 test("Android is false until the command answers, then follows the answer", async () => {
@@ -120,4 +164,5 @@ test("the command is asked once", async () => {
 test("Android still has no on-device dictation", async () => {
   await loadVoiceCapability(asking(async () => ({ call: true })).call);
   expect(hasOnDeviceDictation()).toBe(false);
+  expect(dictationControl()).toBeNull();
 });

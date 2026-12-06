@@ -14,6 +14,7 @@ import * as os from "@tauri-apps/plugin-os";
 import { createRef } from "react";
 import { useDom } from "../../support/dom";
 import { resetNativeCall } from "../../../src/ai/voice/call-signal";
+import { loadVoiceCapability, resetVoiceCapability } from "../../../src/platform/app/voice-capability";
 
 // Every invoke the composer makes, recorded. The one this file is here for is
 // the release the hold bar sends as it goes away: the native side keeps the
@@ -34,6 +35,7 @@ beforeEach(() => {
   invoked.length = 0;
   host = "ios";
   resetNativeCall();
+  resetVoiceCapability();
   spyOn(core, "invoke").mockImplementation((async (command: string) => {
     invoked.push(command);
     return null;
@@ -42,7 +44,10 @@ beforeEach(() => {
 });
 
 const { act, cleanup, fireEvent, render } = await useDom();
-afterEach(cleanup);
+afterEach(() => {
+  resetVoiceCapability();
+  cleanup();
+});
 
 // After the window is up, not statically: the composer reaches react-dom, which
 // decides once at evaluation whether it is in a browser (tests/support/dom.ts).
@@ -152,7 +157,7 @@ test("Send and Stop stay on the voice row while a reply streams", () => {
   }
 });
 
-test("desktop and Android composers have no switch and no bar", () => {
+test("desktop and Android composers have no switch and no bar", async () => {
   for (const other of ["linux", "macos", "windows", "android"] as const) {
     host = other;
     const { container, unmount } = render(<Composer onSend={() => {}} placeholder="Ask…" pill />);
@@ -162,6 +167,15 @@ test("desktop and Android composers have no switch and no bar", () => {
     expect(container.querySelector("textarea")).toBeTruthy();
     unmount();
   }
+
+  host = "macos";
+  await loadVoiceCapability((async () => ({ call: true })) as <T>() => Promise<T>);
+  const { container, unmount } = render(<Composer onSend={() => {}} placeholder="Ask…" pill />);
+  expect(container.querySelector(`[aria-label="${TO_VOICE}"]`)).toBeNull();
+  expect(container.querySelector(`[aria-label="${TO_KEYBOARD}"]`)).toBeNull();
+  expect(container.textContent).not.toContain(BAR);
+  expect(container.querySelector("textarea")).toBeTruthy();
+  unmount();
 });
 
 // Every composer opens on the bar, so the bar showing must not touch the

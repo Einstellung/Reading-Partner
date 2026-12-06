@@ -21,6 +21,7 @@ struct UncertainSpan: Encodable {
     let confidence: Double
 }
 
+@available(macOS 26.0, iOS 26.0, *)
 enum Recogniser {
     // A space goes into a seam unless a CJK character sits on either side of it.
     // The webview's joinSpeech is the same rule over the same ranges; the two
@@ -72,7 +73,7 @@ enum Recogniser {
         if let tag = tag {
             guard let locale = Self.match(tag, in: supported) else {
                 throw DictationError(
-                    "This iPhone cannot dictate in \(tag). Add the language in Settings, or speak "
+                    "This device cannot dictate in \(tag). Add the language in Settings, or speak "
                         + "one it already knows.")
             }
             return locale
@@ -85,7 +86,7 @@ enum Recogniser {
             }
         }
         guard let fallback = Self.match("en-US", in: supported) else {
-            throw DictationError("This iPhone has no dictation language installed.")
+            throw DictationError("This device has no dictation language installed.")
         }
         NSLog("RP-DICT locale fell back to en-US")
         return fallback

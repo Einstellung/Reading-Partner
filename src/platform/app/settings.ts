@@ -154,20 +154,12 @@ export interface Settings {
   // briefing does the same work it did before anyone opens this setting.
   briefingScreenThinking: ThinkingSetting;
   briefingThinking: ThinkingSetting;
-  // Voice-input STT endpoint (docs/15). Per device, like the provider above: the
-  // key lives in credentials.json, which does not sync, and a host from one
-  // device is the wrong host for another device's key. null falls back to the
-  // built-in SiliconFlow SenseVoice defaults (see src/ai/voice/config.ts).
-  sttApiBase: string | null;
-  sttModel: string | null;
-  // Which language the phone's on-device dictation listens for (docs/15). A
+  // Which language on-device dictation listens for (docs/15, docs/1021). A
   // setting rather than the device's own language, because cross-language
   // decoding is total rather than degraded (docs/33): a Chinese sentence spoken
   // into the en-US model comes back as plausible English words, not as bad
   // Chinese, and this reader's phone is en-US while they talk to the AI in
-  // Chinese. Defaults to zh-CN for that reason. Desktop ignores it — that path
-  // records a WAV and ships it to an STT host, which detects the language
-  // itself.
+  // Chinese. Defaults to zh-CN for that reason.
   dictationLocale: DictationLocale;
   // Language the AI writes its user-facing output in. "auto" mirrors the user's
   // own language; every other value pins output to that language.
@@ -192,6 +184,10 @@ export interface Settings {
   // Synced, like meals: the companion is the account's, the same one on every
   // device.
   companionName: string;
+  // sttApiBase and sttModel used to live here (until 2026-12-06, docs/1021):
+  // desktop cloud STT was retired. Left out of the type so old files carrying
+  // them ride through load/save as unknown keys, like the keys below.
+  //
   // illustrationApiBase and illustrationModel used to be here: the base URL and
   // model of the image relay the deck drew its illustrations from. The deck is
   // gone (docs/44) and nothing spends that key any more. Left in the file for
@@ -225,8 +221,6 @@ export const DEFAULT_SETTINGS: Settings = {
   prepThinking: "medium",
   briefingScreenThinking: "low",
   briefingThinking: "medium",
-  sttApiBase: null,
-  sttModel: null,
   dictationLocale: "zh-CN",
   aiLanguage: "auto",
   meals: false,
@@ -263,8 +257,6 @@ export const DEVICE_SETTING_KEYS = [
   "everydayModelId",
   "voiceFrontModelId",
   "voiceFrontThinking",
-  "sttApiBase",
-  "sttModel",
 ] as const;
 export type DeviceSettingKey = (typeof DEVICE_SETTING_KEYS)[number];
 export type DeviceBoundSettings = Pick<Settings, DeviceSettingKey>;

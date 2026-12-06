@@ -1,16 +1,10 @@
-// The push-to-talk gesture as a pure state machine (docs/15). The mic button
-// used to carry this as five mutable refs poked from six places, with the race
-// rules written only in comments; they are transitions here, and tested.
-//
-// The races this exists to pin down:
-//   1. A release during arming (recording asked for, not running yet) must let
-//      the recording start and then immediately cancel it — see `aborting`.
-//   2. A missing STT key is reported even when the press was already released,
-//      so a quick tap still points at Settings. `beginPress` loads the config
-//      before it looks at the release, and `aborting` still emits the hint.
-//   3. Leaving the button arms cancel only while actually recording; during
+// The push-to-talk gesture as a pure state machine (docs/15, docs/1021).
+// Covers:
+//   1. A release during arming must let the recording start and then
+//      immediately cancel it — see `aborting`.
+//   2. Leaving the button arms cancel only while actually recording; during
 //      arming a leave means nothing.
-//   4. Unmounting mid-recording cancels exactly once.
+//   3. Unmounting mid-recording cancels exactly once.
 //
 // The component keeps pointer binding, the elapsed-seconds timer and JSX.
 
@@ -52,10 +46,10 @@ export type PressEvent =
   | { type: "unmount" };
 
 export type PressEffect =
-  // start the pipeline: load the STT config, then the recorder.
+  // start on-device dictation.
   | { type: "begin" }
   | { type: "cancel" }
-  // stop the recorder and run STT + cleanup.
+  // stop dictation and insert transcript.
   | { type: "transcribe" }
   | { type: "insert"; text: string }
   | { type: "hint"; message: string | null };
@@ -63,8 +57,6 @@ export type PressEffect =
 export interface PressResult extends PressState {
   effects: PressEffect[];
 }
-
-export const NEEDS_KEY_HINT = "Add a voice input STT key in Settings to use the mic.";
 
 function next(status: PressStatus, cancelArmed: boolean, effects: PressEffect[] = []): PressResult {
   return { status, cancelArmed, effects };
@@ -155,34 +147,23 @@ export function pressReducer(state: PressState, event: PressEvent): PressResult 
   }
 }
 
-// The arming half of a press, split out because rule 2 lives in its ordering:
-// the config load and its missing-key report come before the released check, so
-// a tap too quick to record still says where the key goes. `aborted` reads the
-// machine's current status.
-export interface BeginPressDeps<C> {
-  loadConfig(): Promise<C | null>;
+// The arming half of a press. `aborted` reads the machine's current status so
+// a quick tap released before dictation starts gives up cleanly.
+export interface BeginPressDeps {
   aborted(): boolean;
   startRecording(): Promise<void>;
 }
 
-export type BeginOutcome<C> =
-  | { type: "started"; config: C }
+export type BeginOutcome =
+  | { type: "started" }
   | { type: "failed"; message: string | null };
 
-export async function beginPress<C>(deps: BeginPressDeps<C>): Promise<BeginOutcome<C>> {
-  let config: C | null;
-  try {
-    config = await deps.loadConfig();
-  } catch (e) {
-    return { type: "failed", message: errMsg(e) };
-  }
-  if (!config) return { type: "failed", message: NEEDS_KEY_HINT };
-  // Released during the load: give up without a hint, nothing was started.
+export async function beginPress(deps: BeginPressDeps): Promise<BeginOutcome> {
   if (deps.aborted()) return { type: "failed", message: null };
   try {
     await deps.startRecording();
   } catch (e) {
     return { type: "failed", message: errMsg(e) };
   }
-  return { type: "started", config };
+  return { type: "started" };
 }

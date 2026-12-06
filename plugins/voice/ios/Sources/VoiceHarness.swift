@@ -187,7 +187,6 @@ final class VoiceHarness {
         guard let handle = FileHandle(forWritingAtPath: logPath) else {
             throw DictationError("The harness log could not be opened at \(logPath).")
         }
-        let session = AVAudioSession.sharedInstance()
         io.sync {
             logHandle = handle
             outWav = WavWriter(path: url.appendingPathComponent("output.wav").path, rate: 24000)
@@ -200,8 +199,13 @@ final class VoiceHarness {
         dir = url
         armedVad = vad
         lock.unlock()
-        // Read again when the stack is built: the category changes both.
-        outputLatencyMs = (session.outputLatency + session.ioBufferDuration) * 1000
+        #if os(iOS)
+            let session = AVAudioSession.sharedInstance()
+            // Read again when the stack is built: the category changes both.
+            outputLatencyMs = (session.outputLatency + session.ioBufferDuration) * 1000
+        #else
+            outputLatencyMs = 0
+        #endif
         log("armed", ["dir": url.path, "vad": vad ?? "default"])
     }
 

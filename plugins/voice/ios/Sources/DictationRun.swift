@@ -48,7 +48,12 @@ import CoreAudio
 import CoreMedia
 import Foundation
 import Speech
-import Tauri
+
+struct DictationEventPayload: Encodable {
+    let kind: String
+    var text: String? = nil
+    var value: Double? = nil
+}
 
 /// A failure carrying a sentence the composer can show, instead of a stack
 /// trace. Every rejection this plugin makes is rendered raw under the bar.
@@ -110,6 +115,7 @@ final class Gate {
     }
 }
 
+@available(macOS 26.0, iOS 26.0, *)
 final class DictationRun {
     /// One event, three shapes: `{kind:"volatile"|"final",text}` and
     /// `{kind:"level",value}`. The webview's reducer has no default branch, so
@@ -118,7 +124,7 @@ final class DictationRun {
     /// `{kind:"timing",timing}`, arrived in the reducer as a case of its own
     /// before the plugin was allowed to send it. It does not come through here:
     /// the plugin sends it once the run is down (VoicePlugin.emitTiming).
-    typealias Emit = (JSObject) -> Void
+    typealias Emit = (DictationEventPayload) -> Void
 
     private let emit: Emit
 
@@ -351,7 +357,7 @@ final class DictationRun {
         // Apple considers too small. Neither is recoverable.
         guard SpeechTranscriber.isAvailable else {
             throw DictationError(
-                "This iPhone cannot transcribe on device. It needs iOS 26 on an iPhone 12 or later.")
+                "This device cannot transcribe on device. It needs OS 26 or later.")
         }
 
         try await Recogniser.ensureMicrophonePermission()
@@ -368,7 +374,9 @@ final class DictationRun {
         // that lands while the session is being configured is one this run has
         // to hear, and the handlers guard on `capturing` for the part of that
         // window where an empty input route is normal.
-        observeSessionNotifications()
+        #if os(iOS)
+            observeSessionNotifications()
+        #endif
 
         let opened: AudioFront.Opened
         do {
@@ -498,7 +506,7 @@ final class DictationRun {
         emitLock.unlock()
     }
 
-    private func send(_ data: JSObject) {
+    private func send(_ data: DictationEventPayload) {
         emitLock.lock()
         let open = emitting
         emitLock.unlock()
@@ -529,7 +537,11 @@ final class DictationRun {
         // Back to the front end, which decides between pausing and tearing
         // down. This run only says whether what it had is worth keeping.
         capturing = false
-        AudioFront.shared.release(keep: !sessionIsBroken())
+        #if os(iOS)
+            AudioFront.shared.release(keep: !sessionIsBroken())
+        #else
+            AudioFront.shared.release(keep: false)
+        #endif
         // Measured from the release, not from the press: 6-39 ms when the
         // microphone is parked for the next hold and 142-264 ms when it is torn
         // down, which is how a file says which of the two happened.
@@ -639,49 +651,51 @@ final class DictationRun {
 
     // MARK: - Notifications
 
-    /// The session's own notifications. Registered before the microphone opens,
-    /// so the window in which the session is being configured is covered too.
-    private func observeSessionNotifications() {
-        let center = NotificationCenter.default
-        let session = AVAudioSession.sharedInstance()
+    #if os(iOS)
+        /// The session's own notifications. Registered before the microphone opens,
+        /// so the window in which the session is being configured is covered too.
+        private func observeSessionNotifications() {
+            let center = NotificationCenter.default
+            let session = AVAudioSession.sharedInstance()
 
-        notificationObservers.append(
-            center.addObserver(
-                forName: AVAudioSession.interruptionNotification, object: session, queue: .main
-            ) { [weak self] note in
-                self?.handleInterruption(note)
-            })
+            notificationObservers.append(
+                center.addObserver(
+                    forName: AVAudioSession.interruptionNotification, object: session, queue: .main
+                ) { [weak self] note in
+                    self?.handleInterruption(note)
+                })
 
-        notificationObservers.append(
-            center.addObserver(
-                forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
-            ) { [weak self] _ in
-                let route = AVAudioSession.sharedInstance().currentRoute
-                NSLog(
-                    "RP-DICT route in=[%@] out=[%@]",
-                    route.inputs.map { $0.portType.rawValue }.joined(separator: ", "),
-                    route.outputs.map { $0.portType.rawValue }.joined(separator: ", "))
-                guard let self = self else { return }
+            notificationObservers.append(
+                center.addObserver(
+                    forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
+                ) { [weak self] _ in
+                    let route = AVAudioSession.sharedInstance().currentRoute
+                    NSLog(
+                        "RP-DICT route in=[%@] out=[%@]",
+                        route.inputs.map { $0.portType.rawValue }.joined(separator: ", "),
+                        route.outputs.map { $0.portType.rawValue }.joined(separator: ", "))
+                    guard let self = self else { return }
 
-                // An empty input route is the end of the capture, and it is the
-                // only notice given: no interruption fires, the engine still
-                // says isRunning, and the tap simply stops being called
-                // (docs/pitfall/162). Left unhandled it reads as a hold that
-                // heard nothing, which is exactly how a fourteen-second run died
-                // on 2026-08-17 with no reason recorded anywhere.
-                //
-                // Only once capture is really up: the route changes on the way
-                // in too, while the session is being configured, and inputs are
-                // legitimately empty for part of that.
-                guard self.capturing, route.inputs.isEmpty else { return }
-                NSLog("RP-DICT the microphone went away mid-hold")
-                self.markSessionBroken()
-                self.recordFailure(
-                    "The microphone became unavailable. Hold again to keep going.")
-                self.endEmitting()
-                Task { [weak self] in await self?.stop() }
-            })
-    }
+                    // An empty input route is the end of the capture, and it is the
+                    // only notice given: no interruption fires, the engine still
+                    // says isRunning, and the tap simply stops being called
+                    // (docs/pitfall/162). Left unhandled it reads as a hold that
+                    // heard nothing, which is exactly how a fourteen-second run died
+                    // on 2026-08-17 with no reason recorded anywhere.
+                    //
+                    // Only once capture is really up: the route changes on the way
+                    // in too, while the session is being configured, and inputs are
+                    // legitimately empty for part of that.
+                    guard self.capturing, route.inputs.isEmpty else { return }
+                    NSLog("RP-DICT the microphone went away mid-hold")
+                    self.markSessionBroken()
+                    self.recordFailure(
+                        "The microphone became unavailable. Hold again to keep going.")
+                    self.endEmitting()
+                    Task { [weak self] in await self?.stop() }
+                })
+        }
+    #endif
 
     /// The engine's own notification, which can only be subscribed once there is
     /// an engine. It posts this when the hardware format changes under it, and
@@ -700,28 +714,30 @@ final class DictationRun {
             })
     }
 
-    private func handleInterruption(_ note: Notification) {
-        guard
-            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-            let type = AVAudioSession.InterruptionType(rawValue: raw)
-        else { return }
+    #if os(iOS)
+        private func handleInterruption(_ note: Notification) {
+            guard
+                let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                let type = AVAudioSession.InterruptionType(rawValue: raw)
+            else { return }
 
-        switch type {
-        case .began:
-            // Any interruption is the end of the session: restarting the
-            // microphone from the background is refused by iOS (docs/33, 后台与
-            // 锁屏). The words captured so far are still the user's, so the
-            // teardown keeps them and stop_dictation answers with them.
-            NSLog("RP-DICT interrupted")
-            markSessionBroken()
-            endEmitting()
-            Task { [weak self] in await self?.stop() }
-        case .ended:
-            NSLog("RP-DICT interruption ended; not resuming")
-        @unknown default:
-            break
+            switch type {
+            case .began:
+                // Any interruption is the end of the session: restarting the
+                // microphone from the background is refused by iOS (docs/33, 后台与
+                // 锁屏). The words captured so far are still the user's, so the
+                // teardown keeps them and stop_dictation answers with them.
+                NSLog("RP-DICT interrupted")
+                markSessionBroken()
+                endEmitting()
+                Task { [weak self] in await self?.stop() }
+            case .ended:
+                NSLog("RP-DICT interruption ended; not resuming")
+            @unknown default:
+                break
+            }
         }
-    }
+    #endif
 
     /// The hold nobody let go of. Tears the capture down and keeps the words.
     private func startBackstop() {
@@ -921,7 +937,7 @@ final class DictationRun {
         let scaled = (db - Self.quietDb) / (Self.loudDb - Self.quietDb)
         let value = Double(min(max(scaled, 0), 1))
         NSLog("RP-DICT level rms=%.6f db=%.1f value=%.3f", Double(rms), Double(db), value)
-        send(["kind": "level", "value": value])
+        send(DictationEventPayload(kind: "level", value: value))
     }
 
     // MARK: - Results
@@ -976,13 +992,13 @@ final class DictationRun {
             // Always: a final is what the webview appends, and it also clears
             // the tail, so dropping one loses words.
             lastVolatileAt = 0
-            send(["kind": "final", "text": text])
+            send(DictationEventPayload(kind: "final", text: text))
             return
         }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - lastVolatileAt >= Self.volatileInterval else { return }
         lastVolatileAt = now
-        send(["kind": "volatile", "text": text])
+        send(DictationEventPayload(kind: "volatile", text: text))
     }
 
     // MARK: - Timing

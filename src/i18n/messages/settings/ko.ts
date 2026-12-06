@@ -119,7 +119,7 @@ export default {
     "기본값은 끔입니다. 하루 종일 소스를 수집할 컴퓨터에서 켜세요. 트레이와 함께라면 앱을 열었든 안 열었든 브리프가 만들어집니다. 이 설정은 이 컴퓨터에 속하며 다른 기기로 옮겨지지 않습니다.",
 
   "optional.intro":
-    "외부 서비스용 키이며 모두 선택 사항입니다. 음성 입력 키는 이 기기의 자격 증명과 함께 보관되고 동기화되지 않으므로 기기마다 따로 설정해야 합니다.",
+    "외부 서비스용 키와 기기 내 다운로드로 모두 선택 사항입니다.",
   "optional.meals": "식단",
   "optional.mealsHint": "일주일의 아침, 점심, 저녁을 계획하고 장보기 목록을 관리하며, 다른 것을 먹었을 때 알려 줄 수 있습니다.",
   "optional.lessonPrep": "수업 준비",
@@ -135,7 +135,7 @@ export default {
   "optional.voiceCall": "음성 통화",
   "optional.dictationLanguage": "받아쓰기 언어",
   "optional.dictationHint":
-    "바를 누른 채 말할 때 iPhone이 알아듣는 언어입니다. 음성은 휴대폰에서 받아쓰며 업로드되지 않습니다. 다른 언어로 말하면 거친 받아쓰기가 아니라 그럴듯하게 틀린 문장이 나오므로, 실제로 말하는 언어로 설정하세요.",
+    "누른 채 말할 때 이 기기가 알아듣는 언어입니다. 음성은 기기에서 받아쓰며 업로드되지 않습니다. 다른 언어로 말하면 거친 받아쓰기가 아니라 그럴듯하게 틀린 문장이 나오므로, 실제로 말하는 언어로 설정하세요.",
   "optional.onDeviceVoice": "기기 내 음성",
   "optional.onDeviceVoiceHint": "답변을 소리 내어 읽는 음성이 이 기기에서 실행됩니다.",
   "optional.onDeviceVoiceSize": "답변을 소리 내어 읽는 음성이 이 기기에서 실행됩니다. Hugging Face에서 약 {mb} MB를 한 번만 내려받습니다. 완료될 때까지 답변은 읽어 주지 않습니다.",
@@ -150,12 +150,6 @@ export default {
   "optional.onDeviceVoiceReady": "다운로드됨",
   "optional.onDeviceVoiceReplace": "최신 버전으로 교체",
   "optional.onDeviceVoiceUpdateHint": "새 기기 내 음성 모델(약 {mb} MB)이 있습니다. 교체하면 최신 버전으로 업데이트됩니다.",
-  "optional.sttKey": "음성 인식 API 키",
-  "optional.sttKeyReplace": "음성 인식 API 키 교체",
-  "optional.model": "모델",
-  "optional.baseUrl": "기본 URL",
-  "optional.sttHint":
-    "채팅 입력란의 마이크를 누른 채 말하세요. SiliconFlow의 SenseVoice 요금제는 무료이며 API 키를 바로 쓸 수 있습니다. OpenAI 호환 받아쓰기 엔드포인트라면 무엇이든 됩니다.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
