@@ -242,9 +242,9 @@ export function nativeDictation(options: DictationOptions = {}): DictationSource
 // Voice mode is over, so the microphone goes. The native side keeps the audio
 // stack standing between holds — that is what makes the second press of a voice
 // mode 300 ms instead of a second — and the orange indicator stays lit for as
-// long as it does. Nothing else puts it out, so this is called the moment the
-// bar goes away: back to the keyboard, out of the chat, or unmounted under the
-// user.
+// long as it does. Nothing else puts it out, so this is called the moment a bar
+// that has been held goes away: back to the keyboard, out of the chat, or
+// unmounted under the user.
 //
 // Never rejects. It runs in an unmount cleanup, where there is nobody left to
 // show a failure to, and off iOS it is a no-op: hasOnDeviceDictation() is the

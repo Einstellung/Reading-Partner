@@ -11,14 +11,17 @@
 // capture, the finishing timer and JSX. The overlay is a positioned child of the
 // composer, not a portal: it belongs to the bar it sits on and moves with it.
 //
-// This component's lifetime is the voice mode, and the microphone's is the same.
-// The native side keeps the audio stack standing between holds — that is what
-// makes every press after the first one 300 ms instead of a second — and the
-// orange indicator stays lit for as long as it does. Nothing but the unmount
-// below puts it out.
+// This component's lifetime is the voice mode, and once it has been held the
+// microphone's is the same. The native side keeps the audio stack standing
+// between holds — that is what makes every press after the first one 300 ms
+// instead of a second — and the orange indicator stays lit for as long as it
+// does. Nothing but the unmount below puts it out. Mounting opens nothing: the
+// bar is what every composer opens on (docs/15), and the microphone starts on
+// the first hold.
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/button';
+import { cn } from '../../lib/utils';
 import { IconMic } from '../../base/icons';
 import {
 	FINISH_TIMEOUT_MS,
@@ -45,6 +48,7 @@ export function HoldToTalk({
 	glossary,
 	locale,
 	disabled = false,
+	round = false,
 }: {
 	// Send the finished transcript as a message, with no review step.
 	onSend(text: string): void;
@@ -61,6 +65,9 @@ export function HoldToTalk({
 	// (docs/pitfall/164).
 	locale?: DictationLocale;
 	disabled?: boolean;
+	// Inside the round conversation composer: the bar fills the pill instead of
+	// drawing a box inside it.
+	round?: boolean;
 }) {
 	const [state, setState] = useState<HoldState>(INITIAL_HOLD_STATE);
 
@@ -69,6 +76,10 @@ export function HoldToTalk({
 	const stateRef = useRef(state);
 	const dispatchRef = useRef<(event: HoldEvent) => void>(() => {});
 	const sourceRef = useRef<DictationSource | null>(null);
+	// Set by the first hold. A bar that was never held has nothing to release,
+	// and the release would also end a native call or a read-aloud that some
+	// other surface started (VoicePlugin.releaseMicrophone).
+	const heldRef = useRef(false);
 	const cancelRef = useRef<Box | null>(null);
 	const editRef = useRef<Box | null>(null);
 	const cancelEl = useRef<HTMLDivElement>(null);
@@ -107,6 +118,7 @@ export function HoldToTalk({
 	}
 
 	async function begin() {
+		heldRef.current = true;
 		const source = nativeDictation({
 			locale,
 			contextualStrings: glossary
@@ -186,7 +198,7 @@ export function HoldToTalk({
 	useEffect(
 		() => () => {
 			dispatchRef.current({ type: 'unmount' });
-			void releaseDictationMicrophone();
+			if (heldRef.current) void releaseDictationMicrophone();
 		},
 		[],
 	);
@@ -230,16 +242,18 @@ export function HoldToTalk({
 	}
 
 	const zone = state.zone;
-	const bar =
-		'w-full select-none touch-none rounded-xl text-[15px] font-medium ' +
-		(holding ? 'bg-muted text-muted-foreground' : 'text-neutral-700');
+	const bar = cn(
+		'w-full select-none touch-none text-[15px] font-medium',
+		round ? 'rounded-full' : 'rounded-xl',
+		holding ? 'bg-muted text-muted-foreground' : 'text-neutral-700',
+	);
 
 	return (
 		<div className="relative min-w-0 flex-1">
 			{holding && <HoldOverlay zone={zone} level={state.level} cancelEl={cancelEl} editEl={editEl} />}
 			<Button
 				type="button"
-				variant="outline"
+				variant={round ? 'ghost' : 'outline'}
 				size="lg"
 				disabled={disabled || state.status === 'finishing'}
 				aria-label={holding ? 'Listening' : undefined}

@@ -112,7 +112,6 @@ export default function PhoneBookLesson(props: {
           onHangUp={lesson.back}
           streaming={lesson.streaming}
           onStop={lesson.stop}
-          voice={false}
           scalable={false}
           emptyTitle={props.title}
           placeholder={quote ? t("phone.bookLesson.passagePlaceholder") : t("phone.bookLesson.placeholder")}
