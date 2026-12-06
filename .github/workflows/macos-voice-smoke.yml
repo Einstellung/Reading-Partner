@@ -54,7 +54,7 @@ jobs:
         run: cargo test --manifest-path plugins/voice/Cargo.toml --features "kokoro moss-nano"
 
       - name: Build macOS .app bundle
-        run: bun tauri build --target aarch64-apple-darwin --bundles app
+        run: bun tauri build --target aarch64-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Verify bundle resources, deployment target, rpath and weak Speech linkage
         run: |
