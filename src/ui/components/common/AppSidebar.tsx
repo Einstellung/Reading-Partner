@@ -126,7 +126,7 @@ export default function AppSidebar(props: {
   const wordmark = (
     <>
       <img src={appIcon} alt="" width={28} height={28} className="h-7 w-7 flex-none rounded-[7px]" />
-      <span className={sidebarNameClass(collapsed)}>Reading Partner</span>
+      <span className={sidebarNameClass(collapsed)}>Lumen</span>
     </>
   );
 

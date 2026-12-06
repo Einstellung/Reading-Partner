@@ -68,7 +68,7 @@ test("every row and the sheet toggle are 44px touch targets", () => {
 test("the wordmark is the app icon and the app's name", () => {
   const html = render();
   expect(html).toContain("app-icon");
-  expect(html).toContain("Reading Partner");
+  expect(html).toContain(">Lumen<");
   expect(html).toContain("h-7 w-7 flex-none rounded-[7px]");
   expect(html).toContain("text-[15px] font-semibold tracking-[-0.015em]");
   expect(html).not.toContain("font-display");
