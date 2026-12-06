@@ -183,8 +183,15 @@ export default function RehearsalView({
 
   // Speech, when this machine has any. Declared before the save effect on
   // purpose: React tears cleanups down in declaration order, so the stop is
-  // already under way by the time the save runs. Both calls land on the one
-  // stop: a source is stopped once and every caller gets that same promise back.
+  // already under way by the time the save runs. It is not enough on its own —
+  // stopping the desktop source waits for every segment still uploading, which
+  // is why finish() awaits it too. Both calls land on the one stop: a source is
+  // stopped once and every caller gets that same promise back.
+  //
+  // Nothing cuts the recording any more. The desktop source cut on a page turn
+  // and there are no page turns, so its own 60-second ceiling is the only knife
+  // left (segmented-source.ts arms it at start and re-arms it after every cut);
+  // the dictated source never had one to lose.
   useEffect(() => {
     if (phase !== "giving") return;
     const source = sourceRef.current;

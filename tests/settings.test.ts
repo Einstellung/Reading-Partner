@@ -93,6 +93,8 @@ test("loadSettings round-trips a fully persisted object", async () => {
     prepThinking: "off",
     briefingScreenThinking: "off",
     briefingThinking: "low",
+    sttApiBase: "https://stt.test",
+    sttModel: "sense",
     dictationLocale: "en-US",
     aiLanguage: "zh-CN",
     meals: true,
@@ -101,16 +103,6 @@ test("loadSettings round-trips a fully persisted object", async () => {
   persist(saved as unknown as Record<string, unknown>);
   const s = await loadSettings();
   expect(s).toEqual(saved);
-});
-
-test("an old file carrying retired stt keys still loads untouched", async () => {
-  expect("sttApiBase" in DEFAULT_SETTINGS).toBe(false);
-  expect("sttModel" in DEFAULT_SETTINGS).toBe(false);
-  persist({ sttApiBase: "https://stt.test", sttModel: "sense", aiLanguage: "zh-CN" });
-  const s = (await loadSettings()) as unknown as Record<string, unknown>;
-  expect(s.sttApiBase).toBe("https://stt.test");
-  expect(s.sttModel).toBe("sense");
-  expect(s.aiLanguage).toBe("zh-CN");
 });
 
 test("loadSettings fills the thinking defaults for an old file missing them", async () => {

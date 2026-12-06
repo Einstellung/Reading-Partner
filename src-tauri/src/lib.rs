@@ -6,6 +6,12 @@ mod durable_sqlite;
 mod image_proxy;
 mod navigation;
 mod oauth_callback;
+// Voice capture records the mic in Rust via cpal (WebKitGTK's getUserMedia is
+// unreliable on the Linux desktop). It is desktop-only: mobile webviews handle
+// audio themselves, and cpal pulls in a desktop audio backend that has no place
+// in an iOS build, so the module and its commands compile out on mobile.
+#[cfg(desktop)]
+mod voice;
 // On-demand article fetching through a hidden webview (docs/17). Desktop only:
 // the DOM comes back through WebKitGTK's own JS bridge, and iOS's WKWebView has
 // both a different bridge and a cookie policy (ITP) that the warm-up this
@@ -64,7 +70,8 @@ pub fn run() {
         // sheet (docs/platform/713). Off iOS it answers "unavailable".
         .plugin(tauri_plugin_apple_sign_in::init());
 
-    // Desktop-only commands and plugins; everything else is registered on both.
+    // The voice commands and their state only exist on desktop (see the module
+    // note above); everything else is registered on both.
     #[cfg(desktop)]
     let builder = builder
         // Start with the machine when the user has asked for it (docs/36). Off
@@ -79,6 +86,7 @@ pub fn run() {
         // process is only for the relaunch that follows.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .manage(voice::VoiceState::default())
         // The fetcher's state is also what the navigation guard reads to tell a
         // hidden fetcher window from the app's own, so it is managed before any
         // window exists.
@@ -98,6 +106,13 @@ pub fn run() {
             durable_sqlite::durable_sqlite_size,
             device_model::device_model,
             oauth_callback::start_oauth_callback_listener,
+            voice::start_voice_recording,
+            voice::stop_voice_recording,
+            voice::cancel_voice_recording,
+            voice::start_voice_session,
+            voice::cut_voice_session,
+            voice::stop_voice_session,
+            voice::cancel_voice_session,
             webview_fetch::fetch_article_via_webview,
             webview_fetch::page::fetch_page_via_webview,
             webview_fetch::session::open_site_sign_in,

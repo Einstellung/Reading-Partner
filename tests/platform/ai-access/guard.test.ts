@@ -7,6 +7,7 @@ import { failedReplyText, providerFailureName } from "../../../src/ai/provider-f
 import { probeToolCalls } from "../../../src/ai/custom-provider";
 import { createAppModels } from "../../../src/ai/durable-models";
 import { resolveApiKey } from "../../../src/ai/providers";
+import { transcribe } from "../../../src/ai/voice/stt";
 import { setLocale } from "../../../src/i18n/locale";
 import { NEVER_CHECKED, type AiAccessState } from "../../../src/platform/ai-access/decide";
 import { AiDisabledError, createAiAccess } from "../../../src/platform/ai-access/guard";
@@ -75,6 +76,13 @@ test("the app's credential lookups are turned away while the switch is off", asy
   await expect(resolveApiKey("openai")).rejects.toBeInstanceOf(AiDisabledError);
 
   let fetched = false;
+  const sttFetch = async () => {
+    fetched = true;
+    return new Response("{}");
+  };
+  await expect(
+    transcribe({ base: "https://stt.test", model: "m", apiKey: "k" }, new Uint8Array(4), sttFetch),
+  ).rejects.toThrow(sentence);
   const probe = await probeToolCalls({ baseUrl: "https://llm.test/v1", modelId: "m" }, "k", async () => {
     fetched = true;
     return new Response("{}");

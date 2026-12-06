@@ -151,6 +151,8 @@ const ownDevice = (model: Partial<Settings> = {}): string =>
     defaultProviderId: null,
     defaultModelId: null,
     everydayModelId: null,
+    sttApiBase: null,
+    sttModel: null,
     ...model,
   });
 

@@ -23,6 +23,7 @@ import { callModel } from "../../src/ai/model-call";
 import { getModels, providers, streamChat, PROVIDER_IDS, type ProviderId } from "../../src/ai/providers";
 import { cacheKeySetup, providerCallSetup } from "../../src/ai/call-setup";
 import * as credentials from "../../src/ai/auth/credentials";
+import { chatCleanupRunner } from "../../src/ai/voice";
 import * as cacheTelemetry from "../../src/platform/app/cache-telemetry";
 import { messageEvents } from "../support/scripted-turn";
 import * as settings from "../../src/platform/app/settings";
@@ -146,10 +147,10 @@ test("streamChat sends the session it was given, and nothing on other providers"
 
 // --- the one-off callers -----------------------------------------------------
 //
-// Neither has a conversation to name, and each says so by minting an id per
-// call. Pinned so the next reader sees a choice rather than an accident: if one
-// of them ever grows a real conversation, these are the tests that have to
-// change.
+// None of the three has a conversation to name, and each says so by minting an
+// id per call. Pinned so the next reader sees a choice rather than an accident:
+// if one of them ever grows a real conversation, these are the tests that have
+// to change.
 
 test("an unattended pipeline call is its own session, a new one each call", async () => {
 	const h = harness("opencode-go", [answer("note"), answer("note")]);
@@ -182,6 +183,16 @@ test("a short-paper digest is its own session, a new one each run", async () => 
 	const model = { providerId: "opencode-go" as ProviderId, modelId: firstModel("opencode-go") };
 	await runDigest({ paper, surveyName: "The Survey", fulltext, model });
 	await runDigest({ paper, surveyName: "The Survey", fulltext, model });
+	const [first, second] = h.seen().map((o) => o.headers?.[SESSION]);
+	expect(first).toBeTruthy();
+	expect(first).not.toBe(second);
+});
+
+test("a voice cleanup pass is its own session, a new one each utterance", async () => {
+	const h = harness("opencode-go", [answer("cleaned"), answer("cleaned")]);
+	const model = { providerId: "opencode-go" as ProviderId, modelId: firstModel("opencode-go") };
+	await chatCleanupRunner(model, "clean this up", "raw text", undefined);
+	await chatCleanupRunner(model, "clean this up", "raw text", undefined);
 	const [first, second] = h.seen().map((o) => o.headers?.[SESSION]);
 	expect(first).toBeTruthy();
 	expect(first).not.toBe(second);

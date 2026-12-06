@@ -70,23 +70,23 @@ test("two devices signed in to different providers each keep their own through a
     ...(await b.store.load()),
     defaultProviderId: "anthropic-api",
     defaultModelId: CLAUDE,
-    everydayModelId: "haiku",
+    sttApiBase: "https://stt.b.test",
     aiLanguage: "ja",
   });
   await b.store.flush();
 
   // A pulls B's settings.json: the account's setting arrives, B's provider and
-  // model do not.
+  // STT host do not.
   const onA = await a.store.load();
   expect(onA.aiLanguage).toBe("ja");
   expect(onA.defaultProviderId).toBe("openai");
   expect(onA.defaultModelId).toBe(GPT);
-  expect(onA.everydayModelId).toBeNull();
+  expect(onA.sttApiBase).toBeNull();
 
   const onB = await b.store.load();
   expect(onB.defaultProviderId).toBe("anthropic-api");
   expect(onB.defaultModelId).toBe(CLAUDE);
-  expect(onB.everydayModelId).toBe("haiku");
+  expect(onB.sttApiBase).toBe("https://stt.b.test");
 });
 
 test("a save leaves the old build's provider keys in settings.json as they were", async () => {
@@ -125,12 +125,12 @@ test("changing only the provider or model writes device.json and not settings.js
 });
 
 test("before the takeover the device reads settings.json's values", async () => {
-  const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "openai", everydayModelId: "mini" });
+  const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "openai", sttModel: "sense" });
   const d = makeDevice(shared);
   expect(await d.store.deviceOwned()).toBe(false);
   const s = await d.store.load();
   expect(s.defaultProviderId).toBe("openai");
-  expect(s.everydayModelId).toBe("mini");
+  expect(s.sttModel).toBe("sense");
 });
 
 // -- the one-time takeover --------------------------------------------------
@@ -170,12 +170,12 @@ function shellOver(d: Device, signedIn: () => Promise<ProviderId | null>): Setti
 }
 
 test("first start, same provider: the device takes the account's choice into device.json", async () => {
-  const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "openai", defaultModelId: GPT, everydayModelId: null });
+  const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "openai", defaultModelId: GPT, sttModel: "sense" });
   const d = makeDevice(shared);
   const { settings } = await loadShellSettings(shellOver(d, async () => "openai"));
   await d.store.flush();
   expect(settings.defaultProviderId).toBe("openai");
-  expect(d.device).toMatchObject({ defaultProviderId: "openai", defaultModelId: GPT, everydayModelId: null });
+  expect(d.device).toMatchObject({ defaultProviderId: "openai", defaultModelId: GPT, sttModel: "sense" });
 });
 
 test("first start, other provider: the device starts on its own provider's defaults", async () => {

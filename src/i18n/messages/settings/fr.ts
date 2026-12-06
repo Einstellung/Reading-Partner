@@ -122,7 +122,8 @@ export default {
   "features.autostartHint":
     "Désactivé par défaut. Activez-le sur la machine qui doit collecter vos sources toute la journée : avec l'icône de la barre système, vos bulletins se préparent que vous ayez ouvert l'app ou non. Ce réglage appartient à cet ordinateur et n'est pas transmis à vos autres appareils.",
 
-  "optional.intro": "Des clés pour des services externes, toutes facultatives.",
+  "optional.intro":
+    "Des clés pour des services externes, toutes facultatives. La clé de saisie vocale est conservée avec les identifiants de cet appareil et n'est jamais synchronisée : chaque appareil a besoin de la sienne.",
   "optional.meals": "Repas",
   "optional.mealsHint":
     "Planifiez les petits-déjeuners, déjeuners et dîners de la semaine, tenez la liste de courses, signalez quand vous avez mangé autre chose.",
@@ -153,6 +154,12 @@ export default {
   "optional.onDeviceVoiceFailed": "Le téléchargement s’est arrêté à {percent} %. Réessayer reprend là où il s’est arrêté.",
   "optional.onDeviceVoiceRetry": "Réessayer",
   "optional.onDeviceVoiceReady": "Téléchargée",
+  "optional.sttKey": "Clé API de transcription",
+  "optional.sttKeyReplace": "Remplacer la clé API de transcription",
+  "optional.model": "Modèle",
+  "optional.baseUrl": "URL de base",
+  "optional.sttHint":
+    "Maintenez le micro dans la zone de chat pour parler. L'offre SenseVoice de SiliconFlow est gratuite et sa clé API fonctionne telle quelle ; tout service de transcription compatible OpenAI convient aussi.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

@@ -27,6 +27,7 @@ export {
   prepareCoachTurn,
 } from "./coach-durable";
 export { passMessage, type PassHandoff } from "./handoff";
+export { createDesktopTranscriptSource } from "./desktop-source";
 export {
   closingTail,
   createDictatedTranscriptSource,
@@ -39,6 +40,14 @@ export {
   type RehearsalRow,
   type RunCount,
 } from "./rows";
+export {
+  createSegmentedTranscriptSource,
+  MAX_SEGMENT_SECONDS,
+  type RecordingSession,
+  type Schedule,
+  type SegmentedSourceOptions,
+  type TranscribeSegment,
+} from "./segmented-source";
 export type { TranscriptSource, Utterance } from "./source";
 export {
   chooseTranscriptSource,
