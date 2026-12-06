@@ -983,7 +983,7 @@ mod tests {
     async fn resumes_partial_download_and_verifies_sha256() {
         let body: &'static [u8] = b"0123456789abcdefghij";
         let digest = Box::leak(sha(body).into_boxed_str());
-        let file = ModelFile {
+        let file = manifest::ModelFile {
             path: "tokenizer.model",
             size: body.len() as u64,
             sha256: digest,
