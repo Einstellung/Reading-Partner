@@ -115,7 +115,10 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   // `build` is a call another screen asked for (call-host.ts requestCall): the
   // meals prep call. Without one the call is held where the screen says.
   const startWith = useCallback((build?: CallBuilder) => {
-    if (callRef.current || startingRef.current) return;
+    if (lineTaken(callRef.current, startingRef.current)) return;
+    // A call that ended without a hang-up is still held: let it go before
+    // building the next one.
+    drop();
     startingRef.current = true;
     // A new attempt starts with a clean line: the sentence a failed or lost call
     // left above the body is about that call, and the corner is on every screen
@@ -198,6 +201,18 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   }, [drop]);
 
   return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, card, dismissCard };
+}
+
+/**
+ * Whether a start must wait: another start is on its way, or the call held is
+ * up. A call whose start failed, or that the native side ended (iOS cut it off,
+ * the line was lost), stays held until the next start but takes nothing: its
+ * error says to tap to start again, and that tap builds a new call. The phone
+ * holds one Lumen for the app's whole life (PhoneApp.tsx), so a dead call that
+ * counted here would leave the call key doing nothing until a relaunch.
+ */
+export function lineTaken(held: Pick<VoiceCall, "snapshot"> | null, starting: boolean): boolean {
+  return starting || (held !== null && held.snapshot().running);
 }
 
 /**
