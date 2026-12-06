@@ -106,9 +106,8 @@ export interface DelegateInput {
   /**
    * A name for the run this is a request for, when two devices or two processes
    * may ask for the same one: the file name is derived from it, so the second
-   * ask reaches the first ask's run and gets it back with `existing: true`. The
-   * day's collect round is keyed by its anchor date this way, which is the whole
-   * of "today's round has been run" across devices (docs/55).
+   * ask reaches the first ask's run and gets it back with `existing: true`: a
+   * round keyed by its date is one run across devices (docs/55).
    */
   idempotencyKey?: string;
   /** Overrides the kind's own tier. Tests use it; nothing else should. */

@@ -38,7 +38,7 @@ function itemFor(next: () => number): BoxItem {
   const item: BoxItem = {
     id: ID,
     boxId: pick(["batch-1", "batch-2"]),
-    source: pick(["run", "cable"] as const),
+    source: pick(["run", "turn"] as const),
     cover: pick(["chapter 4 is translated", "the run could not finish"]),
     origin: { place: "door", date: "2026-09-15" },
     needsDecision: next() < 0.3,

@@ -1441,8 +1441,8 @@ export const PALACE = [
     merge: "lattice",
     neverInferDelete: true,
     deleteWith: "never",
-    retention: NEVER,
-    note: "one item per file, born on whichever device made the delivery and moved along by whichever one the reader was holding, so the merge is a join and not a three-way (src/box/merge.ts). The cover is written once and the state is the only thing that changes, which is what keeps the box off a second shared mutable file (docs/60). Never-infer-delete because nothing deletes an item today, so an absence on one device is a partial tree and not a deletion; the fold into memory is later and, like the ledger's, will have to carry its own tombstone (pitfall 208). retention never for the same reason: there is nothing yet that an item has been folded into",
+    retention: marker("box-intel"),
+    note: "one item per file, born on whichever device made the delivery and moved along by whichever one the reader was holding, so the merge is a join and not a three-way (src/box/merge.ts). The cover is written once and the state is the only thing that changes, which is what keeps the box off a second shared mutable file (docs/60). Never-infer-delete because nothing deletes a live item today, so an absence on one device is a partial tree and not a deletion; the fold into memory is later and, like the ledger's, will have to carry its own tombstone (pitfall 208). The box-intel marker takes Intel's leftovers (src/box/retired.ts), purging the remote first; nothing else is reclaimed, since there is nothing yet that an item has been folded into",
   },
 
   {

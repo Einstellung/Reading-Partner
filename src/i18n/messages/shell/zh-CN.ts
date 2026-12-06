@@ -60,7 +60,6 @@ export default {
   "box.bookFallback": "一本书",
   "box.originBookPage": "{book} · 第{page}页",
   "box.originDoor": "在门口 · {date}",
-  "box.originBriefing": "简报 · {date}",
   "box.originMeals": "三餐",
   "box.originTalk": "演讲教练",
   "box.originRetell": "复述",

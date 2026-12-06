@@ -315,8 +315,7 @@ async function runPass(deps: AnswerBellDeps): Promise<number> {
         bell.type === "run-failed" &&
         origin !== null;
       // A run a program delegated was nobody's question: the domain that asked
-      // for it has already put what came back where it belongs (the day's
-      // collect round leaves its own card in the box), and there is no
+      // for it has already put what came back where it belongs, and there is no
       // conversation waiting on an answer. So no turn, no line in a thread, and
       // nothing in the box — the bell is only acknowledged.
       if (delegator?.kind === "program" && !tellFailure) {

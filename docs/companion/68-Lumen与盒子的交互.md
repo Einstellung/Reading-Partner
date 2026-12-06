@@ -5,6 +5,8 @@
 > 取代关系：本文修订 [66](./66-Lumen.md) 的「位置与尺寸」（Lumen 全局常驻，看书时静止），并把它待定里的「reading 侧的聊天入口要不要也露 Lumen 的脸」定掉。[60](../info/60-info：白宫与Red Boxes.md) 的盒子一节由本文泛化——盒不再是 info 私有，状态表和文件形态不动。
 >
 > 2026-10-15 改：角落只当入口，盒里的项和各种内容都进卢明的对话窗，靠聊天卡片扩展；点卢明或点盒子都打开对话窗；长按直接开语音。2026-10-20 再改：长按整个去掉，语音聊天改从对话窗输入条旁的蓝色波形按钮进，见「语音聊天」一段。改过的段落各自注明。[83](../info/83-办公室与红盒子.md) 的「别的屏上点角上的盒子进办公室」由此改为打开对话窗。简报书怎么经这个对话窗递给用户见 [88](../info/88-主题搜索.md)，原型 v4：https://claude.ai/artifact/Gcs9q7T5v1LwpKnq2oD8Xj 。
+>
+> 2026-12-05 改：info（情报局）已于 2026-11 删除，盒里它的残留随之去掉。`source` 不再有 `cable`，`origin` 不再有简报（`briefing`），`originLabel` 和 `shell.box.originBriefing` 一并删除。盒里旧的 cable、简报来源的项，以及 `brief-issue`、`collect`、`topic-search*` 这几种 run 的项，store 读到一律跳过，由 garbage marker `box-intel`（`src/box/intel-marker.ts`，判据在 `src/box/retired.ts`）在每台设备上先请求远端删除再删本地，见 [80](../platform/80-回收：retention、garbage marker 与 housekeeper.md)。下文提到简报和 cable 的段落是历史。
 
 ---
 
@@ -34,11 +36,11 @@ run 完成不打断用户，不弹窗、不红点、不进任何系统通知。6
 |---|---|
 | `id` | 全局唯一，即文件名 |
 | `boxId` | 所属的盒 |
-| `source` | `run`、`cable` 或 `turn` |
+| `source` | `run` 或 `turn`（`cable` 已删，2026-12-05） |
 | `cover` | 封面一句 |
 | `body` | 正文。run 的就是它产出的文本（读 `output` 那个文件，截到 `OUTPUT_MAX`），不是路径：项随盒同步而产出文件不同步，路径到了另一台设备打不开（2026-09-19 改） |
-| `origin` | 书 + 线程 + 划线，或门口某天，或简报某天 |
-| `kind` | run 的 kind，或 cable 的类别 |
+| `origin` | 书 + 线程 + 划线，门口某天，三餐，讲稿或复述（简报某天已删，2026-12-05） |
+| `kind` | run 的 kind |
 | `runId` | 来自 run 时有 |
 | `needsDecision` | 要你定 |
 | `createdAt` | |
@@ -122,7 +124,7 @@ reading 的文献研究。reading 域登记 kind `research-literature`，agent w
 
 info 的盒（60、63）等 Red Boxes 落地时用同一个 `src/box/`，简报页现状不动。
 
-2026-09-16：info 的日更盒已进 `src/box/`，简报页没动。日更跑完，每个有命中的研究室出一项：`source` 是 `cable`，`boxId` 是 `briefing-<date>-<generatedAt>`（同一天再生成一次是另一盒），`kind` 是 `lab:<labId>`，封面是「研究室名: 那句变化」，`body` 是 `briefing-<date>.json#<labId>`，`origin` 是 `{ place: "briefing", date }`，`needsDecision` 为假。项的 id 由 `boxId` 加研究室 id 哈希出来，`createdAt` 取 `generatedAt`，所以同一份简报落地两次不会多出第二批卡片。放盒在 `info/program/live.ts` 的 `saveAndPublishBriefing`，即生成简报那台设备；读端设备从 published file 拿简报，不放，项随 `src/box/` 同步过去。取代按研究室：新一天某室的项放进去时，该室上一盒里仍 `in-box` 的项记 `dismissed`，`told` 和已出口的不动，今天安静的室保留原项。代码 `src/info/boxes/red-box.ts`。
+（已删除，2026-12-05，见文首。）2026-09-16：info 的日更盒已进 `src/box/`，简报页没动。日更跑完，每个有命中的研究室出一项：`source` 是 `cable`，`boxId` 是 `briefing-<date>-<generatedAt>`（同一天再生成一次是另一盒），`kind` 是 `lab:<labId>`，封面是「研究室名: 那句变化」，`body` 是 `briefing-<date>.json#<labId>`，`origin` 是 `{ place: "briefing", date }`，`needsDecision` 为假。项的 id 由 `boxId` 加研究室 id 哈希出来，`createdAt` 取 `generatedAt`，所以同一份简报落地两次不会多出第二批卡片。放盒在 `info/program/live.ts` 的 `saveAndPublishBriefing`，即生成简报那台设备；读端设备从 published file 拿简报，不放，项随 `src/box/` 同步过去。取代按研究室：新一天某室的项放进去时，该室上一盒里仍 `in-box` 的项记 `dismissed`，`told` 和已出口的不动，今天安静的室保留原项。代码 `src/info/boxes/red-box.ts`。
 
 简报页没有按研究室定位的机制，卡片只到页面，没有为此新造锚点。桌面上点这张卡先关书再切屏，否则阅读器盖着首页、卡片看着什么也没做却已经记了 `told`。
 

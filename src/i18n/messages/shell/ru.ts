@@ -60,7 +60,6 @@ export default {
   "box.bookFallback": "Какая-то книга",
   "box.originBookPage": "{book} · с. {page}",
   "box.originDoor": "У двери · {date}",
-  "box.originBriefing": "Сводка · {date}",
   "box.originMeals": "Питание",
   "box.originTalk": "Тренер выступления",
   "box.originRetell": "Пересказ",

@@ -1,7 +1,6 @@
 // The think kind and how its answer comes back (docs/companion/136 delegate,
 // 回来, 落盒, 文本检查点): src/soul/think/kind.ts, the verbatim branch of
-// src/soul/bell.ts, and the briefing conversation's appender
-// (src/reading/turn/info-bell.ts).
+// src/soul/bell.ts.
 // Run: scripts/t.sh tests/soul/think-kind.test.ts
 
 import { Type } from "typebox";
@@ -39,14 +38,14 @@ import { installAppData } from "../support/appdata-fake";
 import { mapDisk } from "../support/map-disk";
 
 const DATE = "2026-10-14";
-const PLACE = { place: "briefing" as const, date: DATE };
+const PLACE = { place: "meals" as const };
 const settings: Settings = { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", defaultModelId: "claude-sonnet-4-5" };
 
 const undo: (() => void)[] = [];
 beforeEach(() => {
   installAppData();
   rebuildThreadStoreForTests();
-  for (const name of ["door", "book", "briefing", "meals"] as const) {
+  for (const name of ["door", "book", "meals"] as const) {
     registerTurnDelivery(name, async () => null)();
     registerReplyAppend(name, async () => false)();
   }
@@ -80,7 +79,7 @@ test("only a voice call can hand work to think: an ordinary soul turn's delegate
 });
 
 test("a think run gets the reads of the desk it is delivered to, the talk model, and writes its answer as the output", async () => {
-  undo.push(registerThinkDesk("briefing", async () => [tool("read_page", "read"), tool("add_source", "write")]));
+  undo.push(registerThinkDesk("meals", async () => [tool("read_page", "read"), tool("add_source", "write")]));
   let seen: SubagentTurnRequest | null = null;
   const outputs = new Map<string, string>();
   const model = { providerId: "anthropic-api" as const, modelId: "claude-sonnet-4-5", reasoning: "medium" as const };
@@ -171,8 +170,8 @@ function scene() {
   const turns: unknown[] = [];
   const landings: VerbatimLanding[] = [];
   undo.push(declareVerbatim(THINK_KIND));
-  undo.push(registerReplyAppend("briefing", async (input) => (appended.push(input), true)));
-  undo.push(registerTurnDelivery("briefing", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: true })));
+  undo.push(registerReplyAppend("meals", async (input) => (appended.push(input), true)));
+  undo.push(registerTurnDelivery("meals", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: true })));
   undo.push(registerTurnDelivery("door", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: false })));
   undo.push(onVerbatimLanding((l) => landings.push(l)));
   const OUTPUT = "Rates did it. The gap between the two widened, and the yen went with it.";
@@ -263,7 +262,7 @@ test("a think run that failed leaves one item to decide about and nothing in the
 test("a conversation that will not take the reply leaves the bell queued and nothing boxed", async () => {
   const s = scene();
   undo.push(
-    registerReplyAppend("briefing", async () => {
+    registerReplyAppend("meals", async () => {
       throw new Error("disk full");
     }),
   );

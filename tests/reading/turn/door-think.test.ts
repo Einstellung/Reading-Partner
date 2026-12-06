@@ -51,7 +51,7 @@ test("the desk is the day's door turn, with the door's reads mounted beside the 
 
 test("another place gets nothing from the door's desk", async () => {
   const seen: DoorTurnInput[] = [];
-  expect(await doorThinkDesk({ place: "briefing", date: "2026-10-20" }, deps(seen, []))).toEqual([]);
+  expect(await doorThinkDesk({ place: "meals" }, deps(seen, []))).toEqual([]);
   expect(seen).toEqual([]);
 });
 
