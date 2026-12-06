@@ -1,6 +1,11 @@
 // Settings, third tab: the things that need a key from someone else or
 // optional device downloads. All of it is optional — the app works without any
 // of it, one feature quieter each time.
+//
+// The note at the top is about the voice input key, which lives in
+// credentials.json and never syncs (ai/auth/credentials.ts). The Semantic
+// Scholar key is an ordinary setting and does sync, so the note names what it
+// covers rather than claiming both.
 
 import { useSyncExternalStore } from "react";
 import { type Settings } from "../../../platform/app/settings";
@@ -9,9 +14,10 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { CARD } from "./cardStyles";
 import { SETTINGS_PANEL, SettingsSection } from "./SettingsSection";
+import VoiceInputCard from "./VoiceInputCard";
 import DictationLanguageCard from "./DictationLanguageCard";
 import OnDeviceVoiceCard from "./OnDeviceVoiceCard";
-import { hasNativeSpeech, hasOnDeviceDictation } from "../../../platform/app/platform";
+import { hasNativeRecorder, hasNativeSpeech, hasOnDeviceDictation } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
 import { isCallVoice } from "./on-device-voice";
 
@@ -68,9 +74,18 @@ export default function OptionalPanel({
           </div>
         </SettingsSection>
 
-        {hasOnDeviceDictation() && (
+        {(hasOnDeviceDictation() || hasNativeRecorder()) && (
           <SettingsSection title={t("settings.optional.voiceInput")}>
-            <DictationLanguageCard settings={settings} onSettingsChange={onSettingsChange} />
+            {/* One card per voice path, and only the one this machine has. They
+                are deliberately separate features (platform.ts): the desktop
+                records a WAV and ships it to an STT host, the phone transcribes
+                on device with no key at all, and neither is a fallback for the
+                other. A host with neither (Android) has no section. */}
+            {hasOnDeviceDictation() ? (
+              <DictationLanguageCard settings={settings} onSettingsChange={onSettingsChange} />
+            ) : (
+              <VoiceInputCard settings={settings} onSettingsChange={onSettingsChange} />
+            )}
           </SettingsSection>
         )}
 

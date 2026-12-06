@@ -1,8 +1,10 @@
-// Hold-to-talk on a touch screen as a pure state machine (docs/15). Hold the bar
-// and speak, slide to a landing zone and release: the transcript is sent,
-// dropped, or put in the composer to edit.
+// Hold-to-talk on a touch screen as a pure state machine (docs/15), the
+// on-device dictation counterpart to press-machine.ts. Hold the bar and speak,
+// slide to a landing zone and release: the transcript is sent, dropped, or put
+// in the composer to edit.
 //
-// The races:
+// The races, the same ones the desktop press paid for, plus one this path has
+// and that one does not:
 //   1. A release before the recognizer is running must let it start and then
 //      cancel it immediately — `arming` / `aborting`.
 //   2. Finishing is asynchronous: stop() waits for the recognizer to flush what
@@ -150,6 +152,8 @@ export const START_TIMEOUT_MS = 10_000;
 // fast one: the work the first press paid for is done and kept.
 export const START_TIMEOUT_HINT = "Still getting dictation ready. Hold again in a moment.";
 
+// Also the desktop press's line (press-machine.ts): both paths end in "you held
+// the button and nothing came out".
 export const NO_SPEECH_HINT = "No speech detected.";
 
 function next(state: HoldState, patch: Partial<HoldState>, effects: HoldEffect[] = []): HoldResult {

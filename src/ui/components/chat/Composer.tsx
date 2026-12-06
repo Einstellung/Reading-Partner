@@ -9,23 +9,33 @@ import { flushSync } from 'react-dom';
 import { cn } from '../lib/utils';
 import { Button } from '../ui/button';
 import { IconClose, IconKeyboard, IconMic, IconSend, IconStop } from '../base/icons';
+import { MicButton } from './voice/MicButton';
 import { HoldToTalk } from './voice/HoldToTalk';
 import type { PendingImage } from './types';
+import type { CleanupModel } from '../../../ai/voice';
 import { loadSettings, type DictationLocale } from '../../../platform/app/settings';
-import { hasOnDeviceDictation } from '../../../platform/app/platform';
-import { resolveComposerVoice, type ComposerVoice } from './composer-voice';
+import { hasNativeRecorder, hasOnDeviceDictation } from '../../../platform/app/platform';
+import { cleanupModelFromSettings, resolveComposerVoice, type ComposerVoice } from './composer-voice';
 import { useT } from '../../../i18n';
 
-// Which language the phone listens for (docs/15); unset until settings load.
-// A hold that begins before it loads falls back to the device's own preferred
-// language for that one hold rather than blocking the press.
-function useVoiceSettings(): { dictationLocale: DictationLocale | undefined } {
+// What the composer's voice input reads from settings, so any composer has
+// working voice input without the caller wiring it. Both are unset until
+// settings load. The cleanup model (desktop mic) is then null when no default
+// provider/model is configured. The locale is which language the phone listens
+// for (docs/15); a hold that begins before it loads falls back to the device's
+// own preferred language for that one hold rather than blocking the press.
+function useVoiceSettings(): {
+	cleanupModel: CleanupModel | null;
+	dictationLocale: DictationLocale | undefined;
+} {
+	const [cleanupModel, setCleanupModel] = useState<CleanupModel | null>(null);
 	const [dictationLocale, setDictationLocale] = useState<DictationLocale | undefined>(undefined);
 	useEffect(() => {
 		let alive = true;
 		loadSettings()
 			.then((s) => {
 				if (!alive) return;
+				setCleanupModel(cleanupModelFromSettings(s));
 				setDictationLocale(s.dictationLocale);
 			})
 			.catch(() => {});
@@ -33,7 +43,7 @@ function useVoiceSettings(): { dictationLocale: DictationLocale | undefined } {
 			alive = false;
 		};
 	}, []);
-	return { dictationLocale };
+	return { cleanupModel, dictationLocale };
 }
 
 // Staged images: a placeholder while the paste compresses, then a thumbnail
@@ -110,12 +120,16 @@ export function Composer({
 	const [value, setValue] = useState('');
 	const [voiceHint, setVoiceHint] = useState<string | null>(null);
 	const taRef = useRef<HTMLTextAreaElement>(null);
+	// Two voice paths, one per host (docs/15): the desktop records in Rust and
+	// sends the audio to an STT host (MicButton), iOS dictates on device
+	// (HoldToTalk). Neither is the other's fallback.
+	const recorder = resolveComposerVoice(voice, hasNativeRecorder());
 	const dictation = resolveComposerVoice(voice, hasOnDeviceDictation());
 	// Which half of the composer is showing on a host that dictates. Keyboard
 	// first: the mode is a place the user goes, not one they land in.
 	const [wantsVoice, setWantsVoice] = useState(false);
 	const voiceMode = dictation !== null && wantsVoice;
-	const { dictationLocale } = useVoiceSettings();
+	const { cleanupModel, dictationLocale } = useVoiceSettings();
 	useImperativeHandle(focusRef, () => () => {
 		// iOS needs the focus to happen during the tap to open its keyboard.
 		if (voiceMode) flushSync(() => setWantsVoice(false));
@@ -218,6 +232,16 @@ export function Composer({
 			{voiceMode ? <IconKeyboard size={18} /> : <IconMic size={17} />}
 		</Button>
 	);
+	const mic = recorder && !streaming && (
+		<MicButton
+			onInsert={insertVoiceText}
+			glossary={recorder.glossary}
+			cleanupModel={cleanupModel}
+			onHint={setVoiceHint}
+			size={pill ? 'lg' : 'sm'}
+			conversation={conversation}
+		/>
+	);
 	const showPillKeys = pill && !(voiceMode && !streaming) && (!conversation || streaming || canSend);
 
 	return (
@@ -251,6 +275,7 @@ export function Composer({
 						/>
 					)}
 					{conversation && voiceToggle}
+					{mic}
 					{/* Both keys are up while the reply streams (docs/72): Stop cuts it
 					    off, Send says the next thing into it without cutting anything
 					    off. Neither stands in for the other, so neither replaces the
