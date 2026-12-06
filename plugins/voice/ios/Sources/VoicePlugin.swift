@@ -226,6 +226,12 @@ class VoicePlugin: Plugin {
     ///
     /// Resolves either way. It is the last thing a composer does on its way out
     /// and there is nobody left to show a rejection to.
+    ///
+    /// A live call is not voice mode's to end. The phone's composer drops its
+    /// hold bar the moment a call starts, so this command routinely lands on the
+    /// chain right behind `start_conversation`; with a call up it ends the hold
+    /// and leaves the call, its voice and the stack under it alone. Only
+    /// `stop_conversation` hangs up (docs/pitfall/1019).
     @objc(release_microphone:)
     public func releaseMicrophone(_ invoke: Invoke) {
         serial { [weak self] in
@@ -241,9 +247,10 @@ class VoicePlugin: Plugin {
                 NSLog("RP-DICT voice mode ended with a run still live; stopping it")
                 await previous.stop()
             }
-            if let call = self.takeConversation() {
-                NSLog("RP-CALL voice mode ended with a call still live; stopping it")
-                await call.stop(reason: "released")
+            if self.hasConversation() {
+                NSLog("RP-CALL voice mode ended under a live call; leaving the call up")
+                invoke.resolve()
+                return
             }
             // The voice goes with the microphone: they are one engine, and an
             // engine about to be torn down cannot go on speaking through.
@@ -752,6 +759,14 @@ class VoicePlugin: Plugin {
         runLock.lock()
         conversation = value
         runLock.unlock()
+    }
+
+    /// Whether a call is up. Peeks, unlike takeConversation: the one caller
+    /// that asks is deciding to leave the call alone.
+    private func hasConversation() -> Bool {
+        runLock.lock()
+        defer { runLock.unlock() }
+        return conversation != nil
     }
 
     private func takeConversation() -> ConversationRun? {

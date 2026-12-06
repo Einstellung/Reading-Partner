@@ -13,6 +13,7 @@ import * as core from "@tauri-apps/api/core";
 import * as os from "@tauri-apps/plugin-os";
 import { createRef } from "react";
 import { useDom } from "../../support/dom";
+import { resetNativeCall } from "../../../src/ai/voice/call-signal";
 
 // Every invoke the composer makes, recorded. The one this file is here for is
 // the release the hold bar sends as it goes away: the native side keeps the
@@ -32,6 +33,7 @@ let host: os.Platform = "ios";
 beforeEach(() => {
   invoked.length = 0;
   host = "ios";
+  resetNativeCall();
   spyOn(core, "invoke").mockImplementation((async (command: string) => {
     invoked.push(command);
     return null;
@@ -201,10 +203,8 @@ test("after a hold, the composer going away lets the microphone go", async () =>
   expect(invoked).toContain(RELEASE);
 });
 
-// A bar never held has nothing standing to release, and the release also ends
-// a native call and a read-aloud (VoicePlugin.releaseMicrophone). The phone
-// door's composer drops its bar the moment a call starts (composerVoiceDuringCall),
-// so an unconditional release there would hang up the call it made room for.
+// A bar never held has nothing standing to release, and the release also stops
+// a read-aloud (VoicePlugin.releaseMicrophone).
 test("a bar that was never held releases nothing when it goes", () => {
   const { container, getByLabelText, rerender, unmount } = render(<Composer onSend={() => {}} placeholder="Ask…" pill />);
   expect(container.textContent).toContain(BAR);
