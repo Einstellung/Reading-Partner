@@ -374,7 +374,8 @@ export const ACT: Record<CompanionAct, ActBody> = {
 		leanDeg: 1.6,
 		leanY: 0.012,
 		eyeScale: 0.98,
-		mouthCurve: 0.75,
+		// A small flat mouth: busy, not grinning at the screen.
+		mouthCurve: 0.4,
 		mouthOpen: 0,
 	},
 	// Talking. The mouth carries it, so the body only leans back toward the

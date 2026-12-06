@@ -2,13 +2,39 @@
   "tokensPerSecond": 40,
   "rules": [
     {
-      "match": "第 ?[0-9一二三四五六七八九十]+ ?章",
+      "match": "看看第 ?1 ?章|再看一遍",
       "steps": [
-        { "tool": "read_pages", "args": { "from": 1, "to": 2 } },
-        { "tool": "read_pages", "args": { "from": 3, "to": 4 } },
-        "我把开头两页又看了一遍：沃尔顿在信里转述维克多，每一层讲述者都在为自己辩护。"
+        {
+          "tool": "delegate",
+          "args": {
+            "kind": "think",
+            "task": "Reread the opening pages of chapter one and say whose voice is telling it."
+          }
+        }
+      ]
+    },
+    {
+      "match": "opening pages",
+      "steps": [
+        {
+          "tool": "read_pages",
+          "args": {
+            "from": 1,
+            "to": 2
+          }
+        },
+        {
+          "tool": "read_pages",
+          "args": {
+            "from": 3,
+            "to": 4
+          }
+        },
+        "开头几页不是维克多在讲，是沃尔顿写给姐姐的信。他在北冰洋的船上救起维克多，再把维克多的话一字一句转述出来。所以第 1 章其实套了两层讲述者：沃尔顿替自己的冒险辩护，维克多替自己的造物辩护。读到后面造物开口时还会再套一层，记得每一段先问一句：现在是谁在说，他想让我相信什么。"
       ]
     }
   ],
-  "fallback": ["我在。"]
+  "fallback": [
+    "我在。"
+  ]
 }

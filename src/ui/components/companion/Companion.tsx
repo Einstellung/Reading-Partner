@@ -599,7 +599,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 					<span className="absolute left-1/2 top-[54%] h-[46%] w-[46%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#f6faff,transparent)] opacity-(--companion-core) mix-blend-screen" />
 					{/* The screen's light on the face: a cool wash from the laptop's
 					    side that comes and goes with the laptop. */}
-					<span className="absolute left-[50%] top-[50%] h-[44%] w-[44%] rounded-full bg-[radial-gradient(closest-side,#c4f1ff,transparent)] [opacity:calc(var(--companion-laptop)*0.7)] mix-blend-screen" />
+					<span className="absolute left-[50%] top-[50%] h-[44%] w-[44%] rounded-full bg-[radial-gradient(closest-side,#c4f1ff,transparent)] [opacity:calc(var(--companion-laptop)*0.85)] mix-blend-screen" />
 					<CompanionFace />
 				</span>
 				{/* The laptop, on the desk at the body's lower right, in front of
