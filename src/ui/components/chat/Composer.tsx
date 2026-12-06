@@ -15,7 +15,7 @@ import type { PendingImage } from './types';
 import type { CleanupModel } from '../../../ai/voice';
 import { loadSettings, type DictationLocale } from '../../../platform/app/settings';
 import { hasNativeRecorder, hasOnDeviceDictation } from '../../../platform/app/platform';
-import { cleanupModelFromSettings, resolveComposerVoice, type ComposerVoice } from './composer-voice';
+import { cleanupModelFromSettings, opensInVoice, resolveComposerVoice, type ComposerVoice } from './composer-voice';
 import { useT } from '../../../i18n';
 
 // What the composer's voice input reads from settings, so any composer has
@@ -125,14 +125,18 @@ export function Composer({
 	// (HoldToTalk). Neither is the other's fallback.
 	const recorder = resolveComposerVoice(voice, hasNativeRecorder());
 	const dictation = resolveComposerVoice(voice, hasOnDeviceDictation());
-	// Which half of the composer is showing on a host that dictates. Keyboard
-	// first: the mode is a place the user goes, not one they land in.
-	const [wantsVoice, setWantsVoice] = useState(false);
+	// Which half of the composer is showing on a host that dictates. Voice first
+	// (docs/15): every mount opens on the hold bar, and a switch to the keyboard
+	// holds until the composer unmounts. Showing the bar opens nothing; the
+	// microphone starts on the first hold.
+	const [wantsVoice, setWantsVoice] = useState(() => opensInVoice({ text: '', images: pendingImages.length }));
 	const voiceMode = dictation !== null && wantsVoice;
 	const { cleanupModel, dictationLocale } = useVoiceSettings();
 	useImperativeHandle(focusRef, () => () => {
-		// iOS needs the focus to happen during the tap to open its keyboard.
+		// iOS needs the focus to happen during the tap to open its keyboard. With
+		// the bar hidden by a call, the keyboard is still the choice after it.
 		if (voiceMode) flushSync(() => setWantsVoice(false));
+		else setWantsVoice(false);
 		taRef.current?.focus({ preventScroll: true });
 	}, [voiceMode]);
 
@@ -182,6 +186,10 @@ export function Composer({
 	}, [grow, voiceMode]);
 
 	const hasImages = pendingImages.length > 0;
+	// A staged image is something to send, and only the keyboard row has Send.
+	useEffect(() => {
+		if (hasImages) setWantsVoice(false);
+	}, [hasImages]);
 	const hasLoading = pendingImages.some((p) => p.status === 'loading');
 	const hasReady = pendingImages.some((p) => p.status === 'ready');
 	const canSend = (!!value.trim() || hasReady) && !hasLoading;
@@ -252,7 +260,7 @@ export function Composer({
 						<StagingCards images={pendingImages} onRemove={onRemoveImage} size={cardSize} conversation={conversation} />
 					</div>
 				)}
-				<div className={cn('flex items-end gap-2', conversation ? 'min-h-9 items-center pl-3.5' : pill && !dictation && 'pl-3')}>
+				<div className={cn('flex items-end gap-2', conversation ? cn('min-h-9 items-center', !voiceMode && 'pl-3.5') : pill && !dictation && 'pl-3')}>
 					{!conversation && voiceToggle}
 					{dictation && voiceMode ? (
 						<HoldToTalk
@@ -262,6 +270,7 @@ export function Composer({
 							glossary={dictation.glossary}
 							locale={dictationLocale}
 							disabled={streaming}
+							round={conversation}
 						/>
 					) : (
 						<textarea

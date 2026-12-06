@@ -1,7 +1,7 @@
 // The composer's voice-input default (src/ui/components/chat/Composer.tsx, composer-voice.ts). Voice is a base
 // capability: the desktop gets the hold-to-talk mic (record, STT, cleanup) and
-// iOS gets the switch to on-device dictation, unless a caller explicitly opts
-// out. Covered two ways — the pure prop resolver, and a static render that
+// iOS opens on the on-device dictation bar with a switch to the keyboard
+// (docs/15), unless a caller explicitly opts out. Covered two ways — the pure prop resolver, and a static render that
 // proves the control is actually in (or out of) the DOM. Run: bun test.
 
 import { beforeEach, expect, spyOn, test } from "bun:test";
@@ -28,8 +28,9 @@ beforeEach(() => {
 // The desktop mic button's title/aria-label; its presence in the markup means
 // the mic rendered.
 const MIC = "Hold to talk";
-// The iOS toggle into dictation.
-const SWITCH_LABEL = "Switch to voice";
+// The iOS toggle out of dictation, and the bar it opens on.
+const SWITCH_LABEL = "Switch to keyboard";
+const BAR = "Hold to Talk";
 
 test("resolveComposerVoice: mic is on by default, glossary defaults empty", () => {
   expect(resolveComposerVoice(undefined, true)).toEqual({ glossary: "" });
@@ -71,10 +72,12 @@ test("Composer hides the mic when explicitly disabled with voice={false}", () =>
   expect(html).not.toContain(MIC);
 });
 
-test("iOS gets the dictation switch and no desktop mic", () => {
+test("iOS opens on the dictation bar, with the keyboard switch and no desktop mic", () => {
   host = "ios";
   const html = renderToStaticMarkup(<Composer onSend={() => {}} placeholder="Ask…" />);
   expect(html).toContain(SWITCH_LABEL);
+  expect(html).toContain(BAR);
+  expect(html).not.toContain("<textarea");
   expect(html).not.toContain(MIC);
 
   expect(
@@ -87,4 +90,6 @@ test("a host with neither shows no voice control", () => {
   const html = renderToStaticMarkup(<Composer onSend={() => {}} placeholder="Ask…" />);
   expect(html).not.toContain(MIC);
   expect(html).not.toContain(SWITCH_LABEL);
+  expect(html).not.toContain(BAR);
+  expect(html).toContain("<textarea");
 });
