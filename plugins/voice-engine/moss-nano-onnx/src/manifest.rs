@@ -17,8 +17,8 @@ pub const CODEC_REVISION: &str = "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae";
 /// Can be overridden at runtime via `<models_dir>/moss-nano-serena/source.json`
 /// or `MOSS_NANO_HF_HOST` / `MOSS_NANO_TTS_REPO` / `MOSS_NANO_TTS_REVISION` env vars.
 pub const DEFAULT_HF_HOST: &str = "https://huggingface.co";
-pub const DEFAULT_TTS_REPO: &str = "YOUR_HF_ORG/reading-partner-moss-nano-serena";
-pub const DEFAULT_TTS_REVISION: &str = "main";
+pub const DEFAULT_TTS_REPO: &str = "Hu-Lu/lumen-moss-nano-serena";
+pub const DEFAULT_TTS_REVISION: &str = "d033e313890848c6787daee2b3816a567db30761";
 pub const PACK_VERSION: &str = "ep2-q4q8-v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

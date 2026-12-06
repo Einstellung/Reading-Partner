@@ -320,13 +320,20 @@ mod tests {
     }
 
     #[test]
-    fn default_unconfigured_repo_sets_error() {
-        let dir = scratch("unconfigured");
+    fn default_repo_is_configured_and_placeholder_repo_sets_error() {
+        let dir = scratch("configured");
         let dl = Arc::new(Downloader::new(&dir));
-        assert!(!dl.status().configured);
-        assert!(!dl.start(None));
         let st = dl.status();
-        assert!(st.error.as_deref().unwrap_or("").contains("not configured"));
+        assert!(st.configured);
+        assert_eq!(st.source.tts_repo, manifest::DEFAULT_TTS_REPO);
+
+        assert!(!dl.start(Some(ModelSource {
+            tts_repo: "YOUR_HF_ORG/placeholder".into(),
+            ..ModelSource::default()
+        })));
+        let st2 = dl.status();
+        assert!(!st2.configured);
+        assert!(st2.error.as_deref().unwrap_or("").contains("not configured"));
         let _ = fs::remove_dir_all(&dir);
     }
 
