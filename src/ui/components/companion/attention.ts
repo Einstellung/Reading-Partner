@@ -12,18 +12,19 @@ import type { TurnActivity } from "../../../ai/turn-view/activity";
 import type { Attention } from "./companion-motion";
 
 /**
- * The shortest a glance at the desk lasts. The scan itself takes about 400 ms
- * (companion-motion.ts) and the crossfade between acts another 280 ms, so a 50 ms
- * tool call with no floor under it would be a twitch rather than a look.
+ * The shortest a stretch at the laptop lasts. It takes 300 ms to come out
+ * (laptop-act.ts) and the crossfade between acts another 280 ms, so a 50 ms
+ * tool call with no floor under it would flash the laptop rather than show it.
+ * The floor leaves it standing, whole, for a moment before it goes away.
  */
-export const WORK_DWELL_MS = 600;
+export const WORK_DWELL_MS = 900;
 
 /**
  * How long the desk stays interesting after the last tool came back. A turn
  * that calls three tools in a row leaves gaps of a few milliseconds between
- * them, and without this the head would bob up and down once per tool.
+ * them, and without this the laptop would come and go once per tool.
  */
-export const WORK_LINGER_MS = 250;
+export const WORK_LINGER_MS = 400;
 
 /**
  * What has happened on the turn so far, folded down to the three numbers the

@@ -1,0 +1,14 @@
+{
+  "tokensPerSecond": 40,
+  "rules": [
+    {
+      "match": "第 ?[0-9一二三四五六七八九十]+ ?章",
+      "steps": [
+        { "tool": "read_pages", "args": { "from": 1, "to": 2 } },
+        { "tool": "read_pages", "args": { "from": 3, "to": 4 } },
+        "我把开头两页又看了一遍：沃尔顿在信里转述维克多，每一层讲述者都在为自己辩护。"
+      ]
+    }
+  ],
+  "fallback": ["我在。"]
+}

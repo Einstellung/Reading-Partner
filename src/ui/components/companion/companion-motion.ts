@@ -212,10 +212,10 @@ export const GAZE_RELEASE_MS = 3000;
 
 // --- the four acts --------------------------------------------------------
 //
-// The companion does not animate states, it performs four acts: watch you, look up,
-// glance down at the desk and scan it, look back and talk. The eye direction
-// and the three mouth shapes carry the story; everything else stays small
-// enough that the whole thing still reads at 72 px.
+// The companion does not animate states, it performs acts: watch you, think
+// quietly, work at its laptop (laptop-act.ts), look back and talk. The eye
+// direction and the three mouth shapes carry the story; everything else stays
+// small enough that the whole thing still reads at 72 px.
 
 // Where the soul says its attention is (docs/66). Deliberately not folded into
 // OrbPhase: the pipeline reports four states and this is a second axis, so
@@ -233,10 +233,9 @@ export function actFor(phase: OrbPhase, attention: Attention = "reader"): Compan
 		// attention is on the desk (background-scan.ts).
 		case "listening":
 			return attention === "work" ? "check" : "listen";
-		// Checking is thinking with the attention on the desk. If a turn never
-		// puts it there, the act never happens and the answer comes straight
-		// back from the look upward — a glance down at nothing would be a lie
-		// about what the soul was doing.
+		// Checking is working at the laptop while a tool runs. If a turn never
+		// calls one, the laptop never comes out — a laptop with nothing on it
+		// would be a lie about what the soul was doing.
 		case "thinking":
 			return attention === "work" ? "check" : "think";
 		case "speaking":
@@ -280,8 +279,6 @@ export interface ActBody {
 	leanY: number;
 	// How wide the eyes are held, as a multiple of their painted size.
 	eyeScale: number;
-	// The two brow strokes. They exist only while it is working.
-	brow: number;
 	// The mouth: 1 is the closed smile and 0 the flat line. `mouthOpen` is the
 	// crossfade to the third shape, the small round one.
 	mouthCurve: number;
@@ -308,7 +305,6 @@ export const ACT: Record<CompanionAct, ActBody> = {
 		leanDeg: 0,
 		leanY: 0,
 		eyeScale: 1,
-		brow: 0,
 		mouthCurve: 1,
 		mouthOpen: 0,
 	},
@@ -332,54 +328,53 @@ export const ACT: Record<CompanionAct, ActBody> = {
 		leanDeg: 3.5,
 		leanY: 0.022,
 		eyeScale: 1.1,
-		brow: 0,
 		mouthCurve: 1,
 		mouthOpen: 0,
 	},
-	// Looking up and away, brows in, tuft up, core bright, and a slow sway on a
-	// three-second period so the stillness of listening is not mistaken for it.
+	// Quiet. The eyes rest a little low and a little soft, the breath and the
+	// blink carry on, and the light inside comes up a step: the one sign it is
+	// thinking. Nothing sways and nothing loops that rest does not.
 	think: {
-		base: 1.02,
+		base: 1.01,
 		drive: 0,
-		breath: 0.012,
-		periodMs: 1600,
-		glowBase: 0.52,
+		breath: 0.02,
+		periodMs: 4200,
+		glowBase: 0.4,
 		glowDrive: 0,
-		coreBase: 0.78,
+		coreBase: 0.62,
 		coreDrive: 0,
-		tuftBase: 1.18,
+		tuftBase: 1.06,
 		tuftDrive: 0,
-		idleMix: 0.2,
-		swayMs: 3000,
-		swayAmp: 1,
-		leanDeg: 0,
-		leanY: 0,
-		eyeScale: 0.96,
-		brow: 1,
-		mouthCurve: 0,
-		mouthOpen: 0,
-	},
-	// The same body as thinking, with the eyes down on the desk. The sway stops:
-	// the scan is the movement, and two movements at once is a wobble.
-	check: {
-		base: 1.02,
-		drive: 0,
-		breath: 0.012,
-		periodMs: 1600,
-		glowBase: 0.5,
-		glowDrive: 0,
-		coreBase: 0.7,
-		coreDrive: 0,
-		tuftBase: 1.12,
-		tuftDrive: 0,
-		idleMix: 0.1,
+		idleMix: 0.6,
 		swayMs: 0,
 		swayAmp: 0,
 		leanDeg: 0,
-		leanY: 0.01,
-		eyeScale: 0.94,
-		brow: 1,
-		mouthCurve: 0,
+		leanY: 0,
+		eyeScale: 0.97,
+		mouthCurve: 0.7,
+		mouthOpen: 0,
+	},
+	// At the laptop. One pose for the whole stretch of work, whatever the tool:
+	// a small lean over the screen and the eyes held on it. The idle drift is
+	// damped so the body stays put over a laptop that does not move.
+	check: {
+		base: 1.01,
+		drive: 0,
+		breath: 0.02,
+		periodMs: 4200,
+		glowBase: 0.42,
+		glowDrive: 0,
+		coreBase: 0.54,
+		coreDrive: 0,
+		tuftBase: 1.04,
+		tuftDrive: 0,
+		idleMix: 0.25,
+		swayMs: 0,
+		swayAmp: 0,
+		leanDeg: 1.6,
+		leanY: 0.012,
+		eyeScale: 0.98,
+		mouthCurve: 0.75,
 		mouthOpen: 0,
 	},
 	// Talking. The mouth carries it, so the body only leans back toward the
@@ -401,58 +396,37 @@ export const ACT: Record<CompanionAct, ActBody> = {
 		leanDeg: 2,
 		leanY: 0.01,
 		eyeScale: 1.02,
-		brow: 0,
 		mouthCurve: 0.35,
 		mouthOpen: 1,
 	},
 };
 
 // Where each act points the eyes, in the same eye-widths `gazeToward` returns.
-// Positive y is down.
+// Positive y is down. Every one is a fixed direction: the story is told by
+// where the eyes are, not by how they travel.
 export const EYE_TARGET: Record<CompanionAct, Gaze> = {
 	rest: { x: 0, y: 0 },
 	listen: { x: 0, y: 0.08 },
-	// Up and to one side, as in docs/assets/lumen/lumen-thinking.png.
-	think: { x: 0.62, y: -0.72 },
-	check: { x: 0, y: 0.8 },
+	// A little low and straight ahead: looking at nothing in particular.
+	think: { x: 0, y: 0.2 },
+	// Down and to the right, onto the laptop's screen (laptop-act.ts).
+	check: { x: 0.62, y: 0.55 },
 	speak: { x: 0, y: 0.06 },
 };
 
 // How hard each act pulls the eyes toward their target, per frame at 60 fps.
-// The scan is the one place an eye is allowed to snap: a hop that eased would
-// still be halfway across when the next one started.
+// The glance onto the laptop lands in about the time the laptop takes to come
+// out, so the eyes arrive with it.
 export const GAZE_K_ACT: Record<CompanionAct, number> = {
 	rest: GAZE_K,
 	listen: 0.16,
-	think: 0.14,
-	check: 0.45,
+	think: 0.1,
+	check: 0.14,
 	speak: 0.16,
 };
 
-// The scan: two passes left and right across the desk, each hop about the
-// length of a saccade plus its fixation, then a beat holding the middle before
-// it goes round again.
-export const SCAN_HOP_MS = 120;
-export const SCAN_HOPS = 4;
-export const SCAN_BEAT_MS = 520;
-export const SCAN_CYCLE_MS = SCAN_HOP_MS * SCAN_HOPS + SCAN_BEAT_MS;
-export const SCAN_REACH = 0.5;
-export const SCAN_DOWN = 0.8;
-
-// Deterministic in the time since the act began, so a test states a moment and
-// reads the hop back. Hop 0 goes left: the desk is read the way a page is.
-export function scanGaze(actMs: number): Gaze {
-	const t = Number.isFinite(actMs) && actMs > 0 ? actMs % SCAN_CYCLE_MS : 0;
-	const hop = Math.floor(t / SCAN_HOP_MS);
-	if (hop >= SCAN_HOPS) return { x: 0, y: SCAN_DOWN };
-	return { x: hop % 2 === 0 ? -SCAN_REACH : SCAN_REACH, y: SCAN_DOWN };
-}
-
-// The gaze an act asks for at a moment in it. Everything but the scan is a
-// fixed direction — the story is told by where the eyes are, not by how they
-// travel.
-export function actGaze(act: CompanionAct, actMs: number): Gaze {
-	return act === "check" ? scanGaze(actMs) : EYE_TARGET[act];
+export function actGaze(act: CompanionAct): Gaze {
+	return EYE_TARGET[act];
 }
 
 // The mouth. Three shapes and no fourth: a closed smile, a flat line, and a
@@ -572,8 +546,6 @@ export interface CompanionVisual {
 	// How wide the eyes are held, before the blink closes them.
 	eyeScale: number;
 	gaze: Gaze;
-	// The two brow strokes, 0 absent and 1 there.
-	browOpacity: number;
 	// The mouth: 1 is the closed smile and 0 the flat line; `mouthMix` fades
 	// from that stroke to the small round opening, which is `mouthOpen` high.
 	mouthCurve: number;
@@ -669,7 +641,6 @@ export function companionVisual(input: CompanionInput): CompanionVisual {
 		eyeOpen: input.eyeOpen * Math.max(0, 1 - rest * 2),
 		eyeScale: lerp(a.eyeScale, 1, rest),
 		gaze: rest > 0 ? { x: input.gaze.x * awake, y: input.gaze.y * awake } : input.gaze,
-		browOpacity: a.brow * awake,
 		mouthCurve: a.mouthCurve,
 		mouthMix: a.mouthOpen * awake,
 		mouthOpen: clamp(input.mouthOpen, 0, 1) * awake,
@@ -678,7 +649,7 @@ export function companionVisual(input: CompanionInput): CompanionVisual {
 
 // One act dissolving into the next. Every field is a number and every number
 // is linear in the mix, so the whole pose crossfades: the eyes travel, the
-// brows fade, the mouth goes from one shape to the other, and nothing cuts.
+// mouth goes from one shape to the other, and nothing cuts.
 export function blendVisual(from: CompanionVisual, to: CompanionVisual, t: number): CompanionVisual {
 	const k = clamp(t, 0, 1);
 	if (k <= 0) return from;
@@ -699,7 +670,6 @@ export function blendVisual(from: CompanionVisual, to: CompanionVisual, t: numbe
 		eyeOpen: mix("eyeOpen"),
 		eyeScale: mix("eyeScale"),
 		gaze: { x: lerp(from.gaze.x, to.gaze.x, k), y: lerp(from.gaze.y, to.gaze.y, k) },
-		browOpacity: mix("browOpacity"),
 		mouthCurve: mix("mouthCurve"),
 		mouthMix: mix("mouthMix"),
 		mouthOpen: mix("mouthOpen"),
@@ -737,13 +707,6 @@ export const FACE = {
 	// shout at 72 px.
 	mouthOpenRx: 0.032,
 	mouthOpenRy: 0.042,
-	// The brows: how far above the eyes they sit, how long they are, and how
-	// far the inner end drops: a hair, so the face ponders rather than frowns.
-	// They are the only line on the face that is not
-	// there all the time.
-	browY: 0.415,
-	browWidth: 0.058,
-	browTiltDeg: 2,
 } as const;
 
 function lerp(a: number, b: number, t: number): number {
