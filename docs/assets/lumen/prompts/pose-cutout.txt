@@ -1,0 +1,5 @@
+Edit the attached image. Output the exact same picture with a fully transparent background (PNG with alpha).
+
+Remove only these: the flat off-white background, and the soft blue glow pool / light patch on the floor under and around the character and its props (the floor glow must go completely; no ground shadow, no ground light).
+
+Keep everything else exactly as it is, unchanged: the same glowing blue-white round character, its flame tuft, its eyes, mouth, blush, short arms, round bun feet, and any prop (laptop or book), with the same pose, the same position in the frame, the same size, the same framing, the same colours, the same lighting and the same texture. Do not redraw, restyle, recentre, crop, zoom or move anything. The character body is translucent glowing light with a bright near-white interior: keep the interior fully opaque, exactly as bright as in the source, do not make it see-through. Clean soft anti-aliased edges with no white fringe and no halo.
