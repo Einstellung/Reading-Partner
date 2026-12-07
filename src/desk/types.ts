@@ -1,7 +1,7 @@
 // What can lie on the desk, and what one thing on it hands to a turn (docs/61).
 //
 // A desk item is one piece of material the reader has put in front of the AI: a
-// book, an article they kept, a briefing, a talk being rehearsed. It is not the
+// book, an article they kept, a talk being rehearsed. It is not the
 // AI and it is not a mode — the same assembly runs over whatever is lying there
 // (soul), and an item only says what its own material contributes:
 // tools, a paragraph of prompt, the conversation it carries, the retrieval it

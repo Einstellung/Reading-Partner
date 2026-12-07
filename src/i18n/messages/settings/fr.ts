@@ -117,7 +117,7 @@ export default {
   "features.thisComputer": "Cet ordinateur",
   "features.autostart": "Ouvrir Reading Partner au démarrage de cet ordinateur",
   "features.autostartHint":
-    "Désactivé par défaut. Activez-le sur la machine qui doit collecter vos sources toute la journée : avec l'icône de la barre système, vos bulletins se préparent que vous ayez ouvert l'app ou non. Ce réglage appartient à cet ordinateur et n'est pas transmis à vos autres appareils.",
+    "Désactivé par défaut. Activez-le sur la machine que vous laissez allumée : avec l'icône de la barre système, votre bibliothèque reste synchronisée et la mémoire que l'IA garde de vos conversations reste à jour, que vous ayez ouvert l'app ou non. Ce réglage appartient à cet ordinateur et n'est pas transmis à vos autres appareils.",
 
   "optional.intro":
     "Des clés pour des services externes et des téléchargements locaux, tous facultatifs.",

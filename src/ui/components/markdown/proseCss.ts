@@ -1,5 +1,4 @@
-// The prose look for injected article HTML, shared by the briefing's article
-// view and the saved-article reader. The body is third-party HTML injected with
+// The prose look for injected article HTML, used by the saved-article reader. The body is third-party HTML injected with
 // dangerouslySetInnerHTML, so no utility class reaches it and a scoped <style>
 // has to establish the whole typography. Preflight has already stripped the
 // browser defaults (margins, list markers, heading scale, table borders), so

@@ -117,7 +117,7 @@ export default {
   "features.thisComputer": "This computer",
   "features.autostart": "Start Reading Partner when this computer starts",
   "features.autostartHint":
-    "Off by default. Turn it on for the machine you want collecting your sources all day — together with the tray, it means your briefs are being built whether or not you opened the app. This setting belongs to this computer and is not carried to your other devices.",
+    "Off by default. Turn it on for the machine you leave running — together with the tray, it keeps your library in sync and the AI's memory of your conversations up to date, whether or not you opened the app. This setting belongs to this computer and is not carried to your other devices.",
 
   "optional.intro":
     "Keys for outside services and optional device downloads. Each is optional; the app works without any of them.",

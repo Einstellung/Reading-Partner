@@ -31,7 +31,8 @@ export type AiSurface =
   // A retell (docs/31). The value keeps the old word: it is in every AI event
   // already logged, and a renamed surface would break every comparison with them.
   | "talk"
-  // The info companion.
+  // The info companion. Retired with the info line (v0.28.0); nothing writes it
+  // now, old log lines still carry it.
   | "info"
   // An isolated sub-agent run (src/legion/subagent).
   | "subagent"

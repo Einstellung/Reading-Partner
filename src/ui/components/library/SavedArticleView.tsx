@@ -1,7 +1,6 @@
 // Reading one saved article from a topic (docs/21, store-and-display slice).
-// Read-only: no ask, no highlights, no feedback logging — the briefing's
-// ArticleView owns all of that and takes info's own item shape, so this is a
-// separate screen rather than a reuse. The prose look is shared (proseCss).
+// Read-only: no ask, no highlights, no feedback logging. The prose look is
+// proseCss.
 
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../../../i18n";

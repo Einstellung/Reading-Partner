@@ -24,9 +24,9 @@ export const AI_EVENT_TOPIC = "ai";
 
 // Where a structured reply was asked for. The unit `seen`/`kept` counts differs
 // per site: prep-plan counts chapters + references + nominations, notes-plan
-// counts chapters, slides-plan counts slides, info-triage counts item
-// references across the four tiers, info-screen counts per-item verdicts in one
-// screening batch. tool-args counts nothing.
+// counts chapters, slides-plan counts slides. tool-args counts nothing. The
+// info-* sites are historical names from the retired info line (v0.28.0):
+// nothing writes them now, old log lines still carry them.
 export type ParseSite =
   | "prep-plan"
   | "notes-plan"

@@ -8,8 +8,8 @@ import { useT } from "../../../i18n";
 import { Button } from "../ui/button";
 import { ROW, ROW_LIST, ROW_NAME } from "./cardStyles";
 
-// A topic's articles (article-row.ts ArticleRow) and the articles kept out of a
-// briefing are drawn the same way; all a row needs is its title and its line.
+// A topic's articles (article-row.ts ArticleRow) and the articles kept out of the
+// retired briefing are drawn the same way; all a row needs is its title and its line.
 export default function ArticleRows<R extends { title: string; line: string }>(props: {
   rows: R[];
   rowKey: (row: R) => string;

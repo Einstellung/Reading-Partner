@@ -1,8 +1,8 @@
 // The two tools that let the AI look back at what it and the reader have
 // already said, wherever they said it (docs/61). They ride every turn, on every
 // desk, because a conversation is not about the material it happened over: what
-// the reader told a briefing about how they read is the answer to a question a
-// book asks three weeks later.
+// the reader said at the door about how they read is the answer to a question
+// a book asks three weeks later.
 //
 // Two tools rather than one because a search that returned bodies would spend
 // the window on twelve conversations to answer with one. The search hands back

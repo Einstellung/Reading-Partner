@@ -50,10 +50,9 @@ import { reportStoreError } from "./store-errors";
 
 // A durable message part (the persisted projection of the UI's ChatPart, in
 // src/ui/components/chat/chatParts.ts). Only durable parts reach disk: text, a
-// card whose kind is worth keeping (the confirm card, the briefing-ready card),
-// and the settled tool trace. The transient briefing progress/failure cards are
-// never stored. The card payload is kept opaque here so persistence does not
-// depend on the info domain; the UI casts it back to its payload type on
+// card whose kind is worth keeping (the confirm card), and the settled tool
+// trace. The card payload is kept opaque here so persistence does not depend on
+// the domain that drew it; the UI casts it back to its payload type on
 // rehydrate.
 export type PersistedCardPayload = { kind: string } & Record<string, unknown>;
 

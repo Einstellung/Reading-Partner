@@ -4,7 +4,7 @@
 // settings/OptionalPanel and settings/ExperimentsPanel; this file is the page, the
 // sub-nav, and the footer.
 //
-// The page is a screen like Today and the briefing: `absolute inset-0` over the
+// The page is a screen like Today: `absolute inset-0` over the
 // column beside the sidebar, one scroller, nothing fixed. Escape and the
 // sidebar are the way out, so there is no Done button — App puts the previous
 // screen back (docs/51).

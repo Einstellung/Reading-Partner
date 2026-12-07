@@ -171,7 +171,7 @@ interface UnitBase {
   label: string;
 }
 
-// A conversation: a book's thread, a retell, a briefing, a talk, a day at the
+// A conversation: a book's thread, a retell, a talk, a day at the
 // door. Counted in reader messages past the cursor.
 export interface SourceMessagesUnit extends UnitBase {
   cursor: "distilledMessages";
@@ -181,8 +181,8 @@ export interface SourceMessagesUnit extends UnitBase {
   // moves all of them. Absent is the single-thread unit.
   parts?: DistillUnitPart[];
   // The book this conversation is about, when it is about one. Absent for every
-  // conversation that hangs off no book, which is what a briefing, a day at the
-  // door and a rehearsal transcript are.
+  // conversation that hangs off no book, which is what a day at the door and a
+  // rehearsal transcript are.
   bookId?: string;
   annotationId?: string;
   page?: number | null;

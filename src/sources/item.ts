@@ -1,8 +1,7 @@
 // One item as a source yields it (docs/16, docs/17): what the generic engine
 // produces for every discovery pipe, before any triage has looked at it. It lives
-// here rather than with the briefing model because the engine builds it and the
-// briefing only consumes it — the daily briefing is one reader of a source's
-// items, not their owner.
+// here because the engine builds it; whoever reads a source's items does not
+// own them.
 
 export interface InfoItem {
   // Stable hash of source + slug/url, so the same article keeps its id across
@@ -12,7 +11,7 @@ export interface InfoItem {
   // sources are user data now.
   source: string;
   // The source's display name (descriptor.name), denormalized so triage prompts
-  // and briefing cards render a label without the descriptor at hand.
+  // and cards render a label without the descriptor at hand.
   sourceName: string;
   // The source's own key for the article — a feed link, a list-page URL, the
   // slug an internal API addresses it by — as discovery received it, before it

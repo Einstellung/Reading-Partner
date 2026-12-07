@@ -1,8 +1,7 @@
-// Keep the screen on for the length of a long unattended run (docs/22: the phone
-// generates its briefing while the reader waits and watches). A phone that dims
-// and sleeps mid-run gets its webview suspended, which is the interruption the
-// briefing checkpoint exists to survive — this is the cheaper half of the fix,
-// which is to not be interrupted in the first place.
+// Keep the screen on for the length of a long stretch nobody touches the device:
+// a rehearsal pass (RehearsalView), where the reader talks for tens of minutes
+// with no button to press. A device that dims and locks mid-pass suspends the
+// webview, and the dictation session recording the talk goes down with it.
 //
 // What is actually known about the Screen Wake Lock API here, since this ships
 // inside a WKWebView and not a browser tab:
@@ -15,9 +14,9 @@
 //     app is a full UIApplication, so that root cause does not apply to us —
 //     but this is an inference from the bug's diagnosis, NOT VERIFIED on a
 //     device or in the simulator. Treat the lock as best effort.
-//   - Safari is reported to want a user gesture for the request. Generate is a
-//     tap, so the first acquire rides that activation; the startup resume has no
-//     gesture at all and may simply be refused.
+//   - Safari is reported to want a user gesture for the request. The pass is
+//     started by a tap, so the acquire is made inside that handler and rides
+//     its activation.
 //   - By spec the lock is released whenever the document becomes hidden, and it
 //     is not restored on its own. Hence the visibilitychange re-acquire below,
 //     which is the canonical usage, not a workaround for anything iOS-specific.

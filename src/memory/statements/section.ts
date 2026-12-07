@@ -1,7 +1,6 @@
 // The reader's statements as a prompt block, for a caller that is not the
-// reading conversation (docs/48 消费侧, docs/60): the research rooms' analysts
-// and the briefing companion read the same knowledge store the soul does, and
-// this is the rendering they get.
+// reading conversation (docs/48 消费侧, docs/60): it reads the same knowledge
+// store the soul does, and this is the rendering it gets.
 //
 // One block per kind, because the kinds answer different questions. Profile
 // statements say who this person is and how to pitch something to them; known

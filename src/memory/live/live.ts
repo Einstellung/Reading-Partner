@@ -154,7 +154,7 @@ export type { DistillTrigger };
 export interface DistillThreadOptions {
   topicId: string;
   topicName: string;
-  // Absent on a conversation that hangs off no book — a briefing, a call about
+  // Absent on a conversation that hangs off no book — a day at the door, a call about
   // one article. Nothing is stamped with a book then, and the pass has no mark
   // cursor to move (distill.ts).
   bookId?: string;
@@ -521,7 +521,7 @@ export async function distillInfoThread(opts: DistillInfoThreadOptions): Promise
 
 // What every topic still owes, read off the registered sources (docs/58). Every
 // shape of raw material arrives the same way — a book's conversations and its
-// marks through the reading domain's source, a briefing through info's — so this
+// marks through the reading domain's source, anything else through its own — so this
 // walks no domain's files itself and has no special case for any of them.
 //
 // A topic that owes nothing is simply absent, including every topic no source

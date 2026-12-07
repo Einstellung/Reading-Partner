@@ -1,6 +1,6 @@
 // Every conversation the app holds, searchable across the desks it happened on
 // (docs/61). A capability: it reads the catalogue (src/palace) and the store
-// (platform/app), and knows what neither a book nor a briefing is.
+// (platform/app), and knows what neither a book nor a talk is.
 
 export {
   appConversationIo,

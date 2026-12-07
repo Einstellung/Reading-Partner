@@ -117,7 +117,7 @@ export default {
   "features.thisComputer": "Este ordenador",
   "features.autostart": "Abrir Reading Partner al iniciar este ordenador",
   "features.autostartHint":
-    "Desactivado de forma predeterminada. Actívalo en el equipo que quieras que recopile tus fuentes todo el día: junto con el icono de la bandeja, tus boletines se preparan tanto si abres la app como si no. Este ajuste es de este ordenador y no pasa a tus otros dispositivos.",
+    "Desactivado de forma predeterminada. Actívalo en el equipo que dejas encendido: junto con el icono de la bandeja, tu biblioteca se mantiene sincronizada y la memoria que la IA guarda de vuestras conversaciones, al día, tanto si abres la app como si no. Este ajuste es de este ordenador y no pasa a tus otros dispositivos.",
 
   "optional.intro":
     "Claves para servicios externos y descargas en el dispositivo, todas opcionales.",
