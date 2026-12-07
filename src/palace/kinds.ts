@@ -1156,7 +1156,7 @@ export const PALACE = [
     merge: "opaque",
     deleteWith: "never",
     retention: NEVER,
-    note: "named for the hash of its own bytes, like meals-picture, so a file is written once and never revised and two devices never conflict; pictures.json points at it. A deleted conversation leaves its files behind, which nothing reclaims yet",
+    note: "named for the hash of its own bytes, so a file is written once and never revised and two devices never conflict; pictures.json points at it. A deleted conversation leaves its files behind, which nothing reclaims yet",
   },
   {
     kind: "chat-visual-snapshot",

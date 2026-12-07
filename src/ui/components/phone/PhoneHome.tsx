@@ -1,7 +1,6 @@
 // The phone home screen (docs/ui/22, docs/70): the book last opened on any
 // device as the hero (shelf/HomeHero.tsx), so the way back into a book is one
-// tap from the screen the app opens on; the Meals tile under it when the meals
-// line is on; then the topics as covers, ending in a row that opens the whole
+// tap from the screen the app opens on; then the topics as covers, ending in a row that opens the whole
 // shelf. What is picked and in what order is in home-library.ts.
 
 

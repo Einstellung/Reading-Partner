@@ -31,7 +31,7 @@ export default {
   "account.everydayModel": "Everyday model",
   "account.sameAsChat": "Same as chat",
   "account.everydayHint":
-    "The routine work runs here instead of on the model above: meals, and the nightly brief. It is work nobody is waiting for, so a cheaper model costs you nothing; which tasks belong to it is decided by the app, not here. It uses the provider above.",
+    "The routine work runs here instead of on the model above: lesson prep, and sorting what the app remembers about you. It is work nobody is waiting for, so a cheaper model costs you nothing; which tasks belong to it is decided by the app, not here. It uses the provider above.",
   "account.voiceFront": "Voice call",
   "account.voiceFrontAuto": "Auto (fast model)",
   "account.voiceFrontHint":

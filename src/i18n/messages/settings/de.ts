@@ -31,7 +31,7 @@ export default {
   "account.everydayModel": "Modell für Routinearbeit",
   "account.sameAsChat": "Wie beim Chat",
   "account.everydayHint":
-    "Die Routinearbeit läuft hier statt auf dem Modell oben: Mahlzeiten und der nächtliche Brief. Niemand wartet darauf, ein günstigeres Modell kostet dich also nichts; welche Aufgaben dazugehören, entscheidet die App, nicht diese Einstellung. Es nutzt den Anbieter oben.",
+    "Die Routinearbeit läuft hier statt auf dem Modell oben: die Unterrichtsvorbereitung und das Ordnen dessen, was die App sich über dich merkt. Niemand wartet darauf, ein günstigeres Modell kostet dich also nichts; welche Aufgaben dazugehören, entscheidet die App, nicht diese Einstellung. Es nutzt den Anbieter oben.",
   "account.voiceFront": "Sprachanruf",
   "account.voiceFrontAuto": "Automatisch (schnelles Modell)",
   "account.voiceFrontHint":

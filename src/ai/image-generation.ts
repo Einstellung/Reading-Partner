@@ -56,8 +56,7 @@ export const IMAGE_ENDPOINTS: Partial<Record<ProviderId, ImageEndpoint>> = {
       output_format: "jpeg",
     }),
   },
-  // Used successfully by the meals dish drawer (model-call log, 2026-10-26/27,
-  // gpt-image-2, ok). The ChatGPT sign-in's Codex backend, the way OpenAI's own Codex client draws (openai/codex
+  // Verified in the model-call log (2026-10-26/27, gpt-image-2, ok). The ChatGPT sign-in's Codex backend, the way OpenAI's own Codex client draws (openai/codex
   // codex-rs/codex-api/src/endpoint/images.rs: POST {CHATGPT_CODEX_BASE_URL}/
   // images/generations, `ChatGPT-Account-ID` beside the token, gpt-image-2).
   // OpenAI's Codex docs say it counts toward the plan's Codex limits and is

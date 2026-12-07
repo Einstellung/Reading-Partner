@@ -6,7 +6,7 @@
 // a minute after the turn that asked for it is over and the thread file is not
 // something a background write should be reaching into. The bytes are named for
 // their own hash, written once and never revised, so they travel on the data
-// channel like the meals pictures and two devices never conflict over one
+// channel and two devices never conflict over one
 // (palace kinds.ts `chat-pictures`, `chat-picture`).
 
 import { appData } from "../platform/app/appdata";

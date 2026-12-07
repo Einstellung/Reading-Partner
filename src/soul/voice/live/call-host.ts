@@ -1,10 +1,9 @@
-// The device's one voice call as the rest of the app sees it (docs/68, docs/meals/671
-// 时间线与语音). The corner holds the call (ui/components/companion/use-voice-call.ts);
+// The device's one voice call as the rest of the app sees it (docs/68). The corner holds the call (ui/components/companion/use-voice-call.ts);
 // three things reach it from elsewhere through here, as a signal rather than
 // props through two shells, the way voice-context.ts does:
 //
 // - a start asked for by a screen or a tool, with the call it wants built
-//   (the meals prep call), or the corner's own when none is named;
+//   (a test's scripted call), or the corner's own when none is named;
 // - what a screen lays on whatever call is open: lines for the front's place
 //   and tools on top of its four, read at every turn. One at a time, the
 //   latest wins, and its undo clears only itself;

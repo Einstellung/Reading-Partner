@@ -1,5 +1,5 @@
 // The phone shell (docs/22), beside App.tsx: home, the shelf, the EPUB reader
-// and the paper lesson, meals, the companion, and settings. This file owns
+// and the paper lesson, the companion, and settings. This file owns
 // where the reader is — a navigation stack (nav-stack.ts) whose floor is home —
 // plus settings and sync.
 //
@@ -81,15 +81,14 @@ export default function PhoneApp({
 } = {}) {
   const t = useT();
   const [stack, setStack] = useState<NavStack>(INITIAL_STACK);
-  // Settings › Experiments (platform/experiments): which of meals, Intel's
-  // Briefs and studies, and the companion this device draws. Off hides the
-  // entries and the screens; nothing behind them is stopped.
+  // Settings › Experiments (platform/experiments): whether this device draws
+  // the companion. Off hides it; nothing behind it is stopped.
   const gates = useExperimentGates();
   const companionShown = gates.companion;
   // Where it stands. Every conversation on this shell is the whole screen, so
   // any composer that reports itself is one sitting on the bottom edge, and the
-  // corner rises above it (companion/corner-placement.ts) — the meals call, the
-  // lesson and the lesson's aside alike. On the screens that hold no
+  // corner rises above it (companion/corner-placement.ts) — the lesson and the
+  // lesson's aside alike. On the screens that hold no
   // conversation nothing is measured and the corner keeps the corner.
   const { composerRef: composerSlot, placement: companion } = useCornerLift(companionShown, true);
   const { toasts, push: pushToast, dismiss: dismissToast } = useToasts();
@@ -112,7 +111,8 @@ export default function PhoneApp({
     setEntries(registry);
   }, []);
 
-  // A call drawn over the screens (the meals call). It is not a stack entry, so
+  // A view drawn over the screens (the lesson's aside, an EPUB's lesson over its
+  // reader). It is not a stack entry, so
   // back closes it instead of navigating underneath it; the ref keeps goBack
   // stable, and the flag is what arms the gesture and the Android button when
   // the stack itself is at its floor.

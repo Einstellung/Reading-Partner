@@ -1,9 +1,8 @@
 // The model lookup and the one plain streaming call every unattended feature
 // makes (lesson prep, book notes, slides, observation distillation). `thinking` picks which effort setting applies and, through the
 // tier table in model-tier.ts, which of the two models it runs on: "chat" for
-// the conversational path, "prep" for the background pipelines, "meals" for the
-// dinner line's own headless turn. Which of those are everyday work is written
-// in model-tier.ts, not here.
+// the conversational path, "prep" for the background pipelines. Which of those
+// are everyday work is written in model-tier.ts, not here.
 
 import type { Api, CacheRetention, Context, Model, ThinkingLevel } from "@earendil-works/pi-ai";
 import { contextBudget, fitsBudget, OUTPUT_FLOOR, REFUSE_FLOOR_OVER, type BudgetPurpose } from "../budget";
@@ -31,12 +30,9 @@ import type { ModelCallContext, ModelCaller } from "./model-usage";
 
 export type { ThinkingKind };
 
-// Which effort setting a kind reads. "meals" borrows the conversational one
-// rather than adding a setting of its own: writing the steps for a dish that has
-// already been agreed to is not deep work, and it is the same effort every other
-// turn of that line runs at. "distill" reads it too: a distillation pass is a
-// silent turn of the reader's conversation and thinks like one; only its model
-// is the everyday one.
+// Which effort setting a kind reads. "distill" reads the conversational one: a
+// distillation pass is a silent turn of the reader's conversation and thinks
+// like one; only its model is the everyday one.
 function thinkingFor(s: Settings, kind: ThinkingKind): ThinkingSetting {
 	if (kind === "chat" || kind === "distill" || kind === "think") return s.chatThinking;
 	return s.prepThinking;

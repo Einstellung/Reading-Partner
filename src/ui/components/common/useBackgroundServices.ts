@@ -111,7 +111,7 @@ export function useBackgroundServices({
   // upgrade (docs/soul/87, phase 4).
   useEffect(() => {
     removeOldSessions().catch((e: unknown) => console.warn("the old session directory could not be removed", e));
-    // Book, door, info, meals, coach and retell turns run on the durable runtime (docs/soul/87); opening it sorts out what
+    // Book, door, coach and retell turns run on the durable runtime (docs/soul/87); opening it sorts out what
     // the last process left running before anything resumes.
     startReadingDurable(appToolCatalog, () => ({
       door: doorPlace({

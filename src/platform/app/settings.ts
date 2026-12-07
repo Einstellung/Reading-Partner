@@ -137,12 +137,6 @@ export interface Settings {
   // Optional OpenAlex API key (docs/info/92). Without one OpenAlex still answers,
   // at a lower request limit; with one the limits rise. Synced like the key above.
   openAlexApiKey: string | null;
-  // The reader's own Google Programmable Search key and search engine id
-  // (docs/73 图片). Both or neither: with them the meals screen looks a dish
-  // up in a general web image search, which has a picture for any name the
-  // model invents; without them it falls back to Openverse, which only knows
-  // dishes that have a name. An ordinary synced setting like the key above —
-  // it buys a hundred free searches a day, not a voice.
   // How hard the model thinks for chat/distillation and for lesson prep. Omitted
   // silently on models that don't support reasoning.
   chatThinking: ThinkingSetting;

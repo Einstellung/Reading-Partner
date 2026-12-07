@@ -6,8 +6,8 @@
 // place the companion can take the reader to. Nothing is deleted, so turning it
 // back on finds everything where it was.
 //
-// Meals sat under Intel until Intel was removed (2026-11); migrateExperiments
-// turns a map from then into one where Meals stands alone.
+// Intel (removed 2026-11) and Meals (moved out to a separate app, 2026-12) had
+// switches here; migrateExperiments drops their keys from a stored map.
 
 import type { MessageKey } from "../../i18n/translate";
 

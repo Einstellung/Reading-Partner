@@ -32,7 +32,7 @@ export default {
   "account.everydayModel": "Modelo do dia a dia",
   "account.sameAsChat": "Igual ao chat",
   "account.everydayHint":
-    "O trabalho de rotina roda aqui em vez de no modelo acima: as refeições e o boletim noturno. Ninguém está esperando por ele, então um modelo mais barato não custa nada a você; quais tarefas pertencem a ele é o app que decide, não este ajuste. Ele usa o provedor acima.",
+    "O trabalho de rotina roda aqui em vez de no modelo acima: a preparação de aulas e a organização do que o app lembra sobre você. Ninguém está esperando por ele, então um modelo mais barato não custa nada a você; quais tarefas pertencem a ele é o app que decide, não este ajuste. Ele usa o provedor acima.",
   "account.voiceFront": "Chamada de voz",
   "account.voiceFrontAuto": "Automático (modelo rápido)",
   "account.voiceFrontHint":

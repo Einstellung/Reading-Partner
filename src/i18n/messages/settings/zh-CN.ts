@@ -31,7 +31,7 @@ export default {
   "account.everydayModel": "日常模型",
   "account.sameAsChat": "与对话相同",
   "account.everydayHint":
-    "例行工作改用这里的模型，而不是上面那个：三餐，以及夜间的简报。这些工作没人在等，用更便宜的模型不会让你损失什么；哪些任务归它由应用决定，不在这里设置。它使用上面的服务商。",
+    "例行工作改用这里的模型，而不是上面那个：备课，以及整理应用对你的记忆。这些工作没人在等，用更便宜的模型不会让你损失什么；哪些任务归它由应用决定，不在这里设置。它使用上面的服务商。",
   "account.voiceFront": "语音通话",
   "account.voiceFrontAuto": "自动（快模型）",
   "account.voiceFrontHint":

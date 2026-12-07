@@ -122,7 +122,7 @@ export default {
   "call.deleteTitle": "Apagar esta conversa?",
   "call.deleteDescription": "A conversa será apagada, junto com a marcação a partir da qual foi aberta. Essa ação não pode ser desfeita.",
 
-  // Said in a conversation outside a book (the door, meals)
+  // Said in a conversation outside a book (the door)
   "call.note.topicFiled": 'Arquivei esta conversa em "{name}".',
   "errors.noProvider": "Nenhum provedor de IA configurado (Ajustes).",
   "errors.aiDisabled": "A IA está desativada para esta conta.",

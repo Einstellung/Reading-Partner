@@ -72,8 +72,8 @@ export function visibleTrace(tools: readonly ToolStatus[]): ToolStatus[] {
 // The labels the grey line under a settled answer names, in the order the
 // calls ran. A call that came back with a receipt is left out: the receipt is
 // drawn beside the trace (chatParts.ts tracedReceipts) and says what was done
-// in the past tense, where the label is the running sentence ("Drafting this
-// week's meals"), which under a finished answer reads as work still going on.
+// in the past tense, where the label is the running sentence ("Drafting the
+// outline"), which under a finished answer reads as work still going on.
 export function doneTraceLabels(tools: readonly ToolStatus[]): string[] {
   return visibleTrace(tools)
     .filter((t) => t.state === "done" && !t.receipt)

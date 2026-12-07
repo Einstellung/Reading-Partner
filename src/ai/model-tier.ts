@@ -2,7 +2,7 @@
 // on which (docs/75).
 //
 //   talk      calls the reader is waiting on, watching the reply come in —
-//             reading chat, the companion, the meals thread. settings.defaultModelId.
+//             reading chat, the companion, the door. settings.defaultModelId.
 //   everyday  background calls nobody is waiting on. settings.everydayModelId,
 //             which follows the talk model until the reader picks one.
 //
@@ -14,11 +14,9 @@
 // screen and no setting that says which tasks are everyday: a new task that
 // should run cheap is one line in the table below. Every headless kind in use
 // today is background work and runs everyday: lesson prep, the sub-agent
-// runs, the observation distillation passes, the dream, and the meals
-// line's headless write-the-recipe pass.
+// runs, the observation distillation passes and the dream.
 // "chat" is the talk kind, for a headless call the reader is waiting on.
-// Conversations are always talk: the reader is watching the reply come in,
-// meals thread included.
+// Conversations are always talk: the reader is watching the reply come in.
 
 import type { Settings } from "../platform/app/settings";
 

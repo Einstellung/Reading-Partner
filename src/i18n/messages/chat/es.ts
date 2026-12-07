@@ -122,7 +122,7 @@ export default {
   "call.deleteTitle": "¿Eliminar esta conversación?",
   "call.deleteDescription": "Se eliminarán la conversación y la marca desde la que se abrió. Esta acción no se puede deshacer.",
 
-  // Said in a conversation outside a book (the door, meals)
+  // Said in a conversation outside a book (the door)
   "call.note.topicFiled": 'Archivé esta conversación en "{name}".',
   "errors.noProvider": "No hay ningún proveedor de IA configurado (Ajustes).",
   "errors.aiDisabled": "La IA está desactivada para esta cuenta.",
