@@ -98,6 +98,11 @@ export interface ScenarioVoice {
   lines: { who: "user" | "ai"; text: string; /** Pause before the line, ms. */ pauseMs?: number }[];
   /** Characters per second the transcript grows at. */
   charsPerSecond: number;
+  /**
+   * The call narrates a book from the moment it opens: the flag the read_aloud
+   * mode will set (call-host.ts setCallNarrating, docs/reading/688).
+   */
+  narrating?: boolean;
 }
 
 /**

@@ -5,7 +5,10 @@ import {
   attachToCall,
   callExtra,
   callIsOpen,
+  callNarrating,
   openCall,
+  setCallNarrating,
+  subscribeCallNarrating,
   registerCallHost,
   requestCall,
   resetCallHost,
@@ -15,6 +18,29 @@ import {
 } from "../../../../src/soul/voice/live/call-host";
 
 afterEach(() => resetCallHost());
+
+test("the narrating flag is off until set, tells its listeners once per change, and a reset drops it", () => {
+  expect(callNarrating()).toBe(false);
+  let heard = 0;
+  const off = subscribeCallNarrating(() => heard++);
+  setCallNarrating(true);
+  setCallNarrating(true);
+  expect(callNarrating()).toBe(true);
+  expect(heard).toBe(1);
+  off();
+  setCallNarrating(false);
+  expect(heard).toBe(1);
+  setCallNarrating(true);
+  resetCallHost();
+  expect(callNarrating()).toBe(false);
+});
+
+test("a call that closes stops narrating", () => {
+  const close = openCall(() => {});
+  setCallNarrating(true);
+  close();
+  expect(callNarrating()).toBe(false);
+});
 
 test("a start asked for goes to the corner with the call it wants built; none without a corner", () => {
   const build: CallBuilder = async () => null;

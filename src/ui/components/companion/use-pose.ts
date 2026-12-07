@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import type { CompanionAct } from "./companion-motion";
 import { NO_POSE, holdPose, poseEndsAt, type Pose, type PoseHold, type WorkKind } from "./pose";
 
-export function usePose(act: CompanionAct, work: WorkKind): Pose | null {
+export function usePose(act: CompanionAct, work: WorkKind, narrating = false): Pose | null {
   const holdRef = useRef<PoseHold>(NO_POSE);
-  holdRef.current = holdPose(holdRef.current, act, work, Date.now());
+  holdRef.current = holdPose(holdRef.current, act, work, Date.now(), narrating);
   const [, expire] = useState(0);
   const pose = holdRef.current.pose;
-  const endsAt = poseEndsAt(holdRef.current, act, work);
+  const endsAt = poseEndsAt(holdRef.current, act, work, narrating);
 
   useEffect(() => {
     if (endsAt === null) return;
