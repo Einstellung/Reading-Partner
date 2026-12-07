@@ -83,7 +83,7 @@ Lumen 不是在四个状态之间切画面，是演四段：看着你、抬头�
 
 每张图里那颗圆身体按实测圆心和半径叠在活身体的圆上（`pose.ts` 的 `LIVE_BODY_CIRCLE`、`POSE_SOURCE`），换图时卢明不挪、不变大小；脚、爪子、电脑和书伸出身体的框是有意的。地上的光池留在姿势图下面不换，所以抠图时去掉了图里自带的光池。图和抠图留档在 [assets/lumen/](../assets/lumen/)，运行用的 webp 在 `src/ui/components/companion/`。
 
-念书（narrate）是第四个姿势，没有自己的图：通话的 narrating 标记打开时，开口说不回活的身体，而是捧书图加一张嘴。嘴是活身体那套 SVG 嘴（笑线、平线、圆口），按捧书图原画笑线实测的位置、宽度、线宽和蓝色画在原处（`pose.ts` 的 `NARRATE_MOUTH`、`NARRATE_INK`），跟语音电平张合，词间停顿合回成原画的笑。捧书图上的笑线已抠掉（`companion-pose-narrate.webp`），只在嘴周围一小块椭圆遮罩里盖在捧书图上。从捧书直接转到念书时书不换图，只化入嘴；reduced motion 下嘴不动，只随层淡入淡出。姿势盖满后底下活身体的循环照停，只留嘴的两个变量逐帧写，值不变不写。标记放在 `soul/voice/live/call-host.ts` 的 `setCallNarrating`，通话关掉自动清掉；现在只有演示的 `lumen-narrate` 场景会打开它，有声阅读（docs/reading/688）的 `read_aloud` 会接上。
+念书（narrate）是第四个姿势，没有自己的图：通话的 narrating 标记打开时，开口说不回活的身体，而是捧书图加一张嘴。合着嘴就是捧书图原画的笑线，词间停顿时画面和捧书图逐像素一致。张嘴时抠掉笑线的那张图（`companion-pose-narrate.webp`）在嘴周围一小块椭圆遮罩里随开口度淡入盖住笑线，同时淡入活身体那套 SVG 圆口，跟语音电平张合。圆口从笑线中点往下长（从两端那条高度长会顶到两眼之间，像鼻子），比活身体按笑线比例大四分之一，颜色比原画笑线深、上深下浅（`pose.ts` 的 `NARRATE_MOUTH`、`NARRATE_INK`）。画一条 SVG 笑线去仿原画的做法试过：在通话大屏上边缘比原画硬，看得出是贴上去的。从捧书直接转到念书时书不换图，只化入嘴；reduced motion 下嘴不动，只随层淡入淡出。姿势盖满后底下活身体的循环照停，只留嘴的两个变量逐帧写，值不变不写。标记放在 `soul/voice/live/call-host.ts` 的 `setCallNarrating`，通话关掉自动清掉；现在只有演示的 `lumen-narrate` 场景会打开它，有声阅读（docs/reading/688）的 `read_aloud` 会接上。
 
 通话里交给后台的活，按后台 run 当前在调的工具选敲电脑还是捧书：`Runner.toolOf` 给本机 run 的实时工具，换工具时通知（坑 1021）。演示看 `bun run demo` 的 `lumen-poses` 场景（docs/platform/726）。
 

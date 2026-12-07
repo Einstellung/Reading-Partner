@@ -208,9 +208,13 @@ test("the narrating mouth sits on the reading picture's face, at the painted smi
 	expect(m.depth / r).toBeCloseTo(2 * NARRATE_MOUTH.sag, 9);
 	// The painted smile is narrower than the live face's.
 	expect(m.half).toBeLessThan(FACE.mouthWidth);
-	// The opening keeps the live face's proportion to the smile.
-	expect(NARRATE_MOUTH.openRx / NARRATE_MOUTH.halfWidth).toBeCloseTo(FACE.mouthOpenRx / FACE.mouthWidth, 1);
-	expect(NARRATE_MOUTH.openRy / NARRATE_MOUTH.halfWidth).toBeCloseTo(FACE.mouthOpenRy / FACE.mouthWidth, 1);
+	// The opening is the live face's in shape, a little wider against its smile, and narrower than the smile.
+	expect(NARRATE_MOUTH.openRy / NARRATE_MOUTH.openRx).toBeCloseTo(FACE.mouthOpenRy / FACE.mouthOpenRx, 1);
+	expect(NARRATE_MOUTH.openRx / NARRATE_MOUTH.halfWidth).toBeGreaterThan(FACE.mouthOpenRx / FACE.mouthWidth);
+	expect(NARRATE_MOUTH.openRx).toBeLessThan(NARRATE_MOUTH.halfWidth);
+	// It grows down from the middle of the smile, not up between the eyes.
+	expect(m.openY).toBeCloseTo(m.y + m.depth / 2, 9);
+	expect(m.openDrop).toBeGreaterThan(0.5);
 	// The patch over the smile covers the stroke, its ends and its sag, and stays on the face.
 	const patch = narratePatch();
 	const w = POSE_SOURCE.read.crop.right - POSE_SOURCE.read.crop.left + 1;

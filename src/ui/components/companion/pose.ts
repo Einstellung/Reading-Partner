@@ -213,33 +213,36 @@ export function poseRect(picture: Picture): PoseRect {
  * Where the reading picture's painted smile was, measured off
  * lumen-pose-read-cut.png in that picture's body radii from its body centre
  * (POSE_SOURCE.read.body), so it scales with the body. The smile is painted
- * out of companion-pose-narrate.webp and the live mouth is drawn there instead.
+ * out of companion-pose-narrate.webp, which fades in over it as the live
+ * opening does.
  */
 export const NARRATE_MOUTH = {
   /** Centre, right of the body centre: the face is turned a little. */
   dx: 0.062,
   /** The two ends of the stroke's centre line, below the body centre. */
-  dy: 0.1027,
+  dy: 0.1,
   /** Half the distance between those two ends. */
   halfWidth: 0.0859,
   /** How far the middle of the centre line sags below the ends. */
-  sag: 0.0266,
+  sag: 0.0294,
   stroke: 0.0208,
   /**
-   * The round mouth fully open, half its width and half its height: the same
-   * proportion to the smile as the live face's (FACE.mouthOpenRx/Ry over
-   * FACE.mouthWidth).
+   * The round mouth fully open, half its width and half its height: the live
+   * face's opening in shape (FACE.mouthOpenRy over FACE.mouthOpenRx), but a
+   * quarter wider against the smile than the live face's, because this face's
+   * smile is small under big eyes and the live proportion opened it to a dot
+   * that read as a nose.
    */
-  openRx: 0.05,
-  openRy: 0.065,
+  openRx: 0.0625,
+  openRy: 0.0815,
 } as const;
 
 /**
- * The painted stroke's ink: saturated at the ends and lit in the middle where
- * the glow reaches it. The opening is the ends' ink a little deeper: a hole
- * and not a line.
+ * The opening's ink. The closed mouth is the painted smile itself; the opening
+ * is a hole and not more line: deeper than the painted stroke (#1739c8 at its
+ * darkest) at its top, where the upper lip shades it, and lighter toward the chin.
  */
-export const NARRATE_INK = { end: "#1f44ef", middle: "#6d84f8", open: "#1a37d0" } as const;
+export const NARRATE_INK = { openTop: "#13298f", openBottom: "#2c47c4" } as const;
 
 export interface MouthShape {
   cx: number;
@@ -251,6 +254,9 @@ export interface MouthShape {
   stroke: number;
   openRx: number;
   openRy: number;
+  /** The height the opening grows from, and where its centre sits below that, in its own half-heights. */
+  openY: number;
+  openDrop: number;
 }
 
 /** The narrating mouth in fractions of the figure's box, the box the live face's SVG fills. */
@@ -268,6 +274,10 @@ export function narrateMouth(): MouthShape {
     stroke: m.stroke * r,
     openRx: m.openRx * r,
     openRy: m.openRy * r,
+    // Hung from the middle of the smile and not from its ends: an opening
+    // centred on the ends' height reaches up between the eyes and reads as a nose.
+    openY: rect.top + (body.cy - crop.top) * unit + (m.dy + m.sag) * r,
+    openDrop: 0.8,
   };
 }
 

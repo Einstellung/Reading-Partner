@@ -181,20 +181,26 @@ const POSES: { picture: Picture; src: string; box: CSSProperties }[] = (
 	] as const
 ).map(([picture, src]) => ({ picture, src, box: pictureBox(picture) }));
 
-// Narrating: the mouthless reading picture, shown only over the skin where the
-// smile was (pose.ts narratePatch), with the live mouth drawn on it.
+// Narrating: the reading picture's own painted smile is the closed mouth, so
+// between words the face is the approved picture to the pixel. Opening, the
+// mouthless picture fades in over the skin where the smile was (pose.ts
+// narratePatch) as the round opening fades in on it: the painted smile and the
+// opening crossfade on the one mix number, as the live face's drawn smile and
+// opening do. A drawn copy of the smile never matched the painted stroke's soft
+// edge at call-screen size.
 const PATCH = narratePatch();
 const PATCH_MASK = `radial-gradient(${PATCH.rx.toFixed(2)}% ${PATCH.ry.toFixed(2)}% at ${PATCH.x.toFixed(2)}% ${PATCH.y.toFixed(2)}%, #000 70%, transparent 100%)`;
 const NARRATE_PATCH_STYLE: CSSProperties = {
 	...pictureBox("read"),
 	maskImage: PATCH_MASK,
 	WebkitMaskImage: PATCH_MASK,
+	opacity: "var(--companion-mouth-mix)",
 };
 const NARRATE_SHAPE = narrateMouth();
 const NARRATE_MOUTH_INK: MouthInk = {
-	stroke: "url(#companion-narrate-ink)",
-	fill: NARRATE_INK.open,
-	strokeAlpha: 1,
+	stroke: "none",
+	fill: "url(#companion-narrate-open)",
+	strokeAlpha: 0,
 	fillAlpha: 1,
 };
 // The live face's mouth, in the same terms.
@@ -206,6 +212,8 @@ const LIVE_SHAPE: MouthShape = {
 	stroke: 9 / BOX,
 	openRx: FACE.mouthOpenRx,
 	openRy: FACE.mouthOpenRy,
+	openY: FACE.mouthY,
+	openDrop: 0.3,
 };
 const LIVE_MOUTH_INK: MouthInk = { stroke: "#152a86", fill: "#152a86", strokeAlpha: 0.82, fillAlpha: 0.86 };
 
@@ -735,20 +743,12 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 					/>
 					<svg viewBox={`0 0 ${BOX} ${BOX}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
 						<defs>
-							<linearGradient
-								id="companion-narrate-ink"
-								gradientUnits="userSpaceOnUse"
-								x1={(NARRATE_SHAPE.cx - NARRATE_SHAPE.half) * BOX}
-								x2={(NARRATE_SHAPE.cx + NARRATE_SHAPE.half) * BOX}
-								y1={0}
-								y2={0}
-							>
-								<stop offset="0%" stopColor={NARRATE_INK.end} />
-								<stop offset="50%" stopColor={NARRATE_INK.middle} />
-								<stop offset="100%" stopColor={NARRATE_INK.end} />
+							<linearGradient id="companion-narrate-open" x1={0} x2={0} y1={0} y2={1}>
+								<stop offset={0} stopColor={NARRATE_INK.openTop} />
+								<stop offset={1} stopColor={NARRATE_INK.openBottom} />
 							</linearGradient>
 						</defs>
-						<Mouth shape={NARRATE_SHAPE} ink={NARRATE_MOUTH_INK} />
+						<Mouth shape={NARRATE_SHAPE} ink={NARRATE_MOUTH_INK} smile={false} />
 					</svg>
 				</span>
 			</span>
@@ -830,8 +830,8 @@ function CompanionFace() {
 // Not lip-sync. The level moves the height of the round mouth and nothing
 // picks a shape per syllable (docs/66).
 //
-// The same drawing is the narrating mouth on the reading picture (pose.ts),
-// at the painted smile's place, size and ink.
+// The narrating mouth on the reading picture is the opening alone (`smile`
+// false): its closed mouth is the painted smile (pose.ts).
 interface MouthInk {
 	stroke: string;
 	fill: string;
@@ -839,36 +839,41 @@ interface MouthInk {
 	fillAlpha: number;
 }
 
-function Mouth({ shape, ink }: { shape: MouthShape; ink: MouthInk }) {
+function Mouth({ shape, ink, smile = true }: { shape: MouthShape; ink: MouthInk; smile?: boolean }) {
 	const cx = shape.cx * BOX;
 	const y = shape.y * BOX;
 	const half = shape.half * BOX;
 	const flat = half * 0.82;
 	const ry = shape.openRy * BOX;
-	const open = `translate(0px, ${y}px) scaleY(calc(0.24 + 0.76 * var(--companion-mouth-open))) translate(0px, ${-y}px)`;
+	const openY = shape.openY * BOX;
+	const open = `translate(0px, ${openY}px) scaleY(calc(0.24 + 0.76 * var(--companion-mouth-open))) translate(0px, ${-openY}px)`;
 	return (
 		<>
-			<path
-				d={`M ${cx - half} ${y} Q ${cx} ${y + shape.depth * BOX} ${cx + half} ${y}`}
-				fill="none"
-				stroke={ink.stroke}
-				strokeWidth={shape.stroke * BOX}
-				strokeLinecap="round"
-				style={{ opacity: `calc(${ink.strokeAlpha} * var(--companion-mouth-curve) * (1 - var(--companion-mouth-mix)))` }}
-			/>
-			<path
-				d={`M ${cx - flat} ${y} L ${cx + flat} ${y}`}
-				fill="none"
-				stroke={ink.stroke}
-				strokeWidth={shape.stroke * BOX}
-				strokeLinecap="round"
-				style={{
-					opacity: `calc(${ink.strokeAlpha} * (1 - var(--companion-mouth-curve)) * (1 - var(--companion-mouth-mix)))`,
-				}}
-			/>
+			{smile && (
+				<>
+					<path
+						d={`M ${cx - half} ${y} Q ${cx} ${y + shape.depth * BOX} ${cx + half} ${y}`}
+						fill="none"
+						stroke={ink.stroke}
+						strokeWidth={shape.stroke * BOX}
+						strokeLinecap="round"
+						style={{ opacity: `calc(${ink.strokeAlpha} * var(--companion-mouth-curve) * (1 - var(--companion-mouth-mix)))` }}
+					/>
+					<path
+						d={`M ${cx - flat} ${y} L ${cx + flat} ${y}`}
+						fill="none"
+						stroke={ink.stroke}
+						strokeWidth={shape.stroke * BOX}
+						strokeLinecap="round"
+						style={{
+							opacity: `calc(${ink.strokeAlpha} * (1 - var(--companion-mouth-curve)) * (1 - var(--companion-mouth-mix)))`,
+						}}
+					/>
+				</>
+			)}
 			<ellipse
 				cx={cx}
-				cy={y + ry * 0.3}
+				cy={openY + ry * shape.openDrop}
 				rx={shape.openRx * BOX}
 				ry={ry}
 				fill={ink.fill}
