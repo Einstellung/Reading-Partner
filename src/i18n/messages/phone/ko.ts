@@ -33,7 +33,6 @@ export default {
   "savedList.summaryOnly": "요약만",
 
   "home.briefingLabel": "오늘의 브리핑",
-  "home.mealsLabel": "식사",
   "home.savedLabel": "저장한 항목",
   "home.intelLabel": "정보",
   "home.savedEmpty": "아직 저장한 것이 없습니다. 브리핑에서 기사를 저장하면 여기에 모입니다.",

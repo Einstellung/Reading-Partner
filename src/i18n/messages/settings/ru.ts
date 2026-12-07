@@ -126,9 +126,6 @@ export default {
 
   "optional.intro":
     "Ключи для внешних сервисов и локальные загрузки, всё необязательно.",
-  "optional.meals": "Питание",
-  "optional.mealsHint":
-    "Планируйте завтраки, обеды и ужины на неделю, ведите список покупок и сообщайте, если съели что-то другое.",
   "optional.lessonPrep": "Подготовка к уроку",
   "optional.s2Key": "API-ключ Semantic Scholar",
   "optional.s2Placeholder": "Необязательно",
@@ -161,8 +158,6 @@ export default {
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
-  "experiments.meals.name": "Meals",
-  "experiments.meals.summary": "Plan the week's meals and keep the shopping list.",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",

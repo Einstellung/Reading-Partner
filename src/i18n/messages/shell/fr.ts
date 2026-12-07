@@ -78,7 +78,6 @@ export default {
   "box.bookFallback": "Un livre",
   "box.originBookPage": "{book} · p. {page}",
   "box.originDoor": "À la porte · {date}",
-  "box.originMeals": "Repas",
   "box.originTalk": "Coach de présentation",
   "box.originRetell": "Restitution",
   "box.notOnPhone": "Celui-ci s’ouvre sur l’iPad ou l’ordinateur.",
@@ -121,7 +120,6 @@ export default {
   "nav.today": "Aujourd'hui",
   "nav.briefing": "Synthèse",
   "nav.briefs": "Renseignement",
-  "nav.meals": "Repas",
   "nav.topics": "Sujets",
 
   "intake.question": "Dans quel sujet le ranger ?",

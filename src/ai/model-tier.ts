@@ -30,7 +30,6 @@ export type ThinkingKind =
 	| "chat"
 	| "prep"
 	| "distill"
-	| "meals"
 	| "think";
 
 // Purpose to tier, for the headless calls (ai/model-call.ts).
@@ -38,7 +37,6 @@ const TIER_FOR_KIND: Record<ThinkingKind, ModelTier> = {
 	chat: "talk",
 	prep: "everyday",
 	distill: "everyday",
-	meals: "everyday",
 	// A voice call's hard question, handed off (docs/companion/136): the reader
 	// is on the call waiting for it, and it runs to the end on this tier after
 	// a hang-up too.

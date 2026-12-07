@@ -11,7 +11,6 @@ import {
   goTo,
   HOME,
   INITIAL_STACK,
-  openPrep,
   push,
   resolveBack,
   screen,
@@ -33,10 +32,10 @@ test("the stack starts at home and home is the floor", () => {
 });
 
 test("push then back returns the stack it came from", () => {
-  const s1 = push(INITIAL_STACK, screen("meals"));
-  const s2 = push(s1, screen("meals-shopping"));
+  const s1 = push(INITIAL_STACK, screen("library"));
+  const s2 = push(s1, { kind: "topic", topicId: "t1" });
   expect(canGoBack(s2)).toBe(true);
-  expect(kinds(back(s2))).toEqual(["home", "meals"]);
+  expect(kinds(back(s2))).toEqual(["home", "library"]);
   expect(kinds(back(back(s2)))).toEqual(["home"]);
   expect(back(back(back(s2)))).toEqual(INITIAL_STACK);
 });
@@ -59,16 +58,14 @@ test("a lesson is an entry like any other and back leaves it", () => {
 });
 
 test("goTo pushes a destination that is not on the stack", () => {
-  const s = goTo(INITIAL_STACK, screen("meals"));
-  expect(kinds(s)).toEqual(["home", "meals"]);
-  expect(kinds(goTo(s, screen("meals-shopping")))).toEqual(["home", "meals", "meals-shopping"]);
+  const s = goTo(INITIAL_STACK, screen("library"));
+  expect(kinds(s)).toEqual(["home", "library"]);
+  expect(kinds(goTo(s, screen("settings")))).toEqual(["home", "library", "settings"]);
 });
 
 test("goTo unwinds to a destination already on the stack instead of stacking it", () => {
-  // How a back by destination arrives: the shopping list asks for "meals",
-  // which is where it was opened from.
-  const s = goTo(goTo(INITIAL_STACK, screen("meals")), screen("meals-shopping"));
-  expect(kinds(goTo(s, screen("meals")))).toEqual(["home", "meals"]);
+  const s = goTo(goTo(INITIAL_STACK, screen("library")), { kind: "topic", topicId: "t1" });
+  expect(kinds(goTo(s, screen("library")))).toEqual(["home", "library"]);
   // And the deepest screen unwinding to home is the same as backing out of all
   // of it.
   expect(kinds(goTo(s, screen("home")))).toEqual(["home"]);
@@ -77,12 +74,12 @@ test("goTo unwinds to a destination already on the stack instead of stacking it"
 test("goTo unwinds to the nearest copy when a kind appears twice", () => {
   const s: NavStack = [
     HOME,
-    screen("meals"),
     screen("library"),
-    screen("meals"),
-    screen("meals-shopping"),
+    { kind: "topic", topicId: "t1" },
+    screen("library"),
+    { kind: "topic", topicId: "t2" },
   ];
-  expect(kinds(goTo(s, screen("meals")))).toEqual(["home", "meals", "library", "meals"]);
+  expect(kinds(goTo(s, screen("library")))).toEqual(["home", "library", "topic", "library"]);
 });
 
 test("a topic is pushed with its id and back drops it", () => {
@@ -96,10 +93,10 @@ test("a topic is pushed with its id and back drops it", () => {
 });
 
 test("Settings is an entry, and the screen under it keeps drawing", () => {
-  const s = push(push(INITIAL_STACK, screen("meals")), screen("settings"));
+  const s = push(push(INITIAL_STACK, screen("library")), screen("settings"));
   expect(top(s).kind).toBe("settings");
-  expect(baseScreen(s).kind).toBe("meals");
-  expect(kinds(back(s))).toEqual(["home", "meals"]);
+  expect(baseScreen(s).kind).toBe("library");
+  expect(kinds(back(s))).toEqual(["home", "library"]);
 });
 
 test("baseScreen falls back to home when nothing but Settings is open", () => {
@@ -108,10 +105,8 @@ test("baseScreen falls back to home when nothing but Settings is open", () => {
 });
 
 test("back closes an open overlay before it touches the stack", () => {
-  const deep: NavStack = [HOME, screen("meals"), screen("meals-shopping")];
+  const deep: NavStack = [HOME, screen("library"), { kind: "topic", topicId: "t1" }];
   expect(resolveBack(deep, false)).toBe("pop");
-  // The meals call is not an entry, and popping under it would leave it on
-  // screen over a screen the reader never chose.
   expect(resolveBack(deep, true)).toBe("dismissOverlay");
 });
 
@@ -150,25 +145,9 @@ test("settings over the reader keeps the book on screen", () => {
 });
 
 test("an overlay on the floor is still something to go back from", () => {
-  // The onboarding call opens from the home screen, where the stack has
-  // nothing to pop: back has to close it rather than fall through to Android.
   expect(resolveBack(INITIAL_STACK, false)).toBe("none");
   expect(resolveBack(INITIAL_STACK, true)).toBe("dismissOverlay");
   expect(backIsAvailable(INITIAL_STACK, false)).toBe(false);
   expect(backIsAvailable(INITIAL_STACK, true)).toBe(true);
-  expect(backIsAvailable([HOME, screen("meals")], false)).toBe(true);
-});
-
-test("the prep page opens over the Meals page, so back from it is the Meals page wherever it was opened", () => {
-  const prep = { kind: "meals-prep", session: "s1" } as const;
-  // From the home tile: Meals is pushed under it.
-  const fromHome = openPrep(INITIAL_STACK, "s1");
-  expect(kinds(fromHome)).toEqual(["home", "meals", "meals-prep"]);
-  expect(top(fromHome)).toEqual(prep);
-  expect(kinds(back(fromHome))).toEqual(["home", "meals"]);
-  // From a day over the Meals page (or a planning chat over it): unwound to Meals.
-  const onDay = push(push(INITIAL_STACK, screen("meals")), { kind: "meals-day", date: "2026-11-02" });
-  expect(kinds(openPrep(onDay, "s1"))).toEqual(["home", "meals", "meals-prep"]);
-  // Opened again from the prep itself it is still one prep over Meals.
-  expect(kinds(openPrep(fromHome, "s1"))).toEqual(["home", "meals", "meals-prep"]);
+  expect(backIsAvailable([HOME, screen("library")], false)).toBe(true);
 });

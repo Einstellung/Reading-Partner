@@ -15,9 +15,8 @@ export function useExperiment(id: ExperimentId): boolean {
   );
 }
 
-/** Both, for the shells, which hand them down as plain booleans. */
+/** Enabled experiments, for the shells, which hand them down as plain booleans. */
 export function useExperimentGates(): ExperimentGates {
-  const meals = useExperiment("meals");
   const companion = useExperiment("companion");
-  return useMemo(() => ({ meals, companion }), [meals, companion]);
+  return useMemo(() => ({ companion }), [companion]);
 }

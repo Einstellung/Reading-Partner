@@ -36,7 +36,6 @@ export default {
   "savedList.summaryOnly": "só resumo",
 
   "home.briefingLabel": "O resumo de hoje",
-  "home.mealsLabel": "Refeições",
   "home.savedLabel": "Salvos",
   "home.intelLabel": "Inteligência",
   "home.savedEmpty": "Ainda nada salvo. Salve um artigo do resumo e ele vai esperar aqui.",

@@ -3,7 +3,6 @@
 
 import chat from "./messages/chat";
 import library from "./messages/library";
-import meals from "./messages/meals";
 import phone from "./messages/phone";
 import reader from "./messages/reader";
 import settings from "./messages/settings";
@@ -14,7 +13,6 @@ import study from "./messages/study";
 export const AREAS = {
   chat,
   library,
-  meals,
   phone,
   reader,
   settings,

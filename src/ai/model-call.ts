@@ -38,7 +38,7 @@ export type { ThinkingKind };
 // silent turn of the reader's conversation and thinks like one; only its model
 // is the everyday one.
 function thinkingFor(s: Settings, kind: ThinkingKind): ThinkingSetting {
-	if (kind === "chat" || kind === "meals" || kind === "distill" || kind === "think") return s.chatThinking;
+	if (kind === "chat" || kind === "distill" || kind === "think") return s.chatThinking;
 	return s.prepThinking;
 }
 

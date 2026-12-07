@@ -121,9 +121,6 @@ export default {
 
   "optional.intro":
     "Schlüssel für externe Dienste und optionale Downloads auf dem Gerät, alle optional.",
-  "optional.meals": "Mahlzeiten",
-  "optional.mealsHint":
-    "Plane Frühstück, Mittag- und Abendessen der Woche, führe die Einkaufsliste und sag Bescheid, wenn du etwas anderes gegessen hast.",
   "optional.lessonPrep": "Unterrichtsvorbereitung",
   "optional.s2Key": "Semantic-Scholar-API-Schlüssel",
   "optional.s2Placeholder": "Optional",
@@ -156,8 +153,6 @@ export default {
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
-  "experiments.meals.name": "Meals",
-  "experiments.meals.summary": "Plan the week's meals and keep the shopping list.",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",

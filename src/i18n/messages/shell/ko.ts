@@ -78,7 +78,6 @@ export default {
   "box.bookFallback": "어떤 책",
   "box.originBookPage": "{book} · {page}쪽",
   "box.originDoor": "문 앞에서 · {date}",
-  "box.originMeals": "식단",
   "box.originTalk": "발표 코치",
   "box.originRetell": "다시 말하기",
   "box.notOnPhone": "이 항목은 iPad나 데스크톱에서 열립니다.",
@@ -118,7 +117,6 @@ export default {
   "nav.today": "오늘",
   "nav.briefing": "브리핑",
   "nav.briefs": "정보",
-  "nav.meals": "식단",
   "nav.topics": "주제",
 
   "intake.question": "어느 주제에 넣을까요?",

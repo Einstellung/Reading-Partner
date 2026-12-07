@@ -38,14 +38,14 @@ import { installAppData } from "../support/appdata-fake";
 import { mapDisk } from "../support/map-disk";
 
 const DATE = "2026-10-14";
-const PLACE = { place: "meals" as const };
+const PLACE = { place: "door" as const, date: DATE };
 const settings: Settings = { ...DEFAULT_SETTINGS, defaultProviderId: "anthropic-api", defaultModelId: "claude-sonnet-4-5" };
 
 const undo: (() => void)[] = [];
 beforeEach(() => {
   installAppData();
   rebuildThreadStoreForTests();
-  for (const name of ["door", "book", "meals"] as const) {
+  for (const name of ["door", "book"] as const) {
     registerTurnDelivery(name, async () => null)();
     registerReplyAppend(name, async () => false)();
   }
@@ -79,7 +79,7 @@ test("only a voice call can hand work to think: an ordinary soul turn's delegate
 });
 
 test("a think run gets the reads of the desk it is delivered to, the talk model, and writes its answer as the output", async () => {
-  undo.push(registerThinkDesk("meals", async () => [tool("read_page", "read"), tool("add_source", "write")]));
+  undo.push(registerThinkDesk("door", async () => [tool("read_page", "read"), tool("add_source", "write")]));
   let seen: SubagentTurnRequest | null = null;
   const outputs = new Map<string, string>();
   const model = { providerId: "anthropic-api" as const, modelId: "claude-sonnet-4-5", reasoning: "medium" as const };
@@ -170,9 +170,9 @@ function scene() {
   const turns: unknown[] = [];
   const landings: VerbatimLanding[] = [];
   undo.push(declareVerbatim(THINK_KIND));
-  undo.push(registerReplyAppend("meals", async (input) => (appended.push(input), true)));
-  undo.push(registerTurnDelivery("meals", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: true })));
-  undo.push(registerTurnDelivery("door", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: false })));
+  undo.push(registerReplyAppend("door", async (input) => (appended.push(input), true)));
+  undo.push(registerTurnDelivery("door", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: true })));
+  undo.push(registerTurnDelivery("book", async (input) => (turns.push(input), { status: "answered", reply: "x", watching: false })));
   undo.push(onVerbatimLanding((l) => landings.push(l)));
   const OUTPUT = "Rates did it. The gap between the two widened, and the yen went with it.";
   const readFile = async (path: string) => {
@@ -262,7 +262,7 @@ test("a think run that failed leaves one item to decide about and nothing in the
 test("a conversation that will not take the reply leaves the bell queued and nothing boxed", async () => {
   const s = scene();
   undo.push(
-    registerReplyAppend("meals", async () => {
+    registerReplyAppend("door", async () => {
       throw new Error("disk full");
     }),
   );

@@ -10,16 +10,13 @@ import AppSidebar, { ShellSidebarToggle } from "../../../../src/ui/components/co
 
 function render(
   over: {
-    active?: "today" | "meals" | "topics" | "settings" | null;
+    active?: "today" | "topics" | "settings" | null;
     alert?: boolean;
     collapsed?: boolean;
-    meals?: boolean;
   } = {},
 ) {
-  // Meals forced on so its row stays covered; the sidebar without it is tested below.
   return renderToStaticMarkup(
     <AppSidebar
-      meals={over.meals ?? true}
       active={"active" in over ? (over.active ?? null) : "today"}
       onSelect={() => {}}
       onOpenSettings={() => {}}
@@ -33,34 +30,27 @@ function renderToggle(collapsed: boolean) {
   return renderToStaticMarkup(<ShellSidebarToggle collapsed={collapsed} onToggle={() => {}} />);
 }
 
-test("the three items and Settings read as text, in order", () => {
+test("the items and Settings read as text, in order", () => {
   const html = render();
   expect(html.indexOf(">Today<")).toBeGreaterThan(-1);
-  expect(html.indexOf(">Meals<")).toBeGreaterThan(html.indexOf(">Today<"));
-  expect(html.indexOf(">Topics<")).toBeGreaterThan(html.indexOf(">Meals<"));
-  expect(html.indexOf(">Settings<")).toBeGreaterThan(html.indexOf(">Topics<"));
-});
-
-test("with meals off there is no Meals row", () => {
-  const html = render({ meals: false });
   expect(html).not.toContain(">Meals<");
   expect(html.indexOf(">Topics<")).toBeGreaterThan(html.indexOf(">Today<"));
-  expect(html.match(/h-11 w-11/g)?.length).toBe(3);
+  expect(html.indexOf(">Settings<")).toBeGreaterThan(html.indexOf(">Topics<"));
 });
 
 // The labels leave the flow on the rail, so every row keeps its name for a
 // screen reader and its tooltip for a mouse.
 test("every row is named whether or not its label is showing", () => {
   const html = render();
-  for (const name of ["Today", "Meals", "Topics", "Settings"]) {
+  for (const name of ["Today", "Topics", "Settings"]) {
     expect(html).toContain(`aria-label="${name}"`);
     expect(html).toContain(`title="${name}"`);
   }
 });
 
 test("every row and the sheet toggle are 44px touch targets", () => {
-  expect(render().match(/h-11 w-11/g)?.length).toBe(4);
-  expect(render({ collapsed: true }).match(/h-11 w-11/g)?.length).toBe(4);
+  expect(render().match(/h-11 w-11/g)?.length).toBe(3);
+  expect(render({ collapsed: true }).match(/h-11 w-11/g)?.length).toBe(3);
   expect(renderToggle(false)).toContain("coarse:h-11 coarse:w-11");
 });
 

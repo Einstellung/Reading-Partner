@@ -78,7 +78,6 @@ export default {
   "box.bookFallback": "Un libro",
   "box.originBookPage": "{book} · p. {page}",
   "box.originDoor": "En la puerta · {date}",
-  "box.originMeals": "Comidas",
   "box.originTalk": "Entrenador de charla",
   "box.originRetell": "Relato",
   "box.notOnPhone": "Esto se abre en el iPad o en el escritorio.",
@@ -121,7 +120,6 @@ export default {
   "nav.today": "Hoy",
   "nav.briefing": "Resumen",
   "nav.briefs": "Inteligencia",
-  "nav.meals": "Comidas",
   "nav.topics": "Temas",
 
   "intake.question": "¿En qué tema lo guardo?",

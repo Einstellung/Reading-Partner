@@ -164,25 +164,11 @@ export interface Settings {
   // Language the AI writes its user-facing output in. "auto" mirrors the user's
   // own language; every other value pins output to that language.
   aiLanguage: AiLanguage;
-  // No longer read: the meals line is the Meals experiment now, per device
-  // (platform/experiments). Kept so an old file's value rides through untouched.
-  //
-  // Whether the meals screen is there at all (docs/73). Off by default and
-  // opt-in, because it is the first thing the companion does that has nothing
-  // to do with reading. It hides the entry and nothing else: a reader who turns
-  // it off keeps their week, their list and everything they have said, and
-  // turning it back on finds them there.
-  //
-  // Synced, like every other field here: which lines the account uses is an
-  // answer the account gives, not one each device gives (unlike
-  // backgroundCollect, which moved to device.json for the opposite reason).
-  meals: boolean;
   // What the companion in the corner is called (docs/companion/90). The
   // reader's choice; "" (or only whitespace) means DEFAULT_COMPANION_NAME. Read
   // it through companionNameOf, never raw: the value goes into prompts.
   //
-  // Synced, like meals: the companion is the account's, the same one on every
-  // device.
+  // Synced across every device of the account.
   companionName: string;
   // sttApiBase and sttModel used to live here (until 2026-12-06, docs/1021):
   // desktop cloud STT was retired. Left out of the type so old files carrying
@@ -223,7 +209,6 @@ export const DEFAULT_SETTINGS: Settings = {
   briefingThinking: "medium",
   dictationLocale: "zh-CN",
   aiLanguage: "auto",
-  meals: false,
   companionName: "",
 };
 

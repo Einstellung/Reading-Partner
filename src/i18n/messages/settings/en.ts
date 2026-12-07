@@ -121,9 +121,6 @@ export default {
 
   "optional.intro":
     "Keys for outside services and optional device downloads. Each is optional; the app works without any of them.",
-  "optional.meals": "Meals",
-  "optional.mealsHint":
-    "Plan the week's breakfasts, lunches and dinners, keep the shopping list, say when you ate something else.",
   "optional.lessonPrep": "Lesson prep",
   "optional.s2Key": "Semantic Scholar API key",
   "optional.s2Placeholder": "Optional",
@@ -156,8 +153,6 @@ export default {
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
-  "experiments.meals.name": "Meals",
-  "experiments.meals.summary": "Plan the week's meals and keep the shopping list.",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",

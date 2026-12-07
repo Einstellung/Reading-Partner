@@ -78,7 +78,6 @@ export default {
   "box.bookFallback": "ある本",
   "box.originBookPage": "{book} · {page}ページ",
   "box.originDoor": "扉にて · {date}",
-  "box.originMeals": "食事",
   "box.originTalk": "発表コーチ",
   "box.originRetell": "リテル",
   "box.notOnPhone": "これは iPad かデスクトップで開きます。",
@@ -118,7 +117,6 @@ export default {
   "nav.today": "今日",
   "nav.briefing": "ブリーフィング",
   "nav.briefs": "情報",
-  "nav.meals": "食事",
   "nav.topics": "トピック",
 
   "intake.question": "どのトピックに入れますか？",

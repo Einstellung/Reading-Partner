@@ -95,7 +95,6 @@ export default {
   "box.bookFallback": "A book",
   "box.originBookPage": "{book} · p. {page}",
   "box.originDoor": "At the door · {date}",
-  "box.originMeals": "Meals",
   "box.originTalk": "Talk coach",
   "box.originRetell": "Retell",
   "box.notOnPhone": "This one opens on the iPad or the desk.",
@@ -143,7 +142,6 @@ export default {
   "nav.today": "Today",
   "nav.briefing": "Briefing",
   "nav.briefs": "Intel",
-  "nav.meals": "Meals",
   "nav.topics": "Topics",
 
   "intake.question": "Which topic should this go in?",

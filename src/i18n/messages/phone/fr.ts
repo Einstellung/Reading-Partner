@@ -37,7 +37,6 @@ export default {
   "savedList.summaryOnly": "résumé seulement",
 
   "home.briefingLabel": "Le résumé du jour",
-  "home.mealsLabel": "Repas",
   "home.savedLabel": "Enregistrés",
   "home.intelLabel": "Renseignement",
   "home.savedEmpty": "Rien d'enregistré pour l'instant. Enregistrez un article du résumé, il vous attendra ici.",

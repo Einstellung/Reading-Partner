@@ -9,7 +9,6 @@ import { useMemo } from "react";
 
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
-import type { EntryTileView } from "../../../meals/screen/batch-cook";
 import CoverBand from "../shelf/CoverBand";
 import { HomeHero } from "../shelf/HomeHero";
 import TopicCardButton from "../shelf/TopicCardButton";
@@ -30,14 +29,9 @@ import type { ContinueBook } from "./shelf-list";
 // BOOK_LABEL keeps for one.
 const HOME_LABEL = cn(BOOK_LABEL, "pr-2.5");
 
-// The row under a grid that opens the whole shelf, and the Meals tile.
+// The row under a grid that opens the whole shelf.
 const ALL_ROW =
   "mt-3 flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-border-soft bg-card px-4 text-left active:bg-muted";
-const TILE =
-  "flex min-h-[132px] flex-col rounded-xl border border-border-soft bg-card px-4 py-3.5 text-left active:bg-muted";
-const KICKER = "text-[11px] leading-[1.35] font-medium tracking-[0.08em] text-faint-foreground uppercase";
-const TILE_MID = "flex flex-1 items-center py-1.5";
-const TILE_FOOT = "text-[12px] leading-[1.35] text-faint-foreground";
 
 export default function PhoneHome({
   topics,
@@ -45,10 +39,6 @@ export default function PhoneHome({
   onContinue,
   onOpenTopic,
   onOpenLibrary,
-  meals,
-  onOpenMeals,
-  mealsTile,
-  onMealsTile,
   lumenRef,
   bubbleRef,
 }: {
@@ -60,14 +50,6 @@ export default function PhoneHome({
   onContinue: (book: ContinueBook) => void;
   onOpenTopic: (topicId: string) => void;
   onOpenLibrary: () => void;
-  // Whether the meals line is shown (the Meals experiment, docs/73). Off, and
-  // the tile is not here at all.
-  meals: boolean;
-  onOpenMeals: () => void;
-  // The Meals tile (meals/screen/batch-cook.ts): null while info-meals.json is
-  // being read, and what a tap on it does (ui/components/meals/use-meals-host.ts).
-  mealsTile?: EntryTileView | null;
-  onMealsTile?: () => void;
   // Where Lumen and his bubble stand on the hero (companion/home-lumen.ts).
   lumenRef?: (el: HTMLElement | null) => void;
   bubbleRef?: (el: HTMLElement | null) => void;
@@ -94,26 +76,6 @@ export default function PhoneHome({
         lumenRef={lumenRef}
         bubbleRef={bubbleRef}
       />
-
-      {meals && (
-        <section className="mt-10">
-          <div className="grid grid-cols-1 gap-3">
-            {/* The batch cook's state (meals/screen/batch-cook.ts): plan one, the
-                prep ahead, or the next meal; a tap goes where the state says. */}
-            <button className={TILE} onClick={onMealsTile ?? onOpenMeals}>
-              <span className={KICKER}>{t("phone.home.mealsLabel")}</span>
-              <span className={TILE_MID}>
-                {mealsTile ? (
-                  <span className="line-clamp-2 font-serif text-[19px] leading-tight text-foreground">{mealsTile.mid}</span>
-                ) : (
-                  <span className="block h-[24px] w-20 animate-pulse rounded-md bg-muted" aria-hidden="true" />
-                )}
-              </span>
-              <span className={TILE_FOOT}>{mealsTile?.foot ?? ""}</span>
-            </button>
-          </div>
-        </section>
-      )}
 
       <section className="mt-10">
         <h2 className="m-0 mb-3 text-[15px] font-semibold text-foreground">{t("shell.vestibule.yourTopics")}</h2>

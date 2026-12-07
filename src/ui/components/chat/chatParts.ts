@@ -12,7 +12,6 @@
 // not fold a card into text.
 
 import type { FC } from "react";
-import type { MealsCard } from "../../../meals/cards";
 import type { TopicProposalCardData } from "../../../memory";
 import type { AsideCard } from "../../../reading/aside";
 import type { IntakeCard } from "../../../reading/ingest/intake-card";
@@ -38,7 +37,6 @@ import { parseVisualBody } from "../../../visuals/body";
 // registry (ui/components/cardRegistry.ts, one level above chat/) is where the
 // components are gathered.
 export type CardPayload =
-  | MealsCard
   | TopicProposalCardData
   | ReadingCard
   | AsideCard

@@ -33,7 +33,6 @@ export default {
   "savedList.summaryOnly": "仅摘要",
 
   "home.briefingLabel": "今日简报",
-  "home.mealsLabel": "三餐",
   "home.savedLabel": "收藏",
   "home.intelLabel": "情报",
   "home.savedEmpty": "还没有收藏。从简报里收藏一篇文章，它就会在这里等你。",

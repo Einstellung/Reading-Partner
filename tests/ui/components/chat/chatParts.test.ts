@@ -88,7 +88,7 @@ test("latestCardOf finds the newest card of a kind, by row and then by part", ()
   ];
   expect(latestCardOf(msgs, "topic-proposal")).toEqual({ cardId: "mid", ts: 2, payload: proposal(true) });
   expect(latestCardOf(msgs, "box-item")?.cardId).toBe("other");
-  expect(latestCardOf(msgs, "meals-draft")).toBeUndefined();
+  expect(latestCardOf(msgs, "retell-decision")).toBeUndefined();
 });
 
 test("patchCardPayload merges into the addressed card; a miss returns the same ref", () => {

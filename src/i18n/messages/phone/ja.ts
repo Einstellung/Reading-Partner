@@ -33,7 +33,6 @@ export default {
   "savedList.summaryOnly": "要約のみ",
 
   "home.briefingLabel": "今日のブリーフィング",
-  "home.mealsLabel": "食事",
   "home.savedLabel": "保存済み",
   "home.intelLabel": "情報",
   "home.savedEmpty": "まだ何も保存されていません。ブリーフィングから記事を保存すると、ここに並びます。",

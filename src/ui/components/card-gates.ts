@@ -3,12 +3,9 @@
 // renders nothing until the switch is back on.
 
 import type { CardKind, CardRegistry } from "./chat/chatParts";
-import type { ExperimentGates } from "./base/experiment-gates";
 
-export const MEALS_CARD_KINDS = ["meals-draft", "meals-applied", "meals-prep"] as const satisfies readonly CardKind[];
-
-export function hiddenCardKinds(gates: Pick<ExperimentGates, "meals">): CardKind[] {
-  return gates.meals ? [] : [...MEALS_CARD_KINDS];
+export function hiddenCardKinds(): CardKind[] {
+  return [];
 }
 
 const NoCard = () => null;

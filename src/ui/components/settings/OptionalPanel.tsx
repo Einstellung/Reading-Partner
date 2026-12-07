@@ -30,8 +30,6 @@ export default function OptionalPanel({
     <>
       <p className="mt-0 mb-5 text-xs text-faint-foreground">{t("settings.optional.intro")}</p>
 
-      {/* Meals used to have its switch here; it is the Meals experiment now
-          (settings/ExperimentsPanel). */}
       <div className={SETTINGS_PANEL}>
         <SettingsSection title={t("settings.optional.lessonPrep")}>
           <div className={CARD}>

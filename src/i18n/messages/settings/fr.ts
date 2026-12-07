@@ -121,9 +121,6 @@ export default {
 
   "optional.intro":
     "Des clés pour des services externes et des téléchargements locaux, tous facultatifs.",
-  "optional.meals": "Repas",
-  "optional.mealsHint":
-    "Planifiez les petits-déjeuners, déjeuners et dîners de la semaine, tenez la liste de courses, signalez quand vous avez mangé autre chose.",
   "optional.lessonPrep": "Préparation des cours",
   "optional.s2Key": "Clé API Semantic Scholar",
   "optional.s2Placeholder": "Facultatif",
@@ -156,8 +153,6 @@ export default {
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
-  "experiments.meals.name": "Meals",
-  "experiments.meals.summary": "Plan the week's meals and keep the shopping list.",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",

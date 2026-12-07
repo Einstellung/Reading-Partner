@@ -33,7 +33,7 @@ beforeEach(() => {
   registered.splice(0).forEach((off) => off());
   // Deliverers another test file left registered (the shell's bootstrap) are
   // set aside: each test here registers the places it answers in.
-  for (const name of ["door", "book", "meals"] as const) registerTurnDelivery(name, async () => null)();
+  for (const name of ["door", "book"] as const) registerTurnDelivery(name, async () => null)();
 });
 
 function bellStore(): { bells: BellStore; files: Map<string, string> } {

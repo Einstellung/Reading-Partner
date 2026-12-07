@@ -33,7 +33,6 @@ export type ParseSite =
   | "info-screen"
   | "info-analyst"
   | "info-synthesis"
-  | "meals-recipe"
   | "tool-args";
 
 // Why the output was unusable.

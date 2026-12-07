@@ -14,17 +14,25 @@ const INTEL_RUN_KINDS = new Set([
   "topic-search",
   "topic-search-halt",
   "topic-search-failed",
+  "meals-photos",
 ]);
 
 /**
- * Whether a parsed box file is one of Intel's: a cable, anything delivered to
- * a briefing, or a run of a kind only Intel delegated.
+ * Whether a parsed box file is from a retired line (Intel, removed 2026-11, or
+ * meals, extracted 2026-12): a cable, anything delivered to a briefing or meals,
+ * or a run of a kind only those lines delegated.
  */
 export function isIntelLeftover(value: unknown): boolean {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
   if (item.source === "cable") return true;
   const origin = item.origin as Record<string, unknown> | null | undefined;
-  if (origin !== null && typeof origin === "object" && origin.place === "briefing") return true;
+  if (
+    origin !== null &&
+    typeof origin === "object" &&
+    (origin.place === "briefing" || origin.place === "meals")
+  ) {
+    return true;
+  }
   return item.source === "run" && typeof item.kind === "string" && INTEL_RUN_KINDS.has(item.kind);
 }

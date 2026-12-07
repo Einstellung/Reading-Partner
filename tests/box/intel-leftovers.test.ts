@@ -38,19 +38,19 @@ const REMOVED: Record<string, Record<string, unknown>> = {
   "a topic search": item({ kind: "topic-search" }),
   "a collect round": item({ kind: "collect", needsDecision: true }),
   "an exited brief issue": item({ kind: "brief-issue", state: "dismissed" }),
+  "a meals turn": item({ source: "turn", origin: { place: "meals" } }),
+  "a meals photo run": item({ kind: "meals-photos" }),
+  "a meals tasking run": item({ kind: "tasking", origin: { place: "meals" } }),
 };
 
 const KEPT: Record<string, Record<string, unknown>> = {
   "a book turn": item({ source: "turn", origin: { place: "book", bookId: "abc", threadId: "t1" } }),
-  "a meals turn": item({ source: "turn", origin: { place: "meals" } }),
   "a door turn": item({ source: "turn" }),
   "a talk turn": item({ source: "turn", origin: { place: "talk", outlineId: "o-1" } }),
   "a retell turn": item({ source: "turn", origin: { place: "retell", retellId: "rt-1" } }),
   "a think run": item({ kind: "think" }),
   "a memory merge": item({ kind: "adjudicate-prose" }),
   "a link intake": item({ kind: "link-intake", state: "told" }),
-  "a meals photo run": item({ kind: "meals-photos" }),
-  "a meals tasking run": item({ kind: "tasking", origin: { place: "meals" } }),
   "a literature run from a book": item({ kind: "research-literature", origin: { place: "book", bookId: "abc", threadId: "t1" } }),
 };
 

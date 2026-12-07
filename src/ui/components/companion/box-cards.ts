@@ -47,8 +47,6 @@ export function originLabel(origin: BoxOrigin, title: string | null): string {
     }
     case "door":
       return t("shell.box.originDoor", { date: origin.date });
-    case "meals":
-      return t("shell.box.originMeals");
     case "talk":
       return t("shell.box.originTalk");
     case "retell":

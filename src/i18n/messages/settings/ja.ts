@@ -121,9 +121,6 @@ export default {
 
   "optional.intro":
     "外部サービスのキーと端末内ダウンロードで、どれも任意です。",
-  "optional.meals": "食事",
-  "optional.mealsHint":
-    "一週間の朝食・昼食・夕食を計画し、買い物リストを管理し、ほかのものを食べたときはそう伝えられます。",
   "optional.lessonPrep": "授業の準備",
   "optional.s2Key": "Semantic Scholar API キー",
   "optional.s2Placeholder": "任意",
@@ -156,8 +153,6 @@ export default {
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
-  "experiments.meals.name": "Meals",
-  "experiments.meals.summary": "Plan the week's meals and keep the shopping list.",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",

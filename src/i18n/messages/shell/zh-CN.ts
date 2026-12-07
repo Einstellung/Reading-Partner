@@ -78,7 +78,6 @@ export default {
   "box.bookFallback": "一本书",
   "box.originBookPage": "{book} · 第{page}页",
   "box.originDoor": "在门口 · {date}",
-  "box.originMeals": "三餐",
   "box.originTalk": "演讲教练",
   "box.originRetell": "复述",
   "box.notOnPhone": "这一条请在 iPad 或桌面端打开。",
@@ -117,7 +116,6 @@ export default {
   "nav.today": "今天",
   "nav.briefing": "简报",
   "nav.briefs": "情报",
-  "nav.meals": "三餐",
   "nav.topics": "主题",
 
   "intake.question": "放进哪个主题？",

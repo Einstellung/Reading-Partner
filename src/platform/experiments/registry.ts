@@ -11,7 +11,7 @@
 
 import type { MessageKey } from "../../i18n/translate";
 
-export type ExperimentId = "meals" | "companion";
+export type ExperimentId = "companion";
 
 export interface Experiment {
   id: ExperimentId;
@@ -24,12 +24,6 @@ export interface Experiment {
 }
 
 export const EXPERIMENTS: readonly Experiment[] = [
-  {
-    id: "meals",
-    name: "settings.experiments.meals.name",
-    summary: "settings.experiments.meals.summary",
-    hosts: "all",
-  },
   {
     id: "companion",
     name: "settings.experiments.companion.name",
@@ -49,18 +43,21 @@ export function isOn(stored: Record<string, boolean> | undefined, id: Experiment
 }
 
 /**
- * A map written while Meals sat under Intel, in the form it has now: Meals is
- * on only if both were, since Meals did not show with Intel off, and the Intel
- * key goes. Every other key rides through. A map with no Intel key is already
- * in this form (the old panel would not turn Meals on before Intel), and comes
- * back as null: nothing to write.
+ * Strip retired experiment keys (`intel`, `meals`) from a stored map. Returns
+ * null when neither retired key is present.
  */
 export function migrateExperiments(
   stored: Record<string, boolean> | undefined,
 ): Record<string, boolean> | null {
-  if (!stored || !Object.prototype.hasOwnProperty.call(stored, "intel")) return null;
-  const { intel, ...rest } = stored;
-  return { ...rest, meals: rest.meals === true && intel === true };
+  if (
+    !stored ||
+    (!Object.prototype.hasOwnProperty.call(stored, "intel") &&
+      !Object.prototype.hasOwnProperty.call(stored, "meals"))
+  ) {
+    return null;
+  }
+  const { intel: _intel, meals: _meals, ...rest } = stored;
+  return rest;
 }
 
 /** The stored map with one id set; every other key, known or not, rides through. */

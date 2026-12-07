@@ -91,7 +91,7 @@ test("a run that left nothing waiting touches no thread", async () => {
 beforeEach(() => {
   installAppData();
   rebuildThreadStoreForTests();
-  for (const name of ["door", "book", "meals"] as const) registerTurnDelivery(name, async () => null)();
+  for (const name of ["door", "book"] as const) registerTurnDelivery(name, async () => null)();
 });
 
 test("a delivered run's cards are asked for where its reply landed, before the bell is acked", async () => {

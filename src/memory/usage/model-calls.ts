@@ -26,15 +26,7 @@ export type ModelCaller =
   | "distill"
   // The unattended pipelines: plans, overviews, outlines, news triage.
   | "prep"
-  // The standing meals conversation's turns (src/meals/conversation/durable.ts).
-  | "meals-chat"
-  // A recipe written for a dish, by the sweep or the recipe page.
-  | "meals-recipe"
-  // The steps of a batch-cook session.
-  | "meals-prep-steps"
-  // A dish picture (gpt-image); logged with zero tokens, told apart by its model id.
-  | "meals-dish-art"
-  // A picture the companion drew into a conversation (src/pictures); zero tokens, like the dish pictures.
+  // A picture the companion drew into a conversation (src/pictures); zero tokens.
   | "chat-picture";
 
 // What the call was about, when the caller has a name for it. A reading call

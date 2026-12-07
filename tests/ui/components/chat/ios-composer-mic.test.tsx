@@ -87,7 +87,7 @@ test("the phone lessons open on dictation", () => {
 test("no surface opts out of the composer's voice in the source", () => {
   // composerVoiceDuringCall is the only way a caller turns it off.
   const src = join(dirname(fileURLToPath(import.meta.url)), "../../../../src");
-  for (const file of ["ui/components/phone/lesson/PhoneLesson.tsx", "ui/components/phone/lesson/PhoneBookLesson.tsx", "App.tsx", "ui/components/meals/MealsCall.tsx", "ui/components/rehearsal/CoachView.tsx", "ui/components/retell/RetellView.tsx"]) {
+  for (const file of ["ui/components/phone/lesson/PhoneLesson.tsx", "ui/components/phone/lesson/PhoneBookLesson.tsx", "App.tsx", "ui/components/rehearsal/CoachView.tsx", "ui/components/retell/RetellView.tsx"]) {
     expect(readFileSync(join(src, file), "utf8")).not.toContain("voice={false}");
   }
 });

@@ -1,6 +1,6 @@
-// Shrinking a drawn picture before it is kept (src/meals/photos/picture-shrink.ts),
+// Shrinking a drawn picture before it is kept (src/ai/picture-shrink.ts),
 // with the host's decode and encode replaced by a fake.
-// Run: scripts/t.sh tests/meals
+// Run: scripts/t.sh tests/ai
 
 import { expect, test } from "bun:test";
 import {
@@ -10,8 +10,6 @@ import {
   webviewPictureResizer,
   type PictureResizer,
 } from "../../src/ai/picture-shrink";
-import { saveDrawingFile } from "../../src/meals/photos/photo-store";
-import { contentHash } from "../../src/platform/app/content-hash";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9, 9]);
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 7, 7, 7]);
@@ -84,34 +82,4 @@ test("a picture that will not decode, encode, or encodes to something else is ke
   }
   // A host with no canvas (this test runner) keeps it too.
   expect(await shrinkDrawnPicture(PNG, "image/png", webviewPictureResizer)).toEqual({ bytes: PNG, mediaType: "image/png" });
-});
-
-function memoryDrawings() {
-  const files = new Map<string, Uint8Array>();
-  return {
-    files,
-    io: {
-      readBytes: async (path: string) => files.get(path) ?? new Uint8Array(),
-      writeBytes: async (path: string, bytes: Uint8Array) => {
-        files.set(path, bytes);
-      },
-      mkdirp: async () => {},
-    },
-  };
-}
-
-test("the kept file is named for the shrunk bytes, with their extension", async () => {
-  const disk = memoryDrawings();
-  const shrunk = new Uint8Array([0xff, 0xd8, 0xff, 42]);
-  const path = await saveDrawingFile(PNG, "image/png", disk.io, fakeResizer(1536, 1024, { encodeTo: shrunk }).resizer);
-  expect(path).toBe(`meals-pictures/${await contentHash(shrunk)}.jpg`);
-  expect(disk.files.get(path)).toEqual(shrunk);
-  expect(disk.files.size).toBe(1);
-});
-
-test("a picture that could not be shrunk is kept under its own hash and type", async () => {
-  const disk = memoryDrawings();
-  const path = await saveDrawingFile(PNG, "image/png", disk.io, fakeResizer(1536, 1024, { failOpen: true }).resizer);
-  expect(path).toBe(`meals-pictures/${await contentHash(PNG)}.png`);
-  expect(disk.files.get(path)).toEqual(PNG);
 });

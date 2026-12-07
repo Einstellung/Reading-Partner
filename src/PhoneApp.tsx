@@ -20,11 +20,7 @@ import FlowReaderPane from "./reading/epub/flow/FlowReaderPane";
 import type { FlowReaderPaneProps } from "./reading/epub/flow/flow-contract";
 import { registerPlaces } from "./desk";
 import { PHONE_PLACES, shellPlaces } from "./ui/components/base/places";
-import { hiddenByExperiments, reachableScreen } from "./ui/components/base/shell-nav";
 import { CardRegistryProvider } from "./ui/components/CardRegistryProvider";
-import type { HomeScreen } from "./ui/components/base/shell-nav";
-import { useMealsHost } from "./ui/components/meals/use-meals-host";
-import { MealsHost } from "./ui/components/meals/MealsHost";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
@@ -41,7 +37,6 @@ import PhoneBackButton from "./ui/components/common/PhoneBackButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
 import { useExperimentGates } from "./ui/components/common/use-experiment";
-import { PullToAsk } from "./ui/components/phone/gesture/PullToAsk";
 import PhoneReader from "./ui/components/phone/reader/PhoneReader";
 import PhoneLessonScreen from "./ui/components/phone/lesson/PhoneLessonScreen";
 import PhoneLessonIntroSheet from "./ui/components/phone/lesson/PhoneLessonIntroSheet";
@@ -53,13 +48,11 @@ import {
   baseScreen,
   goTo,
   INITIAL_STACK,
-  openPrep,
   push,
   resolveBack,
   screen,
   top,
   type NavStack,
-  type PhoneScreen,
 } from "./ui/components/phone/nav-stack";
 import { useEdgeBack } from "./ui/components/phone/gesture/useEdgeBack";
 import SettingsDialog from "./ui/components/SettingsDialog";
@@ -73,31 +66,6 @@ import { KeyboardShell } from "./ui/components/common/KeyboardShell";
 import { useBackgroundServices } from "./ui/components/common/useBackgroundServices";
 import { startDistillSweeps } from "./memory";
 import { stallWatches } from "./legion/durable/stall";
-
-// The home screen a stack entry is, for MealsHost, or null on the ones that are
-// none of its business.
-function homeScreenFor(base: PhoneScreen): HomeScreen | null {
-  switch (base.kind) {
-    case "home":
-      return "vestibule";
-    case "meals":
-      return "meals";
-    case "meals-shopping":
-      return "meals-shopping";
-    case "meals-day":
-      return "meals-day";
-    case "meals-recipe":
-      return "meals-recipe";
-    case "meals-prep":
-      return "meals-prep";
-    case "meals-method":
-      return "meals-method";
-    case "meals-onboarding":
-      return "meals-onboarding";
-    default:
-      return null;
-  }
-}
 
 // The reflow reading area (docs/70). Written against the same contract as the
 // screen that mounts it, so the two were built apart and meet here.
@@ -186,15 +154,6 @@ export default function PhoneApp({
 
     syncReport,
   } = useShellBootstrap({ settingsOpen: showSettings, pushToast });
-  // The meals line (docs/73) is this device's Meals experiment
-  // (platform/experiments). settings.meals is no longer read.
-  const mealsOn = gates.meals;
-  const shownRef = useRef({ meals: mealsOn });
-  shownRef.current = { meals: mealsOn };
-  // A screen whose line was switched off under the settings sheet goes home.
-  useEffect(() => {
-    if (hiddenByExperiments(base.kind, { meals: mealsOn })) setStack(INITIAL_STACK);
-  }, [base.kind, mealsOn]);
 
   // The one back. The three things that trigger it — a top bar button, the
   // left-edge swipe, the Android button — all arrive here. Both inputs come
@@ -265,26 +224,10 @@ export default function PhoneApp({
 
   // A screen navigates by naming a destination. goTo unwinds to a screen
   // already on the stack, so those stay backs instead of stacking a second copy.
-  // "library" cannot arrive: the phone home screen has no way there.
-  const onNavigate = useCallback((next: HomeScreen) => {
-    // A day carries its date, so it is opened by onOpenMealsDay rather than by
-    // naming a destination; nothing asks for it through here.
-    // A line whose experiment is off lands on home (platform/experiments).
-    const reached = reachableScreen(next, shownRef.current);
-    if (reached === "meals-day" || reached === "meals-recipe" || reached === "meals-prep") return;
-    const kind = reached === "vestibule" ? "home" : reached;
+  const onNavigate = useCallback((next: "vestibule" | "library" | "settings") => {
+    const kind = next === "vestibule" ? "home" : next;
     setStack((s) => goTo(s, screen(kind)));
   }, []);
-
-  // The meals line's state, held by the shell rather than by its screens so the
-  // prep run, its call and the conversation outlive the screen being shown.
-  const mealsHost = useMealsHost({
-    enabled: mealsOn,
-    screen: homeScreenFor(base),
-    onNavigate,
-    onOpenMealsPrep: (session) => setStack((s) => openPrep(s, session)),
-    onOverlayChange,
-  });
 
   // Into a book. The entry carries the book; the rest of what leaving it needs
   // is held beside the stack.
@@ -411,7 +354,7 @@ export default function PhoneApp({
             {rowBack && !showSettings && !lumenChatOpen && (
               <div className={cn(lumen.card && cn("relative", OVERLAY_Z.floatingTop))}>
                 <PhoneBackButton
-                  label={base.kind === "lesson" ? t("phone.lessonBar.backToShelf") : t("meals.back")}
+                  label={t("phone.lessonBar.backToShelf")}
                   onClick={goBack}
                 />
               </div>
@@ -437,46 +380,11 @@ export default function PhoneApp({
                   setStack((s) => push(push(s, screen("library")), { kind: "topic", topicId }))
                 }
                 onOpenLibrary={() => setStack((s) => push(s, screen("library")))}
-                meals={mealsOn}
-                onOpenMeals={() => onNavigate("meals")}
-                mealsTile={mealsHost.tile}
-                // Tapped before info-meals.json is read: the Meals page, which holds until it is.
-                onMealsTile={() => mealsHost.runAction(mealsHost.tile?.action ?? { kind: "meals" })}
                 lumenRef={homeLumen.lumenRef}
                 bubbleRef={homeLumen.bubbleRef}
               />
             </div>
           )}
-
-          {homeScreenFor(base) !== null && (
-            <MealsHost
-              host={mealsHost}
-              screen={homeScreenFor(base)!}
-              onNavigate={onNavigate}
-              enabled={mealsOn}
-              // One day of the week is a stack entry like an opened article, so
-              // the date rides on it and the back gesture leaves it the same way
-              // it leaves anything else.
-              mealsDay={base.kind === "meals-day" || base.kind === "meals-recipe" ? base.date : null}
-              onOpenMealsDay={(date) => setStack((s) => push(s, { kind: "meals-day", date }))}
-              // A meal's recipe is pushed over its day, so the back gesture
-              // lands on the day where the reader left it.
-              mealsRecipe={base.kind === "meals-recipe" ? base.meal : null}
-              onOpenMealsRecipe={(date, meal) => setStack((s) => push(s, { kind: "meals-recipe", date, meal }))}
-              // The batch cook is an entry over the Meals page and carries its
-              // session, so back from it is the Meals page wherever it was opened.
-              mealsPrep={base.kind === "meals-prep" ? base.session : null}
-              // Method & sources and a replayed onboarding are opened from more
-              // than one screen, so their back is the stack's own.
-              onMealsBack={goBack}
-              wrapScreen={(screen, children) => <PullToAsk {...screen}>{children}</PullToAsk>}
-              // No corner cards over the chat: on the phone it is a screen of the stack.
-              pipCards={false}
-              onTopicsChanged={() => void refreshShelf()}
-            />
-          )}
-
-
 
           {(base.kind === "library" || base.kind === "topic") && (
             <PhoneShelf

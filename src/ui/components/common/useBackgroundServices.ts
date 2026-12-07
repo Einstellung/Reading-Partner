@@ -20,7 +20,6 @@ import { COACH_PLACE, coachPlace } from "../../../reading/rehearsal";
 import { RETELL_PLACE, retellPlace } from "../../../reading/retell";
 import { appToolCatalog } from "./durable-catalog";
 import { buildRenderVisualTool } from "../../../visuals/tool";
-import { mealsPlace } from "../../../meals/conversation/durable";
 import { startRunner } from "../../../legion/runner/runner";
 import { SCHEDULE_TICK_MS, startScheduleClock } from "../../../legion/schedule";
 import { startMemoryRound } from "../../../presence/live";
@@ -127,7 +126,6 @@ export function useBackgroundServices({
           return turn?.tools ?? [];
         },
       }),
-      meals: mealsPlace(),
       [COACH_PLACE]: coachPlace(),
       [RETELL_PLACE]: retellPlace(),
     })).catch((e: unknown) => console.warn("the durable runtime could not be opened", e));

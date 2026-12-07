@@ -54,7 +54,6 @@ const LAYER: Record<string, Layer> = {
   "i18n/messages": "platform",
   "i18n/messages/library": "platform",
   "i18n/messages/reader": "platform",
-  "i18n/messages/meals": "platform",
   "i18n/messages/chat": "platform",
   "i18n/messages/settings": "platform",
   "i18n/messages/shell": "platform",
@@ -224,36 +223,6 @@ const LAYER: Record<string, Layer> = {
   // cover. Reading's EPUB reader imports the sanitizer and the zip from here.
   "workshop/bindery": "capability",
 
-  // The meals line (docs/73): the week's plan, the dish library, the prep and
-  // the standing conversation about them.
-  "meals": "domain",
-  // The headless nutrition core: targets from body data, the food table, the
-  // gram solver. Imports nothing from meals, which imports it.
-  "meals/nutrition": "domain",
-  // The week's own data: the plan and its charter, the shopping list derived
-  // from it, the solver and the persisted store.
-  "meals/plan": "domain",
-  // The dish library (docs/671 菜库): the dish type, method categories and the
-  // storage derived from them, the reference serving and the entry check.
-  "meals/dishes": "domain",
-  // The library-based plan core (docs/671): the draft the model hands in, the
-  // per-person grams, the draft checks and the shopping list in whole packs.
-  "meals/planner": "domain",
-  // Everything that fetches or caches a dish or ingredient photo.
-  "meals/photos": "domain",
-  // One made meal's recipe page: the prompt, the stored recipes, the call.
-  "meals/recipe": "domain",
-  // The day and week screens' text and layout, plus onboarding.
-  "meals/screen": "domain",
-  // What a meal eaten from a prepped box shows on the eating day, and the
-  // evening-before notes (docs/671 吃的那天): program-written, no model.
-  "meals/finish": "domain",
-  // The prep session's timeline (docs/671 时间线与语音): the steps, the
-  // scheduler, the running state and the words read out.
-  "meals/timeline": "domain",
-  // The meals conversation (docs/73): its standing thread's anchor and the
-  // prep's voice call.
-  "meals/conversation": "domain",
   // The libraries the app looks things up in (docs/69): each library's client
   // (arXiv, Semantic Scholar, OpenAlex, PubMed) and the site adapters the
   // bindery reads a library's own links with (arXiv, GitHub, Hugging Face,
@@ -381,7 +350,6 @@ const LAYER: Record<string, Layer> = {
   "ui/components/chat/call": "ui",
   "ui/components/chat/voice": "ui",
   "ui/components/common": "ui",
-  "ui/components/meals": "ui",
   "ui/components/lib": "ui",
   // The companion: its body, its motion maths and its two raster layers.
   "ui/components/companion": "ui",

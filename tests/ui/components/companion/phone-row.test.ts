@@ -16,7 +16,7 @@ describe("phoneRowUse", () => {
 	});
 	test("other screens keep their usual layout while Lumen is hidden", () => {
 		expect(phoneRowUse("topic", false)).toBe("none");
-		expect(phoneRowUse("meals", false)).toBe("none");
+		expect(phoneRowUse("settings", false)).toBe("none");
 	});
 	test("the book and the PDF lesson handle Lumen themselves", () => {
 		expect(phoneRowUse("reader", true)).toBe("none");
@@ -26,8 +26,8 @@ describe("phoneRowUse", () => {
 		expect(phoneRowUse("library", true)).toBe("own");
 		expect(phoneRowUse("topic", true)).toBe("own");
 	});
-	test("home, meals and the rest start under the shell's row", () => {
-		for (const kind of ["home", "meals", "meals-day", "meals-recipe", "settings"]) {
+	test("home and settings start under the shell's row", () => {
+		for (const kind of ["home", "settings"]) {
 			expect(phoneRowUse(kind, true)).toBe("inset");
 		}
 	});
@@ -37,13 +37,13 @@ describe("phoneRowBack", () => {
 	test("home's slot is Settings, not a back", () => {
 		expect(phoneRowBack("home", "inset")).toBe(false);
 	});
-	test("the other screens under the shell's row leave by its back key", () => {
-		for (const kind of ["meals", "meals-day", "meals-prep", "lesson"]) {
+	test("other inset screens leave by the shell row's back key", () => {
+		for (const kind of ["settings", "lesson"]) {
 			expect(phoneRowBack(kind, "inset")).toBe(true);
 		}
 	});
 	test("screens without the shell's row keep their own back", () => {
-		expect(phoneRowBack("meals", "none")).toBe(false);
+		expect(phoneRowBack("library", "none")).toBe(false);
 		expect(phoneRowBack("topic", "own")).toBe(false);
 	});
 });

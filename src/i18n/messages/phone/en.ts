@@ -44,7 +44,6 @@ export default {
 
   // ---- PhoneHome.tsx: the home screen's four cards.
   "home.briefingLabel": "Today's briefing",
-  "home.mealsLabel": "Meals",
   "home.savedLabel": "Saved",
   "home.intelLabel": "Intel",
   "home.savedEmpty": "Nothing kept yet. Keep an article from the briefing and it waits here.",

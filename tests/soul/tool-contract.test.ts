@@ -38,7 +38,6 @@ import { buildArrangeTools } from "../../src/reading/talk/tools";
 import { buildReadPageTool } from "../../src/sources/read-page-tool";
 import { subagentTool } from "../../src/legion/subagent/tool";
 import { buildTakeLinkTool } from "../../src/reading/ingest/take-link-tool";
-import { buildMealsCatalogTools } from "../../src/meals/tools";
 import { buildBackgroundStatusTool } from "../../src/legion/status/tool";
 import { buildCodemodeTool } from "../../src/legion/codemode";
 import { normalizeToolResult, toolLabel } from "../../src/legion/durable/tool-result";
@@ -203,29 +202,6 @@ const ROSTER: { where: string; tools: AgentTool[]; names: string[]; safe?: strin
     where: "reading/ingest/take-link-tool",
     tools: [buildTakeLinkTool(any({ links: () => [], origin: { place: "door", date: "" } }))],
     names: ["take_link"],
-  },
-  {
-    where: "meals",
-    tools: buildMealsCatalogTools(any({ threadId: "meals", ports: {} })),
-    names: [
-      "propose_meal_plan",
-      "apply_meal_plan",
-      "update_meals_profile",
-      "record_meals_deviation",
-      "add_shopping_items",
-      "remove_shopping_item",
-      "replace_shopping_item",
-      "refresh_meals_photos",
-      "start_prep",
-      "meals_read_plan",
-      "meals_read_prep",
-      "meals_read_shopping",
-      "meals_read_recipes",
-      "meals_read_charter",
-      "meals_read_foods",
-      "meals_read_draft",
-    ],
-    safe: ["meals_read_plan", "meals_read_prep", "meals_read_shopping", "meals_read_recipes", "meals_read_charter", "meals_read_foods", "meals_read_draft"],
   },
   {
     where: "legion/status",

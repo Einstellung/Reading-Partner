@@ -15,7 +15,7 @@ import { createDeviceStore, type DeviceIo, type DeviceSettings } from "../../../
 test("ids are unique", () => {
   const ids = EXPERIMENTS.map((e) => e.id);
   expect(new Set(ids).size).toBe(ids.length);
-  expect(ids).toEqual(["meals", "companion"]);
+  expect(ids).toEqual(["companion"]);
 });
 
 test("every name and summary key has English copy", () => {
@@ -28,49 +28,40 @@ test("every name and summary key has English copy", () => {
   }
 });
 
-test("both entries are offered on every platform", () => {
+test("all experiments are offered on every platform", () => {
   for (const platform of ["ios", "android", "macos", "windows", "linux", "unknown"]) {
-    expect(experimentsFor(platform).map((e) => e.id)).toEqual(["meals", "companion"]);
+    expect(experimentsFor(platform).map((e) => e.id)).toEqual(["companion"]);
   }
 });
 
 test("absent means off, and only true is on", () => {
-  expect(isOn(undefined, "meals")).toBe(false);
-  expect(isOn({}, "meals")).toBe(false);
-  expect(isOn({ meals: false }, "meals")).toBe(false);
-  expect(isOn({ meals: true }, "meals")).toBe(true);
-  expect(isOn({ meals: "yes" } as unknown as Record<string, boolean>, "meals")).toBe(false);
+  expect(isOn(undefined, "companion")).toBe(false);
+  expect(isOn({}, "companion")).toBe(false);
+  expect(isOn({ companion: false }, "companion")).toBe(false);
+  expect(isOn({ companion: true }, "companion")).toBe(true);
+  expect(isOn({ companion: "yes" } as unknown as Record<string, boolean>, "companion")).toBe(false);
 });
 
-// Meals sat under Intel until Intel was removed (2026-11): it showed only with both on.
-test("a map from before Intel was removed keeps Meals only where both were on", () => {
-  expect(migrateExperiments({ intel: true, meals: true })).toEqual({ meals: true });
-  expect(migrateExperiments({ intel: true, meals: false })).toEqual({ meals: false });
-  expect(migrateExperiments({ intel: false, meals: true })).toEqual({ meals: false });
-  expect(migrateExperiments({ intel: false, meals: false })).toEqual({ meals: false });
-});
-
-test("a missing field is off, and the other keys ride through", () => {
-  expect(migrateExperiments({ intel: true })).toEqual({ meals: false });
+// Retired keys (intel, meals) are stripped during migration while companion and other keys ride through.
+test("retired intel and meals keys are stripped while remaining keys survive", () => {
+  expect(migrateExperiments({ intel: true, meals: true })).toEqual({});
   expect(migrateExperiments({ intel: true, meals: true, companion: true, "read-aloud": false })).toEqual({
-    meals: true,
     companion: true,
     "read-aloud": false,
   });
 });
 
-test("a map with no Intel key is already migrated and is left alone", () => {
+test("a map with no retired keys is already migrated and is left alone", () => {
   expect(migrateExperiments(undefined)).toBeNull();
   expect(migrateExperiments({})).toBeNull();
-  expect(migrateExperiments({ meals: true, companion: true })).toBeNull();
-  expect(migrateExperiments({ meals: false })).toBeNull();
+  expect(migrateExperiments({ companion: true })).toBeNull();
+  expect(migrateExperiments({ companion: false })).toBeNull();
 });
 
 test("setting one id keeps every other key, unknown ones included", () => {
-  expect(withExperiment({ "read-aloud": true, companion: true }, "meals", true)).toEqual({
+  expect(withExperiment({ "read-aloud": true }, "companion", true)).toEqual({
     "read-aloud": true,
     companion: true,
-    meals: true,
   });
   expect(withExperiment(undefined, "companion", false)).toEqual({ companion: false });
 });
@@ -109,7 +100,6 @@ test("a patch writes the switch, keeps an unknown id on disk, and tells subscrib
   expect(told).toBe(1);
   expect(written()?.experiments).toEqual({ "read-aloud": true, companion: true });
   expect(isOn(store.experiments(), "companion")).toBe(true);
-  expect(isOn(store.experiments(), "meals")).toBe(false);
   stop();
   await store.patch({ autostart: false });
   expect(told).toBe(1);
@@ -118,6 +108,6 @@ test("a patch writes the switch, keeps an unknown id on disk, and tells subscrib
 });
 
 test("before the file is read every experiment is off", () => {
-  const { store } = storeOver({ experiments: { meals: true } });
-  expect(isOn(store.experiments(), "meals")).toBe(false);
+  const { store } = storeOver({ experiments: { companion: true } });
+  expect(isOn(store.experiments(), "companion")).toBe(false);
 });

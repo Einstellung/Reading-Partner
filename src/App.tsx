@@ -37,8 +37,6 @@ import { usePrepTrigger } from "./reading/session/use-prep-trigger";
 import { useChapterSpine } from "./reading/prep/chapters/use-chapter-spine";
 import type { HomeScreen } from "./ui/components/base/shell-nav";
 import { Vestibule } from "./ui/components/shelf/Vestibule";
-import { useMealsHost } from "./ui/components/meals/use-meals-host";
-import { MealsHost } from "./ui/components/meals/MealsHost";
 import { startDistillSweeps } from "./memory";
 import { logEvent } from "./platform/app/events";
 import { prewarmPdfiumEngine } from "./reading/engine/engine-singleton";
@@ -138,7 +136,7 @@ import {
   readSidebarCollapsed,
   writeSidebarCollapsed,
 } from "./ui/components/base/shell-sidebar";
-import { activeNavFor, reachableScreen, screenForNav } from "./ui/components/base/shell-nav";
+import { activeNavFor, screenForNav } from "./ui/components/base/shell-nav";
 import { shellPlaces } from "./ui/components/base/places";
 import { registerPlaces } from "./desk";
 import { useShellBootstrap } from "./ui/components/common/useShellBootstrap";
@@ -380,14 +378,6 @@ export default function App() {
 
     syncReport,
   } = useShellBootstrap({ settingsOpen: settingsShowing || readerSettings, pushToast });
-  // The meals line (docs/73) is this device's Meals experiment
-  // (platform/experiments). settings.meals is no longer read.
-  const mealsOn = gates.meals;
-  // A screen whose line was switched off while it was showing goes to Today.
-  useEffect(() => {
-    const reached = reachableScreen(homeScreen, { meals: mealsOn });
-    if (reached !== homeScreen) setHomeScreen(reached);
-  }, [homeScreen, mealsOn]);
   // A downloaded desktop update, drawn as a row in the sidebar (docs/76).
   const appUpdateState = useAppUpdate();
 
@@ -1272,9 +1262,6 @@ export default function App() {
   // Lumen pressed over the page opens this book's lesson, not Lumen's own
   // conversation (lesson-entry.ts openLessonDoor).
   useEffect(() => (inReader ? registerLessonDoor(openBookThread) : undefined), [inReader, openBookThread]);
-  // The meals line's state, held by the shell rather than by its screens so the
-  // prep run, its call and the conversation outlive the screen being shown.
-  const mealsHost = useMealsHost({ enabled: mealsOn, screen: inReader ? null : homeScreen, onNavigate: setHomeScreen });
 
   const openShelfBook = useCallback(async (bookId: string) => {
     for (const topic of topics ?? []) {
@@ -1534,7 +1521,6 @@ export default function App() {
             }}
             settingsAlert={syncReport.alert !== "none"}
             collapsed={shellSidebarCollapsed}
-            meals={mealsOn}
           />
         )}
         {/* Sidebar sits on the LEFT (Zotero iPad Annotations position); the
@@ -1674,16 +1660,6 @@ export default function App() {
                 bubbleRef={homeLumen.bubbleRef}
               />
             </div>
-          )}
-
-          {!inReader && (
-            <MealsHost
-              host={mealsHost}
-              screen={homeScreen}
-              onNavigate={setHomeScreen}
-              enabled={mealsOn}
-              onTopicsChanged={() => void refreshTopics()}
-            />
           )}
 
           {!inReader && settingsShowing && (

@@ -172,7 +172,6 @@ function originOf(value: unknown): BoxOrigin | null {
     if (typeof o.date !== "string") return null;
     return { place: "door", date: o.date };
   }
-  if (o.place === "meals") return { place: "meals" };
   return null;
 }
 
@@ -187,7 +186,6 @@ export function originLabel(origin: BoxOrigin): string {
       ? "a book you were reading"
       : `a book you were reading, p. ${origin.page}`;
   }
-  if (origin.place === "meals") return "the meals conversation";
   if (origin.place === "talk") return "coaching a talk";
   if (origin.place === "retell") return "a retell";
   return `at the door, ${origin.date}`;

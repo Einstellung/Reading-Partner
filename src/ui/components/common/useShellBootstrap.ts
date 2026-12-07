@@ -12,7 +12,6 @@
 // articles there) and everything the values are drawn with.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useExperiment } from "./use-experiment";
 import { onStoreError } from "../../../platform/app/store-errors";
 import {
   registerPullRoute,
@@ -43,12 +42,6 @@ import {
   type ProviderId,
   type ProviderInfo,
 } from "../../../ai";
-import { registerMealsDesk } from "../../../meals/desk";
-import "../../../meals/plan/merge";
-import "../../../meals/draft-store";
-import { registerMealsRole } from "../../../meals/conversation/role";
-import { registerMealsDelivery } from "../../../meals/conversation/deliver";
-import { registerMealsBell } from "../../../reading/turn/meals-bell";
 import { registerReadingDistillSources } from "../../../reading/distill/source";
 import { registerReadingDesk } from "../../../reading/desk";
 import { registerBookDelivery } from "../../../reading/turn/deliver";
@@ -58,11 +51,6 @@ import { registerThinkWorker } from "../../../soul/think";
 import { registerIngestUrlWorker } from "../../../reading/ingest/url-worker";
 import { registerSourceSiteAdapters } from "../../../sources/plugins/all";
 import { registerXLinkReader } from "../../../reading/ingest/x/live";
-import { registerMealsPhotosWorker } from "../../../meals/photos/photo-worker";
-import { startMealsUserDishes } from "../../../meals/dishes/user-dishes";
-import { registerMealsWritables } from "../../../meals/writable";
-import { startMealsPhotoHousekeeping } from "../../../meals/photos/photo-sweep";
-import { startMealsRecipeHousekeeping } from "../../../meals/live";
 import { registerProseAdjudicateWorker } from "../../../memory/adjudicate/live";
 import { deleteIfUnreferenced } from "../../../reading/delete/delete-book";
 import { liveLibraryGcMarker } from "../../../reading/delete/library-gc";
@@ -257,22 +245,8 @@ export function bootDomains(): void {
   // fetches a pasted link as a web page (docs/85).
   registerSourceSiteAdapters();
   registerXLinkReader();
-  // The week's photographs, searched in the hidden webview on whichever device
-  // has one (docs/73 图片). Registered on every device, and refused at once on
-  // one that has no webview: the run is `local`, so the only device that may
-  // start one is the device that can do it (photo-sweep.ts, pitfall 380).
-  registerMealsPhotosWorker();
-  // The reader's own dishes, which the planner reads beside the seed library
-  // (docs/platform/687): held in memory, so read now and again on each pull.
-  startMealsUserDishes();
-  // The draft, the saved plan and those dishes, as edit_data changes them (docs/platform/687 三餐).
-  registerMealsWritables();
   registerBookDelivery();
   registerDoorDelivery();
-  registerMealsDelivery();
-  // Their bells now run on the durable runtime; the openers above stay for the
-  // old soul sessions recover.ts finishes.
-  registerMealsBell();
   // Settling a prose file sync parked a conflict copy of, with a model (docs/59
   // §6). Registered on every device: whichever sees the run first executes it.
   registerProseAdjudicateWorker();
@@ -289,8 +263,6 @@ export function bootDomains(): void {
   registerTranslateBookWorker();
   registerRetellDesk();
   registerRehearsalDesk();
-  registerMealsDesk();
-  registerMealsRole();
   // Reclamation (docs/80), on every device for its own disk while it is in use:
   // once after start-up, then hourly. A domain's garbage marker is registered in
   // this function with the rest of its startup; the generic retention rules
@@ -422,21 +394,6 @@ export function useShellBootstrap({
   useEffect(() => {
     applyCompanionNameSetting(settings);
   }, [settings.companionName]);
-
-  // The week's photographs are looked for here, from the synced week, on the
-  // machine that can search (docs/73 图片). Started when the meals screen is
-  // switched on rather than at boot: a household not using it should not have a
-  // pass reading two files on every pull. Idempotent, so turning the setting on
-  // mid-session starts it and nothing starts it twice.
-  // The week's recipes are written on the same switch, on every device (docs/73 做法页).
-  // The switch is the Meals experiment (platform/experiments), which counts
-  // only while Intel is on; settings.meals is no longer read.
-  const mealsOn = useExperiment("meals");
-  useEffect(() => {
-    if (!mealsOn) return;
-    startMealsPhotoHousekeeping();
-    startMealsRecipeHousekeeping();
-  }, [mealsOn]);
 
   const syncReport = useSyncHealth();
   const syncToastedRef = useRef(false);

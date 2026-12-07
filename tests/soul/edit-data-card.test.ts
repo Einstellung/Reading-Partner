@@ -37,7 +37,7 @@ async function editData(raise?: (card: HousekeeperConfirmCard) => void): Promise
   const desk = await openDesk([], { settings: DEFAULT_SETTINGS, thread: { key: "door-test", id: "t1" } });
   const turn = await assembleTurn({
     desk,
-    origin: { place: "meals" },
+    origin: { place: "door", date: "2026-10-14" },
     ...(raise ? { raiseConfirmCard: raise } : {}),
   });
   const tool = turn!.tools.find((t) => t.name === "edit_data")!;
@@ -55,7 +55,7 @@ test("a gated change in a soul turn raises its card on the surface's port and wr
   expect(cards[0]).toMatchObject({ kind: "housekeeper-confirm", dataKind: NOTES_KIND, gate: "replace", lines: ["Title: Market"] });
   expect(pendings()).toEqual([`housekeeper-pending/${cards[0]!.pendingId}.json`]);
   const record = JSON.parse(disk.files.get(pendings()[0]!)!) as { initiator: unknown };
-  expect(record.initiator).toEqual({ threadId: "t1", place: "meals" });
+  expect(record.initiator).toEqual({ threadId: "t1", place: "door" });
   expect(JSON.parse(disk.files.get(NOTES_PATH)!).title).toBe("Groceries");
 });
 

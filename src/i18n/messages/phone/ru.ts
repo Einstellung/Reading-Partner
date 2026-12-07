@@ -42,7 +42,6 @@ export default {
   "savedList.summaryOnly": "только сводка",
 
   "home.briefingLabel": "Сегодняшняя сводка",
-  "home.mealsLabel": "Питание",
   "home.savedLabel": "Сохранённое",
   "home.intelLabel": "Разведка",
   "home.savedEmpty": "Пока ничего не сохранено. Сохраните статью из сводки, и она будет ждать здесь.",

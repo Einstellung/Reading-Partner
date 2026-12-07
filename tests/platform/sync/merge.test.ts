@@ -50,8 +50,8 @@ test("the files the app writes are classified by what they hold", () => {
   expect(strategyFor("topics.json")).toBe("topics");
   expect(strategyFor("reading-state.json")).toBe("records");
   expect(strategyFor("saved-articles.json")).toBe("records");
-  expect(strategyFor("info-meals-photos.json")).toBe("records");
-  expect(strategyFor("info-meals-dishes.json")).toBe("records");
+  expect(strategyFor("pictures.json")).toBe("records");
+  expect(strategyFor("info-link-records.json")).toBe("records");
   expect(strategyFor("legion/ledger/2026-09-15.jsonl")).toBe("records");
   // One line per deleted observation. Records because nothing else propagates a
   // deletion: this module removes no file, so an observation deleted on one
@@ -241,17 +241,17 @@ test("two devices each keeping an article keep both", () => {
   expect(out.copies).toEqual([]);
 });
 
-// The dish library merges per dish. Keyed by dish id, the same on both devices;
+// Picture records merge per picture id. Keyed by id, the same on both devices;
 // `version` sits beside the map as a wrapper key and has to survive the merge.
 test("a keyed map merges per key and keeps the wrapper", () => {
-  const dish = (name: string) => ({ name, cuisine: "home", addedAt: 1 });
-  const base = json({ version: 1, dishes: { a: dish("one") } });
-  const local = json({ version: 1, dishes: { a: dish("one"), b: dish("two") } });
-  const remote = json({ version: 1, dishes: { a: dish("one"), c: dish("three") } });
-  const out = merge("info-meals-dishes.json", base, local, remote);
-  const parsed = JSON.parse(text(out.merged)) as { version: number; dishes: Record<string, unknown> };
+  const pic = (prompt: string) => ({ prompt, state: "done", addedAt: 1 });
+  const base = json({ version: 1, pictures: { a: pic("one") } });
+  const local = json({ version: 1, pictures: { a: pic("one"), b: pic("two") } });
+  const remote = json({ version: 1, pictures: { a: pic("one"), c: pic("three") } });
+  const out = merge("pictures.json", base, local, remote);
+  const parsed = JSON.parse(text(out.merged)) as { version: number; pictures: Record<string, unknown> };
   expect(parsed.version).toBe(1);
-  expect(Object.keys(parsed.dishes).sort()).toEqual(["a", "b", "c"]);
+  expect(Object.keys(parsed.pictures).sort()).toEqual(["a", "b", "c"]);
   expect(out.dropped).toEqual([]);
   expect(out.copies).toEqual([]);
 });

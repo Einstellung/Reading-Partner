@@ -117,8 +117,6 @@ export default {
 
   "optional.intro":
     "外部服务的密钥与可选的本机下载，每一项都是可选的。",
-  "optional.meals": "三餐",
-  "optional.mealsHint": "规划一周的早餐、午餐和晚餐，维护购物清单，吃了别的也可以告诉它。",
   "optional.lessonPrep": "备课",
   "optional.s2Key": "Semantic Scholar API 密钥",
   "optional.s2Placeholder": "可选",
@@ -149,8 +147,6 @@ export default {
   "optional.onDeviceVoiceUpdateHint": "仓库已有新版离线语音模型（约 {mb} MB），点击替换即可更新到最新版。",
 
   "experiments.intro": "还没做完的功能。每一项默认关，在这台设备上打开才出现。关掉只是不显示，不删任何数据，再打开全部回来。",
-  "experiments.meals.name": "三餐",
-  "experiments.meals.summary": "规划一周的饭菜，维护购物清单。",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary": "右下角的伙伴：长按说话或打字、贴链接给它、它交回东西的盒子。",
 } satisfies Translation<typeof en>;

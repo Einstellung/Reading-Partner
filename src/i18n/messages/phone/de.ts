@@ -37,7 +37,6 @@ export default {
   "savedList.summaryOnly": "nur Zusammenfassung",
 
   "home.briefingLabel": "Das heutige Briefing",
-  "home.mealsLabel": "Mahlzeiten",
   "home.savedLabel": "Gespeichert",
   "home.intelLabel": "Intel",
   "home.savedEmpty": "Noch nichts gespeichert. Speichere einen Artikel aus dem Briefing, und er wartet hier.",

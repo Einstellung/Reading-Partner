@@ -1,6 +1,5 @@
 import type { BoxCardContext } from "../../../box/card-context";
 import type { BoxItem, BoxOrigin } from "../../../box/types";
-import { MEALS_BOOK_ID, MEALS_THREAD_ID } from "../../../meals/conversation/anchor";
 import { loadAnnotations } from "../../../platform/app/annotations";
 import { annotationPage, chatAnchorOf, type Annotation } from "../../../platform/app/reader-contract";
 import { listSupplements } from "../../../platform/app/supplements";
@@ -40,7 +39,6 @@ export function boxCardContext(
 function originalAddress(origin: Exclude<BoxOrigin, { place: "book" }>): { key: string; threadId?: string } | null {
   switch (origin.place) {
     case "door": return { key: doorKey(origin.date) };
-    case "meals": return { key: MEALS_BOOK_ID, threadId: MEALS_THREAD_ID };
     case "talk": return { key: talkThreadKey(origin.outlineId), threadId: origin.outlineId };
     case "retell": return { key: retellThreadKey(origin.retellId), threadId: origin.retellId };
   }

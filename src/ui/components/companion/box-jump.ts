@@ -3,7 +3,6 @@ import { annotationPage, isPageMark, type Annotation } from "../../../platform/a
 import { intakeIdOfItem } from "../../../reading/ingest/intake-box";
 import type { Citation } from "../../../reading/prep/anchors";
 import { markedPassage } from "./box-context";
-import type { ExperimentGates } from "../base/experiment-gates";
 
 /** The source door conversation of a pinned link intake. */
 export type DoorFocus = { intakeId: string };
@@ -57,14 +56,9 @@ export function stateAfterFollow(item: Pick<BoxItem, "kind" | "body">): BoxItemS
   return staysUntilDecided(item) ? null : "told";
 }
 
-/**
- * The cards of a line whose experiment is off are not drawn (platform/experiments):
- * one from the meals page while meals is hidden. They stay in the box untouched
- * and come back with the switch.
- */
 export function shownBoxItems<T extends Pick<BoxItem, "origin" | "kind" | "body">>(
   items: readonly T[],
-  gates: Pick<ExperimentGates, "meals">,
+  _gates: Record<string, boolean | undefined> = {},
 ): T[] {
-  return items.filter((item) => gates.meals || item.origin.place !== "meals");
+  return [...items];
 }

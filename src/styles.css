@@ -75,17 +75,6 @@
        soft chips (ui/button.tsx "soft-selected"). */
     --accent-line: #52664e;
 
-    /* The prep timeline's pot rails (meals/MealsTimeline.tsx): one colour per
-       pot, drawn only as lines, dots and short labels, the way --accent-line
-       is. Muted earth tones a step apart in hue so three or four pots side by
-       side stay told apart on the ground and on the paper tint; the third is
-       the green itself. */
-    --rail-1: #a8701f;
-    --rail-2: #a3473a;
-    --rail-3: var(--accent-line);
-    --rail-4: #3f6a8a;
-    --rail-5: #7a5378;
-
     /* The covers of books with no cover image (shelf/typeset-cover.ts): a soft
        tint each, picked per book, and an ink for the title and the rule on it.
        Muted and a step off the paper, so a shelf of them reads as cloth

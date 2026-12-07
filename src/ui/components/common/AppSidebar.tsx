@@ -15,7 +15,7 @@ import { useRef } from "react";
 
 import appIcon from "../../assets/app-icon.png";
 import { useT } from "../../../i18n";
-import { IconBooks, IconMeals, IconGear, IconSidebar, IconToday } from "../base/icons";
+import { IconBooks, IconGear, IconSidebar, IconToday } from "../base/icons";
 import { shellNavItems, type ShellNavId } from "../base/shell-nav";
 import {
   SIDEBAR_ROW_ACTIVE,
@@ -34,7 +34,6 @@ const SIDEBAR_ID = "shell-sidebar";
 
 const ICONS: Record<ShellNavId, (p: { size?: number }) => JSX.Element> = {
   today: IconToday,
-  meals: IconMeals,
   topics: IconBooks,
   settings: IconGear,
 };
@@ -106,9 +105,6 @@ export default function AppSidebar(props: {
   // anything from `lg` up; below it the class strings resolve to the rail
   // either way.
   collapsed: boolean;
-  // Whether the meals line is shown (the Meals experiment, docs/73). Off, and
-  // its row is not in the column at all.
-  meals?: boolean;
 }) {
   const t = useT();
   const collapsed = props.collapsed;
@@ -127,9 +123,7 @@ export default function AppSidebar(props: {
         <div className="flex min-w-0 flex-1 items-center">{wordmark}</div>
       </div>
 
-      {shellNavItems({
-        meals: props.meals === true,
-      }).map((item) => (
+      {shellNavItems().map((item) => (
         <Row
           key={item.id}
           label={t(item.labelKey)}

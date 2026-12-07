@@ -120,8 +120,6 @@ export default {
 
   "optional.intro":
     "외부 서비스용 키와 기기 내 다운로드로 모두 선택 사항입니다.",
-  "optional.meals": "식단",
-  "optional.mealsHint": "일주일의 아침, 점심, 저녁을 계획하고 장보기 목록을 관리하며, 다른 것을 먹었을 때 알려 줄 수 있습니다.",
   "optional.lessonPrep": "수업 준비",
   "optional.s2Key": "Semantic Scholar API 키",
   "optional.s2Placeholder": "선택 사항",
@@ -153,8 +151,6 @@ export default {
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",
-  "experiments.meals.name": "Meals",
-  "experiments.meals.summary": "Plan the week's meals and keep the shopping list.",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",

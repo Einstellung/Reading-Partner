@@ -19,7 +19,6 @@ import { displayFileTitle } from "../shelf/file-title";
 import { bookIdsIn, cardsHere } from "./box-cards";
 import { loadBoxCardContext } from "./box-context";
 import { shownBoxItems } from "./box-jump";
-import { useExperiment } from "../common/use-experiment";
 
 // Whether this device has the intake a box item stands for.
 const hasIntakeHere = (intakeId: string) => readIntake(intakeId).then((intake) => intake !== null);
@@ -77,11 +76,8 @@ export function useBoxItems(): BoxItems {
       stop();
     };
   }, []);
-  // Filtered at the end rather than in the read: a flip redraws at once, and
-  // nothing is written back.
-  const meals = useExperiment("meals");
   return useMemo(
-    () => ({ ...state, items: shownBoxItems(state.items, { meals }) }),
-    [state, meals],
+    () => ({ ...state, items: shownBoxItems(state.items) }),
+    [state],
   );
 }

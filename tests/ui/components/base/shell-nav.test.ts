@@ -14,22 +14,15 @@ import {
 } from "../../../../src/ui/components/base/shell-nav";
 
 test("the sidebar's items are in the order a day uses them", () => {
-  expect(SHELL_NAV_ITEMS.map((i) => i.id)).toEqual(["today", "meals", "topics"]);
-  expect(SHELL_NAV_ITEMS.map((i) => translate("en", i.labelKey))).toEqual(["Today", "Meals", "Topics"]);
-});
-
-// Meals is opt-in (settings.meals, docs/73), and off it is not in the column
-// at all — the reader having said no is not a reason to show them a row.
-test("Meals is drawn only when it is switched on, in its own place", () => {
-  expect(shellNavItems({ meals: false }).map((i) => i.id)).toEqual(["today", "topics"]);
-  expect(shellNavItems({ meals: true }).map((i) => i.id)).toEqual(["today", "meals", "topics"]);
-  expect(reachableScreen("meals-day")).toBe("meals-day");
+  expect(SHELL_NAV_ITEMS.map((i) => i.id)).toEqual(["today", "topics"]);
+  expect(SHELL_NAV_ITEMS.map((i) => translate("en", i.labelKey))).toEqual(["Today", "Topics"]);
+  expect(shellNavItems().map((i) => i.id)).toEqual(["today", "topics"]);
 });
 
 test("each item opens its screen", () => {
   expect(screenForNav("today")).toBe("vestibule");
-  expect(screenForNav("meals")).toBe("meals");
   expect(screenForNav("topics")).toBe("library");
+  expect(reachableScreen("vestibule")).toBe("vestibule");
 });
 
 // Round trip: whatever an item opens lights that same item back up, or the
@@ -40,15 +33,8 @@ test("what an item opens lights that item", () => {
   }
 });
 
-// A room of the meals page — one day, a recipe — is reached from it and goes
-// back to it, so it is still Meals as far as the sidebar is concerned.
-test("the meals page's rooms keep Meals lit", () => {
-  expect(activeNavFor("meals-day")).toBe("meals");
-  expect(activeNavFor("meals-recipe")).toBe("meals");
-});
-
 test("no screen is left without an item, and the reader has none", () => {
-  const screens: HomeScreen[] = ["vestibule", "library", "meals", "settings"];
+  const screens: HomeScreen[] = ["vestibule", "library", "settings"];
   for (const s of screens) expect(activeNavFor(s)).not.toBe(null);
   expect(activeNavFor(null)).toBe(null);
 });

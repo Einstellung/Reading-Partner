@@ -92,12 +92,12 @@ test("two devices signed in to different providers each keep their own through a
 test("a save leaves the old build's provider keys in settings.json as they were", async () => {
   const shared = account({ ...DEFAULT_SETTINGS, defaultProviderId: "deepseek", defaultModelId: "x" });
   const d = makeDevice(shared);
-  d.store.save({ ...(await d.store.load()), defaultProviderId: "openai", defaultModelId: GPT, meals: true });
+  d.store.save({ ...(await d.store.load()), defaultProviderId: "openai", defaultModelId: GPT, aiLanguage: "zh-CN" });
   await d.store.flush();
   const file = JSON.parse(shared.text ?? "{}") as Record<string, unknown>;
   expect(file.defaultProviderId).toBe("deepseek");
   expect(file.defaultModelId).toBe("x");
-  expect(file.meals).toBe(true);
+  expect(file.aiLanguage).toBe("zh-CN");
   expect(d.device.defaultProviderId).toBe("openai");
 });
 

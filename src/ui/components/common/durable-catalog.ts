@@ -34,7 +34,6 @@ import { buildReadPageTool } from "../../../sources/read-page-tool";
 import { buildResearchAgent } from "../../../reading/papers/research-agent";
 import { subagentTool } from "../../../legion/subagent/tool";
 import { buildTakeLinkTool } from "../../../reading/ingest/take-link-tool";
-import { buildMealsCatalogTools } from "../../../meals/tools";
 import { buildBackgroundStatusTool } from "../../../legion/status/tool";
 import { buildWebSearchTool } from "../../../websearch/tool";
 import { buildDrawPictureTool } from "../../../pictures/tool";
@@ -81,7 +80,6 @@ export function appToolCatalog(): AgentTool[] {
     buildRenderVisualTool({ threadId: "catalog" }),
     subagentTool(buildResearchAgent(inert({})), inert({})),
     buildTakeLinkTool(inert({ links: () => [], origin: { place: "door", date: "" } })),
-    ...buildMealsCatalogTools(inert({ threadId: "", ports: {} })),
     // The door's look at background work (legion/status).
     buildBackgroundStatusTool(inert({})),
     // run_code, which every soul turn and sub-agent mounts over its reads (docs/soul/686).

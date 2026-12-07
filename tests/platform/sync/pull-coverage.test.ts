@@ -16,10 +16,6 @@
 import { expect, test } from "bun:test";
 import { PALACE } from "../../../src/palace";
 import { PICTURES_PULL_ROUTE } from "../../../src/pictures/watch";
-import { MEALS_DISHES_PULL_ROUTE } from "../../../src/meals/dishes/user-dishes";
-import { MEALS_PHOTOS_PULL_ROUTE } from "../../../src/meals/photos/photo-sweep";
-import { MEALS_PICTURES_PULL_ROUTE } from "../../../src/meals/photos/dish-draw-sweep";
-import { MEALS_DRAFT_PULL_ROUTE } from "../../../src/meals/draft-store";
 import {
   BOOK_CACHE_PULL_ROUTE,
   dispatchPull,
@@ -40,10 +36,6 @@ const ROUTES: PullMatcher[] = [
   SHELF_PULL_ROUTE,
   KEPT_ARTICLES_PULL_ROUTE,
   SETTINGS_PULL_ROUTE,
-  MEALS_PHOTOS_PULL_ROUTE,
-  MEALS_PICTURES_PULL_ROUTE,
-  MEALS_DISHES_PULL_ROUTE,
-  MEALS_DRAFT_PULL_ROUTE,
   PICTURES_PULL_ROUTE,
 ];
 
@@ -53,7 +45,6 @@ const ROUTES: PullMatcher[] = [
 const NO_IN_MEMORY_STATE: Record<string, string> = {
   "user-profile.md": "retired at 0.18 (docs/48): nothing reads it, and the file is left alone",
   "info-profile.md": "the profile's old name, retired with it",
-  "info-meals-recipes.json": "a recipe is read from disk when its page opens, and written once under its own key",
   "info-link-records.json": "the link records are read from disk and written back in one go, at the end of an ingest",
   "retell-": "a retell is read from disk when it is opened",
   "outline-": "a talk's outline is read from disk when it is opened, and again before each edit",
@@ -179,15 +170,6 @@ test("the routes claim the files their subscribers used to", () => {
   expect(claim("threads-retell-t1.json")).toBe("book-caches");
 });
 
-// Not a cache to drop: neither store holds anything between calls. The route is
-// what tells the machine with the hidden webview that a week applied on the
-// phone has arrived and wants its photographs searched for (docs/73 图片).
-test("the week and its photograph cache reach the machine that searches", () => {
-  expect(claim("info-meals.json")).toBe("meals");
-  expect(claim("info-meals-photos.json")).toBe("meals");
-  expect(MEALS_PHOTOS_PULL_ROUTE.matches("info-labs.json")).toBe(false);
-});
-
 // The bodies are the point of the split (docs/21): the index stays hot and
 // small, the bodies go cold. Both halves have to be in range — an index whose
 // bodies were left behind is a list of titles on the other device.
@@ -210,7 +192,7 @@ test("the data channel carries visual PNGs under their content hashes", () => {
 
 test("a route hears only its own files", () => {
   expect(SHELF_PULL_ROUTE.matches("annotations-abc.json")).toBe(false);
-  expect(BOOK_CACHE_PULL_ROUTE.matches("info-meals.json")).toBe(false);
+  expect(BOOK_CACHE_PULL_ROUTE.matches("library.json")).toBe(false);
   expect(SETTINGS_PULL_ROUTE.matches("device.json")).toBe(false);
 });
 

@@ -23,7 +23,8 @@ const { CardRegistryContext } = await import("../../../../src/ui/components/chat
 const { CardRegistryProvider } = await import("../../../../src/ui/components/CardRegistryProvider");
 const { CARD_REGISTRY } = await import("../../../../src/ui/components/cardRegistry");
 const { MessageList } = await import("../../../../src/ui/components/chat/MessageList");
-const MealsHostModule = await import("../../../../src/ui/components/meals/MealsHost");
+const VestibuleModule = await import("../../../../src/ui/components/shelf/Vestibule");
+const PhoneHomeModule = await import("../../../../src/ui/components/phone/PhoneHome");
 
 const DECISION: RetellDecisionCardData = {
   kind: "retell-decision",
@@ -130,44 +131,43 @@ test("an old weekly meals-plan card draws nothing", () => {
   expect(html).not.toContain("[object");
 });
 
-// The shells themselves. Each mounts MealsHost where its screens go, and every
-// chat either of them shows is under that point in the tree — so a chat is put
-// there and asked to render a card. Under the provider the card comes out;
-// orphaned, the same chat renders nothing at all and says nothing about it,
-// which is what the test above ("a chat mounted with no provider renders no
-// card") is the control for.
-//
-// This replaces a read of the shells' source for "<CardRegistryProvider>" and
-// "</CardRegistryProvider>" appearing somewhere in the file, which is true of a
-// shell whose closing tag sits against its opening one with every chat outside
-// both.
-//
-// MealsHost is swapped for the chat rather than driven into opening its own: the
-// meals call arrives through an agent turn, which does not belong in this test.
-// The swap is spyOn on the module's export (docs/pitfall/122), so the shells are
-// mounted exactly as they are written.
+// The shells themselves. Each mounts its home screen under CardRegistryProvider,
+// so a chat probe rendered in place of that screen proves CardRegistryProvider
+// wraps the tree.
 function ChatProbe() {
   return <MessageList messages={rowWithCard()} />;
 }
 
-for (const [shell, load] of [
-  ["App", () => import("../../../../src/App")],
-  ["PhoneApp", () => import("../../../../src/PhoneApp")],
-] as const) {
-  test(`a chat where ${shell} mounts its screens renders its card`, async () => {
-    const restore = hushShell();
-    const spy = spyOn(MealsHostModule, "MealsHost").mockImplementation(ChatProbe);
-    try {
-      const Shell = (await load()).default;
-      const { container } = render(<Shell />);
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-      expect(container.textContent).toContain("Endings");
-      expect(container.textContent).toContain("the 1962 data does the work");
-    } finally {
-      spy.mockRestore();
-      restore();
-    }
-  });
-}
+test("a chat where App mounts its screens renders its card", async () => {
+  const restore = hushShell();
+  const spy = spyOn(VestibuleModule, "Vestibule").mockImplementation(ChatProbe);
+  try {
+    const Shell = (await import("../../../../src/App")).default;
+    const { container } = render(<Shell />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).toContain("Endings");
+    expect(container.textContent).toContain("the 1962 data does the work");
+  } finally {
+    spy.mockRestore();
+    restore();
+  }
+});
+
+test("a chat where PhoneApp mounts its screens renders its card", async () => {
+  const restore = hushShell();
+  const spy = spyOn(PhoneHomeModule, "default").mockImplementation(ChatProbe);
+  try {
+    const Shell = (await import("../../../../src/PhoneApp")).default;
+    const { container } = render(<Shell />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).toContain("Endings");
+    expect(container.textContent).toContain("the 1962 data does the work");
+  } finally {
+    spy.mockRestore();
+    restore();
+  }
+});

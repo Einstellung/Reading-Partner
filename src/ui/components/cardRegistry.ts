@@ -13,7 +13,6 @@
 
 import { ASIDE_CARD_REGISTRY } from "./reader/AsideCard";
 import type { CardRegistry } from "./chat/chatParts";
-import { MEALS_CARD_REGISTRY } from "./meals/MealsCards";
 import { BOX_CARD_REGISTRY } from "./companion/BoxCard";
 import { COMPANION_CARD_REGISTRY } from "./companion/IntakeCard";
 import { READING_CARD_REGISTRY } from "./reader/RetellCard";
@@ -22,7 +21,6 @@ import { TOPIC_PROPOSAL_CARD_REGISTRY } from "./chat/TopicProposalCard";
 
 export const CARD_REGISTRY: CardRegistry = {
   ...TOPIC_PROPOSAL_CARD_REGISTRY,
-  ...MEALS_CARD_REGISTRY,
   ...READING_CARD_REGISTRY,
   ...ASIDE_CARD_REGISTRY,
   ...COMPANION_CARD_REGISTRY,

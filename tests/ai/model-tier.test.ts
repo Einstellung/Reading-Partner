@@ -32,7 +32,7 @@ function persist(over: Partial<Settings>): void {
   );
 }
 
-const EVERYDAY: ThinkingKind[] = ["prep", "distill", "meals"];
+const EVERYDAY: ThinkingKind[] = ["prep", "distill"];
 const TALK: ThinkingKind[] = ["chat"];
 
 // The table itself, read straight. Which work is everyday is a decision made in
@@ -103,9 +103,6 @@ test("each kind reads its own effort setting", async () => {
   expect((await resolveModel("chat")).reasoning).toBe("high");
   expect((await resolveModel("prep")).reasoning).toBe("medium");
   expect((await resolveModel("distill")).reasoning).toBe("high");
-  // The meals turn borrows the conversational effort rather than adding a
-  // setting of its own.
-  expect((await resolveModel("meals")).reasoning).toBe("high");
   // "off" means no reasoning is passed at all, not a level named off.
   persist({ defaultModelId: "chat-model", prepThinking: "off" });
   expect((await resolveModel("prep")).reasoning).toBeUndefined();
