@@ -35,10 +35,26 @@ export interface LiveCallHooks {
   /** A result the reader asked to see (the front's `show`). */
   onShow?: (card: FrontCard) => void;
   /**
-   * How many of this call's background runs are in flight, reported when it
-   * may have changed: a phase change, or a run coming back.
+   * How many of this call's background runs are in flight, and the tool the
+   * latest of them last called (null before its first), reported when it may
+   * have changed: a phase change, a run coming back, and every
+   * RUNNING_POLL_MS while one is out, because a run's progress line moves
+   * without telling anyone.
    */
-  onRunning?: (running: number) => void;
+  onRunning?: (running: number, tool: string | null) => void;
+}
+
+/** How often a run in flight is looked at again for the tool it is in. */
+export const RUNNING_POLL_MS = 500;
+
+/**
+ * The tool a background run last called, from the progress line the runner
+ * writes for it (legion/runner/runner.ts: `read_pages (round 2)`). Null for
+ * anything else, the finished summary included.
+ */
+export function toolOfProgress(progress: string | undefined): string | null {
+  const m = progress ? /^([A-Za-z0-9_]+) \(round \d+\)$/.exec(progress) : null;
+  return m ? m[1] : null;
 }
 
 /** Where one call is held. */
@@ -161,7 +177,16 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
     front,
     kickoff: (spec.kickoff ?? voiceOpeningKickoff)(locale),
   });
-  const report = () => spec.onRunning?.(front.list().filter((row) => row.status === "running").length);
+  let poll: ReturnType<typeof setInterval> | null = null;
+  const report = () => {
+    const running = front.list().filter((row) => row.status === "running");
+    spec.onRunning?.(running.length, toolOfProgress(running[running.length - 1]?.progress));
+    if (running.length > 0 && poll === null) poll = setInterval(report, RUNNING_POLL_MS);
+    if (running.length === 0 && poll !== null) {
+      clearInterval(poll);
+      poll = null;
+    }
+  };
   // Open from the first phase past idle until it falls back to idle or the call
   // is stopped: what the program says in the call goes through the front.
   let closeCall: (() => void) | null = null;
@@ -189,7 +214,9 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
       closed();
       await call.stop();
       for (const off of reporting) off();
-      spec.onRunning?.(0);
+      if (poll !== null) clearInterval(poll);
+      poll = null;
+      spec.onRunning?.(0, null);
       await front.close();
       spec.afterStop?.();
     },

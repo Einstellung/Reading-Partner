@@ -10,19 +10,22 @@
 
 import type { TurnActivity } from "../../../ai/turn-view/activity";
 import type { Attention } from "./companion-motion";
+import { workKindOf, type WorkKind } from "./pose";
 
 /**
- * The shortest a stretch at the laptop lasts. It takes 300 ms to come out
- * (laptop-act.ts) and the crossfade between acts another 280 ms, so a 50 ms
- * tool call with no floor under it would flash the laptop rather than show it.
- * The floor leaves it standing, whole, for a moment before it goes away.
+ * The shortest a stretch of work lasts. The working pose takes 300 ms to come
+ * in (pose.ts), so a 50 ms tool call with no floor under it would flash the
+ * pose rather than show it. The floor leaves it standing, whole, for a moment
+ * before it goes away.
  */
 export const WORK_DWELL_MS = 900;
 
 /**
  * How long the desk stays interesting after the last tool came back. A turn
  * that calls three tools in a row leaves gaps of a few milliseconds between
- * them, and without this the laptop would come and go once per tool.
+ * them, and without this the eyes would come and go once per tool. The longer
+ * gaps — the model's own step between two tools — are bridged by the pose's
+ * hold (pose.ts POSE_LINGER_MS), not by the eyes.
  */
 export const WORK_LINGER_MS = 400;
 
@@ -37,11 +40,18 @@ export interface CompanionActivity {
   workSince: number | null;
   /** When the last tool of the current stretch came back. */
   lastEndAt: number | null;
+  /** The tool started last, which is what the work looks like. */
+  lastTool: string | null;
 }
 
 /** Nothing has happened. */
 export function noActivity(): CompanionActivity {
-  return { running: 0, workSince: null, lastEndAt: null };
+  return { running: 0, workSince: null, lastEndAt: null, lastTool: null };
+}
+
+/** Typing or reading, after the tool started last; it stays through the linger. */
+export function workFrom(state: CompanionActivity): WorkKind {
+  return workKindOf(state.lastTool);
 }
 
 /** When the glance would end, were nothing else to happen. */
@@ -84,10 +94,11 @@ export function applyActivity(
       running: state.running + 1,
       workSince: fresh ? now : (state.workSince ?? now),
       lastEndAt: fresh ? null : state.lastEndAt,
+      lastTool: event.name,
     };
   }
   if (state.running === 0) return state;
-  return { running: state.running - 1, workSince: state.workSince, lastEndAt: now };
+  return { ...state, running: state.running - 1, lastEndAt: now };
 }
 
 /**

@@ -8,8 +8,10 @@
 // the arithmetic behind it.
 //
 // It performs acts rather than animating states: listen (watch you), think
-// (quiet, the light inside a step brighter), check (work at a small laptop while
-// a tool runs, laptop-act.ts) and speak (look back and talk). The act is the phase crossed with where the attention is, the
+// (quiet, the light inside a step brighter), check (work while a tool runs) and
+// speak (look back and talk). Thinking and checking swap the whole live figure
+// for a drawn pose — a paw under the cheek, typing, reading — crossfaded in over
+// it (pose.ts). The act is the phase crossed with where the attention is, the
 // eye direction and the three mouth shapes carry it, and one act dissolves into
 // the next over ACT_EASE_MS. Nothing grows: the body is one size in one corner
 // for the whole call.
@@ -37,6 +39,7 @@ import {
 	useRef,
 	useState,
 	type ComponentProps,
+	type CSSProperties,
 	type ReactNode,
 } from "react";
 
@@ -94,10 +97,13 @@ import {
 	easeToward,
 	type CaseReach,
 } from "./case-motion";
-import { laptopPose, laptopRect, stepLaptop } from "./laptop-act";
+import { POSE_FADE_IN, POSE_FADE_OUT, poseRect, type Pose, type WorkKind } from "./pose";
+import { usePose } from "./use-pose";
 import bodyUrl from "./companion-body.webp";
 import caseUrl from "./companion-case.webp";
-import laptopUrl from "./companion-laptop.webp";
+import poseReadUrl from "./companion-pose-read.webp";
+import poseThinkUrl from "./companion-pose-think.webp";
+import poseTypeUrl from "./companion-pose-type.webp";
 import tuftUrl from "./companion-tuft.webp";
 
 // A gaze as it has to be written for a body that is drawn in a mirror, so that
@@ -144,21 +150,26 @@ const LOOP_PROPERTIES = [
 	"--companion-y",
 	"--companion-tilt",
 	"--companion-tuft-lean",
-	"--companion-laptop",
-	"--companion-laptop-y",
-	"--companion-laptop-s",
 ] as const;
 
-// The laptop's box beside the body, as percentages of the figure's square.
-const LAPTOP_BOX = (() => {
-	const r = laptopRect();
+// Each pose's picture and its box over the body, as percentages of the figure's
+// square: the picture's round body lands on the live one's.
+const POSES: { pose: Pose; src: string; box: CSSProperties }[] = (
+	[
+		["think", poseThinkUrl],
+		["type", poseTypeUrl],
+		["read", poseReadUrl],
+	] as const
+).map(([pose, src]) => {
+	const r = poseRect(pose);
 	const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
-	return { left: pct(r.left), bottom: pct(r.bottom), width: pct(r.width), height: pct(r.height) };
-})();
+	return { pose, src, box: { left: pct(r.left), top: pct(r.top), width: pct(r.width), height: pct(r.height) } };
+});
 
 export interface CompanionProps extends Omit<ComponentProps<"button">, "children"> {
 	handle: VoiceCallHandle;
 	attention?: Attention;
+	work?: WorkKind;
 	rest?: boolean;
 	className?: string;
 	still?: boolean;
@@ -177,6 +188,9 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 	// looking up with the attention on the reader, and glancing down at the
 	// desk with it on the work.
 	attention = "reader",
+	// What the work looks like while the attention is on it: typing, or reading
+	// material (pose.ts READING_TOOLS).
+	work = "type",
 	// Asleep. Not an OrbPhase: the voice pipeline never reports it (companion-motion.ts),
 	// so it comes in as its own input and nothing is wired to it yet.
 	rest = false,
@@ -215,6 +229,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 	...trigger
 }, ref) {
 	const phase = useHeldPhase(handle.phase);
+	const pose = usePose(actFor(phase, attention), work);
 
 	const rootRef = useRef<HTMLSpanElement>(null);
 	const phaseRef = useRef<OrbPhase>(phase);
@@ -299,10 +314,6 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 		let leaving: CompanionAct = shown;
 		let actAt = -1;
 		let leavingAt = -1;
-		// The laptop's progress, and the last values written for it: it only
-		// changes while it is coming or going, so it is only written then.
-		let laptop = 0;
-		let laptopWritten = "";
 
 		const draw = (now: number) => {
 			frame = requestAnimationFrame(draw);
@@ -312,8 +323,6 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 			if (actAt < 0) {
 				shown = act;
 				leaving = act;
-				// Working already on the first frame: the laptop is there, not brought out.
-				laptop = act === "check" ? 1 : 0;
 				actAt = now;
 				leavingAt = now;
 			} else if (act !== shown) {
@@ -428,16 +437,6 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				`${(v.tiltDeg + caseLeanDeg(reachW)).toFixed(3)}deg`,
 			);
 			el.style.setProperty("--companion-tuft-lean", `${v.tuftLeanDeg.toFixed(3)}deg`);
-
-			laptop = stepLaptop(laptop, shown === "check" ? 1 : 0, dt);
-			const pose = laptopPose(laptop, reduced);
-			const written = `${pose.opacity.toFixed(3)} ${pose.rise.toFixed(4)} ${pose.scale.toFixed(4)}`;
-			if (written !== laptopWritten) {
-				laptopWritten = written;
-				el.style.setProperty("--companion-laptop", pose.opacity.toFixed(3));
-				el.style.setProperty("--companion-laptop-y", `${(pose.rise * 100).toFixed(2)}%`);
-				el.style.setProperty("--companion-laptop-s", pose.scale.toFixed(4));
-			}
 		};
 
 		// The loop runs only while there is someone to see it. `last` is reset on
@@ -562,7 +561,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				// a running app (scripts/ios-sim.sh eval), as data-orb was.
 				data-companion=""
 				className={cn(
-					"pointer-events-none absolute block [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-laptop-s:0.94] [--companion-laptop-y:10%] [--companion-laptop:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]",
+					"pointer-events-none absolute block [--companion-core:0.42] [--companion-eye-scale:1] [--companion-eye:1] [--companion-glow:0.3] [--companion-gx:0] [--companion-gy:0] [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0] [--companion-pool-x:1] [--companion-pool:0.42] [--companion-sx:1] [--companion-sy:1] [--companion-tilt:0deg] [--companion-tuft-lean:0deg] [--companion-tuft-y:1] [--companion-x:0%] [--companion-y:0%]",
 					// Size from the moving height so the tuft has room throughout the transition.
 					portrait
 						? "left-1/2 top-[52%] aspect-square h-[101%] -translate-x-1/2 -translate-y-1/2"
@@ -583,7 +582,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				<span className="absolute inset-[-16%] rounded-full bg-[radial-gradient(circle,#8fb8ff_16%,transparent_60%)] [opacity:calc(var(--companion-glow)*0.34)] [scale:var(--companion-sx)_var(--companion-sy)]" />
 				{/* The body group: one transform for the whole character, so the
 				    tuft, the light inside it and the face all breathe together. */}
-				<span className="absolute inset-0 block [transform-origin:50%_86%] translate-x-(--companion-x) translate-y-(--companion-y) rotate-(--companion-tilt) [scale:var(--companion-sx)_var(--companion-sy)] motion-reduce:rotate-0">
+				<span data-companion-live="" className={cn("absolute inset-0 block transition-opacity", pose ? POSE_FADE_OUT : POSE_FADE_IN, "[transform-origin:50%_86%] translate-x-(--companion-x) translate-y-(--companion-y) rotate-(--companion-tilt) [scale:var(--companion-sx)_var(--companion-sy)] motion-reduce:rotate-0")}>
 					{/* The tuft, above the body in paint order because that is how it
 					    was cut. Its pivot is the middle of the feather band. */}
 					<img
@@ -597,22 +596,24 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 					    Screened over the body so it lights the paint rather than
 					    covering it. */}
 					<span className="absolute left-1/2 top-[54%] h-[46%] w-[46%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#f6faff,transparent)] opacity-(--companion-core) mix-blend-screen" />
-					{/* The screen's light on the face: a cool wash from the laptop's
-					    side that comes and goes with the laptop. */}
-					<span className="absolute left-[50%] top-[50%] h-[44%] w-[44%] rounded-full bg-[radial-gradient(closest-side,#c4f1ff,transparent)] [opacity:calc(var(--companion-laptop)*0.85)] mix-blend-screen" />
 					<CompanionFace />
 				</span>
-				{/* The laptop, on the desk at the body's lower right, in front of
-				    it. It does not breathe with the body: it is standing on the
-				    desk, not part of him. */}
-				<span className="absolute block" style={LAPTOP_BOX}>
+				{/* The poses, over the live figure, which fades out under the one
+				    that is in. They stand still: the pool and the halo go on
+				    under them, and the eyes hold where they were drawn. */}
+				{POSES.map(({ pose: p, src, box }) => (
 					<img
-						src={laptopUrl}
+						key={p}
+						src={src}
 						alt=""
 						draggable={false}
-						className="absolute inset-0 h-full w-full select-none [opacity:var(--companion-laptop)] [scale:var(--companion-laptop-s)] [transform-origin:50%_100%] [translate:0_var(--companion-laptop-y)]"
+						decoding="async"
+						data-companion-pose={p}
+						data-shown={pose === p ? "" : undefined}
+						className={cn("absolute block max-w-none select-none transition-opacity", pose === p ? POSE_FADE_IN : POSE_FADE_OUT)}
+						style={box}
 					/>
-				</span>
+				))}
 			</span>
 			{overlay}
 		</Button>

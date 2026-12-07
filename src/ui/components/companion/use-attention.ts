@@ -10,9 +10,11 @@ import {
   attentionEndsAt,
   attentionFrom,
   noActivity,
+  workFrom,
   type CompanionActivity,
 } from "./attention";
 import type { Attention } from "./companion-motion";
+import type { WorkKind } from "./pose";
 
 /**
  * Where the body should be looking, following the turns of one call.
@@ -21,8 +23,9 @@ import type { Attention } from "./companion-motion";
  */
 export function useAttention(
   subscribe: (cb: (event: TurnActivity) => void) => () => void,
-): Attention {
+): { attention: Attention; work: WorkKind } {
   const [attention, setAttention] = useState<Attention>("reader");
+  const [work, setWork] = useState<WorkKind>("type");
   const stateRef = useRef<CompanionActivity>(noActivity());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -36,6 +39,7 @@ export function useAttention(
     const settle = (): void => {
       const now = Date.now();
       setAttention(attentionFrom(stateRef.current, now));
+      setWork(workFrom(stateRef.current));
       clear();
       const at = attentionEndsAt(stateRef.current, now);
       if (at !== null) timerRef.current = setTimeout(settle, Math.max(0, at - now));
@@ -50,5 +54,5 @@ export function useAttention(
     };
   }, [subscribe]);
 
-  return attention;
+  return { attention, work };
 }
