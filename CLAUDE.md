@@ -44,6 +44,8 @@ AI 陪读软件。设计共识在 `docs/`。阅读引擎用 EmbedPDF（PDFium WA
 
 - 包管理器用 bun。
 
+- 编译最多占 8 个核（本机 16 核，用户同时在用）。仓库根的 `.cargo/config.toml` 已设 `jobs = 8`，在仓库和 worktree 里跑的 cargo 都继承；在仓库外调 cargo（`--manifest-path` 从别处指进来）要自己加 `-j 8`。派 agent 编译时写进任务书。
+
 - 跑测试用 `scripts/t.sh`（参数原样转给 `bun test`）：`bun test` 把结论打在最后，绿跑会被截断在结论之前。
 
 - 改完 `plugins/*/ios` 的 Swift 要在 CI 上编一遍：分支推上去后跑 `gh workflow run ios-simulator-smoke.yml --ref <分支>`，等它绿。这台机器没有 Swift 工具链，Mac mini 已于 2026-10 归还，`scripts/ios-swiftcheck.sh` 暂时不能用；租到新 Mac 后按 `docs/platform/560` 重建再恢复。

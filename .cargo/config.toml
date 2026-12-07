@@ -1,0 +1,5 @@
+# Compiles in this repo use at most 8 cores (the dev machine has 16 and is in use
+# while builds run). Cargo reads this from any directory inside the repo or its
+# worktrees, so every cargo build/check/test here inherits the cap.
+[build]
+jobs = 8
