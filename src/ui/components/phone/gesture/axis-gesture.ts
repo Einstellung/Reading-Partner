@@ -1,16 +1,13 @@
-// The one single-finger, single-axis drag machine behind both phone gestures
-// (docs/22). The left-edge back swipe and the pull down to ask are the same
-// machine with the axes swapped: a pointer lands somewhere the gesture is
-// allowed to start, the first move past the slop either claims the finger or
-// hands it to the page, a claimed drag follows the finger along its axis, and
-// the release resolves by distance or by fling.
+// The single-finger, single-axis drag machine behind the phone's left-edge back
+// swipe (docs/22): a pointer lands somewhere the gesture is allowed to start,
+// the first move past the slop either claims the finger or hands it to the page,
+// a claimed drag follows the finger along its axis, and the release resolves by
+// distance or by fling.
 //
 // Pure and DOM-free. It eats normalized pointer samples and emits commands the
-// host turns into a transform and an action. What differs between the two
-// gestures is the spec each one passes in: which axis, where a gesture may
-// start, what a move draws, and what a release decides. Nothing else may
-// differ, because the two share a finger and the axis rule is the only thing
-// keeping them apart.
+// host turns into a transform and an action. A gesture is the spec it passes
+// in: which axis, where it may start, what a move draws, and what a release
+// decides.
 
 import { velocityStep } from "../../../../reading/engine/gesture/physics";
 

@@ -32,16 +32,9 @@ export default {
   "savedList.empty": "まだ何も保存されていません。",
   "savedList.summaryOnly": "要約のみ",
 
-  "home.briefingLabel": "今日のブリーフィング",
   "home.savedLabel": "保存済み",
-  "home.intelLabel": "情報",
-  "home.savedEmpty": "まだ何も保存されていません。ブリーフィングから記事を保存すると、ここに並びます。",
   "home.libraryBlurb": "あなたのトピックと、そこに収めた本。",
   "home.allTopics": "すべてのトピック",
-  "home.allIntel": "すべての情報",
-  "home.intelIssues": { other: "{count} 号" },
-  "home.intelVolumes": { other: "{count} 冊" },
-  "home.intelEmpty": "まだ何もありません。追いたいトピックを {name} に伝えると、翌朝に第 1 号が届きます。",
   "home.studyLine": "スタディ · 第 {n} 版",
   "home.volumeLine": "トピック合本",
   "home.savedFoot": { other: "件の記事を保存中" },
@@ -148,8 +141,6 @@ export default {
 
   "bookLessonHook.imageLimitHint": { other: "画像は最大{count}枚まで添付できます。" },
   "bookLessonHook.threadsUnreadable": "保存されたAI会話を読み込めませんでした",
-
-  "pullToAsk.releaseToAsk": "離して質問する",
 
   "lessonStatus.downloading": "ダウンロード中…",
   "lessonStatus.reading": "論文を読んでいます…",

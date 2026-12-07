@@ -32,16 +32,9 @@ export default {
   "savedList.empty": "아직 저장한 것이 없습니다.",
   "savedList.summaryOnly": "요약만",
 
-  "home.briefingLabel": "오늘의 브리핑",
   "home.savedLabel": "저장한 항목",
-  "home.intelLabel": "정보",
-  "home.savedEmpty": "아직 저장한 것이 없습니다. 브리핑에서 기사를 저장하면 여기에 모입니다.",
   "home.libraryBlurb": "주제들과 그 아래 정리된 책들.",
   "home.allTopics": "모든 주제",
-  "home.allIntel": "전체 정보",
-  "home.intelIssues": { other: "{count}호" },
-  "home.intelVolumes": { other: "{count}권" },
-  "home.intelEmpty": "아직 없습니다. 관심 있는 주제를 {name}에게 말하면 다음 날 아침 첫 호가 나옵니다.",
   "home.studyLine": "스터디 · 버전 {n}",
   "home.volumeLine": "주제 합본",
   "home.savedFoot": { other: "개의 읽을 기사" },
@@ -148,8 +141,6 @@ export default {
 
   "bookLessonHook.imageLimitHint": { other: "이미지는 최대 {count}장까지 첨부할 수 있습니다." },
   "bookLessonHook.threadsUnreadable": "저장된 AI 대화를 불러오지 못했습니다",
-
-  "pullToAsk.releaseToAsk": "손을 떼면 질문 시작",
 
   "lessonStatus.downloading": "다운로드 중…",
   "lessonStatus.reading": "논문을 읽는 중…",

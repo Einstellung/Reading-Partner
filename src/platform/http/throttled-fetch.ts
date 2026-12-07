@@ -1,5 +1,5 @@
 // HTTP for the literature clients and the prep pipeline, and the one retry loop
-// every outbound request in the app goes through — info's briefing fetch
+// every outbound request in the app goes through — the article fetch
 // (workshop/extract/http.ts) wraps it with its own budget. Inside Tauri, requests
 // go through the http plugin (same posture as the AI fetch bridge): the
 // webview's CORS never sees them, and the allowed hosts live in
@@ -99,7 +99,7 @@ export interface RetryOptions {
   // request the caller already gave up on.
   signal?: AbortSignal;
   // The wait when the server names no Retry-After. Jittered exponential by
-  // default; info's briefing fetch doubles from half a second flat, which is a
+  // default; the article fetch doubles from half a second flat, which is a
   // budget for a user waiting on a page and not for a background pipeline.
   backoff?: (attempt: number, baseMs: number) => number;
 }

@@ -20,8 +20,8 @@ import type { Statement } from "../statements/types";
 
 // What is known about the reader, as a prompt block (statements/section.ts).
 // Every scenario reads the one knowledge store: the reading turn renders it
-// itself, through the memory paragraph, and everything else — the research
-// rooms' analysts, the briefing companion, the day's call — comes through here
+// itself, through the memory paragraph, and everything else — the door, the day's
+// call — comes through here
 // (docs/48, docs/61). Empty string when nothing is known.
 export async function assembleReaderSection(): Promise<string> {
   return readerStatementSection(await assembleStatements());

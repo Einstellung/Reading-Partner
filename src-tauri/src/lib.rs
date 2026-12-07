@@ -13,11 +13,12 @@ mod oauth_callback;
 #[cfg(desktop)]
 mod webview_fetch;
 // Holding off idle sleep for a long unattended run (docs/info/88). Desktop only:
-// the runs that need it are the collector's, and the collector is a desktop.
+// a phone does not run unattended work. Its one caller, Intel's collector, was
+// removed 2026-11.
 #[cfg(desktop)]
 mod keep_awake;
 // The tray icon and close-to-tray (docs/36). Desktop only: there is no tray on a
-// phone, and the collector this keeps alive does not run there either.
+// phone.
 #[cfg(desktop)]
 mod tray;
 
@@ -110,8 +111,7 @@ pub fn run() {
             webview_fetch::browse::browse_scroll,
             webview_fetch::browse::browse_close,
             keep_awake::keep_awake_acquire,
-            keep_awake::keep_awake_release,
-            tray::set_tray_status
+            keep_awake::keep_awake_release
         ]);
     #[cfg(mobile)]
     let builder = builder

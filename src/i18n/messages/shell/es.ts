@@ -118,8 +118,6 @@ export default {
   "image.decodeFailed": "No se pudo decodificar la imagen.",
 
   "nav.today": "Hoy",
-  "nav.briefing": "Resumen",
-  "nav.briefs": "Inteligencia",
   "nav.topics": "Temas",
 
   "intake.question": "¿En qué tema lo guardo?",

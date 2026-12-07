@@ -43,16 +43,9 @@ export default {
   "savedList.summaryOnly": "summary only",
 
   // ---- PhoneHome.tsx: the home screen's four cards.
-  "home.briefingLabel": "Today's briefing",
   "home.savedLabel": "Saved",
-  "home.intelLabel": "Intel",
-  "home.savedEmpty": "Nothing kept yet. Keep an article from the briefing and it waits here.",
   "home.libraryBlurb": "Your topics and the books filed under them.",
   "home.allTopics": "All topics",
-  "home.allIntel": "All intel",
-  "home.intelIssues": { one: "{count} issue", other: "{count} issues" },
-  "home.intelVolumes": { one: "{count} volume", other: "{count} volumes" },
-  "home.intelEmpty": "No intel yet. Tell {name} a topic you follow and the first issue comes the morning after.",
   "home.studyLine": "Study · version {n}",
   "home.volumeLine": "Topic volume",
   "home.savedFoot": { one: "article kept to read", other: "articles kept to read" },
@@ -226,9 +219,6 @@ export default {
     other: "You can attach up to {count} images.",
   },
   "bookLessonHook.threadsUnreadable": "Saved AI conversations could not be loaded",
-
-  // ---- gesture/PullToAsk.tsx: the pull-down-to-ask affordance.
-  "pullToAsk.releaseToAsk": "Release to ask",
 
   // ---- reading/lesson/status.ts: opening a PDF lesson's paper.
   "lessonStatus.downloading": "Downloading…",

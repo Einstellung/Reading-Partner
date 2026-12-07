@@ -1,10 +1,9 @@
-// Sentence splitting for the spoken briefing (docs/33). Takes the model's
+// Sentence splitting for spoken replies (docs/33). Takes the model's
 // streaming output and hands out sentences a TTS request can take whole: one
 // request per sentence, one sentence at a time, which is the grain
 // `plugins/voice/src/tts/relay.rs` asks for.
 //
-// The voice is the soul's (docs/71), on whatever desk it speaks over; the info
-// briefing is one caller, not the owner.
+// The voice is the soul's (docs/71), on whatever desk it speaks over.
 //
 // Normalization runs first and never splits (see normalize.ts). That ordering is
 // what makes the rules here safe: by the time text reaches the splitter a URL is
@@ -325,7 +324,7 @@ function cut(buffer: string, started: boolean, final: boolean): [SpokenSentence[
 // in the raw text as well.
 //
 // A splitter of its own rather than a field on SpokenSentence: keeping the map
-// costs a normalization per sentence, and the briefing's own playback wants
+// costs a normalization per sentence, and the voice's own playback wants
 // none of it. Sentences come out of it identical to the plain splitter's, with
 // the span beside them.
 

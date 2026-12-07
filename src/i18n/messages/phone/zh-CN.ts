@@ -32,16 +32,9 @@ export default {
   "savedList.empty": "还没有收藏。",
   "savedList.summaryOnly": "仅摘要",
 
-  "home.briefingLabel": "今日简报",
   "home.savedLabel": "收藏",
-  "home.intelLabel": "情报",
-  "home.savedEmpty": "还没有收藏。从简报里收藏一篇文章，它就会在这里等你。",
   "home.libraryBlurb": "你的主题，以及归在它们之下的书。",
   "home.allTopics": "全部主题",
-  "home.allIntel": "全部情报",
-  "home.intelIssues": { other: "{count} 期" },
-  "home.intelVolumes": { other: "{count} 册" },
-  "home.intelEmpty": "还没有情报。跟 {name} 说你关注的主题，第二天早上出第一期。",
   "home.studyLine": "研究 · 第 {n} 版",
   "home.volumeLine": "专题册",
   "home.savedFoot": { other: "篇文章待读" },
@@ -148,8 +141,6 @@ export default {
 
   "bookLessonHook.imageLimitHint": { other: "最多可以附加 {count} 张图片。" },
   "bookLessonHook.threadsUnreadable": "已保存的 AI 对话未能加载",
-
-  "pullToAsk.releaseToAsk": "松手开始提问",
 
   "lessonStatus.downloading": "正在下载…",
   "lessonStatus.reading": "正在读这篇论文…",

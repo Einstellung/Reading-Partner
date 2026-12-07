@@ -1,8 +1,7 @@
-// The DOM half the phone's two gestures share: the listener set, the raw touch
-// claim, and the rAF that finishes a movement after the finger leaves. What each
-// gesture decides stays in its own pure machine (`edge-back-gesture.ts`,
-// `pull-to-ask-gesture.ts`) and what each one draws stays in its own hook; only
-// the wiring is here.
+// The DOM half of a phone gesture: the listener set, the raw touch claim, and
+// the rAF that finishes a movement after the finger leaves. What a gesture
+// decides stays in its own pure machine (`edge-back-gesture.ts`) and what it
+// draws stays in its own hook; only the wiring is here.
 //
 // Two channels, and they are independent (docs/pitfall/38). The gesture itself
 // runs on pointer events. The raw touch channel decides nothing about the
@@ -26,12 +25,11 @@
 // routes touches (docs/pitfall/37): a child that stops propagation must not be
 // able to hide the edge, or the top, from us.
 //
-// The pointer target is separate from the host because the two gestures need
-// different ones. The pull-to-ask listeners after pointerdown sit on the
-// document: the shell's edge back swipe may call setPointerCapture on the
-// surface above, which retargets the rest of that sequence, and a listener on
-// the host would then never see the pointerup and would keep a finger down
-// forever.
+// The pointer target is separate from the host so a gesture can listen on the
+// document after pointerdown: the shell's edge back swipe may call
+// setPointerCapture on the surface above, which retargets the rest of that
+// sequence, and a listener on a host below it would then never see the
+// pointerup and would keep a finger down forever.
 
 export function easeOut(p: number): number {
   return 1 - Math.pow(1 - p, 3);

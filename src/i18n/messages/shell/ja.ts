@@ -115,8 +115,6 @@ export default {
   "image.decodeFailed": "画像をデコードできませんでした。",
 
   "nav.today": "今日",
-  "nav.briefing": "ブリーフィング",
-  "nav.briefs": "情報",
   "nav.topics": "トピック",
 
   "intake.question": "どのトピックに入れますか？",

@@ -1,16 +1,14 @@
 // Reading tables for the speech normalizer (docs/33). Data only: adding a row
 // never touches normalize.ts.
 //
-// The voice is the soul's (docs/71), on whatever desk it speaks over; the info
-// briefing is one caller, not the owner.
+// The voice is the soul's (docs/71), on whatever desk it speaks over.
 //
 // Every row here is empirical. No TTS vendor documents how its voice reads a
 // token — the SiliconFlow CosyVoice2 endpoint has neither SSML nor a
-// normalization switch — so a row gets written when a briefing is heard read
+// normalization switch — so a row gets written when a reply is heard read
 // wrong. That is the whole maintenance procedure: hear it wrong, add the row.
 //
-// The readings target a Chinese voice, which is the only voice the briefing is
-// read by (docs/33).
+// The readings target a Chinese voice (docs/33).
 
 // Literal sequences replaced before anything is tokenized. For forms that carry
 // their own punctuation, which the word table below cannot express.

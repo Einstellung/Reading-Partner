@@ -1,6 +1,6 @@
 // Keeping the machine awake for the length of an unattended run (docs/info/88,
-// 「排队」): a night's reading on the collector is hours of slow page turns, and
-// a desktop that suspends on idle halfway through it ends the run.
+// 「排队」): a desktop that suspends on idle halfway through a run of hours ends
+// it. Its one caller, Intel's collector, was removed 2026-11.
 //
 // What is held is the operating system's own "not now" for idle sleep, nothing
 // else. Closing the lid and choosing Sleep from a menu still put the machine to

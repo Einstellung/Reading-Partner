@@ -184,7 +184,7 @@ export function holdPhase(state: HoldState, source: OrbPhase, now: number): Hold
 
 // What a screen reader is told the orb is, and what a tap on it will do.
 export const ORB_LABEL: Record<OrbPhase, string> = {
-	idle: "Talk to the briefing",
+	idle: "Tap to chat",
 	listening: "Listening — tap to end the call",
 	thinking: "Thinking — tap to end the call",
 	speaking: "Speaking — tap to end the call",

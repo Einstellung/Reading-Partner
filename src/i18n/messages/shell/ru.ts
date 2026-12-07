@@ -122,8 +122,6 @@ export default {
   "image.decodeFailed": "Не удалось декодировать изображение.",
 
   "nav.today": "Сегодня",
-  "nav.briefing": "Сводка",
-  "nav.briefs": "Разведка",
   "nav.topics": "Темы",
 
   "intake.question": "В какую тему это положить?",

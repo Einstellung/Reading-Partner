@@ -41,16 +41,9 @@ export default {
   "savedList.empty": "Пока ничего не сохранено.",
   "savedList.summaryOnly": "только сводка",
 
-  "home.briefingLabel": "Сегодняшняя сводка",
   "home.savedLabel": "Сохранённое",
-  "home.intelLabel": "Разведка",
-  "home.savedEmpty": "Пока ничего не сохранено. Сохраните статью из сводки, и она будет ждать здесь.",
   "home.libraryBlurb": "Ваши темы и книги, разложенные по ним.",
   "home.allTopics": "Все темы",
-  "home.allIntel": "Вся разведка",
-  "home.intelIssues": { one: "{count} выпуск", few: "{count} выпуска", many: "{count} выпусков", other: "{count} выпуска" },
-  "home.intelVolumes": { one: "{count} том", few: "{count} тома", many: "{count} томов", other: "{count} тома" },
-  "home.intelEmpty": "Пока ничего нет. Расскажите {name} о теме, за которой следите, и первый выпуск придёт на следующее утро.",
   "home.studyLine": "Исследование · версия {n}",
   "home.volumeLine": "Тематический том",
   "home.savedFoot": { one: "статья отложена для чтения", few: "статьи отложены для чтения", many: "статей отложено для чтения", other: "статьи отложено для чтения" },
@@ -169,8 +162,6 @@ export default {
     other: "Можно прикрепить до {count} изображения.",
   },
   "bookLessonHook.threadsUnreadable": "Не удалось загрузить сохранённые беседы с ИИ",
-
-  "pullToAsk.releaseToAsk": "Отпустите, чтобы задать вопрос",
 
   "lessonStatus.downloading": "Скачивание…",
   "lessonStatus.reading": "Чтение статьи…",

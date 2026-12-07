@@ -36,16 +36,9 @@ export default {
   "savedList.empty": "Todavía no has guardado nada.",
   "savedList.summaryOnly": "solo resumen",
 
-  "home.briefingLabel": "El resumen de hoy",
   "home.savedLabel": "Guardados",
-  "home.intelLabel": "Inteligencia",
-  "home.savedEmpty": "Todavía no has guardado nada. Guarda un artículo del resumen y te esperará aquí.",
   "home.libraryBlurb": "Tus temas, y los libros archivados en ellos.",
   "home.allTopics": "Todos los temas",
-  "home.allIntel": "Toda la inteligencia",
-  "home.intelIssues": { one: "{count} número", other: "{count} números" },
-  "home.intelVolumes": { one: "{count} volumen", other: "{count} volúmenes" },
-  "home.intelEmpty": "Aún no hay nada. Dile a {name} un tema que sigues y el primer número llega a la mañana siguiente.",
   "home.studyLine": "Estudio · versión {n}",
   "home.volumeLine": "Volumen temático",
   "home.savedFoot": { one: "artículo guardado para leer", other: "artículos guardados para leer" },
@@ -159,8 +152,6 @@ export default {
     other: "Puedes adjuntar hasta {count} imágenes.",
   },
   "bookLessonHook.threadsUnreadable": "No se pudieron cargar las conversaciones guardadas con la IA",
-
-  "pullToAsk.releaseToAsk": "Suelta para preguntar",
 
   "lessonStatus.downloading": "Descargando…",
   "lessonStatus.reading": "Leyendo el artículo…",

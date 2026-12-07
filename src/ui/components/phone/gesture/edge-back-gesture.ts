@@ -1,5 +1,5 @@
 // The left-edge back swipe on the phone shell (docs/22). The machine itself is
-// axis-gesture.ts, shared with the pull down to ask; this file is what makes it
+// axis-gesture.ts; this file is what makes it
 // a back swipe — the x axis, the edge band, and the thresholds, which are the
 // whole gesture and need to be readable and testable without a device.
 //
