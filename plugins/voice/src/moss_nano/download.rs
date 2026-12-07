@@ -250,7 +250,7 @@ fn file_matches_installed(inst: &InstalledFileMeta, rf: &RemoteFileSpec) -> bool
 }
 
 pub fn pack_differs(installed: &InstalledPack, remote: &RemotePack) -> bool {
-    if installed.repo != remote.repo {
+    if manifest::canonical_repo(&installed.repo) != manifest::canonical_repo(&remote.repo) {
         return true;
     }
     for rf in &remote.files {
@@ -811,6 +811,34 @@ mod tests {
         assert!(!st2.configured);
         assert!(st2.error.as_deref().unwrap_or("").contains("not configured"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_repo_name_is_not_an_update() {
+        let remote = remote_pack_from_manifest(&ModelSource::default());
+        let installed = InstalledPack {
+            repo: manifest::LEGACY_TTS_REPOS[0].into(),
+            revision: manifest::DEFAULT_TTS_REVISION.into(),
+            dir: manifest::PACK_VERSION.into(),
+            files: manifest::all_files()
+                .iter()
+                .map(|f| InstalledFileMeta {
+                    path: f.path.into(),
+                    size: f.size,
+                    sha256: f.sha256.into(),
+                    blob_id: None,
+                })
+                .collect(),
+        };
+        assert!(!pack_differs(&installed, &remote));
+
+        let mut changed = installed.clone();
+        changed.files[0].sha256 = "0".repeat(64);
+        assert!(pack_differs(&changed, &remote));
+
+        let mut other = installed.clone();
+        other.repo = "someone/else".into();
+        assert!(pack_differs(&other, &remote));
     }
 
     #[test]
