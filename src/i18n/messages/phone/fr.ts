@@ -36,16 +36,9 @@ export default {
   "savedList.empty": "Rien d'enregistré pour l'instant.",
   "savedList.summaryOnly": "résumé seulement",
 
-  "home.briefingLabel": "Le résumé du jour",
   "home.savedLabel": "Enregistrés",
-  "home.intelLabel": "Renseignement",
-  "home.savedEmpty": "Rien d'enregistré pour l'instant. Enregistrez un article du résumé, il vous attendra ici.",
   "home.libraryBlurb": "Vos sujets, et les livres classés sous chacun d'eux.",
   "home.allTopics": "Tous les sujets",
-  "home.allIntel": "Tout le renseignement",
-  "home.intelIssues": { one: "{count} numéro", other: "{count} numéros" },
-  "home.intelVolumes": { one: "{count} volume", other: "{count} volumes" },
-  "home.intelEmpty": "Rien pour l’instant. Dites à {name} un sujet que vous suivez et le premier numéro arrive le lendemain matin.",
   "home.studyLine": "Étude · version {n}",
   "home.volumeLine": "Volume thématique",
   "home.savedFoot": { one: "article gardé à lire", other: "articles gardés à lire" },
@@ -159,8 +152,6 @@ export default {
     other: "Vous pouvez joindre jusqu'à {count} images.",
   },
   "bookLessonHook.threadsUnreadable": "Les conversations IA enregistrées n'ont pas pu être chargées",
-
-  "pullToAsk.releaseToAsk": "Relâchez pour poser une question",
 
   "lessonStatus.downloading": "Téléchargement…",
   "lessonStatus.reading": "Lecture de l'article…",

@@ -1,4 +1,4 @@
-// HTTP for the info briefing. Same posture as papers/http: inside Tauri requests
+// HTTP for article and feed fetches. Same posture as papers/http: inside Tauri requests
 // go through the http plugin (the webview's CSP/CORS never sees them; the
 // https://* scope in capabilities/default.json allows the hosts), outside Tauri
 // the native fetch is used so bun/dev at least runs. Feeds gate on a browser
@@ -8,7 +8,7 @@
 // Every attempt passes the process-wide host gate (platform/http/host-gate.ts):
 // arXiv's one request per three seconds and its rate-limit cooldown hold
 // whoever calls, a collect and a topic search alike. Hosts outside the gate's
-// table are not spaced here; the briefing paces its sources itself.
+// table are not spaced here.
 
 import { isTauri, type FetchFn } from "../../platform/app/host";
 import { cleanTauriFetch } from "../../platform/app/tauri-fetch";

@@ -45,8 +45,8 @@ export interface AssembleInput {
   // registered throws, the way an unregistered desk kind does.
   role?: string;
   // Where this turn is being held (docs/68). A desk whose material is a place
-  // carries its own (DeskItem.origin) and the first such item wins; the door and
-  // the briefing have no material and say so here. It fills the deliverTo of a
+  // carries its own (DeskItem.origin) and the first such item wins; the door has
+  // no material and says so here. It fills the deliverTo of a
   // run delegated this turn, and nothing else reads it.
   origin?: BoxOrigin;
   // The Red Box the soul's covers are read from. The device's own unless a test

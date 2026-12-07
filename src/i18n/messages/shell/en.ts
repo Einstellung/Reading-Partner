@@ -140,8 +140,6 @@ export default {
 
   // The sidebar's items (base/shell-nav.ts).
   "nav.today": "Today",
-  "nav.briefing": "Briefing",
-  "nav.briefs": "Intel",
   "nav.topics": "Topics",
 
   "intake.question": "Which topic should this go in?",

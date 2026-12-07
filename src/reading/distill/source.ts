@@ -8,7 +8,7 @@
 //
 // The registration is the direction the layering requires: memory is a
 // capability and may not import reading, so reading hands its material over at
-// startup (bootDomains), exactly as info does with its briefings.
+// startup (bootDomains).
 //
 // A directory of its own because it reads every corner of reading — the shelf,
 // the retells, the talks, the rehearsals — and those corners reach back into

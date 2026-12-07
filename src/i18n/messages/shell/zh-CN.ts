@@ -114,8 +114,6 @@ export default {
   "image.decodeFailed": "无法解码这张图片。",
 
   "nav.today": "今天",
-  "nav.briefing": "简报",
-  "nav.briefs": "情报",
   "nav.topics": "主题",
 
   "intake.question": "放进哪个主题？",

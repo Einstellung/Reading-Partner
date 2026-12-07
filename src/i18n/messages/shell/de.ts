@@ -117,8 +117,6 @@ export default {
   "image.decodeFailed": "Das Bild konnte nicht decodiert werden.",
 
   "nav.today": "Heute",
-  "nav.briefing": "Briefing",
-  "nav.briefs": "Intel",
   "nav.topics": "Themen",
 
   "intake.question": "In welches Thema soll das?",

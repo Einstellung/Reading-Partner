@@ -2,8 +2,7 @@
 // pointer listeners, the pointer capture, the transform, and the rAF that
 // finishes the movement the finger started. The decisions all live in the pure
 // machine; this file only owns the element and the clock. The listener set, the
-// raw touch claim and the rAF itself are shared with the pull-to-ask gesture and
-// live in gesture-dom.ts, including the two-channel and every-move rules the
+// raw touch claim and the rAF itself live in gesture-dom.ts, including the two-channel and every-move rules the
 // claim encodes (docs/pitfall/38, 70).
 //
 // Two rules borrowed from the reader's rubber band (docs/pitfall/41): the offset

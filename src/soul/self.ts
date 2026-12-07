@@ -1,7 +1,7 @@
 // What the soul carries into every turn, whatever lies on the desk (docs/48,
 // docs/61): what is known about the reader, and the tools that write it down.
 // It is about the reader and not about the material — the same statements pitch
-// an explanation of a book, of a briefing, of a talk being rehearsed.
+// an explanation of a book, of an article, of a talk being rehearsed.
 //
 // Kept apart from turn.ts so that "what the soul contributes" can be read
 // without reading how a call is fitted to a window.

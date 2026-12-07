@@ -80,7 +80,8 @@ export function buildConversationTools(
       replay: "safe",
       description:
         "Keyword-search everything you and this reader have already said to each other — " +
-        "conversations over books, over retells and talks, and over the daily briefing. " +
+        "conversations over books, over retells and talks, the ones held with nothing open, " +
+        "and the daily-briefing conversations kept from before the briefing was retired. " +
         "Starts in the topic at hand and, finding nothing there, searches all of them; the " +
         "answer says which. Returns a pointer per hit — a file key, a thread id, a stamp — " +
         "that read_conversation takes back to read the passage in full. Search this before " +

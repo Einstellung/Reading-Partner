@@ -115,8 +115,6 @@ export default {
   "image.decodeFailed": "이미지를 디코딩할 수 없습니다.",
 
   "nav.today": "오늘",
-  "nav.briefing": "브리핑",
-  "nav.briefs": "정보",
   "nav.topics": "주제",
 
   "intake.question": "어느 주제에 넣을까요?",

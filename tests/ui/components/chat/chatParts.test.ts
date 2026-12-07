@@ -15,7 +15,6 @@ import {
   rehydrateMessage,
   rehydrateParts,
   toPersistedCardPart,
-  upsertCardRow,
   type CardPayload,
   type ChatPart,
 } from "../../../../src/ui/components/chat/chatParts";
@@ -65,18 +64,6 @@ test("insertBeforeLast drops a card row above the last (streaming) row", () => {
   expect(insertBeforeLast([streaming], row)).toEqual([row, streaming]);
   // An empty list becomes just the card row.
   expect(insertBeforeLast([], row)).toEqual([row]);
-});
-
-test("upsertCardRow appends when the id is new, then updates that row in place", () => {
-  let msgs: ThreadMessage[] = [{ role: "ai", ts: 1, text: "reply" }];
-  msgs = upsertCardRow(msgs, "filing", proposal());
-  expect(msgs).toHaveLength(2);
-  expect(findCardPart(msgs, "filing")?.payload.kind).toBe("topic-proposal");
-
-  const applied: CardPayload = proposal(true);
-  const after = upsertCardRow(msgs, "filing", applied);
-  expect(after).toHaveLength(2); // reused the same row, not appended
-  expect(findCardPart(after, "filing")?.payload).toEqual(applied);
 });
 
 test("latestCardOf finds the newest card of a kind, by row and then by part", () => {

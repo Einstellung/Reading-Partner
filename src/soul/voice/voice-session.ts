@@ -3,8 +3,7 @@
 // sentences, each sentence is spoken as it is finished, and the user can talk
 // over any of it.
 //
-// The voice is the soul's (docs/71), on whatever desk it speaks over; the info
-// briefing is one caller, not the owner.
+// The voice is the soul's (docs/71), on whatever desk it speaks over.
 //
 // A state machine and nothing else. It touches no React, no DOM and no
 // transport: events and model callbacks go in, a list of effects comes out, and

@@ -274,32 +274,6 @@ export function insertBeforeLast(messages: ThreadMessage[], row: ThreadMessage):
   return copy;
 }
 
-// Set the card part addressed by `cardId` to `payload`, creating a trailing AI
-// row if none carries it yet: one insert/update entry for a card that changes
-// over a run under one stable card id.
-export function upsertCardRow(
-  messages: ThreadMessage[],
-  cardId: string,
-  payload: CardPayload,
-): ThreadMessage[] {
-  let found = false;
-  const next = messages.map((m) => {
-    const parts = m.parts;
-    if (!parts) return m;
-    let hit = false;
-    const nextParts = parts.map((p) => {
-      if (p.type === "card" && p.id === cardId) {
-        hit = true;
-        return { ...p, card: payload };
-      }
-      return p;
-    });
-    if (hit) found = true;
-    return hit ? { ...m, parts: nextParts } : m;
-  });
-  return found ? next : [...messages, cardRow(cardId, payload)];
-}
-
 // Merge `patch` into the payload of the card part addressed by `cardId`, in
 // place. Returns the same array reference when nothing matched.
 export function patchCardPayload(

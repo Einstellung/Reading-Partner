@@ -118,8 +118,6 @@ export default {
   "image.decodeFailed": "Impossible de décoder l'image.",
 
   "nav.today": "Aujourd'hui",
-  "nav.briefing": "Synthèse",
-  "nav.briefs": "Renseignement",
   "nav.topics": "Sujets",
 
   "intake.question": "Dans quel sujet le ranger ?",

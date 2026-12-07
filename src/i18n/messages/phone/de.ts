@@ -36,16 +36,9 @@ export default {
   "savedList.empty": "Noch nichts gespeichert.",
   "savedList.summaryOnly": "nur Zusammenfassung",
 
-  "home.briefingLabel": "Das heutige Briefing",
   "home.savedLabel": "Gespeichert",
-  "home.intelLabel": "Intel",
-  "home.savedEmpty": "Noch nichts gespeichert. Speichere einen Artikel aus dem Briefing, und er wartet hier.",
   "home.libraryBlurb": "Deine Themen und die darin abgelegten Bücher.",
   "home.allTopics": "Alle Themen",
-  "home.allIntel": "Alle Intel",
-  "home.intelIssues": { one: "{count} Ausgabe", other: "{count} Ausgaben" },
-  "home.intelVolumes": { one: "{count} Band", other: "{count} Bände" },
-  "home.intelEmpty": "Noch keine Intel. Nenne {name} ein Thema, das du verfolgst, und die erste Ausgabe kommt am nächsten Morgen.",
   "home.studyLine": "Studie · Version {n}",
   "home.volumeLine": "Themenband",
   "home.savedFoot": { one: "Artikel zum Lesen gespeichert", other: "Artikel zum Lesen gespeichert" },
@@ -158,8 +151,6 @@ export default {
     other: "Du kannst bis zu {count} Bilder anhängen.",
   },
   "bookLessonHook.threadsUnreadable": "Gespeicherte KI-Unterhaltungen konnten nicht geladen werden",
-
-  "pullToAsk.releaseToAsk": "Loslassen zum Fragen",
 
   "lessonStatus.downloading": "Wird heruntergeladen…",
   "lessonStatus.reading": "Paper wird gelesen…",

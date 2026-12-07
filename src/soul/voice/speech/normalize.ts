@@ -1,16 +1,15 @@
-// Text normalization for the spoken briefing (docs/33). Rewrites the parts of a
-// briefing that are written one way and said another — dates, versions,
+// Text normalization for spoken replies (docs/33). Rewrites the parts of a
+// reply that are written one way and said another — dates, versions,
 // acronyms, URLs, numbers, symbols — into text a TTS voice reads correctly.
 //
-// The voice is the soul's (docs/71), on whatever desk it speaks over; the info
-// briefing is one caller, not the owner.
+// The voice is the soul's (docs/71), on whatever desk it speaks over.
 //
 // It exists because no vendor does this for us: the SiliconFlow CosyVoice2
 // endpoint takes plain text with neither SSML nor a normalization switch. The
 // module is a pure function over a string with no imports beyond its own
 // reading tables, so swapping the TTS vendor leaves it untouched.
 //
-// It runs BEFORE sentence splitting and never splits: splitting a raw briefing
+// It runs BEFORE sentence splitting and never splits: splitting a raw reply
 // would put boundaries inside "2026-08-09" or "GPT-5", and the rewrites here
 // move those boundaries anyway. Newlines survive, because the splitter treats
 // them as hard boundaries.
@@ -95,7 +94,7 @@ function readNumberLiteral(literal: string): string {
 // --- table lookup ---------------------------------------------------------
 
 // Own-property lookup. A plain object answers to "constructor" and "toString"
-// through its prototype, and a briefing is free to contain either word.
+// through its prototype, and a reply is free to contain either word.
 function lookup(table: Record<string, string>, key: string): string | undefined {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 }
@@ -121,7 +120,7 @@ const CURRENCY_RE = new RegExp(
 
 // A URL with a protocol or a www host, a bare host with a path, or a bare host
 // with a common TLD. The trailing class stops at CJK punctuation, which a
-// briefing puts right after a link with no space.
+// reply puts right after a link with no space.
 const URL_RE =
   /(?:https?:\/\/|www\.)[^\s，。！？；：、）)】」』"']+|[a-z0-9-]{2,}(?:\.[a-z0-9-]+)+\/[^\s，。！？；：、）)】」』"']*|[a-z0-9-]{2,}\.(?:com|org|net|io|ai|edu|gov|cn|co|dev|me)\b/gi;
 
