@@ -1,12 +1,12 @@
 // The tray icon, and with it the app's right to outlive its window (docs/36).
 //
-// The collector end is a desktop machine that keeps polling while its owner
-// reads on a phone. That needs the process to survive the window being closed,
+// A desktop machine keeps syncing and keeps the memory passes going while its
+// owner reads on a phone. That needs the process to survive the window being closed,
 // which is what this module is: an icon with a menu, a close button that hides
 // instead of quitting, and one honest way out.
 //
 // Desktop only. The module is compiled out on iOS and Android, where there is no
-// tray, the window is the app, and the collector does not run at all.
+// tray and the window is the app.
 //
 // Linux notes, all measured against the tray-icon crate this rides on:
 //

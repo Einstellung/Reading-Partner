@@ -1,8 +1,8 @@
 // One in-flight token refresh per provider.
 //
 // OpenAI rotates the refresh token on use: the old one is dead the moment the
-// new one is issued. Prep, notes, slides, the briefing and
-// chat are five independent module-level singletons that can all be running at
+// new one is issued. Prep, notes, slides and
+// chat are four independent module-level singletons that can all be running at
 // once, so an expired token means several simultaneous getValidXxxAuth calls,
 // each spending the same stored refresh token. The second exchange comes back
 // invalid_grant and the user is signed out mid-session — with no way to tell

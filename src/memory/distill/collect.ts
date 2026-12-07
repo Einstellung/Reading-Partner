@@ -2,7 +2,7 @@
 // by id (docs/58, docs/61).
 //
 // The sweep's half of the source contract. Nothing in here knows what a book, a
-// briefing or a retell is: a domain registers a source (sources.ts), this asks
+// talk or a retell is: a domain registers a source (sources.ts), this asks
 // each one for its units, applies the one cursor rule and the one threshold to
 // all of them, and hands the sweep a single list to choose from.
 //

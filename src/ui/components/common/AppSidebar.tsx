@@ -1,4 +1,4 @@
-// The tablet/desktop shell's left sidebar (docs/51): Today, Briefing, Topics,
+// The tablet/desktop shell's left sidebar (docs/51): Today, Topics,
 // and Settings pinned at the bottom. It is a column in the flow, not an overlay
 // — the content narrows beside it, so nothing is covered and none of the overlay
 // rules (docs/30) apply.

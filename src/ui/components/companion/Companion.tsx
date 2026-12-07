@@ -196,7 +196,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 	rest = false,
 	// The body's box, as the caller's own classes. Everything inside is a
 	// percentage of it — the same component is the small one in the corner of
-	// the briefing and the big one in the middle of a call.
+	// a screen and the big one in the middle of a call.
 	className,
 	// No loop at all: the resting pose the custom-property defaults already
 	// paint, and nothing moving on top of it. This is what the corner wears

@@ -2,14 +2,14 @@
 //
 // Distillation started with one shape of raw material: a reading thread and the
 // marks around it, both addressed by a book id. Everything else the reader says
-// to this app — a briefing conversation, a call about one article — sat on disk
+// to this app — a day at the door, a call about one article — sat on disk
 // and was never looked at. The palace says which kinds are raw material (a row
 // with `distill`), but the table is static and reading a kind's files means
 // touching the domain that writes them, which a capability may not do.
 //
 // So a domain registers itself at startup: the kind it speaks for, and one
-// function that lists what is on disk as units. Nothing here knows what an info
-// briefing is; the sweep asks for units, applies the same cursor and the same
+// function that lists what is on disk as units. Nothing here knows what a retell
+// or a talk is; the sweep asks for units, applies the same cursor and the same
 // threshold it applies to a book's threads, and runs the same pass.
 
 import { rowOf, type PalaceKind } from "../../palace";

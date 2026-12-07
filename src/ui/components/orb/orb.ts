@@ -100,7 +100,7 @@ export interface PhaseMotion {
 
 export const MOTION: Record<OrbPhase, PhaseMotion> = {
 	// Waiting to be tapped: one slow breath, deep enough to read as alive from
-	// across the page and slow enough not to pull an eye off the briefing.
+	// across the page and slow enough not to pull an eye off the page.
 	idle: { base: 1, drive: 0, breath: 0.05, periodMs: 4200, glowBase: 0.3, glowDrive: 0 },
 	// The room drives it. A shallow breath stays under the level so the orb is
 	// never completely still while the microphone is open — silence at the start

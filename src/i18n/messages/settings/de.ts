@@ -117,7 +117,7 @@ export default {
   "features.thisComputer": "Dieser Computer",
   "features.autostart": "Reading Partner beim Start dieses Computers öffnen",
   "features.autostartHint":
-    "Standardmäßig aus. Schalte es auf dem Rechner ein, der deine Quellen den ganzen Tag sammeln soll – zusammen mit dem Symbol in der Menüleiste bzw. im Infobereich entstehen deine Briefs, ob du die App geöffnet hast oder nicht. Diese Einstellung gehört zu diesem Computer und wird nicht auf deine anderen Geräte übertragen.",
+    "Standardmäßig aus. Schalte es auf dem Rechner ein, der bei dir ohnehin läuft – zusammen mit dem Symbol in der Menüleiste bzw. im Infobereich bleibt deine Bibliothek synchron und das Gedächtnis der KI an eure Gespräche aktuell, ob du die App geöffnet hast oder nicht. Diese Einstellung gehört zu diesem Computer und wird nicht auf deine anderen Geräte übertragen.",
 
   "optional.intro":
     "Schlüssel für externe Dienste und optionale Downloads auf dem Gerät, alle optional.",

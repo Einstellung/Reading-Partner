@@ -5,7 +5,7 @@
 // turn arrives as props (lesson-view.ts) — this file binds the bar, the focus
 // line, the two standing chips, the chapter sheet and the hold that opens an
 // aside to it, and nothing else. The conversation itself is the same CallView
-// the desk and the briefing use, so a quotation block, an aside and a card
+// the desk uses, so a quotation block, an aside and a card
 // render here exactly as they do there.
 //
 // The same component draws the aside (docs/74). What changes is the ground it

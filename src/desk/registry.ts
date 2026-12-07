@@ -1,7 +1,7 @@
 // Who can open what (docs/61). The table of kinds is static (src/palace); what
 // a kind can be opened into is registered at startup by the domain that owns
 // the material, so this capability knows how to lay a desk without knowing what
-// a book or a briefing is.
+// a book or a talk is.
 //
 // Registration is by kind name and last one wins: a domain registering twice —
 // two shells booting in one process, a test registering what the app already

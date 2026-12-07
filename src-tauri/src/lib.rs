@@ -176,7 +176,7 @@ pub fn run() {
                 }
                 webview_fetch::browse::run_probe_from_env(app.handle());
                 keep_awake::run_probe_from_env(app.handle());
-                // The tray is what lets the app go on collecting with its window
+                // The tray is what lets the app go on running with its window
                 // closed (docs/36), so the close button only stops being a quit
                 // button once there is an icon to reach the app by.
                 if tray::init(app.handle()) {

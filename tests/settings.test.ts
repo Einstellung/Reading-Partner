@@ -91,8 +91,6 @@ test("loadSettings round-trips a fully persisted object", async () => {
     openAlexApiKey: "oa",
     chatThinking: "high",
     prepThinking: "off",
-    briefingScreenThinking: "off",
-    briefingThinking: "low",
     dictationLocale: "en-US",
     aiLanguage: "zh-CN",
     companionName: "Momo",
@@ -114,20 +112,34 @@ test("loadSettings fills the thinking defaults for an old file missing them", as
   expect(s.defaultProviderId).toBe("openai");
 });
 
-// The briefing's own keys were added after files existed without them. Their
-// defaults are the two the briefing used to borrow (chatThinking for screening,
-// prepThinking for analysis), so an old file loads into the work it was already
-// doing rather than into a quietly cheaper or dearer night.
-test("an old file without the briefing keys loads into the briefing it already had", async () => {
-  expect(DEFAULT_SETTINGS.everydayModelId).toBeNull();
-  expect(DEFAULT_SETTINGS.briefingScreenThinking).toBe(DEFAULT_SETTINGS.chatThinking);
-  expect(DEFAULT_SETTINGS.briefingThinking).toBe(DEFAULT_SETTINGS.prepThinking);
-
-  persist({ defaultProviderId: "openai", defaultModelId: "gpt" });
+// The briefing's two thinking settings went with the info line (v0.28.0). A
+// file written while they existed must still load: the keys ride through as
+// unknown data, nothing reads them, and every real setting beside them survives.
+test("an old file carrying the retired briefing thinking keys still loads", async () => {
+  expect("briefingScreenThinking" in DEFAULT_SETTINGS).toBe(false);
+  expect("briefingThinking" in DEFAULT_SETTINGS).toBe(false);
+  persist({
+    defaultProviderId: "openai",
+    defaultModelId: "gpt",
+    chatThinking: "high",
+    prepThinking: "off",
+    briefingScreenThinking: "off",
+    briefingThinking: "low",
+    aiLanguage: "ja",
+  });
   const s = await loadSettings();
+  expect(s.defaultProviderId).toBe("openai");
+  expect(s.chatThinking).toBe("high");
+  expect(s.prepThinking).toBe("off");
+  expect(s.aiLanguage).toBe("ja");
   expect(s.everydayModelId).toBeNull();
-  expect(s.briefingScreenThinking).toBe("low");
-  expect(s.briefingThinking).toBe("medium");
+
+  saveSettings({ ...s, aiLanguage: "fr" });
+  await flushSettings();
+  const onDisk = JSON.parse(disk.files.get(SETTINGS_FILE) ?? "null") as Record<string, unknown>;
+  expect(onDisk.aiLanguage).toBe("fr");
+  expect(onDisk.briefingScreenThinking).toBe("off");
+  expect(onDisk.briefingThinking).toBe("low");
 });
 
 // --- briefingModelId -> everydayModelId (docs/75) -----------------------------

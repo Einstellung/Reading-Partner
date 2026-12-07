@@ -3,7 +3,7 @@
 // credential looks like the login worked until the next request fails.
 //
 // One file, several independent writers: any of the five AI singletons (prep,
-// notes, slides, briefing, chat) can persist a refreshed token at any moment,
+// notes, slides, chat) can persist a refreshed token at any moment,
 // while Settings can be saving an image or STT key. Every write therefore goes
 // through updateCredentials, which serializes and re-reads, so no writer
 // resurrects the state it read before another one committed.

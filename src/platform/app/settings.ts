@@ -29,7 +29,7 @@ export function toReasoning(setting: ThinkingSetting): ThinkingLevel | undefined
 
 // The language the AI writes its user-facing output in. "auto" mirrors the
 // user's own language (the default, no instruction added); every other value
-// pins output to that language across chat, notes, slides, and the briefing.
+// pins output to that language across chat, notes and slides.
 export type AiLanguage =
   | "auto"
   | "en"
@@ -141,13 +141,6 @@ export interface Settings {
   // silently on models that don't support reasoning.
   chatThinking: ThinkingSetting;
   prepThinking: ThinkingSetting;
-  // The briefing's two stages, which used to borrow chatThinking and
-  // prepThinking respectively. Screening runs over the whole day's headlines and
-  // answers a coarse question, so it is the cheap one; analysis reads the bodies
-  // that got through. The defaults are the two values they borrowed, so a
-  // briefing does the same work it did before anyone opens this setting.
-  briefingScreenThinking: ThinkingSetting;
-  briefingThinking: ThinkingSetting;
   // Which language on-device dictation listens for (docs/15, docs/1021). A
   // setting rather than the device's own language, because cross-language
   // decoding is total rather than degraded (docs/33): a Chinese sentence spoken
@@ -164,6 +157,11 @@ export interface Settings {
   //
   // Synced across every device of the account.
   companionName: string;
+  // briefingScreenThinking and briefingThinking used to live here: how hard the
+  // briefing's two stages thought. The briefing was retired with the info line
+  // (v0.28.0); old files carrying them ride through load/save as unknown keys,
+  // like the keys below.
+  //
   // sttApiBase and sttModel used to live here (until 2026-12-06, docs/1021):
   // desktop cloud STT was retired. Left out of the type so old files carrying
   // them ride through load/save as unknown keys, like the keys below.
@@ -199,8 +197,6 @@ export const DEFAULT_SETTINGS: Settings = {
   openAlexApiKey: null,
   chatThinking: "low",
   prepThinking: "medium",
-  briefingScreenThinking: "low",
-  briefingThinking: "medium",
   dictationLocale: "zh-CN",
   aiLanguage: "auto",
   companionName: "",

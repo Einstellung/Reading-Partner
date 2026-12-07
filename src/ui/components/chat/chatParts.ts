@@ -7,7 +7,7 @@
 //
 // Boundary rule: inline references — the [fig:N] / [p.N] DSL parsed in
 // src/reading/prep/anchors.ts and rendered inside Markdown — live INSIDE a text part's
-// Markdown, not as parts. Block-level cards (probe-confirm, briefing-*) are their
+// Markdown, not as parts. Block-level cards (probe-confirm) are their
 // own `card` part. Keep it that way: do not lift inline refs into parts, and do
 // not fold a card into text.
 
@@ -95,7 +95,7 @@ export type ChatPart =
 //   local    — update this card's own payload/state in place, no host write.
 //   mutate   — a host-side side effect / write, named by `op` (e.g. add-source).
 //   reply    — inject a synthetic message into the thread.
-//   navigate — move the host elsewhere (e.g. open the briefing takeover).
+//   navigate — move the host elsewhere (e.g. open a takeover screen).
 //   resolve  — settle a pending card with a value. Reserved for future
 //              human-in-the-loop cards; no card dispatches it yet, but the
 //              dispatcher branch is defined so the vocabulary is complete.
@@ -275,9 +275,8 @@ export function insertBeforeLast(messages: ThreadMessage[], row: ThreadMessage):
 }
 
 // Set the card part addressed by `cardId` to `payload`, creating a trailing AI
-// row if none carries it yet. The unified insert/update entry that the briefing
-// progress -> ready/failed lifecycle rides on (one stable card id across the
-// whole run).
+// row if none carries it yet: one insert/update entry for a card that changes
+// over a run under one stable card id.
 export function upsertCardRow(
   messages: ThreadMessage[],
   cardId: string,

@@ -46,7 +46,7 @@ export function useBackgroundServices({
   // auto-sync on, and redraw the shelf when a pull rewrites what it is made of.
   // Everything else a pull touches has a route of its own (platform/sync/
   // pull-routes.ts): the per-book caches are platform's, settings.json is the
-  // shared bootstrap's, and the briefing and the kept articles are the shells'.
+  // shared bootstrap's, and the kept articles are the shells'.
   useEffect(() => {
     // Once, on the way up: the chapter notes written before this was a
     // chapter-spine pass are deleted from here and queued for deletion from
