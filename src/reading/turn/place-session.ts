@@ -1,6 +1,6 @@
 // One conversation's turns on the durable runtime, for a chat surface that is
-// not a book (docs/soul/87, 第二阶段; docs/72): the door now, info, meals, the
-// coach and the retell as they move over. The book's two surfaces do the same
+// not a book (docs/soul/87, 第二阶段; docs/72): the door now, the coach and the
+// retell as they move over. The book's two surfaces do the same
 // in React (session/use-call.ts, phone/lesson/use-lesson-call.ts); this is
 // that logic without React, so it can be tested and shared.
 //
@@ -104,13 +104,6 @@ export interface PlaceSession {
    * running; rejects when the turn could not start (the runtime is busy).
    */
   bell(after: number, request: PlaceBellRequest): Promise<BookTurnEnd> | null;
-  /**
-   * Run a voice call's turn here (meals/conversation/call.ts), ending as a
-   * bell's does; every view's rows go to `onRows` as well, for the call to
-   * speak. Null when a turn is running; `ended` rejects when the turn could
-   * not start.
-   */
-  voice(after: number, request: PlaceBellRequest, onRows: (rows: CallRow[]) => void): GuestTurn | null;
   /** Resolves once no turn is running here. */
   idle(): Promise<void>;
 }
@@ -406,21 +399,17 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
     return true;
   };
 
-  // A bell's or a voice call's turn: it ends for whoever asked, is not asked
-  // again on a stall and leaves no failure row.
-  const guest = (after: number, request: PlaceBellRequest, voice?: (rows: CallRow[]) => void): GuestTurn | null => {
+  // A bell's turn: it ends for whoever asked, is not asked again on a stall
+  // and leaves no failure row.
+  const guest = (after: number, request: PlaceBellRequest): GuestTurn | null => {
     if (live) return null;
-    const { text, ts } = request.line;
-    const turn = open(after, voice && ts !== undefined ? { role: "user", text, ts } : undefined);
+    const turn = open(after);
     const ended = new Promise<BookTurnEnd>((resolve, reject) => (turn.bell = { resolve, reject }));
     turn.begun = holdStarting(deps.key);
     const durable = deps.durable();
     follow(turn, 0, undefined, async (onRows) => {
       if (!durable) throw new Error("the turn runtime has not started");
-      return drivePlaceTurn(await durable, { ...request, ...deps.stall }, (rows) => {
-        onRows(rows);
-        voice?.(rows);
-      });
+      return drivePlaceTurn(await durable, { ...request, ...deps.stall }, onRows);
     });
     return {
       ended,
@@ -506,7 +495,6 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
     },
     running: () => live !== null,
     bell: (after, request) => guest(after, request)?.ended ?? null,
-    voice: (after, request, onRows) => guest(after, request, onRows),
     idle() {
       if (!live) return Promise.resolve();
       return new Promise((resolve) => waiters.add(resolve));

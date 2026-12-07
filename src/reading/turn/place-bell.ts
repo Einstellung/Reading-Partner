@@ -1,6 +1,6 @@
 // Answering a bell in a place's own conversation on the durable runtime
-// (docs/soul/87, 第二阶段; docs/55). The door uses it now; info, meals, the
-// coach and the retell each give it their place the same way.
+// (docs/soul/87, 第二阶段; docs/55). The door uses it now; the coach and the
+// retell each give it their place the same way.
 //
 // The bell is the turn's input and is never written to the conversation. A
 // turn this bell started before a restart is waited for and never started

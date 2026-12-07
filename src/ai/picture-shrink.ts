@@ -1,4 +1,4 @@
-// Shrinking a drawn dish picture before it is kept (docs/73 图片).
+// Shrinking a drawn picture before it is kept (pictures/store.ts).
 //
 // A provider answers with whatever it draws: the ChatGPT sign-in sends a PNG of
 // a few MB, and every kept picture travels to every device on the data channel.

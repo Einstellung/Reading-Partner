@@ -1,5 +1,5 @@
 // The note a conversation gets when the reader files it under the topic it
-// proposed (the door, meals). Said in the reader's voice, because it is their
+// proposed (the door). Said in the reader's voice, because it is their
 // gesture the AI is being told about.
 
 import { proposedTopicName, type TopicProposalCardData } from "../../../../memory";

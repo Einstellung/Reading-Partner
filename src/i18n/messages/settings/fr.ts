@@ -31,7 +31,7 @@ export default {
   "account.everydayModel": "Modèle du quotidien",
   "account.sameAsChat": "Comme pour le chat",
   "account.everydayHint":
-    "Les tâches de routine tournent ici plutôt que sur le modèle ci-dessus : les repas et le bulletin de la nuit. Personne ne les attend, donc un modèle moins cher ne vous coûte rien ; c'est l'app qui décide quelles tâches en relèvent, pas ce réglage. Il utilise le fournisseur ci-dessus.",
+    "Les tâches de routine tournent ici plutôt que sur le modèle ci-dessus : la préparation des cours et le tri de ce que l'app retient de vous. Personne ne les attend, donc un modèle moins cher ne vous coûte rien ; c'est l'app qui décide quelles tâches en relèvent, pas ce réglage. Il utilise le fournisseur ci-dessus.",
   "account.voiceFront": "Appel vocal",
   "account.voiceFrontAuto": "Automatique (modèle rapide)",
   "account.voiceFrontHint":

@@ -122,7 +122,7 @@ export default {
   "call.deleteTitle": "Supprimer cette conversation ?",
   "call.deleteDescription": "La conversation sera supprimée, ainsi que la marque depuis laquelle elle a été ouverte. Cette action est irréversible.",
 
-  // Said in a conversation outside a book (the door, meals)
+  // Said in a conversation outside a book (the door)
   "call.note.topicFiled": 'Cette conversation a été classée sous « {name} ».',
   "errors.noProvider": "Aucun fournisseur d'IA configuré (Réglages).",
   "errors.aiDisabled": "L'IA est désactivée pour ce compte.",

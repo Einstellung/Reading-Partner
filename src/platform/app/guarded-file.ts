@@ -1,7 +1,7 @@
 // One JSON file whose contents nothing can rebuild, read through
 // readGuardedJson and written back whole, with the disk injected: the shape the
-// source list, the labs, the pictures, the cables, the meals and the kept
-// articles all have. A test hands a store an in-memory AppData instead of
+// source list, the labs, the pictures, the cables and the kept articles all
+// have. A test hands a store an in-memory AppData instead of
 // rewriting the module registry with mock.module, which rewrites it for every
 // other test file in the same worker (pitfall 119).
 //

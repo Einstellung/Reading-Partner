@@ -62,7 +62,7 @@ export function canGoBack(stack: NavStack): boolean {
 }
 
 // What a back does. A view drawn over the screens rather than beside them — the
-// meals call, the lesson's aside (docs/74), an EPUB's lesson over its reader
+// lesson's aside (docs/74), an EPUB's lesson over its reader
 // (docs/77) — is not a stack entry, and back has
 // to close it rather than navigate underneath it:
 // popping while it is up leaves the overlay on screen and drops the reader on a
@@ -92,9 +92,8 @@ export function push(stack: NavStack, next: PhoneScreen): NavStack {
 }
 
 // Navigate to a screen by naming a destination rather than a direction. A
-// destination already on the stack is a back — the prep page asks for "meals",
-// which is where it was opened from — so it unwinds to that entry instead of
-// stacking a second copy. Anything else is a push.
+// destination already on the stack is a back, so it unwinds to that entry
+// instead of stacking a second copy. Anything else is a push.
 //
 // The unwind keeps the entry that is already there, payload and all, which is
 // why a screen that carries one (a topic, a book) is pushed directly instead.

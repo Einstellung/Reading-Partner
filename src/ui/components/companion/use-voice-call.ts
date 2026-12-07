@@ -122,8 +122,8 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     return call;
   }, []);
 
-  // `build` is a call another screen asked for (call-host.ts requestCall): the
-  // meals prep call. Without one the call is held where the screen says.
+  // `build` is a call another screen asked for (call-host.ts requestCall).
+  // Without one the call is held where the screen says.
   const startWith = useCallback((build?: CallBuilder) => {
     if (lineTaken(callRef.current, startingRef.current)) return;
     // A call that ended without a hang-up is still held: let it go before

@@ -31,7 +31,7 @@ export default {
   "account.everydayModel": "Modelo para tareas rutinarias",
   "account.sameAsChat": "Igual que el chat",
   "account.everydayHint":
-    "El trabajo rutinario se ejecuta aquí en lugar de en el modelo de arriba: las comidas y el boletín nocturno. Nadie lo está esperando, así que un modelo más barato no te cuesta nada; qué tareas le corresponden lo decide la app, no este ajuste. Usa el proveedor de arriba.",
+    "El trabajo rutinario se ejecuta aquí en lugar de en el modelo de arriba: la preparación de clases y ordenar lo que la app recuerda de ti. Nadie lo está esperando, así que un modelo más barato no te cuesta nada; qué tareas le corresponden lo decide la app, no este ajuste. Usa el proveedor de arriba.",
   "account.voiceFront": "Llamada de voz",
   "account.voiceFrontAuto": "Automático (modelo rápido)",
   "account.voiceFrontHint":

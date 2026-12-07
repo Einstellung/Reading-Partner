@@ -122,7 +122,7 @@ export default {
   "call.deleteTitle": "Удалить этот разговор?",
   "call.deleteDescription": "Разговор будет удалён вместе с пометкой, из которой он был открыт. Это действие нельзя отменить.",
 
-  // Said in a conversation outside a book (the door, meals)
+  // Said in a conversation outside a book (the door)
   "call.note.topicFiled": "Этот разговор отнесён к теме «{name}».",
   "errors.noProvider": "Провайдер ИИ не настроен (Настройки).",
   "errors.aiDisabled": "ИИ отключён для этой учётной записи.",

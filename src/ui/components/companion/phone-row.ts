@@ -24,7 +24,7 @@ export const PHONE_KEY_EDGE_PX = 12;
 /**
  * How a screen makes room for the row: "own" screens draw it as the first row
  * of their header (the shelf), "inset" screens start under a row the shell
- * draws (home, meals), and "none" have no row (the book and the PDF lesson,
+ * draws (home), and "none" have no row (the book and the PDF lesson,
  * which handle Lumen themselves).
  */
 export type RowUse = "own" | "inset" | "none";

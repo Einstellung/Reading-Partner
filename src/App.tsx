@@ -311,9 +311,8 @@ export default function App() {
   const [shellSidebarCollapsed, setShellSidebarCollapsed] = useState(() =>
     readSidebarCollapsed(browserPrefStore(window)),
   );
-  // Settings › Experiments (platform/experiments): which of meals, Intel's
-  // Briefs and studies, and the companion this device draws. Off hides the
-  // entries and the screens; nothing behind them is stopped.
+  // Settings › Experiments (platform/experiments): whether this device draws
+  // the companion. Off hides it; nothing behind it is stopped.
   const gates = useExperimentGates();
   const companionShown = gates.companion;
   // The box's open items, drawn as cards in the book's lesson after the passage

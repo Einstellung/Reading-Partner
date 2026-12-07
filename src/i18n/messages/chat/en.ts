@@ -126,7 +126,7 @@ export default {
   "call.deleteTitle": "Delete this conversation?",
   "call.deleteDescription": "The conversation goes, and with it the mark it was opened from. This cannot be undone.",
 
-  // Said in a conversation outside a book (the door, meals)
+  // Said in a conversation outside a book (the door)
   "call.note.topicFiled": 'Filed this conversation under "{name}".',
   "errors.noProvider": "No AI provider configured (Settings).",
   "errors.aiDisabled": "AI is turned off for this account.",
