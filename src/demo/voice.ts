@@ -8,8 +8,31 @@ import { setVoiceAnswer } from "./ai";
 import { handleCommand } from "./host";
 import type { ScenarioVoice } from "./scenario";
 import { allowDemoVoiceCall } from "../platform/app/voice-capability";
+import { setCallNarrating } from "../soul/voice/live/call-host";
 
 type Event = Record<string, unknown> & { kind: string; turn: number };
+
+/** What one envelope value covers, as the native player reports it. */
+export const ENVELOPE_WINDOW_MS = 25;
+
+/**
+ * A spoken line's level, one value per window: a rise and fall per character
+ * (one syllable each, in Chinese) at the line's speaking rate, each to its own
+ * height, and quiet at punctuation and spaces, where a speaker pauses.
+ */
+export function speechEnvelopeFor(text: string, charsPerSecond: number, random: () => number): number[] {
+  const characters = Array.from(text);
+  const total = Math.max(600, (characters.length / charsPerSecond) * 1000);
+  const per = total / Math.max(1, characters.length);
+  const heights = characters.map((c) => (/[\s\p{P}]/u.test(c) ? 0 : 0.35 + random() * 0.5));
+  const values: number[] = [];
+  for (let at = 0; at < total; at += ENVELOPE_WINDOW_MS) {
+    const i = Math.min(characters.length - 1, Math.floor(at / per));
+    const phase = (at - i * per) / per;
+    values.push(Number((heights[i] * Math.sin(Math.PI * phase) ** 0.7).toFixed(3)));
+  }
+  return values;
+}
 
 export function installDemoVoice(voice: ScenarioVoice): void {
   allowDemoVoiceCall();
@@ -79,6 +102,7 @@ export function installDemoVoice(voice: ScenarioVoice): void {
   handleCommand("plugin:voice|registerListener", register);
   handleCommand("plugin:voice|remove_listener", () => null);
   handleCommand("plugin:voice|start_conversation", () => {
+    if (voice.narrating) setCallNarrating(true);
     running = true;
     turn = 0;
     cursor = 0;
@@ -109,6 +133,10 @@ export function installDemoVoice(voice: ScenarioVoice): void {
     const said = speaking;
     if (!said) return null;
     const t = turn;
+    // The mouth's envelope for the whole line, as the native player sends one
+    // per sentence ahead of it being heard.
+    const values = speechEnvelopeFor(said.text, voice.charsPerSecond, Math.random);
+    later(0, () => send({ kind: "envelope", turn: t, utterance: said.utterance, sentence: 0, startsInMs: 0, windowMs: ENVELOPE_WINDOW_MS, values }));
     later(msFor(said.text), () => {
       if (speaking !== said) return;
       speaking = null;

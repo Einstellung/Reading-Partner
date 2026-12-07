@@ -97,10 +97,24 @@ import {
 	easeToward,
 	type CaseReach,
 } from "./case-motion";
-import { POSE_FADE_IN, POSE_FADE_OUT, POSE_IN_MS, poseRect, type Pose, type WorkKind } from "./pose";
+import {
+	NARRATE_INK,
+	POSE_FADE_IN,
+	POSE_FADE_OUT,
+	POSE_IN_MS,
+	narrateMouth,
+	narrateMouthMix,
+	narratePatch,
+	pictureShown,
+	poseRect,
+	type MouthShape,
+	type Picture,
+	type WorkKind,
+} from "./pose";
 import { usePose } from "./use-pose";
 import bodyUrl from "./companion-body.webp";
 import caseUrl from "./companion-case.webp";
+import poseNarrateUrl from "./companion-pose-narrate.webp";
 import poseReadUrl from "./companion-pose-read.webp";
 import poseThinkUrl from "./companion-pose-think.webp";
 import poseTypeUrl from "./companion-pose-type.webp";
@@ -154,22 +168,61 @@ const LOOP_PROPERTIES = [
 
 // Each pose's picture and its box over the body, as percentages of the figure's
 // square: the picture's round body lands on the live one's.
-const POSES: { pose: Pose; src: string; box: CSSProperties }[] = (
+const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
+const pictureBox = (picture: Picture): CSSProperties => {
+	const r = poseRect(picture);
+	return { left: pct(r.left), top: pct(r.top), width: pct(r.width), height: pct(r.height) };
+};
+const POSES: { picture: Picture; src: string; box: CSSProperties }[] = (
 	[
 		["think", poseThinkUrl],
 		["type", poseTypeUrl],
 		["read", poseReadUrl],
 	] as const
-).map(([pose, src]) => {
-	const r = poseRect(pose);
-	const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
-	return { pose, src, box: { left: pct(r.left), top: pct(r.top), width: pct(r.width), height: pct(r.height) } };
-});
+).map(([picture, src]) => ({ picture, src, box: pictureBox(picture) }));
+
+// Narrating: the mouthless reading picture, shown only over the skin where the
+// smile was (pose.ts narratePatch), with the live mouth drawn on it.
+const PATCH = narratePatch();
+const PATCH_MASK = `radial-gradient(${PATCH.rx.toFixed(2)}% ${PATCH.ry.toFixed(2)}% at ${PATCH.x.toFixed(2)}% ${PATCH.y.toFixed(2)}%, #000 70%, transparent 100%)`;
+const NARRATE_PATCH_STYLE: CSSProperties = {
+	...pictureBox("read"),
+	maskImage: PATCH_MASK,
+	WebkitMaskImage: PATCH_MASK,
+};
+const NARRATE_SHAPE = narrateMouth();
+const NARRATE_MOUTH_INK: MouthInk = {
+	stroke: "url(#companion-narrate-ink)",
+	fill: NARRATE_INK.open,
+	strokeAlpha: 1,
+	fillAlpha: 1,
+};
+// The live face's mouth, in the same terms.
+const LIVE_SHAPE: MouthShape = {
+	cx: FACE.centreX,
+	y: FACE.mouthY,
+	half: FACE.mouthWidth,
+	depth: FACE.smileDepth,
+	stroke: 9 / BOX,
+	openRx: FACE.mouthOpenRx,
+	openRy: FACE.mouthOpenRy,
+};
+const LIVE_MOUTH_INK: MouthInk = { stroke: "#152a86", fill: "#152a86", strokeAlpha: 0.82, fillAlpha: 0.86 };
+
+// Only the two mouth numbers the narrating mouth moves, written on its own
+// layer, and only when the text would change: most frames between words
+// write nothing.
+const NARRATE_PROPERTIES = ["--companion-mouth-mix", "--companion-mouth-open"] as const;
+function putProperty(target: HTMLElement, name: string, value: number): void {
+	const text = value.toFixed(3);
+	if (target.style.getPropertyValue(name) !== text) target.style.setProperty(name, text);
+}
 
 export interface CompanionProps extends Omit<ComponentProps<"button">, "children"> {
 	handle: VoiceCallHandle;
 	attention?: Attention;
 	work?: WorkKind;
+	narrating?: boolean;
 	rest?: boolean;
 	className?: string;
 	still?: boolean;
@@ -191,6 +244,10 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 	// What the work looks like while the attention is on it: typing, or reading
 	// material (pose.ts READING_TOOLS).
 	work = "type",
+	// The call is reading a book aloud (docs/reading/688): speaking holds the
+	// book with a live mouth on it instead of going back to the live body. The
+	// read_aloud mode sets it through the call (call-host.ts setCallNarrating).
+	narrating = false,
 	// Asleep. Not an OrbPhase: the voice pipeline never reports it (companion-motion.ts),
 	// so it comes in as its own input and nothing is wired to it yet.
 	rest = false,
@@ -229,17 +286,26 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 	...trigger
 }, ref) {
 	const phase = useHeldPhase(handle.phase);
-	const pose = usePose(actFor(phase, attention), work);
+	const pose = usePose(actFor(phase, attention), work, narrating);
 	// Once a pose has come all the way in, the live body under it is not drawn:
 	// its frame loop stops until the pose leaves (docs/companion/66 "姿势").
+	// Narrating keeps the loop for the mouth alone.
 	const coveredRef = useRef(false);
+	const narratingRef = useRef(false);
+	const narrateRef = useRef<HTMLSpanElement>(null);
 	const syncRef = useRef<() => void>(() => {});
 	useEffect(() => {
+		narratingRef.current = pose === "narrate";
+		// A mouth that leaves goes out as the smile, and the next one comes in as it.
+		if (pose !== "narrate") {
+			for (const name of NARRATE_PROPERTIES) narrateRef.current?.style.removeProperty(name);
+		}
 		if (pose === null) {
 			coveredRef.current = false;
 			syncRef.current();
 			return;
 		}
+		syncRef.current();
 		const id = setTimeout(() => {
 			coveredRef.current = true;
 			syncRef.current();
@@ -364,6 +430,17 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 			levelRef.current = smoothLevel(levelRef.current, source, dt);
 			mouth = stepMouth(mouth, shown, levelRef.current, now);
 
+			// The narrating mouth, on its own layer. Under reduced motion it stays
+			// the painted smile and only fades in and out with its layer.
+			const narrate = narrateRef.current;
+			if (narratingRef.current && !reduced && narrate) {
+				const open = mouthOpenness(mouth, shown, levelRef.current, now);
+				putProperty(narrate, "--companion-mouth-mix", narrateMouthMix(open));
+				putProperty(narrate, "--companion-mouth-open", open);
+			}
+			// Under a pose the rest of the body is not drawn, and not written.
+			if (coveredRef.current) return;
+
 			blink = stepBlink(blink, now, Math.random);
 
 			// Asleep eases in over its own ramp rather than cutting, so falling
@@ -461,7 +538,8 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 		let visible = !document.hidden;
 		let onScreen = true;
 		const sync = () => {
-			const shouldRun = visible && onScreen && !coveredRef.current;
+			const mouthOnly = narratingRef.current && !reduced;
+			const shouldRun = visible && onScreen && (!coveredRef.current || mouthOnly);
 			if (shouldRun && frame === 0) {
 				last = -1;
 				frame = requestAnimationFrame(draw);
@@ -618,19 +696,61 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				{/* The poses, over the live figure, which fades out under the one
 				    that is in. They stand still: the pool and the halo go on
 				    under them, and the eyes hold where they were drawn. */}
-				{POSES.map(({ pose: p, src, box }) => (
+				{POSES.map(({ picture, src, box }) => {
+					const shown = pictureShown(picture, pose);
+					return (
+						<img
+							key={picture}
+							src={src}
+							alt=""
+							draggable={false}
+							decoding="async"
+							data-companion-pose={picture}
+							data-shown={shown ? "" : undefined}
+							className={cn("absolute block max-w-none select-none transition-opacity", shown ? POSE_FADE_IN : POSE_FADE_OUT)}
+							style={box}
+						/>
+					);
+				})}
+				{/* Narrating, over the reading picture, which stays: the skin
+				    where the painted smile was, and the live mouth on it. Its two
+				    mouth numbers are written here by the loop, over these
+				    defaults, which are the smile. */}
+				<span
+					ref={narrateRef}
+					data-companion-pose="narrate"
+					data-shown={pose === "narrate" ? "" : undefined}
+					className={cn(
+						"absolute inset-0 block transition-opacity [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0]",
+						pose === "narrate" ? POSE_FADE_IN : POSE_FADE_OUT,
+					)}
+				>
 					<img
-						key={p}
-						src={src}
+						src={poseNarrateUrl}
 						alt=""
 						draggable={false}
 						decoding="async"
-						data-companion-pose={p}
-						data-shown={pose === p ? "" : undefined}
-						className={cn("absolute block max-w-none select-none transition-opacity", pose === p ? POSE_FADE_IN : POSE_FADE_OUT)}
-						style={box}
+						className="absolute block max-w-none select-none"
+						style={NARRATE_PATCH_STYLE}
 					/>
-				))}
+					<svg viewBox={`0 0 ${BOX} ${BOX}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+						<defs>
+							<linearGradient
+								id="companion-narrate-ink"
+								gradientUnits="userSpaceOnUse"
+								x1={(NARRATE_SHAPE.cx - NARRATE_SHAPE.half) * BOX}
+								x2={(NARRATE_SHAPE.cx + NARRATE_SHAPE.half) * BOX}
+								y1={0}
+								y2={0}
+							>
+								<stop offset="0%" stopColor={NARRATE_INK.end} />
+								<stop offset="50%" stopColor={NARRATE_INK.middle} />
+								<stop offset="100%" stopColor={NARRATE_INK.end} />
+							</linearGradient>
+						</defs>
+						<Mouth shape={NARRATE_SHAPE} ink={NARRATE_MOUTH_INK} />
+					</svg>
+				</span>
 			</span>
 			{overlay}
 		</Button>
@@ -691,7 +811,7 @@ function CompanionFace() {
 			>
 				<Eye cx={EYE_CX - EYE_DX} />
 				<Eye cx={EYE_CX + EYE_DX} />
-				<Mouth />
+				<Mouth shape={LIVE_SHAPE} ink={LIVE_MOUTH_INK} />
 			</g>
 		</svg>
 	);
@@ -709,38 +829,50 @@ function CompanionFace() {
 //
 // Not lip-sync. The level moves the height of the round mouth and nothing
 // picks a shape per syllable (docs/66).
-function Mouth() {
-	const y = FACE.mouthY * BOX;
-	const half = FACE.mouthWidth * BOX;
+//
+// The same drawing is the narrating mouth on the reading picture (pose.ts),
+// at the painted smile's place, size and ink.
+interface MouthInk {
+	stroke: string;
+	fill: string;
+	strokeAlpha: number;
+	fillAlpha: number;
+}
+
+function Mouth({ shape, ink }: { shape: MouthShape; ink: MouthInk }) {
+	const cx = shape.cx * BOX;
+	const y = shape.y * BOX;
+	const half = shape.half * BOX;
 	const flat = half * 0.82;
+	const ry = shape.openRy * BOX;
 	const open = `translate(0px, ${y}px) scaleY(calc(0.24 + 0.76 * var(--companion-mouth-open))) translate(0px, ${-y}px)`;
 	return (
 		<>
 			<path
-				d={`M ${EYE_CX - half} ${y} Q ${EYE_CX} ${y + FACE.smileDepth * BOX} ${EYE_CX + half} ${y}`}
+				d={`M ${cx - half} ${y} Q ${cx} ${y + shape.depth * BOX} ${cx + half} ${y}`}
 				fill="none"
-				stroke="#152a86"
-				strokeWidth={9}
+				stroke={ink.stroke}
+				strokeWidth={shape.stroke * BOX}
 				strokeLinecap="round"
-				style={{ opacity: "calc(0.82 * var(--companion-mouth-curve) * (1 - var(--companion-mouth-mix)))" }}
+				style={{ opacity: `calc(${ink.strokeAlpha} * var(--companion-mouth-curve) * (1 - var(--companion-mouth-mix)))` }}
 			/>
 			<path
-				d={`M ${EYE_CX - flat} ${y} L ${EYE_CX + flat} ${y}`}
+				d={`M ${cx - flat} ${y} L ${cx + flat} ${y}`}
 				fill="none"
-				stroke="#152a86"
-				strokeWidth={9}
+				stroke={ink.stroke}
+				strokeWidth={shape.stroke * BOX}
 				strokeLinecap="round"
 				style={{
-					opacity: "calc(0.82 * (1 - var(--companion-mouth-curve)) * (1 - var(--companion-mouth-mix)))",
+					opacity: `calc(${ink.strokeAlpha} * (1 - var(--companion-mouth-curve)) * (1 - var(--companion-mouth-mix)))`,
 				}}
 			/>
 			<ellipse
-				cx={EYE_CX}
-				cy={y + FACE.mouthOpenRy * BOX * 0.3}
-				rx={FACE.mouthOpenRx * BOX}
-				ry={FACE.mouthOpenRy * BOX}
-				fill="#152a86"
-				style={{ transform: open, opacity: "calc(0.86 * var(--companion-mouth-mix))" }}
+				cx={cx}
+				cy={y + ry * 0.3}
+				rx={shape.openRx * BOX}
+				ry={ry}
+				fill={ink.fill}
+				style={{ transform: open, opacity: `calc(${ink.fillAlpha} * var(--companion-mouth-mix))` }}
 			/>
 		</>
 	);

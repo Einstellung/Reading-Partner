@@ -5,7 +5,9 @@
 //
 // Three pictures: thinking with a paw under its cheek, typing at a laptop while
 // a tool runs, and holding an open book while the tool reads material. Resting,
-// listening and speaking stay the live body with its own eyes and mouth.
+// listening and speaking stay the live body with its own eyes and mouth. One
+// pose is not a picture of its own: narrating a book is the reading picture
+// with a live mouth laid where its painted smile was (the narrating mouth below).
 //
 // Where each picture stands is measured off the picture, the way case-box.ts
 // measures the case: the round body in each one is laid exactly over the live
@@ -16,7 +18,28 @@
 
 import type { CompanionAct } from "./companion-motion";
 
-export type Pose = "think" | "type" | "read";
+export type Pose = "think" | "type" | "read" | "narrate";
+
+/** The drawn pictures. Narrating has none of its own: it holds the book. */
+export type Picture = Exclude<Pose, "narrate">;
+
+/** The picture each pose shows. */
+export const POSE_PICTURE: Record<Pose, Picture> = {
+  think: "think",
+  type: "type",
+  read: "read",
+  narrate: "read",
+};
+
+/**
+ * Whether a picture is on screen under `pose`. The reading picture stays put
+ * from reading into narrating and back, so that switch fades the mouth alone
+ * and never crossfades the body into a copy of itself (two half-faded copies
+ * of one opaque picture let the page show through).
+ */
+export function pictureShown(picture: Picture, pose: Pose | null): boolean {
+  return pose !== null && POSE_PICTURE[pose] === picture;
+}
 
 /** What a stretch of work looks like: at the keyboard, or in a book. */
 export type WorkKind = "type" | "read";
@@ -41,13 +64,19 @@ export function workKindOf(tool: string | null | undefined): WorkKind {
   return tool && READING_TOOLS.has(tool) ? "read" : "type";
 }
 
-/** The picture an act is drawn as, or null for the live body. */
-export function poseFor(act: CompanionAct, work: WorkKind): Pose | null {
+/**
+ * The picture an act is drawn as, or null for the live body. `narrating` is
+ * the call reading a book aloud (docs/reading/688): speaking then holds the
+ * book instead of going back to the live body.
+ */
+export function poseFor(act: CompanionAct, work: WorkKind, narrating = false): Pose | null {
   switch (act) {
     case "think":
       return "think";
     case "check":
       return work;
+    case "speak":
+      return narrating ? "narrate" : null;
     default:
       return null;
   }
@@ -86,8 +115,8 @@ export const NO_POSE: PoseHold = { pose: null, until: 0 };
 
 /**
  * Whether the pose on screen stands over what the act asks for: through
- * listening, and a working pose through thinking. Never through speaking or
- * going idle.
+ * listening, and a working or narrating pose through thinking. Never through
+ * speaking or going idle.
  */
 function heldOver(shown: Pose | null, wanted: Pose | null, act: CompanionAct): boolean {
   if (!shown || act === "speak" || act === "rest") return false;
@@ -100,15 +129,26 @@ function heldOver(shown: Pose | null, wanted: Pose | null, act: CompanionAct): b
  * out; otherwise the wanted pose is shown at once with its hold renewed, or the
  * live body.
  */
-export function holdPose(state: PoseHold, act: CompanionAct, work: WorkKind, now: number): PoseHold {
-  const wanted = poseFor(act, work);
+export function holdPose(
+  state: PoseHold,
+  act: CompanionAct,
+  work: WorkKind,
+  now: number,
+  narrating = false,
+): PoseHold {
+  const wanted = poseFor(act, work, narrating);
   if (heldOver(state.pose, wanted, act) && now < state.until) return state;
   return wanted ? { pose: wanted, until: now + POSE_LINGER_MS } : NO_POSE;
 }
 
 /** When a held pose would end by itself, for one timer; null when nothing is held over. */
-export function poseEndsAt(state: PoseHold, act: CompanionAct, work: WorkKind): number | null {
-  return heldOver(state.pose, poseFor(act, work), act) ? state.until : null;
+export function poseEndsAt(
+  state: PoseHold,
+  act: CompanionAct,
+  work: WorkKind,
+  narrating = false,
+): number | null {
+  return heldOver(state.pose, poseFor(act, work, narrating), act) ? state.until : null;
 }
 
 // --- registration ---------------------------------------------------------
@@ -137,7 +177,7 @@ interface Crop {
  * leaving out the tuft, arms, feet and props), and the part of the picture the
  * shipped raster keeps, both in the generation's own pixels.
  */
-export const POSE_SOURCE: Record<Pose, { body: Circle; crop: Crop }> = {
+export const POSE_SOURCE: Record<Picture, { body: Circle; crop: Crop }> = {
   think: { body: { cx: 579.5, cy: 779.2, r: 344.5 }, crop: { left: 226, top: 30, right: 1039, bottom: 1097 } },
   type: { body: { cx: 633.9, cy: 764.1, r: 327.6 }, crop: { left: 155, top: 176, right: 966, bottom: 1111 } },
   read: { body: { cx: 632.2, cy: 767.4, r: 327.2 }, crop: { left: 300, top: 198, right: 964, bottom: 1073 } },
@@ -154,8 +194,8 @@ export interface PoseRect {
  * The picture's box, as fractions of the box the companion is drawn in (the
  * live body raster fills that box), so its body lands on the live body.
  */
-export function poseRect(pose: Pose): PoseRect {
-  const { body, crop } = POSE_SOURCE[pose];
+export function poseRect(picture: Picture): PoseRect {
+  const { body, crop } = POSE_SOURCE[picture];
   const live = LIVE_BODY_CIRCLE;
   // One generation pixel, in fractions of the figure's box.
   const unit = live.r / LIVE_BODY_RASTER_PX / body.r;
@@ -165,4 +205,106 @@ export function poseRect(pose: Pose): PoseRect {
     width: (crop.right - crop.left + 1) * unit,
     height: (crop.bottom - crop.top + 1) * unit,
   };
+}
+
+// --- the narrating mouth ----------------------------------------------------
+
+/**
+ * Where the reading picture's painted smile was, measured off
+ * lumen-pose-read-cut.png in that picture's body radii from its body centre
+ * (POSE_SOURCE.read.body), so it scales with the body. The smile is painted
+ * out of companion-pose-narrate.webp and the live mouth is drawn there instead.
+ */
+export const NARRATE_MOUTH = {
+  /** Centre, right of the body centre: the face is turned a little. */
+  dx: 0.062,
+  /** The two ends of the stroke's centre line, below the body centre. */
+  dy: 0.1027,
+  /** Half the distance between those two ends. */
+  halfWidth: 0.0859,
+  /** How far the middle of the centre line sags below the ends. */
+  sag: 0.0266,
+  stroke: 0.0208,
+  /**
+   * The round mouth fully open, half its width and half its height: the same
+   * proportion to the smile as the live face's (FACE.mouthOpenRx/Ry over
+   * FACE.mouthWidth).
+   */
+  openRx: 0.05,
+  openRy: 0.065,
+} as const;
+
+/**
+ * The painted stroke's ink: saturated at the ends and lit in the middle where
+ * the glow reaches it. The opening is the ends' ink a little deeper: a hole
+ * and not a line.
+ */
+export const NARRATE_INK = { end: "#1f44ef", middle: "#6d84f8", open: "#1a37d0" } as const;
+
+export interface MouthShape {
+  cx: number;
+  /** The height of the smile's two ends. */
+  y: number;
+  half: number;
+  /** The quadratic's control point below the ends: twice the sag. */
+  depth: number;
+  stroke: number;
+  openRx: number;
+  openRy: number;
+}
+
+/** The narrating mouth in fractions of the figure's box, the box the live face's SVG fills. */
+export function narrateMouth(): MouthShape {
+  const { body, crop } = POSE_SOURCE.read;
+  const rect = poseRect("read");
+  const unit = rect.width / (crop.right - crop.left + 1);
+  const r = body.r * unit;
+  const m = NARRATE_MOUTH;
+  return {
+    cx: rect.left + (body.cx - crop.left) * unit + m.dx * r,
+    y: rect.top + (body.cy - crop.top) * unit + m.dy * r,
+    half: m.halfWidth * r,
+    depth: 2 * m.sag * r,
+    stroke: m.stroke * r,
+    openRx: m.openRx * r,
+    openRy: m.openRy * r,
+  };
+}
+
+/**
+ * The part of the mouthless picture laid over the reading picture, as an
+ * ellipse in percentages of the picture's box: the skin where the smile was.
+ * Everywhere else the two pictures are the same paint, and two opaque layers
+ * of it would thicken the soft edge of the figure. Twice the smile's width
+ * and six sags tall; the mask is solid to 70% of that and feathers out.
+ */
+export function narratePatch(): { x: number; y: number; rx: number; ry: number } {
+  const { body, crop } = POSE_SOURCE.read;
+  const w = crop.right - crop.left + 1;
+  const h = crop.bottom - crop.top + 1;
+  const m = NARRATE_MOUTH;
+  const cx = body.cx + m.dx * body.r;
+  const cy = body.cy + (m.dy + m.sag / 2) * body.r;
+  return {
+    x: ((cx - crop.left) / w) * 100,
+    y: ((cy - crop.top) / h) * 100,
+    rx: ((2 * m.halfWidth * body.r) / w) * 100,
+    ry: ((6 * m.sag * body.r) / h) * 100,
+  };
+}
+
+/**
+ * From the smile to the round opening, on how open the mouth is this frame
+ * (companion-motion.ts mouthOpenness). The barely-open mouth the tail of a
+ * word holds is still the smile, so between words it closes to the painted
+ * mouth and a syllable opens it.
+ */
+export const NARRATE_OPEN_FROM = 0.18;
+export const NARRATE_OPEN_FULL = 0.4;
+
+export function narrateMouthMix(open: number): number {
+  if (!(open > NARRATE_OPEN_FROM)) return 0;
+  if (open >= NARRATE_OPEN_FULL) return 1;
+  const t = (open - NARRATE_OPEN_FROM) / (NARRATE_OPEN_FULL - NARRATE_OPEN_FROM);
+  return t * t * (3 - 2 * t);
 }

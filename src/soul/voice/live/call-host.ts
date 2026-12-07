@@ -78,6 +78,7 @@ export function openCall(say: (text: string) => void): () => void {
   return () => {
     if (speaker !== say) return;
     speaker = null;
+    setCallNarrating(false);
     announce();
   };
 }
@@ -101,10 +102,36 @@ export function subscribeCall(fn: () => void): () => void {
   };
 }
 
+// Whether the open call is narrating a book: Lumen holds the book and talks
+// from behind it (docs/companion/66 "姿势"). The read_aloud mode sets it while
+// it reads (docs/reading/688); nothing else does, and a call that ends drops it.
+let narrating = false;
+const narratingListeners = new Set<() => void>();
+
+export function setCallNarrating(on: boolean): void {
+  if (narrating === on) return;
+  narrating = on;
+  for (const fn of [...narratingListeners]) fn();
+}
+
+export function callNarrating(): boolean {
+  return narrating;
+}
+
+/** Hear the narrating flag change. Returns the undo. */
+export function subscribeCallNarrating(fn: () => void): () => void {
+  narratingListeners.add(fn);
+  return () => {
+    narratingListeners.delete(fn);
+  };
+}
+
 /** Test seam: the module is a singleton and a test is not. */
 export function resetCallHost(): void {
   host = null;
   extra = null;
   speaker = null;
   listeners.clear();
+  narrating = false;
+  narratingListeners.clear();
 }

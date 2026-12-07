@@ -9,11 +9,11 @@
 // `subscribeLevel` is stable across calls, and the orb keeps its subscription
 // through a start and a stop.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { doorDate } from "../../../soul";
 import type { FrontCard } from "../../../soul/voice/front/cascade";
 import { NO_VOICE_CALL } from "../../../soul/voice/live/call";
-import { registerCallHost, type CallBuilder } from "../../../soul/voice/live/call-host";
+import { callNarrating, registerCallHost, subscribeCallNarrating, type CallBuilder } from "../../../soul/voice/live/call-host";
 import { createDoorVoiceCall } from "../../../soul/voice/live/door-call";
 import type { SessionPhase } from "../../../soul/voice/voice-session";
 import { registerVoiceCallHost } from "../../../soul/voice/harness/trace";
@@ -50,6 +50,8 @@ export interface VoiceCallState extends VoiceCallView {
   attention: Attention;
   /** What the work looks like while the attention is on it (pose.ts). */
   work: WorkKind;
+  /** The call is reading a book aloud: speaking holds the book (pose.ts). Off unless the read_aloud mode sets it. */
+  narrating: boolean;
   /** A result the reader asked to see during the call (docs/companion/136 show). */
   card: FrontCard | null;
   dismissCard: () => void;
@@ -106,6 +108,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   const scanning = backgroundScan(running, phase);
   const attention = attentionWithScan(tools.attention, scanning);
   const work = workWithScan(tools.work, scanning, backTool);
+  const narrating = useSyncExternalStore(subscribeCallNarrating, callNarrating, () => false);
 
   const subscribeEnvelope = useCallback((cb: (envelope: SpeechEnvelope | null) => void) => {
     envelopeCbs.current.add(cb);
@@ -211,7 +214,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     };
   }, [drop]);
 
-  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, work, card, dismissCard };
+  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, work, narrating, card, dismissCard };
 }
 
 /**

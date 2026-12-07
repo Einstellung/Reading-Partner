@@ -19,11 +19,20 @@ import {
 	poseFor,
 	poseRect,
 	workKindOf,
+	NARRATE_MOUTH,
+	NARRATE_OPEN_FROM,
+	NARRATE_OPEN_FULL,
+	narrateMouth,
+	narrateMouthMix,
+	narratePatch,
+	pictureShown,
+	type Picture,
 	type Pose,
 } from "../../../../src/ui/components/companion/pose";
 import { runningOf } from "../../../../src/soul/voice/live/call";
+import { FACE, MOUTH_MIN_OPEN } from "../../../../src/ui/components/companion/companion-motion";
 
-const POSES: Pose[] = ["think", "type", "read"];
+const POSES: Picture[] = ["think", "type", "read"];
 
 test("thinking and working are poses; resting, listening and speaking are the live body", () => {
 	expect(poseFor("think", "type")).toBe("think");
@@ -139,5 +148,90 @@ test("no pose reaches so far past the body that a figure's own box loses it", ()
 		expect(r.top).toBeGreaterThan(-0.16);
 		expect(r.left + r.width).toBeLessThan(1.16);
 		expect(r.top + r.height).toBeLessThan(1.16);
+	}
+});
+
+test("narrating is speaking with the book held; without the flag speaking is the live body", () => {
+	expect(poseFor("speak", "type", true)).toBe("narrate");
+	expect(poseFor("speak", "read", true)).toBe("narrate");
+	expect(poseFor("speak", "read", false)).toBe(null);
+	// The flag changes nothing but speaking.
+	expect(poseFor("think", "type", true)).toBe("think");
+	expect(poseFor("check", "read", true)).toBe("read");
+	expect(poseFor("listen", "type", true)).toBe(null);
+	expect(poseFor("rest", "type", true)).toBe(null);
+});
+
+test("narrating holds through the pause between sentences, and ends when the flag goes or Lumen rests", () => {
+	let s = holdPose(NO_POSE, "speak", "type", 1_000, true);
+	expect(s.pose).toBe("narrate");
+	// Between two sentences: listening, then the front thinking.
+	s = holdPose(s, "listen", "type", 1_200, true);
+	expect(s.pose).toBe("narrate");
+	expect(holdPose(s, "think", "type", 1_300, true).pose).toBe("narrate");
+	expect(poseEndsAt(s, "listen", "type", true)).toBe(1_000 + POSE_LINGER_MS);
+	// Speaking again renews it.
+	s = holdPose(s, "speak", "type", 1_400, true);
+	expect(s.until).toBe(1_400 + POSE_LINGER_MS);
+	// Speaking without the flag is the live body at once, and so is resting.
+	expect(holdPose(s, "speak", "type", 1_500, false).pose).toBe(null);
+	expect(holdPose(s, "rest", "type", 1_500, true).pose).toBe(null);
+	// Reading the next page while narrating is reading at once.
+	expect(holdPose(s, "check", "read", 1_500, true).pose).toBe("read");
+});
+
+test("reading into narrating keeps the book still and fades only the mouth", () => {
+	const shown = (pose: Pose | null) => POSES.filter((p) => pictureShown(p, pose));
+	expect(shown("read")).toEqual(["read"]);
+	expect(shown("narrate")).toEqual(["read"]);
+	// Read -> narrate and back changes no picture layer: the mouth's layer is
+	// the only one whose class changes.
+	for (const p of POSES) expect(pictureShown(p, "read")).toBe(pictureShown(p, "narrate"));
+	// From the live body or another pose, the book comes in as any pose does.
+	expect(shown(null)).toEqual([]);
+	expect(shown("type")).toEqual(["type"]);
+	expect(shown("think")).toEqual(["think"]);
+});
+
+test("the narrating mouth sits on the reading picture's face, at the painted smile's size", () => {
+	const m = narrateMouth();
+	const read = poseRect("read");
+	// Inside the reading picture, under its eyes and over its book.
+	expect(m.cx).toBeGreaterThan(read.left + read.width * 0.45);
+	expect(m.cx).toBeLessThan(read.left + read.width * 0.6);
+	expect(m.y).toBeGreaterThan(read.top + read.height * 0.6);
+	expect(m.y).toBeLessThan(read.top + read.height * 0.75);
+	// In the live body's radii it is the measured ratio, whatever the box.
+	const r = LIVE_BODY_CIRCLE.r / LIVE_BODY_RASTER_PX;
+	expect(m.half / r).toBeCloseTo(NARRATE_MOUTH.halfWidth, 9);
+	expect(m.stroke / r).toBeCloseTo(NARRATE_MOUTH.stroke, 9);
+	expect(m.depth / r).toBeCloseTo(2 * NARRATE_MOUTH.sag, 9);
+	// The painted smile is narrower than the live face's.
+	expect(m.half).toBeLessThan(FACE.mouthWidth);
+	// The opening keeps the live face's proportion to the smile.
+	expect(NARRATE_MOUTH.openRx / NARRATE_MOUTH.halfWidth).toBeCloseTo(FACE.mouthOpenRx / FACE.mouthWidth, 1);
+	expect(NARRATE_MOUTH.openRy / NARRATE_MOUTH.halfWidth).toBeCloseTo(FACE.mouthOpenRy / FACE.mouthWidth, 1);
+	// The patch over the smile covers the stroke, its ends and its sag, and stays on the face.
+	const patch = narratePatch();
+	const w = POSE_SOURCE.read.crop.right - POSE_SOURCE.read.crop.left + 1;
+	const halfPct = (((NARRATE_MOUTH.halfWidth + NARRATE_MOUTH.stroke) * POSE_SOURCE.read.body.r) / w) * 100;
+	expect(patch.rx * 0.7).toBeGreaterThan(halfPct);
+	expect(patch.rx).toBeLessThan(20);
+	expect(patch.ry).toBeLessThan(10);
+});
+
+test("the narrating mouth is the smile between words and opens on a syllable", () => {
+	expect(narrateMouthMix(0)).toBe(0);
+	// The least open a voiced mouth gets is still the smile.
+	expect(narrateMouthMix(MOUTH_MIN_OPEN)).toBe(0);
+	expect(narrateMouthMix(NARRATE_OPEN_FROM)).toBe(0);
+	expect(narrateMouthMix(NARRATE_OPEN_FULL)).toBe(1);
+	expect(narrateMouthMix(1)).toBe(1);
+	expect(narrateMouthMix(Number.NaN)).toBe(0);
+	let last = 0;
+	for (let open = NARRATE_OPEN_FROM; open <= NARRATE_OPEN_FULL; open += 0.01) {
+		const mix = narrateMouthMix(open);
+		expect(mix).toBeGreaterThanOrEqual(last);
+		last = mix;
 	}
 });
