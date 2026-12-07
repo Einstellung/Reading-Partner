@@ -54,7 +54,7 @@ function makeStatus(overrides: Partial<TtsEnginesStatus> = {}): TtsEnginesStatus
       packVersion: "ep2-q4q8-v1",
       source: {
         hfHost: "https://huggingface.co",
-        ttsRepo: "Hu-Lu/lumen-moss-nano-serena",
+        ttsRepo: "xinyuan-h/lumen-moss-nano-serena",
         ttsRevision: "d033e313890848c6787daee2b3816a567db30761",
       },
       configured: true,

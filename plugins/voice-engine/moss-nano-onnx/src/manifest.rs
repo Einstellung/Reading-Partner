@@ -17,9 +17,21 @@ pub const CODEC_REVISION: &str = "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae";
 /// Can be overridden at runtime via `<models_dir>/moss-nano-serena/source.json`
 /// or `MOSS_NANO_HF_HOST` / `MOSS_NANO_TTS_REPO` / `MOSS_NANO_TTS_REVISION` env vars.
 pub const DEFAULT_HF_HOST: &str = "https://huggingface.co";
-pub const DEFAULT_TTS_REPO: &str = "Hu-Lu/lumen-moss-nano-serena";
+pub const DEFAULT_TTS_REPO: &str = "xinyuan-h/lumen-moss-nano-serena";
+/// Former names of `DEFAULT_TTS_REPO`. The content did not change when the repo moved, so a pack
+/// installed or a source stored under one of these names counts as the default repo.
+pub const LEGACY_TTS_REPOS: &[&str] = &["Hu-Lu/lumen-moss-nano-serena"];
 pub const DEFAULT_TTS_REVISION: &str = "d033e313890848c6787daee2b3816a567db30761";
 pub const PACK_VERSION: &str = "ep2-q4q8-v1";
+
+/// Maps a former name of the default repo to `DEFAULT_TTS_REPO`; any other name is returned as is.
+pub fn canonical_repo(repo: &str) -> &str {
+    if LEGACY_TTS_REPOS.contains(&repo) {
+        DEFAULT_TTS_REPO
+    } else {
+        repo
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -127,6 +139,7 @@ impl ModelSource {
             .ok()
             .and_then(|bytes| serde_json::from_slice::<ModelSource>(&bytes).ok())
             .unwrap_or_default();
+        src.tts_repo = canonical_repo(&src.tts_repo).to_string();
         if let Ok(v) = std::env::var("MOSS_NANO_HF_HOST") {
             let trimmed = v.trim();
             if !trimmed.is_empty() {
