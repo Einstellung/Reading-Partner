@@ -21,7 +21,7 @@ import {
 	workKindOf,
 	type Pose,
 } from "../../../../src/ui/components/companion/pose";
-import { toolOfProgress } from "../../../../src/soul/voice/live/call";
+import { runningOf } from "../../../../src/soul/voice/live/call";
 
 const POSES: Pose[] = ["think", "type", "read"];
 
@@ -39,17 +39,34 @@ test("thinking and working are poses; resting, listening and speaking are the li
 test("tools that read material read; every other tool types", () => {
 	expect(workKindOf("read_pages")).toBe("read");
 	expect(workKindOf("read_paper")).toBe("read");
-	expect(workKindOf("search_book")).toBe("read");
+	expect(workKindOf("read_supplement")).toBe("read");
+	// Looking things up is work at the laptop, not reading.
+	for (const tool of ["search_book", "search_paper", "search_topic", "web_search", "find_paper"]) {
+		expect(workKindOf(tool)).toBe("type");
+	}
+	// Notes and highlights about the material are not the material.
+	expect(workKindOf("read_note")).toBe("type");
 	expect(workKindOf("delegate")).toBe("type");
 	// Speaking a result aloud is not reading material.
 	expect(workKindOf("read_out")).toBe("type");
 	expect(workKindOf(null)).toBe("type");
 });
 
-test("a background run's progress line names the tool it is in", () => {
-	expect(toolOfProgress("read_pages (round 2)")).toBe("read_pages");
-	expect(toolOfProgress("3 rounds, 2 of 3 lookups")).toBe(null);
-	expect(toolOfProgress(undefined)).toBe(null);
+test("a call reports the tool its latest running task is in", () => {
+	const tools: Record<string, string> = { a: "search_book", b: "read_pages" };
+	const toolOf = (id: string) => tools[id] ?? null;
+	expect(runningOf([], toolOf)).toEqual({ running: 0, tool: null });
+	expect(
+		runningOf(
+			[
+				{ runId: "a", state: "running" },
+				{ runId: "b", state: "running" },
+				{ runId: "c", state: "done" },
+			],
+			toolOf,
+		),
+	).toEqual({ running: 2, tool: "read_pages" });
+	expect(runningOf([{ runId: "z", state: "running" }], toolOf)).toEqual({ running: 1, tool: null });
 });
 
 test("a pose holds through a gap in the work, and speaking or going idle ends it at once", () => {

@@ -97,7 +97,7 @@ import {
 	easeToward,
 	type CaseReach,
 } from "./case-motion";
-import { POSE_FADE_IN, POSE_FADE_OUT, poseRect, type Pose, type WorkKind } from "./pose";
+import { POSE_FADE_IN, POSE_FADE_OUT, POSE_IN_MS, poseRect, type Pose, type WorkKind } from "./pose";
 import { usePose } from "./use-pose";
 import bodyUrl from "./companion-body.webp";
 import caseUrl from "./companion-case.webp";
@@ -230,6 +230,22 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 }, ref) {
 	const phase = useHeldPhase(handle.phase);
 	const pose = usePose(actFor(phase, attention), work);
+	// Once a pose has come all the way in, the live body under it is not drawn:
+	// its frame loop stops until the pose leaves (docs/companion/66 "姿势").
+	const coveredRef = useRef(false);
+	const syncRef = useRef<() => void>(() => {});
+	useEffect(() => {
+		if (pose === null) {
+			coveredRef.current = false;
+			syncRef.current();
+			return;
+		}
+		const id = setTimeout(() => {
+			coveredRef.current = true;
+			syncRef.current();
+		}, POSE_IN_MS);
+		return () => clearTimeout(id);
+	}, [pose]);
 
 	const rootRef = useRef<HTMLSpanElement>(null);
 	const phaseRef = useRef<OrbPhase>(phase);
@@ -445,7 +461,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 		let visible = !document.hidden;
 		let onScreen = true;
 		const sync = () => {
-			const shouldRun = visible && onScreen;
+			const shouldRun = visible && onScreen && !coveredRef.current;
 			if (shouldRun && frame === 0) {
 				last = -1;
 				frame = requestAnimationFrame(draw);
@@ -458,6 +474,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 			visible = !document.hidden;
 			sync();
 		};
+		syncRef.current = sync;
 		document.addEventListener("visibilitychange", onVisibility);
 
 		const observer =
@@ -469,7 +486,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				: null;
 		observer?.observe(el);
 
-		frame = requestAnimationFrame(draw);
+		sync();
 
 		return () => {
 			unsubscribe();

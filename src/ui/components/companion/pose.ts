@@ -22,22 +22,19 @@ export type Pose = "think" | "type" | "read";
 export type WorkKind = "type" | "read";
 
 /**
- * The tools that read material — a book's pages, a paper, a note — rather than
- * act on something. Lumen holds a book while one of these runs and types for
- * every other tool. One list, here: the voice front's own tools and the
- * background run's both come through `workKindOf`.
+ * The tools that read the material itself — a book's pages or chapter, a
+ * paper, a web article, a supplement's pages. Lumen holds a book while one of
+ * these runs. Every other tool, looking things up included (search_book,
+ * search_paper, web_search and the like), is work at the laptop. One list,
+ * here: the voice front's own tools and the background run's both come
+ * through `workKindOf`.
  */
 export const READING_TOOLS: ReadonlySet<string> = new Set([
   "read_pages",
   "read_page",
   "read_chapter",
-  "read_chapter_note",
-  "read_annotations",
   "read_paper",
-  "read_note",
-  "search_book",
-  "search_paper",
-  "search_topic",
+  "read_supplement",
 ]);
 
 export function workKindOf(tool: string | null | undefined): WorkKind {

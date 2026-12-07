@@ -8,7 +8,7 @@ import { createThreadStore } from "../../src/platform/app/threads";
 import { createTopicStore } from "../../src/platform/app/topics";
 import { UNSEEN, createBoxStore } from "../../src/box/store";
 import type { GuardedRead } from "../../src/platform/app/atomic-fs";
-import { SCENARIO_PARTS, assembleScenario, pickScenarioName, replyStep } from "../../src/demo/scenario";
+import { SCENARIO_PARTS, assembleScenario, pickScenarioName, replyStep, stepDelayMs } from "../../src/demo/scenario";
 import { bookIds, seedFiles } from "../../src/demo/seed";
 import { turnPosition } from "../../src/demo/ai";
 import { DEFAULT_SETTINGS } from "../../src/platform/app/settings";
@@ -173,6 +173,13 @@ describe("demo replies", () => {
     expect(replyStep(replies, "第 4 章", 1)).toBe("answer");
     expect(replyStep(replies, "第 4 章", 5)).toBe("answer");
     expect(replyStep(replies, "hello", 0)).toBe("fallback");
+  });
+
+  test("a tool step may say how long the model takes before calling it", () => {
+    expect(stepDelayMs("answer")).toBe(0);
+    expect(stepDelayMs({ tool: "read_pages", args: {} })).toBe(0);
+    expect(stepDelayMs({ tool: "read_pages", args: {}, delayMs: 2500 })).toBe(2500);
+    expect(stepDelayMs({ tool: "read_pages", args: {}, delayMs: -5 })).toBe(0);
   });
 
   test("the step is the number of model messages since the reader's last one", () => {

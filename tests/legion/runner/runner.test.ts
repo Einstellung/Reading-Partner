@@ -156,6 +156,49 @@ test("ten reports in a second are one write, and the terminal state carries the 
   expect(run.lastProgressAt).toBe(w.at());
 });
 
+test("the tool a run is in is live and announced, though its progress line is throttled", async () => {
+  const w = world();
+  const done = deferred<void>();
+  const step = deferred<void>();
+  const second = deferred<void>();
+  const k = kind("tool");
+  registerWorker({
+    kind: k,
+    run: (_brief, ctx) => {
+      void (async () => {
+        await ctx.reportTool("search_book", 1);
+        await step.promise;
+        await ctx.reportTool("read_pages", 2);
+        second.resolve();
+      })();
+      return { cancel: () => {}, done: done.promise };
+    },
+  });
+  const asked = await w.runner.delegate({ kind: k, delegator: { kind: "soul" }, brief: "briefs/tool.json" });
+  const id = asked.ok ? asked.run.id : "";
+  expect(w.runner.toolOf(id)).toBe(null);
+  let heard = 0;
+  const off = w.runner.subscribe(() => {
+    heard += 1;
+  });
+  await w.runner.tick();
+  await Promise.resolve();
+  expect(w.runner.toolOf(id)).toBe("search_book");
+
+  const before = heard;
+  step.resolve();
+  await second.promise;
+  expect(w.runner.toolOf(id)).toBe("read_pages");
+  expect(heard).toBeGreaterThan(before);
+  // The line on disk still says the first tool: the second report fell inside the window.
+  expect((await w.runs.get(id))?.progress).toBe("search_book (round 1)");
+
+  done.resolve();
+  await w.finished(id);
+  expect(w.runner.toolOf(id)).toBe(null);
+  off();
+});
+
 test("a create request whose delegator is already a child run is refused", async () => {
   const w = world();
   const parent = kind("parent");

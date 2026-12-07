@@ -73,7 +73,19 @@ export interface ScenarioBoxItem {
  * regular expression) finds the reader's last message wins; its steps are
  * spent one per model call, a tool step making the call a tool call.
  */
-export type ReplyStep = string | { tool: string; args: Record<string, unknown> };
+export type ReplyStep =
+  | string
+  | {
+      tool: string;
+      args: Record<string, unknown>;
+      /** How long the model takes before it calls the tool, so a scripted step can stand for a slow one. */
+      delayMs?: number;
+    };
+
+/** How long the faux model waits before it answers with this step. */
+export function stepDelayMs(step: ReplyStep): number {
+  return typeof step === "string" ? 0 : Math.max(0, step.delayMs ?? 0);
+}
 export interface ScenarioReplies {
   /** Streaming speed. Real models land around 30–60. */
   tokensPerSecond: number;

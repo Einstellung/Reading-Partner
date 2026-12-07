@@ -92,6 +92,13 @@ export interface Runner {
   /** The runs this device is executing right now. */
   active(): string[];
   /**
+   * The tool a run this device is executing last called: null before its
+   * first, after it ends, and for a run another device holds. Kept in memory
+   * and announced to `subscribe` as it changes, unlike the progress line, which
+   * is written at most once per REPORT_THROTTLE_MS.
+   */
+  toolOf(id: string): string | null;
+  /**
    * The runs this device knows of: the ones executing in this process and the
    * ones in the synced folder. What a screen showing a run reads.
    */
@@ -188,6 +195,8 @@ export function createRunner(deps: RunnerDeps = {}): Runner {
   const idle = deps.workers ? () => false : () => registeredWorkerKinds().length === 0;
 
   const active = new Map<string, Active>();
+  // The tool each of those runs is in now (Runner.toolOf).
+  const tools = new Map<string, string>();
   // Whoever is watching a run of this device's go by. A watcher that throws is
   // its own problem: the run is already written and nothing here is undone.
   const watchers = new Set<() => void>();
@@ -228,7 +237,13 @@ export function createRunner(deps: RunnerDeps = {}): Runner {
       const ctx: WorkerContext = {
         run,
         report: (text) => reporter.report(text),
-        reportTool: (tool, round) => reporter.report(`${tool} (round ${round})`),
+        reportTool: (tool, round) => {
+          if (tools.get(id) !== tool) {
+            tools.set(id, tool);
+            announce();
+          }
+          return reporter.report(`${tool} (round ${round})`);
+        },
         delegate: async (child) =>
           reg.agent === true
             ? { ok: false, reason: "an agent worker has no delegate: the run graph is two deep" }
@@ -263,6 +278,7 @@ export function createRunner(deps: RunnerDeps = {}): Runner {
         failure = error;
       } finally {
         active.delete(id);
+        tools.delete(id);
       }
       await reporter.settled();
 
@@ -486,6 +502,8 @@ export function createRunner(deps: RunnerDeps = {}): Runner {
     },
 
     active: () => [...active.keys()],
+
+    toolOf: (id) => tools.get(id) ?? null,
 
     async list(filter) {
       // The two stores answer the same question about different runs, and a
