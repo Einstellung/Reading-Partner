@@ -21,10 +21,11 @@ import type { VoiceCall, VoiceCallError, VoiceCallView } from "../../../soul/voi
 import type { SpeechEnvelope } from "../../../soul/voice/conversation";
 import type { VoiceCallHandle } from "../orb/orb";
 import type { TurnActivity } from "../../../ai/turn-view/activity";
-import { attentionWithScan, backgroundScan } from "./background-scan";
+import { attentionWithScan, backgroundScan, workWithScan } from "./background-scan";
 import { useAttention } from "./use-attention";
 import { resolveVoiceThread, type CallDestination } from "./voice-destination";
 import type { Attention } from "./companion-motion";
+import type { WorkKind } from "./pose";
 
 export interface VoiceCallOptions {
   /** Whether the reader has a book open behind the corner: the door call's front is told so. */
@@ -47,6 +48,8 @@ export interface VoiceCallState extends VoiceCallView {
   /** Default door date for a call started from Lumen. */
   startedOn: string | null;
   attention: Attention;
+  /** What the work looks like while the attention is on it (pose.ts). */
+  work: WorkKind;
   /** A result the reader asked to see during the call (docs/companion/136 show). */
   card: FrontCard | null;
   dismissCard: () => void;
@@ -59,6 +62,11 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   const [error, setError] = useState<VoiceCallError | null>(null);
   const [card, setCard] = useState<FrontCard | null>(null);
   const [running, setRunning] = useState(0);
+  const [backTool, setBackTool] = useState<string | null>(null);
+  const onRunning = useCallback((n: number, tool: string | null) => {
+    setRunning(n);
+    setBackTool(tool);
+  }, []);
   const dismissCard = useCallback(() => setCard(null), []);
   const callRef = useRef<VoiceCall | null>(null);
   const unsubsRef = useRef<(() => void)[]>([]);
@@ -93,9 +101,11 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     };
   }, []);
 
-  const toolAttention = useAttention(subscribeActivity);
+  const tools = useAttention(subscribeActivity);
   // A run in flight while the call waits on the reader: the eyes go to the desk.
-  const attention = attentionWithScan(toolAttention, backgroundScan(running, phase));
+  const scanning = backgroundScan(running, phase);
+  const attention = attentionWithScan(tools.attention, scanning);
+  const work = workWithScan(tools.work, scanning, backTool);
 
   const subscribeEnvelope = useCallback((cb: (envelope: SpeechEnvelope | null) => void) => {
     envelopeCbs.current.add(cb);
@@ -127,7 +137,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     void (async () => {
       try {
         // The day at the door is the day the call starts on, and stays that day.
-        const hooks = { onShow: setCard, onRunning: setRunning };
+        const hooks = { onShow: setCard, onRunning };
         const date = doorDate();
         const call = build
           ? await build(hooks)
@@ -175,7 +185,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
         startingRef.current = false;
       }
     })();
-  }, [drop]);
+  }, [drop, onRunning]);
   const start = useCallback(() => startWith(), [startWith]);
   useEffect(() => registerCallHost({ start: startWith }), [startWith]);
 
@@ -184,6 +194,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     setPhase("idle");
     setStartedOn(null);
     setRunning(0);
+    setBackTool(null);
     setError(null);
     void call?.stop().catch(() => {});
   }, [drop]);
@@ -200,7 +211,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     };
   }, [drop]);
 
-  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, card, dismissCard };
+  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, work, card, dismissCard };
 }
 
 /**

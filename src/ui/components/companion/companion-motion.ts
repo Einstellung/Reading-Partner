@@ -213,9 +213,11 @@ export const GAZE_RELEASE_MS = 3000;
 // --- the four acts --------------------------------------------------------
 //
 // The companion does not animate states, it performs acts: watch you, think
-// quietly, work at its laptop (laptop-act.ts), look back and talk. The eye
-// direction and the three mouth shapes carry the story; everything else stays
-// small enough that the whole thing still reads at 72 px.
+// quietly, work while a tool runs, look back and talk. The eye direction and the
+// three mouth shapes carry the story; everything else stays small enough that
+// the whole thing still reads at 72 px. Thinking and working are drawn as
+// poses over the live body (pose.ts); what this table gives them is only what
+// the live body does on its way out under the pose and back in after it.
 
 // Where the soul says its attention is (docs/66). Deliberately not folded into
 // OrbPhase: the pipeline reports four states and this is a second axis, so
@@ -233,9 +235,9 @@ export function actFor(phase: OrbPhase, attention: Attention = "reader"): Compan
 		// attention is on the desk (background-scan.ts).
 		case "listening":
 			return attention === "work" ? "check" : "listen";
-		// Checking is working at the laptop while a tool runs. If a turn never
-		// calls one, the laptop never comes out — a laptop with nothing on it
-		// would be a lie about what the soul was doing.
+		// Checking is working while a tool runs. If a turn never calls one, the
+		// working pose never comes in — a figure at a keyboard with nothing on
+		// it would be a lie about what the soul was doing.
 		case "thinking":
 			return attention === "work" ? "check" : "think";
 		case "speaking":
@@ -354,9 +356,9 @@ export const ACT: Record<CompanionAct, ActBody> = {
 		mouthCurve: 0.7,
 		mouthOpen: 0,
 	},
-	// At the laptop. One pose for the whole stretch of work, whatever the tool:
-	// a small lean over the screen and the eyes held on it. The idle drift is
-	// damped so the body stays put over a laptop that does not move.
+	// Working. The pose covers the body for the whole stretch (pose.ts), so this
+	// is only the body under it: still, upright, eyes ahead, so it fades out
+	// and back in without moving against the picture.
 	check: {
 		base: 1.01,
 		drive: 0,
@@ -371,10 +373,10 @@ export const ACT: Record<CompanionAct, ActBody> = {
 		idleMix: 0.25,
 		swayMs: 0,
 		swayAmp: 0,
-		leanDeg: 1.6,
-		leanY: 0.012,
+		leanDeg: 0,
+		leanY: 0,
 		eyeScale: 0.98,
-		// A small flat mouth: busy, not grinning at the screen.
+		// A small flat mouth: busy.
 		mouthCurve: 0.4,
 		mouthOpen: 0,
 	},
@@ -410,14 +412,13 @@ export const EYE_TARGET: Record<CompanionAct, Gaze> = {
 	listen: { x: 0, y: 0.08 },
 	// A little low and straight ahead: looking at nothing in particular.
 	think: { x: 0, y: 0.2 },
-	// Down and to the right, onto the laptop's screen (laptop-act.ts).
-	check: { x: 0.62, y: 0.55 },
+	// The same as thinking: the pose's own eyes are the ones on screen.
+	check: { x: 0, y: 0.2 },
 	speak: { x: 0, y: 0.06 },
 };
 
 // How hard each act pulls the eyes toward their target, per frame at 60 fps.
-// The glance onto the laptop lands in about the time the laptop takes to come
-// out, so the eyes arrive with it.
+// The glance under a pose lands in about the time the pose takes to come in.
 export const GAZE_K_ACT: Record<CompanionAct, number> = {
 	rest: GAZE_K,
 	listen: 0.16,

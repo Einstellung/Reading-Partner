@@ -120,7 +120,7 @@ export default {
     "Off by default. Turn it on for the machine you want collecting your sources all day — together with the tray, it means your briefs are being built whether or not you opened the app. This setting belongs to this computer and is not carried to your other devices.",
 
   "optional.intro":
-    "Keys for outside services, each of them optional. The voice input key is kept with this device's credentials and never syncs, so every device needs its own.",
+    "Keys for outside services and optional device downloads. Each is optional; the app works without any of them.",
   "optional.meals": "Meals",
   "optional.mealsHint":
     "Plan the week's breakfasts, lunches and dinners, keep the shopping list, say when you ate something else.",
@@ -138,7 +138,7 @@ export default {
   "optional.voiceCall": "Voice call",
   "optional.dictationLanguage": "Dictation language",
   "optional.dictationHint":
-    "The language the iPhone listens for when you hold the bar and talk. Speech is transcribed on the phone and never uploaded. Speaking a language other than this one does not produce a rough transcript — it produces a confident wrong one, so set it to the language you actually speak.",
+    "The language this device listens for when you hold to talk. Speech is transcribed on the device and never uploaded. Speaking a language other than this one does not produce a rough transcript — it produces a confident wrong one, so set it to the language you actually speak.",
   "optional.onDeviceVoice": "On-device voice",
   "optional.onDeviceVoiceHint": "The voice that reads answers aloud runs on this device.",
   "optional.onDeviceVoiceSize": "The voice that reads answers aloud runs on this device. A {mb} MB download from Hugging Face, once. Until it is done, answers are not read aloud.",
@@ -151,12 +151,8 @@ export default {
   "optional.onDeviceVoiceFailed": "The download stopped at {percent}%. Retry picks up where it left off.",
   "optional.onDeviceVoiceRetry": "Retry",
   "optional.onDeviceVoiceReady": "Downloaded",
-  "optional.sttKey": "STT API key",
-  "optional.sttKeyReplace": "Replace STT API key",
-  "optional.model": "Model",
-  "optional.baseUrl": "Base URL",
-  "optional.sttHint":
-    "Hold the mic in the chat box to talk. SiliconFlow's SenseVoice tier is free and its API key works out of the box; any OpenAI-compatible transcription endpoint works too.",
+  "optional.onDeviceVoiceReplace": "Replace with latest",
+  "optional.onDeviceVoiceUpdateHint": "A newer on-device voice model is available ({mb} MB). Replace to upgrade.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

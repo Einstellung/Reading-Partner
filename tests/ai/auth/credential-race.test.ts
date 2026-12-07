@@ -6,9 +6,8 @@
 // it read at the start. Run: bun test.
 
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { setActiveCredential } from "../../../src/ai/auth/credentials";
+import { setActiveCredential, updateCredentials } from "../../../src/ai/auth/credentials";
 import { getValidOpenAIAuth, openaiLogout } from "../../../src/ai/auth/openai-oauth";
-import { setSttKey } from "../../../src/ai/voice/config";
 import { installAppData, type FakeDisk } from "../../support/appdata-fake";
 
 const FILE = "credentials.json";
@@ -110,30 +109,31 @@ test("a later caller reuses the refreshed token instead of refreshing again", as
 test("two keys written at once both land", async () => {
   write({});
 
-  // Two writers of two different fields — Settings saving the STT key while a
-  // provider is signed in. Both read the file first; unserialized, the slower
-  // one would write back a snapshot taken before the other's field existed.
   await Promise.all([
     setActiveCredential("deepseek", { type: "apiKey", key: "dk-key" }),
-    setSttKey("stt-key"),
+    updateCredentials((s) => {
+      (s as Record<string, unknown>).custom = { type: "apiKey", key: "custom-key" };
+    }),
   ]);
 
   const store = read();
   expect(store.deepseek.key).toBe("dk-key");
-  expect(store.voiceStt.key).toBe("stt-key");
+  expect(store.custom.key).toBe("custom-key");
 });
 
-test("a device key saved during a refresh survives the refresh write", async () => {
+test("a concurrent field saved during a refresh survives the refresh write", async () => {
   write({ openai: expired("r1") });
 
   const auth = getValidOpenAIAuth();
   await settle(); // the exchange is now in flight, holding a pre-key snapshot
-  await setSttKey("stt-key");
+  await updateCredentials((s) => {
+    (s as Record<string, unknown>).custom = { type: "apiKey", key: "custom-key" };
+  });
   release();
   await auth;
 
   const store = read();
-  expect(store.voiceStt.key).toBe("stt-key");
+  expect(store.custom.key).toBe("custom-key");
   expect(store.openai.access).toBe("access-after-r1");
 });
 

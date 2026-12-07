@@ -5,7 +5,7 @@
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type TranscriptContext } from "@earendil-works/pi-ai";
 import { providers } from "../ai/providers";
 import { readBoxCardContext } from "../box/card-context";
-import { replyStep, type ScenarioReplies } from "./scenario";
+import { replyStep, stepDelayMs, type ScenarioReplies } from "./scenario";
 
 interface Message {
   role: string;
@@ -70,9 +70,12 @@ export function installDemoAi(replies: ScenarioReplies): void {
     const spoken = step === 0 && voiceFront ? voiceAnswer?.(userText) : null;
     if (spoken) return fauxAssistantMessage(fauxText(spoken));
     const next = replyStep(replies, userText, step);
-    return typeof next === "string"
+    const message = typeof next === "string"
       ? fauxAssistantMessage(fauxText(next))
       : fauxAssistantMessage(fauxToolCall(next.tool, next.args as never), { stopReason: "toolUse" });
+    // The faux awaits a step that returns a promise: a delayed step is a model taking its time.
+    const wait = stepDelayMs(next);
+    return wait > 0 ? new Promise<typeof message>((done) => setTimeout(() => done(message), wait)) : message;
   };
   // The faux spends one queued response per call; keep the queue topped up.
   const topUp = () => {

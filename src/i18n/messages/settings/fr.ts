@@ -120,7 +120,7 @@ export default {
     "Désactivé par défaut. Activez-le sur la machine qui doit collecter vos sources toute la journée : avec l'icône de la barre système, vos bulletins se préparent que vous ayez ouvert l'app ou non. Ce réglage appartient à cet ordinateur et n'est pas transmis à vos autres appareils.",
 
   "optional.intro":
-    "Des clés pour des services externes, toutes facultatives. La clé de saisie vocale est conservée avec les identifiants de cet appareil et n'est jamais synchronisée : chaque appareil a besoin de la sienne.",
+    "Des clés pour des services externes et des téléchargements locaux, tous facultatifs.",
   "optional.meals": "Repas",
   "optional.mealsHint":
     "Planifiez les petits-déjeuners, déjeuners et dîners de la semaine, tenez la liste de courses, signalez quand vous avez mangé autre chose.",
@@ -138,7 +138,7 @@ export default {
   "optional.voiceCall": "Appel vocal",
   "optional.dictationLanguage": "Langue de dictée",
   "optional.dictationHint":
-    "La langue que l'iPhone écoute quand vous maintenez la barre et parlez. La parole est transcrite sur le téléphone et n'est jamais envoyée. Parler une autre langue ne donne pas une transcription approximative mais une transcription fausse et convaincante : choisissez la langue que vous parlez vraiment.",
+    "La langue que cet appareil écoute quand vous maintenez pour parler. La parole est transcrite sur l’appareil et n'est jamais envoyée. Parler une autre langue ne donne pas une transcription approximative mais une transcription fausse et convaincante : choisissez la langue que vous parlez vraiment.",
   "optional.onDeviceVoice": "Voix sur l’appareil",
   "optional.onDeviceVoiceHint": "La voix qui lit les réponses à voix haute fonctionne sur cet appareil.",
   "optional.onDeviceVoiceSize": "La voix qui lit les réponses à voix haute fonctionne sur cet appareil. Un téléchargement unique de {mb} Mo depuis Hugging Face. Tant qu’il n’est pas terminé, les réponses ne sont pas lues à voix haute.",
@@ -151,12 +151,8 @@ export default {
   "optional.onDeviceVoiceFailed": "Le téléchargement s’est arrêté à {percent} %. Réessayer reprend là où il s’est arrêté.",
   "optional.onDeviceVoiceRetry": "Réessayer",
   "optional.onDeviceVoiceReady": "Téléchargée",
-  "optional.sttKey": "Clé API de transcription",
-  "optional.sttKeyReplace": "Remplacer la clé API de transcription",
-  "optional.model": "Modèle",
-  "optional.baseUrl": "URL de base",
-  "optional.sttHint":
-    "Maintenez le micro dans la zone de chat pour parler. L'offre SenseVoice de SiliconFlow est gratuite et sa clé API fonctionne telle quelle ; tout service de transcription compatible OpenAI convient aussi.",
+  "optional.onDeviceVoiceReplace": "Remplacer par la dernière",
+  "optional.onDeviceVoiceUpdateHint": "Un modèle vocal local plus récent est disponible ({mb} Mo). Remplacez pour mettre à jour.",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

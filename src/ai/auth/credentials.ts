@@ -56,15 +56,10 @@ export function isOAuthCredential(cred: unknown): cred is OAuthCredential {
 // credential; the OAuth path narrows with isOAuthCredential.
 export type ProviderCredential = OAuthCredential | ApiKeyCredential | CustomEndpointCredential;
 
-export type CredentialStore = Partial<Record<ProviderCredentialId, ProviderCredential>> & {
-	// Speech-to-text key for voice input (docs/15). A credential, not a setting,
-	// so it stays on the device and out of the sync range.
-	voiceStt?: ApiKeyCredential;
-};
+export type CredentialStore = Partial<Record<ProviderCredentialId, ProviderCredential>>;
 
 // The model providers. At most one may hold a live credential at a time:
-// signing into (or saving a key for) one signs the others out. voiceStt is a
-// device key, outside this set, and is never touched by it.
+// signing into (or saving a key for) one signs the others out.
 export type ProviderCredentialId = ProviderId;
 
 // Priority used only to disambiguate a legacy credentials.json that carries more
@@ -207,10 +202,10 @@ export async function setActiveCredential(
 }
 
 // What older builds stored here and nothing reads any more: the MiMo
-// text-to-speech key (`voiceTts`, until 2026-10-18) and the tokens of the
-// providers that are gone (the Claude subscription sign-in, `anthropic`, until
-// 2026-11-30).
-const RETIRED_KEYS: readonly string[] = ["voiceTts", ...RETIRED_PROVIDER_IDS];
+// text-to-speech key (`voiceTts`, until 2026-10-18), the voice-input STT key
+// (`voiceStt`, until 2026-12-06), and the tokens of the providers that are gone
+// (the Claude subscription sign-in, `anthropic`, until 2026-11-30).
+const RETIRED_KEYS: readonly string[] = ["voiceTts", "voiceStt", ...RETIRED_PROVIDER_IDS];
 
 // Delete them from the file. Once they are gone the check is a read and nothing
 // else.

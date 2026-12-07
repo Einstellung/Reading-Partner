@@ -555,6 +555,7 @@ export function LumenTop({
 		<Companion
 			handle={handle}
 			attention={call.attention}
+			work={call.work}
 			still={(inReader && !live) || atHome}
 			label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
 			aria-haspopup={asPhone && live ? undefined : "dialog"}
@@ -610,6 +611,7 @@ export function LumenTop({
 				<Companion
 					handle={handle}
 					attention={call.attention}
+					work={call.work}
 					still={!atHome}
 					label={bubble?.kind === "doubt" ? `${companionName} · ${bubble.line}` : t("shell.companion.tapToChat", { name: companionName })}
 					aria-haspopup={bubble?.kind === "doubt" ? undefined : "dialog"}

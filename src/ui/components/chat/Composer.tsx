@@ -4,7 +4,7 @@
 // default so nothing here imports the zoom; the small form is the corner bubble
 // and does not zoom.
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { cn } from '../lib/utils';
 import { Button } from '../ui/button';
@@ -12,30 +12,24 @@ import { IconClose, IconKeyboard, IconMic, IconSend, IconStop } from '../base/ic
 import { MicButton } from './voice/MicButton';
 import { HoldToTalk } from './voice/HoldToTalk';
 import type { PendingImage } from './types';
-import type { CleanupModel } from '../../../ai/voice';
 import { loadSettings, type DictationLocale } from '../../../platform/app/settings';
-import { hasNativeRecorder, hasOnDeviceDictation } from '../../../platform/app/platform';
-import { cleanupModelFromSettings, opensInVoice, resolveComposerVoice, type ComposerVoice } from './composer-voice';
+import { dictationControl } from '../../../platform/app/platform';
+import { subscribeVoiceCapability } from '../../../platform/app/voice-capability';
+import { opensInVoice, resolveComposerVoice, type ComposerVoice } from './composer-voice';
 import { useT } from '../../../i18n';
 
 // What the composer's voice input reads from settings, so any composer has
-// working voice input without the caller wiring it. Both are unset until
-// settings load. The cleanup model (desktop mic) is then null when no default
-// provider/model is configured. The locale is which language the phone listens
-// for (docs/15); a hold that begins before it loads falls back to the device's
-// own preferred language for that one hold rather than blocking the press.
-function useVoiceSettings(): {
-	cleanupModel: CleanupModel | null;
-	dictationLocale: DictationLocale | undefined;
-} {
-	const [cleanupModel, setCleanupModel] = useState<CleanupModel | null>(null);
+// working voice input without the caller wiring it. The locale is which language
+// the device listens for (docs/15); a hold that begins before it loads falls
+// back to the device's own preferred language for that one hold rather than
+// blocking the press.
+function useDictationLocale(): DictationLocale | undefined {
 	const [dictationLocale, setDictationLocale] = useState<DictationLocale | undefined>(undefined);
 	useEffect(() => {
 		let alive = true;
 		loadSettings()
 			.then((s) => {
 				if (!alive) return;
-				setCleanupModel(cleanupModelFromSettings(s));
 				setDictationLocale(s.dictationLocale);
 			})
 			.catch(() => {});
@@ -43,7 +37,7 @@ function useVoiceSettings(): {
 			alive = false;
 		};
 	}, []);
-	return { cleanupModel, dictationLocale };
+	return dictationLocale;
 }
 
 // Staged images: a placeholder while the paste compresses, then a thumbnail
@@ -120,18 +114,19 @@ export function Composer({
 	const [value, setValue] = useState('');
 	const [voiceHint, setVoiceHint] = useState<string | null>(null);
 	const taRef = useRef<HTMLTextAreaElement>(null);
-	// Two voice paths, one per host (docs/15): the desktop records in Rust and
-	// sends the audio to an STT host (MicButton), iOS dictates on device
-	// (HoldToTalk). Neither is the other's fallback.
-	const recorder = resolveComposerVoice(voice, hasNativeRecorder());
-	const dictation = resolveComposerVoice(voice, hasOnDeviceDictation());
-	// Which half of the composer is showing on a host that dictates. Voice first
+	// On-device dictation in two forms (docs/15, docs/1021): the hold-to-talk bar
+	// on iOS and the keyboard mic button on macOS 26+. Unsupported hosts render
+	// neither.
+	const control = useSyncExternalStore(subscribeVoiceCapability, dictationControl, dictationControl);
+	const bar = resolveComposerVoice(voice, control === 'bar');
+	const button = resolveComposerVoice(voice, control === 'button');
+	// Which half of the composer is showing on a bar-dictating host. Voice first
 	// (docs/15): every mount opens on the hold bar, and a switch to the keyboard
 	// holds until the composer unmounts. Showing the bar opens nothing; the
 	// microphone starts on the first hold.
 	const [wantsVoice, setWantsVoice] = useState(() => opensInVoice({ text: '', images: pendingImages.length }));
-	const voiceMode = dictation !== null && wantsVoice;
-	const { cleanupModel, dictationLocale } = useVoiceSettings();
+	const voiceMode = bar !== null && wantsVoice;
+	const dictationLocale = useDictationLocale();
 	useImperativeHandle(focusRef, () => () => {
 		// iOS needs the focus to happen during the tap to open its keyboard. With
 		// the bar hidden by a call, the keyboard is still the choice after it.
@@ -228,7 +223,7 @@ export function Composer({
 			: 'max-h-[100px] px-1 py-1 text-[13px] leading-5 coarse:text-[16px] coarse:leading-6 text-neutral-800');
 	const stopInk = 'shrink-0 bg-neutral-800 text-white can-hover:hover:bg-neutral-700';
 	const softKey = 'shrink-0 bg-muted text-foreground active:bg-muted-strong can-hover:hover:bg-muted-strong';
-	const voiceToggle = dictation && (
+	const voiceToggle = bar && (
 		<Button
 			type="button"
 			variant="ghost"
@@ -240,11 +235,11 @@ export function Composer({
 			{voiceMode ? <IconKeyboard size={18} /> : <IconMic size={17} />}
 		</Button>
 	);
-	const mic = recorder && !streaming && (
+	const mic = button && !streaming && (
 		<MicButton
 			onInsert={insertVoiceText}
-			glossary={recorder.glossary}
-			cleanupModel={cleanupModel}
+			glossary={button.glossary}
+			locale={dictationLocale}
 			onHint={setVoiceHint}
 			size={pill ? 'lg' : 'sm'}
 			conversation={conversation}
@@ -260,14 +255,14 @@ export function Composer({
 						<StagingCards images={pendingImages} onRemove={onRemoveImage} size={cardSize} conversation={conversation} />
 					</div>
 				)}
-				<div className={cn('flex items-end gap-2', conversation ? cn('min-h-9 items-center', !voiceMode && 'pl-3.5') : pill && !dictation && 'pl-3')}>
+				<div className={cn('flex items-end gap-2', conversation ? cn('min-h-9 items-center', !voiceMode && 'pl-3.5') : pill && !bar && 'pl-3')}>
 					{!conversation && voiceToggle}
-					{dictation && voiceMode ? (
+					{bar && voiceMode ? (
 						<HoldToTalk
 							onSend={onSend}
 							onInsert={editVoiceText}
 							onHint={setVoiceHint}
-							glossary={dictation.glossary}
+							glossary={bar.glossary}
 							locale={dictationLocale}
 							disabled={streaming}
 							round={conversation}

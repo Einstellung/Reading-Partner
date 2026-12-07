@@ -371,6 +371,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
+name = "moss-nano-onnx"
+version = "0.1.0"
+dependencies = [
+ "ort",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ndarray"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -894,6 +903,7 @@ dependencies = [
  "libc",
  "llama-cpp-2",
  "llama-cpp-sys-2",
+ "moss-nano-onnx",
  "ort",
  "realfft",
  "serde_json",

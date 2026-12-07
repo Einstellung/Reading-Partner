@@ -444,7 +444,11 @@ final class SpeechOut {
             var when: AVAudioTime? = nil
             var gapFrames = 0
             if speaking, let rendered = renderedFrameLocked() {
-                let io = Int(AVAudioSession.sharedInstance().ioBufferDuration * SpeechOut.sampleRate)
+                #if os(iOS)
+                    let io = Int(AVAudioSession.sharedInstance().ioBufferDuration * SpeechOut.sampleRate)
+                #else
+                    let io = Int(0.02 * SpeechOut.sampleRate)
+                #endif
                 if rendered + io >= clock.queuedFrames {
                     let at = max(clock.queuedFrames, rendered + max(1200, 2 * io))
                     gapFrames = at - clock.queuedFrames
@@ -479,6 +483,11 @@ final class SpeechOut {
                     let nodeOut = engine.outputConnectionPoints(for: node, outputBus: 0)
                     let mixerOut = engine.outputConnectionPoints(
                         for: engine.mainMixerNode, outputBus: 0)
+                    #if os(iOS)
+                        let sessionRate = Int(AVAudioSession.sharedInstance().sampleRate)
+                    #else
+                        let sessionRate = Int(engine.outputNode.outputFormat(forBus: 0).sampleRate)
+                    #endif
                     NSLog(
                         "RP-SPEECH graph attached=%d nodeOut=%d mixerOut=%d running=%d "
                             + "nodeFmt=%@ mixerFmt=%@ outIn=%@ outHw=%@ rate=%d",
@@ -490,7 +499,7 @@ final class SpeechOut {
                         describeFormat(engine.mainMixerNode.outputFormat(forBus: 0)),
                         describeFormat(engine.outputNode.inputFormat(forBus: 0)),
                         describeFormat(engine.outputNode.outputFormat(forBus: 0)),
-                        Int(AVAudioSession.sharedInstance().sampleRate))
+                        sessionRate)
                 #endif
                 node.play()
             }
@@ -1087,37 +1096,52 @@ final class SpeechOut {
     /// (category, mode, options), what the system settled on (both halves of the
     /// route, with names and rates — HFP runs at 8 or 16 kHz and A2DP at 44.1 or
     /// 48, so the rate says which profile is up) and what else was on offer.
-    private func describeRoute(_ session: AVAudioSession) -> String {
-        let route = session.currentRoute
-        let ports = { (list: [AVAudioSessionPortDescription]) in
-            list.map { "\($0.portType.rawValue)/\($0.portName)" }.joined(separator: "+")
+    #if os(iOS)
+        private func describeRoute(_ session: AVAudioSession) -> String {
+            let route = session.currentRoute
+            let ports = { (list: [AVAudioSessionPortDescription]) in
+                list.map { "\($0.portType.rawValue)/\($0.portName)" }.joined(separator: "+")
+            }
+            let available = (session.availableInputs ?? []).map {
+                "\($0.portType.rawValue)/\($0.portName)"
+            }.joined(separator: "+")
+            return "cat=\(session.category.rawValue) mode=\(session.mode.rawValue) "
+                + "opts=\(session.categoryOptions.rawValue) "
+                + "out=\(ports(route.outputs)) in=\(ports(route.inputs)) "
+                + "rate=\(session.sampleRate) available=\(available)"
         }
-        let available = (session.availableInputs ?? []).map {
-            "\($0.portType.rawValue)/\($0.portName)"
-        }.joined(separator: "+")
-        return "cat=\(session.category.rawValue) mode=\(session.mode.rawValue) "
-            + "opts=\(session.categoryOptions.rawValue) "
-            + "out=\(ports(route.outputs)) in=\(ports(route.inputs)) "
-            + "rate=\(session.sampleRate) available=\(available)"
-    }
+    #endif
 
     private func reportLocked() -> SpeechReport {
-        let session = AVAudioSession.sharedInstance()
         var captured = 0
         var path: String? = nil
         #if DEBUG
             captured = captureCount
             path = capturePath
         #endif
+        #if os(iOS)
+            let session = AVAudioSession.sharedInstance()
+            let sessionOutputLatencyMs = session.outputLatency * 1000
+            let ioBufferDurationMs = session.ioBufferDuration * 1000
+            let outputVolume = Double(session.outputVolume)
+            let sessionSampleRate = session.sampleRate
+            let outputRoute = describeRoute(session)
+        #else
+            let sessionOutputLatencyMs = 0.0
+            let ioBufferDurationMs = 20.0
+            let outputVolume = 1.0
+            let sessionSampleRate = player?.engine?.outputNode.outputFormat(forBus: 0).sampleRate ?? 0
+            let outputRoute = "macos-default"
+        #endif
         return SpeechReport(
             label: label, sentences: rows, levelDb: levelDb, levelIntervalMs: levelAt,
             firstTapFrames: firstTapFrames, tapBuffers: tapBuffers, underruns: underruns,
             stops: stops,
             outputPresentationLatencyMs: (player?.outputPresentationLatency ?? 0) * 1000,
-            sessionOutputLatencyMs: session.outputLatency * 1000,
-            ioBufferDurationMs: session.ioBufferDuration * 1000,
-            outputVolume: Double(session.outputVolume), sessionSampleRate: session.sampleRate,
-            outputRoute: describeRoute(session),
+            sessionOutputLatencyMs: sessionOutputLatencyMs,
+            ioBufferDurationMs: ioBufferDurationMs,
+            outputVolume: outputVolume, sessionSampleRate: sessionSampleRate,
+            outputRoute: outputRoute,
             playbackFormat: describeFormat(playbackFormat), capturedFrames: captured,
             capturePath: path, error: lastError)
     }

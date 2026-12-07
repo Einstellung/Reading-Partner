@@ -1,0 +1,18 @@
+Edit this image. Two images are attached.
+- First image: the picture to edit. Keep everything in it identical: the same framing, size and position of the character, the same glowing glassy body with the same brightness, the same blue swirls, the same flame tuft, the same eyes, mouth and blush, the same arms and mitten hands in the same pose, the same small grey laptop, the same background and the same light pool on the surface. Change ONLY the feet at the bottom of the body.
+- Second image: the approved design of this character, for identity only. Use it only to keep the body, face and material exactly right. Do not copy its pose.
+
+What is wrong now: the feet look like cat paws, with two deep grooves that split each foot into three separate toes. That is too cat-like. Remove the toes completely.
+
+There is also a perspective error to fix. The character's body is turned in three-quarter view toward the laptop on the left side of the picture. From this angle only ONE foot can be seen: the far foot is hidden behind the near foot and the body. The current picture wrongly shows two feet side by side at the back right under the body, away from the laptop. Remove both of those feet completely; under the right part of the body there must be only the smooth round bottom of the body resting on its glow, with no foot at the back of the body.
+
+Where: draw exactly ONE foot, under the front of the body, directly below the near arm (the big arm in the middle of the picture whose hand rests on the keyboard), right next to the right edge of the laptop base, pointing forward toward the laptop and the viewer. At most a small sliver of the far foot may peek out just behind it (to its left, toward the laptop), mostly hidden. No other foot anywhere.
+
+Shape of the new foot (or feet):
+1. A short, chubby, rounded foot like a soft little steamed bun or a plump mochi: a smooth rounded dome, wider than tall, with a smooth rounded front edge. Each foot is about as wide as one eye.
+2. NO toes, no grooves, no splits, no claws, no pads, no toe beans. The top-front surface is one smooth continuous curve. At most one very faint, soft shallow dimple near the front edge, barely visible.
+3. It visibly grows out of the underside of the body with a soft continuous join (a little rounded ankle volume coming out of the body, then the bun-shaped foot). No gap, seam or line between body and foot. It is not a separate bean lying on the floor.
+4. Squat and low, resting flat on the surface, with a small soft contact shadow under it and the body's blue-white glow pooling around it.
+5. Material: exactly the same glowing glassy light as the arms and mitten hands, slightly denser than the body, with a soft but clearly defined rim. The feet should look like they belong with the smooth mitten hands. Not glossy plastic, no shiny jelly highlights, no specular dots.
+
+Final check: compared with the first image, the only change is the feet, which are now smooth, chubby, bun-shaped feet without toes, attached to the body. The body is not paler and not darker, nothing else moved.

@@ -202,6 +202,8 @@ pub struct ModelFiles {
     pub asr_model: String,
     pub asr_mmproj: String,
     pub kokoro_model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moss_nano_dir: Option<String>,
 }
 
 /// Threads per model; Silero always runs on one.
@@ -236,6 +238,12 @@ pub enum ToEngine {
     /// One phoneme string through Kokoro (`model`, loaded here if no `Open`
     /// has loaded it yet) with the sentence's style row: `Pcm` or `Error`.
     Synthesize { id: u64, model: String, phonemes: String, style: Vec<f32>, speed: f32 },
+    /// Raw text synthesis through a streaming on-device engine (`"moss-nano"`):
+    /// streams zero or more `PcmChunk { id, last: false }` followed by `PcmChunk { id, last: true }`,
+    /// or `Error { id, .. }`.
+    SynthesizeText { id: u64, engine: String, model_dir: String, text: String, speed: f32 },
+    /// Best-effort fire-and-forget cancellation of an in-flight `SynthesizeText { id }`.
+    CancelSynthesize { id: u64 },
     /// `Voice::enqueue_speech`, its 24 kHz samples in the PCM frame that
     /// follows: `Enqueued` or `Error`.
     Enqueue {
@@ -274,6 +282,8 @@ pub enum ToMain {
     Done { id: u64 },
     /// The samples are in the PCM frame that follows.
     Pcm { id: u64 },
+    /// Streaming PCM chunk for `SynthesizeText`; `last = true` terminates the stream.
+    PcmChunk { id: u64, last: bool },
     Enqueued { id: u64, ack: SpeechEnqueued },
     Position { id: u64, position: SpeechPosition },
     Error { id: u64, message: String },
@@ -281,7 +291,7 @@ pub enum ToMain {
 
 impl ToMain {
     pub fn has_pcm(&self) -> bool {
-        matches!(self, ToMain::Pcm { .. })
+        matches!(self, ToMain::Pcm { .. } | ToMain::PcmChunk { .. })
     }
 }
 
@@ -372,6 +382,7 @@ mod tests {
                 asr_model: "/m/a".into(),
                 asr_mmproj: "/m/p".into(),
                 kokoro_model: "/m/k".into(),
+                moss_nano_dir: None,
             },
             threads: Threads::default(),
             contextual_strings: Vec::new(),
@@ -390,6 +401,7 @@ mod tests {
                 asr_model: "/m/a".into(),
                 asr_mmproj: "/m/p".into(),
                 kokoro_model: "/m/k".into(),
+                moss_nano_dir: Some("/m/mn".into()),
             },
             threads: Threads::default(),
             contextual_strings: vec!["Transformer".into(), "注意力".into()],
@@ -411,5 +423,31 @@ mod tests {
         let err = ToMain::Error { id: 4, message: "no".into() };
         assert_eq!(to_value(&err).unwrap(), json!({"type": "error", "id": 4, "message": "no"}));
         assert!(ToMain::Pcm { id: 4 }.has_pcm() && !err.has_pcm());
+
+        let synth_text = ToEngine::SynthesizeText {
+            id: 10,
+            engine: "moss-nano".into(),
+            model_dir: "/m/moss".into(),
+            text: "你好世界".into(),
+            speed: 0.9,
+        };
+        let st_json = to_value(&synth_text).unwrap();
+        assert_eq!(st_json["type"], json!("synthesizeText"));
+        assert_eq!(st_json["id"], json!(10));
+        assert_eq!(st_json["engine"], json!("moss-nano"));
+        assert_eq!(st_json["modelDir"], json!("/m/moss"));
+        assert_eq!(st_json["text"], json!("你好世界"));
+        assert!((st_json["speed"].as_f64().unwrap() - 0.9).abs() < 1e-6);
+        let st_back: ToEngine = serde_json::from_value(st_json).unwrap();
+        assert_eq!(st_back, synth_text);
+        assert!(!synth_text.has_pcm());
+
+        let cancel = ToEngine::CancelSynthesize { id: 10 };
+        assert_eq!(to_value(&cancel).unwrap(), json!({"type": "cancelSynthesize", "id": 10}));
+        assert_eq!(serde_json::from_value::<ToEngine>(to_value(&cancel).unwrap()).unwrap(), cancel);
+
+        let chunk = ToMain::PcmChunk { id: 10, last: false };
+        assert_eq!(to_value(&chunk).unwrap(), json!({"type": "pcmChunk", "id": 10, "last": false}));
+        assert!(chunk.has_pcm());
     }
 }

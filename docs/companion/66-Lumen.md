@@ -71,6 +71,20 @@ Lumen 不是在四个状态之间切画面，是演四段：看着你、抬头�
 
 喂"说"这一段的是那条包络不是麦克风：通话期间麦克风一直开着，它报的是屋里的声音，照它开嘴就是冲着旁边最响的东西开。包络按句从 Swift 过来（33），到 WebView 按本地时钟回放（`src/ui/components/companion/envelope.ts`），一句的开头就是弹跳的触发；别的段仍然读麦克风电平。`attention` 由这一轮的工具调用驱动：有工具在飞就是 work，全部返回后按 600 ms 最短停留加 250 ms 去抖回 reader（`src/ui/components/companion/attention.ts`），legion run 还没接。SoulIntent 里模型自报的那个 `attention` 字段仍是将来的事。
 
+## 姿势
+
+想和查的时候，活的卢明化成一张画好的整身姿势图，干完再化回来。三张图：
+
+- 托腮（想，没有工具在跑）：一只爪子托着脸，另一只搭在一本书上。
+- 敲电脑（查，在跑的工具不是读材料）：搜书、搜论文、网页搜索这类查找都算。
+- 捧书（查，在跑的工具在读材料正文）：`read_pages`、`read_page`、`read_chapter`、`read_paper`、`read_supplement`。名单只有 `pose.ts` 的 `READING_TOOLS` 一份。
+
+听、说、闲着仍是活的身体。姿势在整段活里一直立着：两次工具之间模型想下一步、或通话一时退回听的那一两秒，姿势再撑 `POSE_LINGER_MS`（1.5 s）；开口说或回到空闲立刻退。化入 300 ms、化出 250 ms，reduced motion 下 120 ms，只变不透明度。姿势完全化入后，底下活身体的逐帧循环停掉，姿势离开时再起。
+
+每张图里那颗圆身体按实测圆心和半径叠在活身体的圆上（`pose.ts` 的 `LIVE_BODY_CIRCLE`、`POSE_SOURCE`），换图时卢明不挪、不变大小；脚、爪子、电脑和书伸出身体的框是有意的。地上的光池留在姿势图下面不换，所以抠图时去掉了图里自带的光池。图和抠图留档在 [assets/lumen/](../assets/lumen/)，运行用的 webp 在 `src/ui/components/companion/`。
+
+通话里交给后台的活，按后台 run 当前在调的工具选敲电脑还是捧书：`Runner.toolOf` 给本机 run 的实时工具，换工具时通知（坑 1021）。演示看 `bun run demo` 的 `lumen-poses` 场景（docs/platform/726）。
+
 ## 意图
 
 soul 每一轮随正文一起发四个字段，不额外调一次模型，不开流式通道：

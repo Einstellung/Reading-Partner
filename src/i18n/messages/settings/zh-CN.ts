@@ -116,7 +116,7 @@ export default {
     "默认关闭。在你希望全天收集来源的那台机器上打开——配合托盘图标，无论你是否打开应用，简报都会在后台生成。该设置属于这台电脑，不会同步到你的其他设备。",
 
   "optional.intro":
-    "外部服务的密钥，每一项都是可选的。语音输入密钥和这台设备的凭据保存在一起，从不同步，所以每台设备都需要各自设置。",
+    "外部服务的密钥与可选的本机下载，每一项都是可选的。",
   "optional.meals": "三餐",
   "optional.mealsHint": "规划一周的早餐、午餐和晚餐，维护购物清单，吃了别的也可以告诉它。",
   "optional.lessonPrep": "备课",
@@ -132,7 +132,7 @@ export default {
   "optional.voiceCall": "语音通话",
   "optional.dictationLanguage": "听写语言",
   "optional.dictationHint":
-    "按住输入条说话时 iPhone 识别的语言。语音在手机上转写，从不上传。说其他语言不会得到粗糙的转写，而会得到一段看似可信的错误文字，所以请设为你实际说的语言。",
+    "按住说话时这台设备识别的语言。语音在设备上转写，从不上传。说其他语言不会得到粗糙的转写，而会得到一段看似可信的错误文字，所以请设为你实际说的语言。",
   "optional.onDeviceVoice": "本机语音",
   "optional.onDeviceVoiceHint": "朗读回答的语音在这台设备上运行。",
   "optional.onDeviceVoiceSize": "朗读回答的语音在这台设备上运行。需从 Hugging Face 下载一次，约 {mb} MB。下载完成前，回答不会朗读出来。",
@@ -145,12 +145,8 @@ export default {
   "optional.onDeviceVoiceFailed": "下载在 {percent}% 处中断。重试会从中断处接着下载。",
   "optional.onDeviceVoiceRetry": "重试",
   "optional.onDeviceVoiceReady": "已下载",
-  "optional.sttKey": "语音识别 API 密钥",
-  "optional.sttKeyReplace": "替换语音识别 API 密钥",
-  "optional.model": "模型",
-  "optional.baseUrl": "Base URL",
-  "optional.sttHint":
-    "在对话框里按住麦克风说话。硅基流动的 SenseVoice 档免费，API 密钥开箱即用；任何兼容 OpenAI 的转写接口也都可以。",
+  "optional.onDeviceVoiceReplace": "替换为最新",
+  "optional.onDeviceVoiceUpdateHint": "仓库已有新版离线语音模型（约 {mb} MB），点击替换即可更新到最新版。",
 
   "experiments.intro": "还没做完的功能。每一项默认关，在这台设备上打开才出现。关掉只是不显示，不删任何数据，再打开全部回来。",
   "experiments.meals.name": "三餐",

@@ -10,6 +10,7 @@
 // jitter in the middle of it would be noise. The one leg that is about arrival
 // timing replays the fixture's own measured synthesis times.
 
+#if os(iOS)
 import AVFoundation
 // CMTime and CMTimeRange, which the turn probe's detector and transcript
 // results are stamped with.
@@ -1250,3 +1251,4 @@ enum TurnReplay {
 
     #endif
 }
+#endif

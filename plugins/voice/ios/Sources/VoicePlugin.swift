@@ -14,6 +14,7 @@
 // for the same reason: it arrives right behind the cancel the composer sends
 // when voice mode ends, and it must not take the stack apart underneath it.
 
+#if os(iOS)
 import AVFoundation
 import Foundation
 import Speech
@@ -667,9 +668,10 @@ class VoicePlugin: Plugin {
     /// inside Tauri's Plugin is a plain dictionary written by registerListener
     /// on the IPC queue and read by trigger; funnelling every emission through
     /// one queue keeps the reads serialised among themselves.
-    private func emit(_ payload: JSObject) {
+    private func emit(_ payload: DictationEventPayload) {
         DispatchQueue.main.async { [weak self] in
-            self?.trigger("dictation", data: payload)
+            guard let self = self else { return }
+            try? self.trigger("dictation", data: payload)
         }
     }
 
@@ -782,3 +784,4 @@ class VoicePlugin: Plugin {
 func initPlugin() -> Plugin {
     return VoicePlugin()
 }
+#endif

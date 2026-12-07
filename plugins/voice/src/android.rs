@@ -30,6 +30,7 @@ use crate::engine_link::{EngineLink, Pipe};
 use crate::fallback;
 use crate::kokoro::download::Downloader;
 use crate::models::*;
+use crate::moss_nano::download::Downloader as MossNanoDownloader;
 use crate::speaker::SpeechOut;
 use crate::Error;
 
@@ -72,6 +73,8 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
     Ok(Voice {
         link: EngineLink::new(Box::new(move || open_engine(opener.as_ref()))),
         models: Arc::new(Downloader::for_host(&base)),
+        moss_models: Arc::new(MossNanoDownloader::new(&base)),
+        base,
         kotlin,
         desktop: fallback::Voice::new(app),
     })
@@ -92,6 +95,8 @@ pub struct Voice<R: Runtime> {
     kotlin: Option<PluginHandle<R>>,
     link: Arc<EngineLink>,
     models: Arc<Downloader>,
+    moss_models: Arc<MossNanoDownloader>,
+    base: PathBuf,
     /// The answers for what Android does not do: dictation and the bench.
     desktop: fallback::Voice<R>,
 }
@@ -101,9 +106,17 @@ impl<R: Runtime> Voice<R> {
         self.link.clone()
     }
 
+    pub fn base_dir(&self) -> &std::path::Path {
+        &self.base
+    }
+
     /// Both packs, under `noBackupDir`.
     pub fn models(&self) -> Arc<Downloader> {
         self.models.clone()
+    }
+
+    pub fn moss_models(&self) -> Arc<MossNanoDownloader> {
+        self.moss_models.clone()
     }
 
     /// Kotlin's answer; anything short of one is no.
@@ -126,9 +139,11 @@ impl<R: Runtime> Voice<R> {
         _locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
     ) -> crate::Result<()> {
+        let mut files = self.models.engine_files();
+        files.moss_nano_dir = self.moss_models.active_dir().map(|p| p.display().to_string());
         self.link
             .open(
-                self.models.engine_files(),
+                files,
                 Threads::default(),
                 contextual_strings.unwrap_or_default(),
             )

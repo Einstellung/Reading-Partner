@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-tts-engine-select"
+description = "Enables the tts_engine_select command without any pre-configured scope."
+commands.allow = ["tts_engine_select"]
+
+[[permission]]
+identifier = "deny-tts-engine-select"
+description = "Denies the tts_engine_select command without any pre-configured scope."
+commands.deny = ["tts_engine_select"]

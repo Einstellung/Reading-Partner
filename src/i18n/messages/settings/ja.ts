@@ -120,7 +120,7 @@ export default {
     "デフォルトはオフです。一日中ソースを収集させたいマシンでオンにしてください。トレイと組み合わせれば、アプリを開いたかどうかに関係なくブリーフが作成されます。この設定はこのコンピュータのもので、ほかのデバイスには引き継がれません。",
 
   "optional.intro":
-    "外部サービスのキーで、どれも任意です。音声入力のキーはこのデバイスの認証情報と一緒に保存され、同期されないため、デバイスごとに設定が必要です。",
+    "外部サービスのキーと端末内ダウンロードで、どれも任意です。",
   "optional.meals": "食事",
   "optional.mealsHint":
     "一週間の朝食・昼食・夕食を計画し、買い物リストを管理し、ほかのものを食べたときはそう伝えられます。",
@@ -138,7 +138,7 @@ export default {
   "optional.voiceCall": "音声通話",
   "optional.dictationLanguage": "音声入力の言語",
   "optional.dictationHint":
-    "バーを押したまま話すときに iPhone が聞き取る言語です。音声はスマートフォン上で文字起こしされ、アップロードされません。ほかの言語で話すと、雑な文字起こしではなく、もっともらしい誤った文章になります。実際に話す言語に設定してください。",
+    "押したまま話すときにこの端末が聞き取る言語です。音声は端末上で文字起こしされ、アップロードされません。ほかの言語で話すと、雑な文字起こしではなく、もっともらしい誤った文章になります。実際に話す言語に設定してください。",
   "optional.onDeviceVoice": "端末内の音声",
   "optional.onDeviceVoiceHint": "回答を読み上げる音声はこの端末上で動作します。",
   "optional.onDeviceVoiceSize": "回答を読み上げる音声はこの端末上で動作します。Hugging Face から一度だけ約 {mb} MB をダウンロードします。完了するまで回答は読み上げられません。",
@@ -151,12 +151,8 @@ export default {
   "optional.onDeviceVoiceFailed": "ダウンロードは {percent}% で止まりました。再試行すると中断したところから続けます。",
   "optional.onDeviceVoiceRetry": "再試行",
   "optional.onDeviceVoiceReady": "ダウンロード済み",
-  "optional.sttKey": "音声認識 API キー",
-  "optional.sttKeyReplace": "音声認識 API キーを置き換える",
-  "optional.model": "モデル",
-  "optional.baseUrl": "ベース URL",
-  "optional.sttHint":
-    "チャット欄のマイクを押したまま話します。SiliconFlow の SenseVoice プランは無料で、API キーはそのまま使えます。OpenAI 互換の文字起こしエンドポイントならどれでも使えます。",
+  "optional.onDeviceVoiceReplace": "最新版に置き換える",
+  "optional.onDeviceVoiceUpdateHint": "新しい端末内音声モデル（約 {mb} MB）があります。置き換えると最新版に更新されます。",
 
   "experiments.intro":
     "Features that are not finished. Each one is off until you turn it on here, on this device. Turning one off only hides it: nothing is deleted, and turning it back on brings everything back.",

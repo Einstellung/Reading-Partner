@@ -277,16 +277,15 @@ test("a level that is not a number leaves the body where it was", () => {
 	expect(Number.isFinite(v.glow)).toBe(true);
 });
 
-test("the eyes rest low to think, go to the laptop to check and come back to answer", () => {
+test("the eyes rest low to think and to check, and come back to answer", () => {
 	// Thinking looks at nothing: nearly straight ahead, a little low, never up
 	// and away.
 	expect(Math.abs(actGaze("think").x)).toBeLessThan(0.1);
 	expect(actGaze("think").y).toBeGreaterThan(0);
 	expect(actGaze("think").y).toBeLessThan(0.35);
-	// Checking looks down and to the right, where the laptop stands.
-	expect(actGaze("check").x).toBeGreaterThan(0.4);
-	expect(actGaze("check").y).toBeGreaterThan(0.4);
-	expect(Math.hypot(actGaze("check").x, actGaze("check").y)).toBeLessThanOrEqual(1);
+	// Checking is under a pose (pose.ts): the live eyes only fade out and back,
+	// so they sit where thinking puts them and do not travel under the picture.
+	expect(actGaze("check")).toEqual(actGaze("think"));
 	expect(Math.abs(actGaze("speak").y)).toBeLessThan(0.2);
 	expect(actGaze("speak").x).toBe(0);
 	for (const act of ["rest", "listen", "think", "check", "speak"] as const) {
@@ -305,13 +304,13 @@ test("no act moves the eyes on its own: each holds one direction for as long as 
 	}
 	expect(at[0].x).toBeCloseTo(at[1].x, 3);
 	expect(at[0].y).toBeCloseTo(at[1].y, 3);
-	// And the glance onto the laptop lands in about the time the laptop takes
-	// to come out, not snapping and not drifting there.
+	// And the glance lands in about the time a pose takes to come in, not
+	// snapping and not drifting there.
 	let g = { x: 0, y: 0 };
 	for (let i = 0; i < 18; i++) g = easeGaze(g, actGaze("check"), 1000 / 60, GAZE_K_ACT.check);
-	expect(g.x / actGaze("check").x).toBeGreaterThan(0.85);
+	expect(g.y / actGaze("check").y).toBeGreaterThan(0.85);
 	g = easeGaze({ x: 0, y: 0 }, actGaze("check"), 1000 / 60, GAZE_K_ACT.check);
-	expect(g.x / actGaze("check").x).toBeLessThan(0.3);
+	expect(g.y / actGaze("check").y).toBeLessThan(0.3);
 });
 
 test("thinking and checking hold still: no sway of their own", () => {

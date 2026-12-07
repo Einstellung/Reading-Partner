@@ -18,14 +18,16 @@ use tauri::{
 pub use models::*;
 
 // Split by target_os rather than by tauri's desktop/mobile cfg: iOS goes to
-// Swift, Android to its voice process (docs/companion/89), and everything else
-// refuses. Android borrows the desktop's refusals for dictation.
+// Swift, macOS to Swift over C-ABI, Android to its voice process
+// (docs/companion/89), and everything else refuses.
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
 mod fallback;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg(target_os = "macos")]
+mod macos;
 
 mod commands;
 /// The main process's end of the socket to the Android voice process
@@ -53,6 +55,9 @@ pub mod tts;
 pub mod kokoro;
 /// Text to Kokoro-82M-v1.1-zh phonemes, matching Python misaki 0.9.4 (zh + en).
 pub mod kokoro_g2p;
+/// On-device MOSS-TTS-Nano: download and manifest; ONNX Runtime engine & bench
+/// behind the `moss-nano` feature.
+pub mod moss_nano;
 
 pub use error::{Error, Result};
 pub use session::SpeechSession;
@@ -60,10 +65,12 @@ pub use speaker::{DevicePlayer, DeviceSpeakers, Speakers};
 
 #[cfg(target_os = "android")]
 use android::Voice;
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
 use fallback::Voice;
 #[cfg(target_os = "ios")]
 use ios::Voice;
+#[cfg(target_os = "macos")]
+use macos::Voice;
 
 /// Extensions to [`tauri::App`], [`tauri::AppHandle`] and [`tauri::Window`] to access the voice APIs.
 pub trait VoiceExt<R: Runtime> {
@@ -109,45 +116,98 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::harness,
             commands::kokoro_status,
             commands::kokoro_download,
-            commands::kokoro_bench
+            commands::kokoro_bench,
+            commands::tts_engine_status,
+            commands::tts_engine_check_update,
+            commands::tts_engine_select,
+            commands::tts_engine_download,
+            commands::moss_nano_bench
         ])
         .setup(|app, api| {
             // In this order: Android's models live where Kotlin says
             // (`noBackupDir`), so the voice comes up first, and the session
             // speaks over the link the voice holds.
             #[cfg(target_os = "android")]
-            let (voice, models, link) = {
+            let (voice, models, moss_models, link) = {
                 let voice = android::init(app, api)?;
-                let (models, link) = (voice.models(), voice.link());
-                (voice, models, Some(link))
+                let (models, moss_models, link) =
+                    (voice.models(), voice.moss_models(), voice.link());
+                (voice, models, moss_models, Some(link))
             };
             #[cfg(not(target_os = "android"))]
-            let (voice, models, link) = {
+            let (voice, models, moss_models, link) = {
                 #[cfg(target_os = "ios")]
                 let voice = ios::init(app, api)?;
-                #[cfg(not(target_os = "ios"))]
+                #[cfg(target_os = "macos")]
+                let voice = macos::init(app, api)?;
+                #[cfg(not(any(target_os = "ios", target_os = "macos")))]
                 let voice = fallback::init(app, api)?;
                 let base = app.path().app_local_data_dir()?;
                 let models = Arc::new(kokoro::download::Downloader::for_host(&base));
-                (voice, models, None::<Arc<engine_link::EngineLink>>)
+                let moss_models = Arc::new(moss_nano::download::Downloader::new(&base));
+                (voice, models, moss_models, None::<Arc<engine_link::EngineLink>>)
             };
             app.manage(voice);
             app.manage(kokoro::KokoroModels(models.clone()));
-            // Where the audio ends up is the one thing on the session that
-            // needs a phone. On Android the player is the voice process, over
-            // the link. Elsewhere `DevicePlayer` asks `Voice`, which is Swift
-            // on iOS and off it answers every enqueue with a sentence saying
-            // it cannot (fallback.rs).
-            //
-            // Which voice it speaks with is decided in one place:
-            // `session::on_device_voice` (Kokoro in the voice process on
-            // Android, Kokoro here where the feature is on, which is iOS;
-            // nothing elsewhere).
+            app.manage(moss_nano::MossNanoModels(moss_models.clone()));
+
+            let (kokoro_voice, moss_voice): (
+                Option<Arc<dyn tts::OnDeviceVoice>>,
+                Option<Arc<dyn tts::OnDeviceVoice>>,
+            ) = match &link {
+                Some(link) => (
+                    Some(Arc::new(tts::kokoro::KokoroVoice::remote(models.clone(), link.clone()))),
+                    Some(Arc::new(tts::moss_nano::MossNanoVoice::remote(
+                        moss_models.clone(),
+                        link.clone(),
+                    ))),
+                ),
+                None => {
+                    let kv: Option<Arc<dyn tts::OnDeviceVoice>> = {
+                        #[cfg(feature = "kokoro")]
+                        {
+                            Some(Arc::new(tts::kokoro::KokoroVoice::on_disk(models.clone())))
+                        }
+                        #[cfg(not(feature = "kokoro"))]
+                        {
+                            None
+                        }
+                    };
+                    let mv: Option<Arc<dyn tts::OnDeviceVoice>> = {
+                        #[cfg(feature = "moss-nano")]
+                        {
+                            Some(Arc::new(tts::moss_nano::MossNanoVoice::on_disk(
+                                moss_models.clone(),
+                            )))
+                        }
+                        #[cfg(not(feature = "moss-nano"))]
+                        {
+                            None
+                        }
+                    };
+                    (kv, mv)
+                }
+            };
+            let registry = Arc::new(tts::registry::TtsRegistry::new(
+                models.models_dir(),
+                models.clone(),
+                moss_models.clone(),
+                kokoro_voice,
+                moss_voice,
+            ));
+            app.manage(registry.clone());
+
             let speakers: Arc<dyn Speakers> = match &link {
                 Some(link) => Arc::new(speaker::DeviceSpeakers::new(link.clone())),
                 None => Arc::new(speaker::DeviceSpeakers::new(app.clone())),
             };
-            app.manage(session::SpeechSession::from_env(speakers, &models, link));
+            let session = if registry.has_any() {
+                session::SpeechSession::new(None, speakers, tts::RelayConfig::default())
+                    .with_on_device(registry)
+            } else {
+                session::SpeechSession::new(None, speakers, tts::RelayConfig::default())
+            };
+            app.manage(session);
             Ok(())
         })
         .build()

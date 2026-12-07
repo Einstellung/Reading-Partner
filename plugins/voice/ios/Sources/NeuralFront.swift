@@ -34,9 +34,23 @@ struct VoiceModelError: Error, CustomStringConvertible {
 }
 
 enum VoiceModels {
-    /// Where Tauri puts `bundle.resources` on iOS: `assets/` inside the app.
+    /// Where Tauri puts `bundle.resources`: `assets/` on iOS, `Contents/Resources/` on macOS.
     static func url(_ name: String) -> URL {
-        Bundle.main.bundleURL.appendingPathComponent("assets/voice-models/\(name)")
+        #if os(iOS)
+            return Bundle.main.bundleURL.appendingPathComponent("assets/voice-models/\(name)")
+        #else
+            if let res = Bundle.main.resourceURL?.appendingPathComponent("voice-models/\(name)"),
+                FileManager.default.fileExists(atPath: res.path)
+            {
+                return res
+            }
+            let assets = Bundle.main.bundleURL.appendingPathComponent("assets/voice-models/\(name)")
+            if FileManager.default.fileExists(atPath: assets.path) {
+                return assets
+            }
+            return Bundle.main.bundleURL.appendingPathComponent(
+                "Contents/Resources/voice-models/\(name)")
+        #endif
     }
 
     static func load(_ name: String, units: MLComputeUnits) throws -> MLModel {

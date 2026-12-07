@@ -9,62 +9,42 @@
 // plugin call is the one that matters on device.
 
 import { platform } from "@tauri-apps/plugin-os";
-import { voiceCallCapable } from "./voice-capability";
-
-// Whether the host can capture the microphone. Voice input records through the
-// Rust side (src-tauri/src/voice.rs), which is compiled `#[cfg(desktop)]` — on a
-// phone the commands are not registered at all, so a mic button there can only
-// produce "command not found". Voice input is a desktop feature and stays one
-// (docs/22): a phone keyboard already dictates, and better. This gates the
-// button on the capability rather than on the form factor, so the rule holds
-// wherever the app runs.
-const NATIVE_RECORDER_PLATFORMS = new Set(["linux", "macos", "windows"]);
-
-export function hasNativeRecorder(): boolean {
-	try {
-		return NATIVE_RECORDER_PLATFORMS.has(platform());
-	} catch {
-		// Not running under Tauri (unit tests, plain-browser dev): no commands at
-		// all, so no recorder either.
-		return false;
-	}
-}
+import { onDeviceDictationCapable, voiceCallCapable } from "./voice-capability";
 
 // Whether the host transcribes speech on the device, streaming partials as it
-// goes (docs/15). Only iOS does: the commands behind it wrap SpeechAnalyzer,
-// which exists nowhere else. A second voice path rather than a fallback for
-// hasNativeRecorder — that one records a WAV and ships it to an STT host, this
-// one never leaves the phone and has no key to configure.
+// goes (docs/15, docs/1021). iOS 26+ and macOS 26+ (Apple Silicon) do, via the
+// voice plugin's SpeechAnalyzer stack; Android, Windows, Linux, and macOS < 26
+// return false.
 export function hasOnDeviceDictation(): boolean {
-	try {
-		return platform() === "ios";
-	} catch {
-		// Not running under Tauri (unit tests, plain-browser dev): no commands, so
-		// no dictation. Deliberately not isIOS()'s UA fallback — that one answers
-		// "is this an iPad" for a layout, and an iPad browser has no plugin.
-		return false;
-	}
+	return onDeviceDictationCapable();
+}
+
+// Which dictation control a host uses in the composer: iOS opens on its
+// full-width hold-to-talk bar ("bar"), macOS 26+ keeps its keyboard with the
+// round press-and-hold mic button ("button"), and unsupported hosts render none.
+export function dictationControl(): "bar" | "button" | null {
+	if (!hasOnDeviceDictation()) return null;
+	return currentPlatform() === "ios" ? "bar" : "button";
 }
 
 // Whether the host can hold a voice call: listen, think and say the answer out
-// loud (docs/33, docs/companion/89). iOS always can; Android can when the
-// device passes the voice plugin's capability check (voice-capability.ts, false
-// until it answers); desktop has no audio path behind it, and a desktop invoke
-// is refused by the ACL (src-tauri/capabilities) anyway.
+// loud (docs/33, docs/companion/89, docs/1021). iOS always can; Android and
+// macOS can when the device passes the voice plugin's capability check
+// (voice-capability.ts, false until it answers); Windows and Linux have no audio
+// path behind it.
 //
 // Its own question rather than hasOnDeviceDictation's: that one is the
-// microphone and this one is the call, and Android answers yes to this one and
-// no to that one.
+// dictation path and this one is the call, and Android answers yes to this one
+// and no to that one.
 export function hasNativeSpeech(): boolean {
 	return voiceCallCapable();
 }
 
 // Whether the host can render an article in a hidden webview
-// (src-tauri/src/webview_fetch, docs/17). Same shape as hasNativeRecorder: the
-// command is compiled `#[cfg(desktop)]`, and behind it is a bridge into the
-// hidden page's DOM, which exists for WebKitGTK on Linux and for WKWebView on
-// macOS. Windows is registered but returns `unsupported`; iOS has no command at
-// all.
+// (src-tauri/src/webview_fetch, docs/17): the command is compiled `#[cfg(desktop)]`,
+// and behind it is a bridge into the hidden page's DOM, which exists for
+// WebKitGTK on Linux and for WKWebView on macOS. Windows is registered but
+// returns `unsupported`; iOS has no command at all.
 const WEBVIEW_FETCH_PLATFORMS = new Set(["linux", "macos"]);
 
 export function hasWebviewFetch(): boolean {

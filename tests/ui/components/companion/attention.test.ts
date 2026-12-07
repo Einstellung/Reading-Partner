@@ -14,10 +14,11 @@ import {
 	attentionEndsAt,
 	attentionFrom,
 	noActivity,
+	workFrom,
 	type CompanionActivity,
 } from "../../../../src/ui/components/companion/attention";
 import { ACT_EASE_MS } from "../../../../src/ui/components/companion/companion-motion";
-import { LAPTOP_IN_MS } from "../../../../src/ui/components/companion/laptop-act";
+import { POSE_IN_MS } from "../../../../src/ui/components/companion/pose";
 import type { TurnActivity } from "../../../../src/ai/turn-view/activity";
 
 const start = (name: string): TurnActivity => ({ kind: "tool", name, phase: "start" });
@@ -128,10 +129,25 @@ test("a turn closed twice cannot push the count below zero", () => {
 	expect(attentionFrom(state, 1_000 + WORK_DWELL_MS)).toBe("reader");
 });
 
-test("the dwell lets the laptop come all the way out and stand before it goes", () => {
-	// The act crossfades in over ACT_EASE_MS while the laptop comes out over
-	// LAPTOP_IN_MS; the floor has to cover both and then leave it standing
-	// whole for a moment, or a quick tool flashes it.
-	expect(WORK_DWELL_MS).toBeGreaterThanOrEqual(Math.max(ACT_EASE_MS, LAPTOP_IN_MS) + 300);
+test("the dwell lets the pose come all the way in and stand before it goes", () => {
+	// The act crossfades in over ACT_EASE_MS while the pose comes in over
+	// POSE_IN_MS; the floor has to cover both and then leave it standing whole
+	// for a moment, or a quick tool flashes it.
+	expect(WORK_DWELL_MS).toBeGreaterThanOrEqual(Math.max(ACT_EASE_MS, POSE_IN_MS) + 300);
 	expect(WORK_LINGER_MS).toBeLessThan(WORK_DWELL_MS);
+});
+
+test("the work looks like the tool started last, through the linger", () => {
+	let state = run([
+		[{ kind: "tool", name: "delegate", phase: "start" }, 1_000],
+	]);
+	expect(workFrom(state)).toBe("type");
+	state = applyActivity(state, { kind: "tool", name: "read_pages", phase: "start" }, 1_100);
+	expect(workFrom(state)).toBe("read");
+	state = applyActivity(state, { kind: "tool", name: "read_pages", phase: "end" }, 1_200);
+	state = applyActivity(state, { kind: "tool", name: "delegate", phase: "end" }, 1_300);
+	// Both back, still lingering: still reading.
+	expect(attentionFrom(state, 1_300 + WORK_LINGER_MS - 1)).toBe("work");
+	expect(workFrom(state)).toBe("read");
+	expect(workFrom(noActivity())).toBe("type");
 });

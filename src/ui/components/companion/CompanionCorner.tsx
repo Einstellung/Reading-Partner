@@ -331,6 +331,7 @@ export function CompanionCorner({
 				<Companion
 					handle={handle}
 					attention={call.attention}
+					work={call.work}
 					// Beside an open book nothing moves but the case and the hands on
 					// it (docs/68), unless a call is up: then his face is the call.
 					still={inReader && !live}

@@ -12,8 +12,9 @@
 import { companionNameOf, loadSettings } from "../../../platform/app/settings";
 import { appendMessage, flushThreads, patchThreadMessage } from "../../../platform/app/threads";
 import type { BoxOrigin } from "../../../box";
+import { appRunner } from "../../../legion/runner/runner";
 import { delegableWorkerKinds } from "../../../legion/runner/worker";
-import { callBackend, THINK_KIND } from "../../think";
+import { callBackend, THINK_KIND, type CallTask } from "../../think";
 import { bindCallBack } from "../front/backend";
 import { createCascadeFront, type FrontCard } from "../front/cascade";
 import { frontFixedPrompt } from "../front/context";
@@ -35,10 +36,22 @@ export interface LiveCallHooks {
   /** A result the reader asked to see (the front's `show`). */
   onShow?: (card: FrontCard) => void;
   /**
-   * How many of this call's background runs are in flight, reported when it
-   * may have changed: a phase change, or a run coming back.
+   * How many of this call's background runs are in flight, and the tool the
+   * latest of them is in (null before its first), reported when either may
+   * have changed: a phase change, a run going out or coming back, a run
+   * calling its next tool (Runner.toolOf).
    */
-  onRunning?: (running: number) => void;
+  onRunning?: (running: number, tool: string | null) => void;
+}
+
+/** What `onRunning` reports, from the call's list and the runner's live tool. */
+export function runningOf(
+  tasks: readonly Pick<CallTask, "runId" | "state">[],
+  toolOf: (runId: string) => string | null,
+): { running: number; tool: string | null } {
+  const running = tasks.filter((t) => t.state === "running");
+  const latest = running[running.length - 1];
+  return { running: running.length, tool: latest ? toolOf(latest.runId) : null };
 }
 
 /** Where one call is held. */
@@ -161,7 +174,11 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
     front,
     kickoff: (spec.kickoff ?? voiceOpeningKickoff)(locale),
   });
-  const report = () => spec.onRunning?.(front.list().filter((row) => row.status === "running").length);
+  const runner = appRunner();
+  const report = () => {
+    const { running, tool } = runningOf(back.tasks(), (id) => runner.toolOf(id));
+    spec.onRunning?.(running, tool);
+  };
   // Open from the first phase past idle until it falls back to idle or the call
   // is stopped: what the program says in the call goes through the front.
   let closeCall: (() => void) | null = null;
@@ -172,6 +189,7 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   const reporting = [
     call.subscribePhase(report),
     back.subscribe(report),
+    runner.subscribe(report),
     call.subscribePhase((phase) => {
       if (phase === "idle") closed();
       else closeCall ??= openCall((text) => front.say(text));
@@ -189,7 +207,7 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
       closed();
       await call.stop();
       for (const off of reporting) off();
-      spec.onRunning?.(0);
+      spec.onRunning?.(0, null);
       await front.close();
       spec.afterStop?.();
     },

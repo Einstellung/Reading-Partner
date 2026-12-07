@@ -16,8 +16,7 @@ import {
 	type VoiceCallHandle,
 	type OrbPhase,
 } from "../../../../src/ui/components/orb/orb";
-import { ACT, ACT_EASE_MS, EYE_TARGET } from "../../../../src/ui/components/companion/companion-motion";
-import { LAPTOP_IN_MS, LAPTOP_OUT_MS } from "../../../../src/ui/components/companion/laptop-act";
+import { ACT, ACT_EASE_MS } from "../../../../src/ui/components/companion/companion-motion";
 import { useDom } from "../../../support/dom";
 
 const { cleanup, fireEvent, render } = await useDom();
@@ -129,6 +128,16 @@ function body(container: HTMLElement): HTMLElement {
 
 const num = (el: HTMLElement, name: string) => Number(el.style.getPropertyValue(name));
 
+function shownPose(container: HTMLElement): string | null {
+	return container.querySelector("[data-companion-pose][data-shown]")?.getAttribute("data-companion-pose") ?? null;
+}
+function poseImage(container: HTMLElement, pose: string): HTMLElement {
+	return container.querySelector(`[data-companion-pose=${pose}]`) as HTMLElement;
+}
+function liveFigure(container: HTMLElement): HTMLElement {
+	return container.querySelector("[data-companion-live]") as HTMLElement;
+}
+
 test("a frame writes the whole pose onto one element", () => {
 	const s = session("listening");
 	const { container } = render(<Companion handle={s.handle} />);
@@ -152,7 +161,7 @@ test("a frame writes the whole pose onto one element", () => {
 	expect(num(el, "--companion-glow")).toBeCloseTo(ACT.listen.glowBase, 2);
 });
 
-test("the acts reach the element: mouth, laptop and where the eyes are", () => {
+test("the acts reach the element: mouth, pose and where the eyes are", () => {
 	// Past the crossfade in every case, so what is read back is the act itself
 	// and not a frame on the way into it.
 	const settle = (from: number) => {
@@ -164,7 +173,7 @@ test("the acts reach the element: mouth, laptop and where the eyes are", () => {
 	const listen = render(<Companion handle={listening.handle} />);
 	let now = settle(0);
 	const a = body(listen.container);
-	expect(num(a, "--companion-laptop")).toBe(0);
+	expect(shownPose(listen.container)).toBe(null);
 	expect(num(a, "--companion-mouth-curve")).toBe(1);
 	expect(num(a, "--companion-mouth-mix")).toBe(0);
 	expect(num(a, "--companion-eye-scale")).toBeGreaterThan(1);
@@ -174,8 +183,8 @@ test("the acts reach the element: mouth, laptop and where the eyes are", () => {
 	now = settle(now);
 	const b = body(think.container);
 	expect(num(b, "--companion-mouth-curve")).toBeCloseTo(ACT.think.mouthCurve, 3);
-	// Thinking brings no laptop, and looks at nothing: a little low, ahead.
-	expect(num(b, "--companion-laptop")).toBe(0);
+	// Thinking is drawn as its pose, over a body looking at nothing: a little low, ahead.
+	expect(shownPose(think.container)).toBe("think");
 	expect(num(b, "--companion-gy")).toBeGreaterThan(0);
 	expect(Math.abs(num(b, "--companion-gx"))).toBeLessThan(0.1);
 
@@ -183,10 +192,10 @@ test("the acts reach the element: mouth, laptop and where the eyes are", () => {
 	const check = render(<Companion handle={checking.handle} attention="work" />);
 	now = settle(now);
 	const c = body(check.container);
-	// At the laptop, eyes down and to the right on its screen.
-	expect(num(c, "--companion-laptop")).toBe(1);
-	expect(num(c, "--companion-gy")).toBeGreaterThan(0.3);
-	expect(num(c, "--companion-gx")).toBeGreaterThan(0.3);
+	// Working: the typing pose, and under it a body that does not move against it.
+	expect(shownPose(check.container)).toBe("type");
+	expect(Math.abs(num(c, "--companion-gx"))).toBeLessThan(0.1);
+	expect(Math.abs(parseFloat(c.style.getPropertyValue("--companion-tilt")))).toBeLessThan(1);
 
 	const talking = session("speaking");
 	const speak = render(<Companion handle={talking.handle} />);
@@ -194,7 +203,7 @@ test("the acts reach the element: mouth, laptop and where the eyes are", () => {
 	talking.level(0.9);
 	for (let i = 0; i <= 30; i++) frame(now + i * (1000 / 60));
 	const d = body(speak.container);
-	expect(num(d, "--companion-laptop")).toBe(0);
+	expect(shownPose(speak.container)).toBe(null);
 	expect(num(d, "--companion-mouth-mix")).toBeCloseTo(1, 3);
 	// The round mouth is the act's; how far it opens is the voice's. This call
 	// has handed no sentence over, and a loud room does not open it — see
@@ -375,42 +384,29 @@ test("a barge-in takes the queued sentence away", () => {
 	expect(num(s.el, "--companion-mouth-open")).toBe(0);
 });
 
-test("the laptop comes out for a tool and goes away after it, and the eyes hold on it", () => {
+test("a pose crossfades over the live figure, holds through a gap, and speaking ends it", () => {
 	const s = session("thinking");
-	const view = render(<Companion handle={s.handle} attention="work" />);
-	const el = body(view.container);
-	// Already working on the first frame: it is there, not brought out.
-	frame(0);
-	expect(num(el, "--companion-laptop")).toBe(1);
+	const view = render(<Companion handle={s.handle} attention="work" work="read" />);
+	const figure = liveFigure(view.container);
+	expect(shownPose(view.container)).toBe("read");
+	// The live body, tuft and face go out together under it.
+	expect(figure.className).toContain("opacity-0");
+	expect(poseImage(view.container, "read").className).toContain("opacity-100");
+	expect(poseImage(view.container, "type").className).toContain("opacity-0");
 
-	view.rerender(<Companion handle={s.handle} attention="reader" />);
-	frame(16);
-	frame(16 + LAPTOP_OUT_MS / 2);
-	const leaving = num(el, "--companion-laptop");
-	expect(leaving).toBeGreaterThan(0);
-	expect(leaving).toBeLessThan(1);
-	// It drops as it goes, back toward the desk.
-	expect(parseFloat(el.style.getPropertyValue("--companion-laptop-y"))).toBeGreaterThan(0);
-	frame(16 + LAPTOP_OUT_MS + 1);
-	expect(num(el, "--companion-laptop")).toBe(0);
+	// Reading to typing is a direct crossfade between the two pictures.
+	view.rerender(<Companion handle={s.handle} attention="work" work="type" />);
+	expect(shownPose(view.container)).toBe("type");
+	expect(poseImage(view.container, "read").className).toContain("opacity-0");
 
-	const back = 1000;
-	frame(back);
-	view.rerender(<Companion handle={s.handle} attention="work" />);
-	frame(back + LAPTOP_IN_MS / 2);
-	const coming = num(el, "--companion-laptop");
-	expect(coming).toBeGreaterThan(0);
-	expect(parseFloat(el.style.getPropertyValue("--companion-laptop-y"))).toBeGreaterThan(0);
-	// Then it stands, and the eyes are on it and stay there.
-	const gazes: number[] = [];
-	for (let i = 1; i <= 240; i++) {
-		frame(back + LAPTOP_IN_MS / 2 + i * (1000 / 60));
-		if (i > 60) gazes.push(num(el, "--companion-gx"));
-	}
-	expect(num(el, "--companion-laptop")).toBe(1);
-	expect(parseFloat(el.style.getPropertyValue("--companion-laptop-y"))).toBe(0);
-	expect(Math.max(...gazes) - Math.min(...gazes)).toBeLessThan(0.02);
-	expect(gazes[gazes.length - 1]).toBeCloseTo(EYE_TARGET.check.x, 1);
+	// The background run done and the front not yet talking: listening holds it.
+	view.rerender(<Companion handle={session("listening").handle} attention="reader" work="type" />);
+	expect(shownPose(view.container)).toBe("type");
+
+	// Speaking puts the live figure back at once.
+	view.rerender(<Companion handle={session("speaking").handle} attention="reader" work="type" />);
+	expect(shownPose(view.container)).toBe(null);
+	expect(liveFigure(view.container).className).toContain("opacity-100");
 });
 
 // The case (docs/68). Beside an open book the breath loop never starts, so the
@@ -425,9 +421,8 @@ test("a call beside a book moves the face, and hanging up puts the resting pose 
 	frame(400);
 	const el = body(view.container);
 	expect(el.style.getPropertyValue("--companion-mouth-open")).not.toBe("");
-	expect(el.style.getPropertyValue("--companion-laptop")).not.toBe("");
 	view.rerender(<Companion handle={s.handle} still />);
-	for (const name of ["--companion-mouth-open", "--companion-laptop", "--companion-gx", "--companion-sx", "--companion-tilt"]) {
+	for (const name of ["--companion-mouth-open", "--companion-gx", "--companion-sx", "--companion-tilt"]) {
 		expect(el.style.getPropertyValue(name)).toBe("");
 	}
 	// And the loop that wrote them is cancelled, not left to write them again.

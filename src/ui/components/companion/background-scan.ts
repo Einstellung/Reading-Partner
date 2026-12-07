@@ -5,6 +5,7 @@
 
 import type { SessionPhase } from "../../../soul/voice/voice-session";
 import type { Attention } from "./companion-motion";
+import { workKindOf, type WorkKind } from "./pose";
 
 /**
  * Whether the body should be scanning the desk. Only while the call waits on
@@ -18,4 +19,12 @@ export function backgroundScan(running: number, phase: SessionPhase): boolean {
 /** The tool-driven attention, with the background scan laid over a resting gaze. */
 export function attentionWithScan(base: Attention, scanning: boolean): Attention {
   return scanning && base === "reader" ? "work" : base;
+}
+
+/**
+ * What the work looks like: while scanning, after the tool the background run
+ * is in (null before its first); otherwise after the turn's own tools.
+ */
+export function workWithScan(base: WorkKind, scanning: boolean, backTool: string | null): WorkKind {
+  return scanning ? workKindOf(backTool) : base;
 }

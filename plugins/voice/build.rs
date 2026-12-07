@@ -35,8 +35,140 @@ const COMMANDS: &[&str] = &[
     "kokoro_status",
     "kokoro_download",
     "kokoro_bench",
+    "tts_engine_status",
+    "tts_engine_check_update",
+    "tts_engine_select",
+    "tts_engine_download",
+    "moss_nano_bench",
 ];
 
 fn main() {
     tauri_plugin::Builder::new(COMMANDS).ios_path("ios").android_path("android").build();
+
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        build_macos_swift();
+    }
+}
+
+fn build_macos_swift() {
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    println!("cargo:rerun-if-changed=ios/Sources");
+    println!("cargo:rerun-if-changed=macos/MacVoiceBridge.swift");
+
+    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+
+    let mut swift_files: Vec<PathBuf> = std::fs::read_dir(manifest_dir.join("ios/Sources"))
+        .expect("read ios/Sources")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|ext| ext == "swift"))
+        .collect();
+    swift_files.sort();
+    swift_files.push(manifest_dir.join("macos/MacVoiceBridge.swift"));
+
+    let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("aarch64") => "arm64",
+        Ok("x86_64") => "x86_64",
+        Ok(other) => panic!("Unsupported macOS target arch: {other}"),
+        Err(_) => "arm64",
+    };
+    let target = format!("{arch}-apple-macosx14.0");
+
+    let sdk_out = Command::new("xcrun")
+        .args(["--sdk", "macosx", "--show-sdk-path"])
+        .output()
+        .expect("xcrun --show-sdk-path");
+    assert!(sdk_out.status.success(), "xcrun --show-sdk-path failed");
+    let sdk = String::from_utf8(sdk_out.stdout).unwrap().trim().to_string();
+
+    let lib_path = out_dir.join("libvoice_macos.a");
+    let profile = std::env::var("PROFILE").unwrap_or_default();
+
+    let mut cmd = Command::new("xcrun");
+    cmd.args([
+        "swiftc",
+        "-emit-library",
+        "-static",
+        "-module-name",
+        "VoiceMacOS",
+        "-target",
+        &target,
+        "-sdk",
+        &sdk,
+        "-parse-as-library",
+    ]);
+    if profile == "release" {
+        cmd.arg("-O");
+    } else {
+        cmd.args(["-Onone", "-D", "DEBUG"]);
+    }
+    cmd.arg("-o").arg(&lib_path);
+    for f in &swift_files {
+        cmd.arg(f);
+    }
+    let status = cmd.status().expect("run swiftc");
+    assert!(status.success(), "swiftc failed to build libvoice_macos.a");
+
+    println!("cargo:rustc-link-search=native={}", out_dir.display());
+    println!("cargo:rustc-link-lib=static=voice_macos");
+
+    let info_out = Command::new("xcrun")
+        .args(["swiftc", "-target", &target, "-print-target-info"])
+        .output()
+        .expect("xcrun swiftc -print-target-info");
+    if info_out.status.success() {
+        let text = String::from_utf8_lossy(&info_out.stdout);
+        for p in extract_runtime_library_paths(&text) {
+            if Path::new(&p).exists() {
+                println!("cargo:rustc-link-search=native={p}");
+            }
+        }
+    }
+    let sdk_swift = Path::new(&sdk).join("usr/lib/swift");
+    if sdk_swift.exists() {
+        println!("cargo:rustc-link-search=native={}", sdk_swift.display());
+    }
+
+    for fw in ["Foundation", "AVFoundation", "CoreAudio", "CoreMedia", "CoreML", "AppKit"] {
+        println!("cargo:rustc-link-lib=framework={fw}");
+    }
+}
+
+fn extract_runtime_library_paths(json: &str) -> Vec<String> {
+    let Some(key) = json.find("\"runtimeLibraryPaths\"") else {
+        return Vec::new();
+    };
+    let rest = &json[key..];
+    let Some(start) = rest.find('[') else {
+        return Vec::new();
+    };
+    let Some(end) = rest[start..].find(']') else {
+        return Vec::new();
+    };
+    let slice = &rest[start + 1..start + end];
+    let mut paths = Vec::new();
+    let mut chars = slice.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '"' {
+            let mut s = String::new();
+            while let Some(c) = chars.next() {
+                if c == '"' {
+                    break;
+                }
+                if c == '\\' {
+                    if let Some(esc) = chars.next() {
+                        s.push(esc);
+                        continue;
+                    }
+                }
+                s.push(c);
+            }
+            if !s.is_empty() {
+                paths.push(s);
+            }
+        }
+    }
+    paths
 }

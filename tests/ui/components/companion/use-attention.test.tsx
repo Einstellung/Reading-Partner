@@ -36,7 +36,7 @@ function channel(): {
 }
 
 function Probe({ subscribe }: { subscribe: (cb: (e: TurnActivity) => void) => () => void }) {
-  return <span data-testid="attention">{useAttention(subscribe)}</span>;
+  return <span data-testid="attention">{useAttention(subscribe).attention}</span>;
 }
 
 function read(container: HTMLElement): string {
