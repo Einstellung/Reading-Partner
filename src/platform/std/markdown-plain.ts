@@ -12,6 +12,11 @@ import { mathSpans } from "./inline-math";
 // it stays as written.
 const CITATION = /\s*\[(?:pp?\.\s*\d+|fig\s*:)[^\[\]\n]{0,240}\](?!\()/gi;
 
+/** A markdown text with its page and figure citation tokens taken out and nothing else touched. */
+export function withoutCitations(markdown: string): string {
+  return markdown.replace(CITATION, "");
+}
+
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const HEADING = /^ {0,3}#{1,6}(?:\s+(.*?))?(?:\s+#+)?\s*$/;
 const SETEXT = /^ {0,3}(?:=+|-+)\s*$/;

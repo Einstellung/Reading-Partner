@@ -2,6 +2,8 @@
 // the box. The call goes on underneath them.
 
 import { useT } from "../../../i18n";
+import { withoutCitations } from "../../../platform/std/markdown-plain";
+import { Markdown } from "../markdown/Markdown";
 import { Button } from "../ui/button";
 import type { FrontCard } from "../../../soul/voice/front/cascade";
 
@@ -15,7 +17,10 @@ export function CallResultCard({ card, onClose }: { card: FrontCard; onClose: ()
 					{t("shell.companion.callCardClose")}
 				</Button>
 			</div>
-			<div className="min-h-0 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">{card.text}</div>
+			{/* A call has no book open to jump to, so [p.N] tokens are dropped, not drawn as dead text. */}
+			<div className="min-h-0 overflow-y-auto text-sm leading-relaxed">
+				<Markdown text={withoutCitations(card.text)} />
+			</div>
 		</div>
 	);
 }
