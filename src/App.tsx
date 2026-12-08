@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  isPageMark,
   type Annotation,
   type MarkPen,
   type ReaderSelection,
@@ -62,6 +63,8 @@ import PhoneSelection from "./ui/components/phone/reader/PhoneSelection";
 import type { ScreenFrame } from "./ui/components/phone/reader/PhonePopup";
 import PrepPanel from "./ui/components/reader/PrepPanel";
 import { readerChromeClass, useReaderChrome } from "./ui/components/reader/use-reader-chrome";
+import { toggleReaderPanel } from "./ui/components/reader/reader-panel-transition";
+import { overlayLayerOpen } from "./ui/components/base/overlay-layer";
 import { inertWhen } from "./ui/components/base/presence";
 import {
   beginBookOpen,
@@ -80,11 +83,13 @@ import CallBubble from "./ui/components/chat/call/CallBubble";
 import CallView from "./ui/components/chat/call/CallView";
 import { KeyboardShell } from "./ui/components/common/KeyboardShell";
 import type { ChatMarkHost } from "./ui/components/chat/ChatMarkLayer";
+import ReadingPipCard from "./ui/components/chat/call/ReadingPipCard";
 import ChatPipCard from "./ui/components/chat/call/ChatPipCard";
 import SettingsDialog from "./ui/components/SettingsDialog";
 import SettingsView from "./ui/components/SettingsView";
 import { isBookLesson, levelGate, toolInCall, type CallRow } from "./reading/turn/call-state";
 import { asideReturnable } from "./reading/aside";
+import { markExcerpt } from "./reading/turn/reopen";
 import { asideIntents, bookTextNotice, bookTextState, openingIntents } from "./reading/intents";
 import type { ReadingTurnContext } from "./reading/desk";
 import { registerLessonDoor } from "./reading/session/lesson-entry";
@@ -1033,13 +1038,17 @@ export default function App() {
         await markOpened(tid, file.path);
         await refreshTopics();
       } catch (e) {
-        bookOpeningRef.current?.abandon();
-        bookOpeningRef.current = null;
         console.error("failed to open file", e);
         pushToast(
           "error",
           e instanceof BookNotHere ? t("shell.toast.cantOpenDownloading") : t("shell.toast.cantOpenFile"),
         );
+      } finally {
+        if (bookOpeningRef.current === opening) {
+          opening.abandon();
+          openingGate.cancel();
+          bookOpeningRef.current = null;
+        }
       }
     },
     [activeTopicId, openInReader, refreshTopics, pushToast, t],
@@ -1265,7 +1274,14 @@ export default function App() {
   const lessonCovers = call?.view === "chat-main";
   // The corner cards stand over the cover and the page, below the bar.
   const readerCornerCard = `${READER_CORNER_CARD_CLASS} z-50`;
-  const readerChrome = useReaderChrome(readerPaneRef, readerBarRef, !!title && !lessonCovers);
+  const readerChrome = useReaderChrome(readerPaneRef, readerBarRef, !!title && !lessonCovers, {
+    toolType,
+    pageIndex: stats?.pageIndex ?? null,
+    isOverlayOpen: () =>
+      !!popup || call?.view === "bubble" || quoteHlActive || selectedAnnId !== null || overlayLayerOpen(),
+    getContentState: () =>
+      `${popup ? 1 : 0}:${selectedAnnId ?? ""}:${call?.view ?? ""}:${quoteHlActive ? 1 : 0}:${stats?.pageIndex ?? ""}`,
+  });
   const revealReaderChrome = readerChrome.reveal;
 
   // Escape closes whatever is topmost (ui/components/reader/escape.ts; the call
@@ -1304,12 +1320,12 @@ export default function App() {
       if (e.key === "Tab") revealReaderChrome();
       if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
         e.preventDefault();
-        setSidebarOpen((v) => !v);
+        toggleReaderPanel(() => setSidebarOpen((v) => !v), undefined, { scales: stats?.layout !== "paged" });
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [readerSettings, settingsShowing, popup, endCall, currentCall, returnFromAside, quoteHlActive, sidebarOpen, sidebarColumn, revealReaderChrome]);
+  }, [readerSettings, settingsShowing, popup, endCall, currentCall, returnFromAside, quoteHlActive, sidebarOpen, sidebarColumn, revealReaderChrome, stats?.layout]);
 
   // Which half of prep this document gets. Whichever run exists on disk wins;
   // with neither, the citation density decides (reading/prep/kind.ts). Read off
@@ -1862,6 +1878,34 @@ export default function App() {
               voiceThread={readerVoiceThread}
               focusComposerRef={chatBox.focusComposerRef}
               revealLatest={chatBox.revealLatest}
+              cornerCard={(() => {
+                // Only page marks belong in a preview of the reading position.
+                const anchoring = annsRef.current.get(call.annotationId);
+                const excerpt = (isPageMark(anchoring) ? markExcerpt(anchoring) : "") || null;
+                return (
+                  <ReadingPipCard
+                    title={title ?? ""}
+                    badge={
+                      stats?.pageLabel ? (
+                        <span className="shrink-0 text-[11px] text-faint-foreground">
+                          {t("chat.call.pageBadge", { page: stats.pageLabel })}
+                        </span>
+                      ) : undefined
+                    }
+                    body={
+                      excerpt ? (
+                        <span className="line-clamp-3 text-[12px] italic leading-snug text-faint-foreground">
+                          “{excerpt}”
+                        </span>
+                      ) : undefined
+                    }
+                    onClick={() => {
+                      onPositionClick();
+                      swapToReading();
+                    }}
+                  />
+                );
+              })()}
               onSend={sendCallMessage}
               onHangUp={endCall}
               onDelete={deleteOpenThread}

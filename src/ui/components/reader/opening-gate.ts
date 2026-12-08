@@ -11,6 +11,8 @@
 export interface OpeningGate {
   // A book is being opened from the shelf, from the cover at this path.
   opening(path: string): void;
+  // An open was aborted before the session named the book.
+  cancel(): void;
   // The session put a name up (null: the reader closed).
   title(name: string | null): void;
   // The shelf path of the book on screen, for the way back into its cover.
@@ -27,6 +29,9 @@ export function createOpeningGate(
   return {
     opening(path) {
       opening = path;
+    },
+    cancel() {
+      opening = null;
     },
     title(name) {
       if (name === null) {

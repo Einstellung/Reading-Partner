@@ -1,7 +1,7 @@
 // Design system guardrails for the pure-UI visual system:
 //   1. Global ban on Tailwind `dark:` variants in src/ui/ (themes switch only via CSS variables).
 //   2. WCAG 2.1 contrast ratio checks across declared theme blocks.
-//   3. Dark theme token completeness guard for `[data-tint='dark']` / `[data-tint="dark"]`.
+//   3. Dark theme token completeness guard for `[data-tint="dark"]`.
 //   4. Per-file ratchet ceilings on remaining hardcoded classes, shadows, bare z-indexes,
 //      `size={null}` buttons and arbitrary spacing — numbers may go down, never up.
 //
@@ -214,7 +214,6 @@ const RATCHET_CEILINGS: Record<string, RatchetCeiling> = {
   "ui/components/chat/call/ChatPipCard.tsx": { neutral: 3, arbitraryShadow: 2, sizeNull: 1 },
   "ui/components/chat/call/DeleteThreadButton.tsx": { neutral: 1, arbitraryShadow: 1 },
   "ui/components/chat/call/LessonChips.tsx": { arbitraryShadow: 1 },
-  "ui/components/chat/call/ReadingPipCard.tsx": { arbitraryShadow: 1 },
   "ui/components/chat/call/call-layout.ts": { bareZ: 1 },
   "ui/components/chat/call/passage-flight.ts": { neutral: 1, arbitraryShadow: 1 },
   "ui/components/chat/voice/HoldToTalk.tsx": { neutral: 1, namedShadow: 1 },

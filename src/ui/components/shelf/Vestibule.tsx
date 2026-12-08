@@ -81,9 +81,6 @@ export function Vestibule({
           <Button
             variant="link"
             size="link"
-            // 13px written out rather than text-ui: Button merges its classes
-            // with tailwind-merge, which reads `text-ui` as a colour and drops
-            // it in favour of the colour after it.
             className="text-[13px] text-muted-foreground underline-offset-4 can-hover:hover:text-foreground can-hover:hover:underline"
             onClick={onOpenLibrary}
           >

@@ -22,7 +22,7 @@ const badgeVariants = cva("rounded-full px-2 py-0.5 text-[11px] font-medium", {
       source: "bg-secondary text-secondary-foreground",
       // A briefing item outside the topics the user asked for.
       aside: "bg-status-warning-bg text-status-warning",
-      // Semantic status tones (docs/ui/726). Never filled green accent (docs/52).
+      // Semantic status tones (docs/ui/52-配色.md). Never filled green accent (docs/52).
       neutral: "bg-muted-soft text-muted-foreground",
       info: "bg-status-info-bg text-status-info",
       success: "bg-status-success-bg text-status-success",

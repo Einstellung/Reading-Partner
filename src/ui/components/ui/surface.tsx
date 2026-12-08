@@ -1,4 +1,4 @@
-// Shared surface recipe (docs/ui/726): exported as a CVA class function rather
+// Shared surface recipe (docs/ui/1023-栅格与节奏.md): exported as a CVA class function rather
 // than a wrapper component so callers (<button>, <div>, <li>) keep their own
 // semantic element without extra DOM nesting. Floating/portalled containers
 // continue to use OverlaySurface.

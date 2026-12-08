@@ -1,4 +1,4 @@
-// Icon stroke-width normalization contract (docs/ui/726): standard line icons
+// Icon stroke-width normalization contract: standard line icons
 // share ICON_STROKE_16 / ICON_STROKE_20 / ICON_STROKE_24 rather than inventing
 // ad-hoc weights. Only explicitly documented visual exceptions may carry a
 // literal strokeWidth.

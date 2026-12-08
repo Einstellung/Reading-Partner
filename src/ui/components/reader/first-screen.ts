@@ -71,10 +71,13 @@ function loaded(img: HTMLImageElement): boolean {
 export function imagesOnScreen(root: Element, probe: FirstScreenProbe = domProbe): HTMLImageElement[] {
   const screen = probe.rectOf(root);
   const out: HTMLImageElement[] = [];
+  // PDF pages never mount shadow-root content, so skip the full `*` tree walk.
+  const hasRasters = root.querySelectorAll(`[${PAGE_RASTER_ATTRIBUTE}]`).length > 0;
   const visit = (scope: Element | ShadowRoot) => {
     for (const img of scope.querySelectorAll("img")) {
       if (meets(probe.rectOf(img), screen)) out.push(img);
     }
+    if (hasRasters) return;
     for (const el of scope.querySelectorAll("*")) {
       const shadow = (el as Element).shadowRoot;
       if (shadow && meets(probe.rectOf(el), screen)) visit(shadow);

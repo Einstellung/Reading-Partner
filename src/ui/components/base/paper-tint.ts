@@ -1,6 +1,6 @@
 // The app-wide theme: where the choice is kept and how it reaches the page.
 // The palettes are in styles.css under `:root`, `[data-tint="paper"]`, and
-// `[data-tint='dark']`; all this decides is what `data-tint` value sits on
+// `[data-tint="dark"]`; all this decides is what `data-tint` value sits on
 // <html>.
 //
 // Applied to the whole app rather than to the reader alone. localStorage rather

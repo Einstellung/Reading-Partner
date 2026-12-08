@@ -192,7 +192,7 @@ const DialogSheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentProps<typeof DialogPrimitive.Content>
 >(function DialogSheetContent(
-  { className, children, style, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...props },
+  { className, children, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...props },
   ref
 ) {
   const layer = useDialogLayer()
@@ -211,7 +211,6 @@ const DialogSheetContent = React.forwardRef<
           OVERLAY_SAFE.sheet,
           className
         )}
-        style={{ ...style, ...drag.style }}
         onPointerDown={(e) => {
           drag.handlers.onPointerDown(e)
           onPointerDown?.(e)
@@ -236,9 +235,10 @@ const DialogSheetContent = React.forwardRef<
         <BottomSheetLayer />
         <DialogPrimitive.Close ref={closeRef} className="sr-only" tabIndex={-1} aria-hidden="true" />
         <div
+          ref={drag.handleRef}
           data-sheet-handle=""
           aria-hidden="true"
-          className="mx-auto mt-2.5 mb-1 h-1 w-9 shrink-0 cursor-grab rounded-full bg-border active:cursor-grabbing"
+          className="mx-auto mt-2.5 mb-1 h-1 w-9 shrink-0 touch-none cursor-grab rounded-full bg-border active:cursor-grabbing"
         />
         {children}
       </DialogPrimitive.Content>

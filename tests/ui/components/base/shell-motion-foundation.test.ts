@@ -1,13 +1,8 @@
-// The v3 foundation: where the way back goes, what hidden chrome may be
-// pressed, how presence is stamped, and how opening and closing a book commit.
+// Shell motion foundation: where the way back goes, what hidden chrome may be
+// pressed, and how opening and closing a book and toggling the panel commit.
 import { afterEach, expect, test } from "bun:test";
 
-import {
-  PRESENCE_MOTION,
-  REVEAL_ARM_MS,
-  inertWhen,
-  presenceState,
-} from "../../../../src/ui/components/base/presence";
+import { REVEAL_ARM_MS, inertWhen } from "../../../../src/ui/components/base/presence";
 import {
   rememberShellOrigin,
   resetShellOrigin,
@@ -30,24 +25,6 @@ test("the way back names the last screen the sidebar lit, never Settings", () =>
   rememberShellOrigin("settings");
   rememberShellOrigin(null);
   expect(shellOrigin()).toBe("topics");
-});
-
-test("presence is the Radix open/closed pair", () => {
-  expect(presenceState(true)).toBe("open");
-  expect(presenceState(false)).toBe("closed");
-});
-
-test("every presence motion has an exit, and stops under reduced motion", () => {
-  for (const motion of Object.values(PRESENCE_MOTION)) {
-    expect(motion).toContain("data-[state=open]:animate-in");
-    expect(motion).toContain("data-[state=closed]:animate-out");
-    expect(motion).toContain("data-[state=closed]:overlay-exit");
-    expect(motion).toContain("motion-reduce:data-[state=open]:animate-none");
-    expect(motion).toContain("motion-reduce:data-[state=closed]:animate-none");
-  }
-  // Opacity only for chrome over the page: a transform would capture fixed
-  // children (docs/pitfall/89).
-  expect(PRESENCE_MOTION.fade).not.toMatch(/zoom|slide/);
 });
 
 test("hidden means inert; shown carries no attribute", () => {

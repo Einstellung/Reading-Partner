@@ -550,6 +550,7 @@ export function LumenTop({
 						size={keySize}
 						aria-label={t("shell.companion.call", { name: companionName })}
 						title={t("shell.companion.call", { name: companionName })}
+						aria-disabled={speaks ? undefined : true}
 						// Drawn at full ink even without a voice: it still answers a
 						// press (the line saying why there is no call), and a key at
 						// half opacity alone on a page read as an empty capsule.

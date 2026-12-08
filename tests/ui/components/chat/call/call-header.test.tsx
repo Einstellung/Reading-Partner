@@ -86,9 +86,9 @@ test("a call that is not an aside keeps the hang-up, the delete and the focus li
   expect(trash(draw({}))).toBe(false);
 });
 
-// Under the iPad and desktop reader bar the bar is the conversation's: it holds
-// the way back and the delete, and the view draws only the chapter line.
-test("a conversation under the host's bar leaves its doors to the bar", () => {
+// Under the iPad and desktop reader bar the bar holds the way back and the
+// delete, and the view keeps the chapter line and any corner reading card.
+test("a conversation under the host's bar leaves its doors to the bar and keeps cornerCard", () => {
   const root = draw({
     hostBar: true,
     onDelete: () => {},
@@ -98,7 +98,7 @@ test("a conversation under the host's bar leaves its doors to the bar", () => {
 
   expect(closeBtn(root)).toBe(false);
   expect(trash(root)).toBe(false);
-  expect(root.textContent).not.toContain("corner card");
+  expect(root.textContent).toContain("corner card");
   expect(root.textContent).toContain("Chapter 3 · p.64-107");
 
   cleanup();

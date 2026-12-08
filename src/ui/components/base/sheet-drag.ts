@@ -1,8 +1,13 @@
 // Native pointer drag-to-dismiss, rubber-band resistance, and velocity snap math
 // for DialogSheetContent. Zero external dependencies, preserving Radix focus trap,
 // scroll lock, and BottomSheetLayer placement contracts.
+//
+// Transforms are written directly to the sheet element without React state
+// updates during drag, and a non-passive `touchmove` listener prevents iOS
+// WKWebView from hijacking downward pulls into native overscroll
+// (docs/pitfall/touch/70, 117, 261).
 
-import { useCallback, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
 const INTERACTIVE_SELECTOR = "input, textarea, select, [role='slider']";
 
@@ -30,14 +35,102 @@ interface DragSession {
   sheetHeight: number;
 }
 
+interface TouchSession {
+  id: number;
+  startX: number;
+  startY: number;
+  onHandle: boolean;
+  claimed: boolean;
+}
+
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
 export function useSheetDrag(onDismiss: () => void) {
-  const [offsetY, setOffsetY] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const sessionRef = useRef<DragSession | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const cleanupTouchRef = useRef<(() => void) | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      cleanupTouchRef.current?.();
+      cleanupTouchRef.current = null;
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
+
+  const handleRef = useCallback((node: HTMLDivElement | null) => {
+    const sheetEl = node?.parentElement ?? null;
+    if (sheetEl === sheetRef.current) return;
+    cleanupTouchRef.current?.();
+    cleanupTouchRef.current = null;
+    sheetRef.current = sheetEl;
+    if (!sheetEl) return;
+
+    let touch: TouchSession | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        touch = null;
+        return;
+      }
+      const t = e.touches[0];
+      const targetEl = e.target instanceof Element ? e.target : null;
+      if (targetEl?.closest(INTERACTIVE_SELECTOR)) {
+        touch = null;
+        return;
+      }
+      const onHandle = Boolean(targetEl?.closest("[data-sheet-handle]"));
+      if (!onHandle && sheetEl.scrollTop > 0) {
+        touch = null;
+        return;
+      }
+      touch = {
+        id: t.identifier,
+        startX: t.clientX,
+        startY: t.clientY,
+        onHandle,
+        claimed: onHandle,
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touch) return;
+      const t = [...e.touches].find((item) => item.identifier === touch!.id);
+      if (!t) return;
+      if (touch.claimed) {
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      const dx = t.clientX - touch.startX;
+      const dy = t.clientY - touch.startY;
+      if (sheetEl.scrollTop > 0 || dy < -8 || Math.abs(dx) > 10) {
+        touch = null;
+        return;
+      }
+      if (dy > 4 && Math.abs(dy) > Math.abs(dx)) {
+        touch.claimed = true;
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = () => {
+      touch = null;
+    };
+
+    sheetEl.addEventListener("touchstart", onTouchStart, { passive: true });
+    sheetEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    sheetEl.addEventListener("touchend", onTouchEnd, { passive: true });
+    sheetEl.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    cleanupTouchRef.current = () => {
+      sheetEl.removeEventListener("touchstart", onTouchStart);
+      sheetEl.removeEventListener("touchmove", onTouchMove);
+      sheetEl.removeEventListener("touchend", onTouchEnd);
+      sheetEl.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, []);
 
   const onPointerDown = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -47,6 +140,11 @@ export function useSheetDrag(onDismiss: () => void) {
     const el = e.currentTarget;
     const onHandle = Boolean(targetEl?.closest("[data-sheet-handle]"));
     if (!onHandle && el.scrollTop > 0) return;
+
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
 
     const now = performance.now();
     sessionRef.current = {
@@ -84,7 +182,6 @@ export function useSheetDrag(onDismiss: () => void) {
         }
       }
       s.active = true;
-      setDragging(true);
       try {
         el.setPointerCapture(e.pointerId);
       } catch {
@@ -99,7 +196,8 @@ export function useSheetDrag(onDismiss: () => void) {
     s.lastY = e.clientY;
     s.lastAt = now;
 
-    setOffsetY(applySheetResistance(dy));
+    el.style.transition = "none";
+    el.style.transform = `translate3d(0, ${applySheetResistance(dy)}px, 0)`;
   }, []);
 
   const finishDrag = useCallback(
@@ -117,12 +215,26 @@ export function useSheetDrag(onDismiss: () => void) {
       }
 
       const finalOffset = applySheetResistance(e.clientY - s.startY);
-      setDragging(false);
-      setOffsetY(0);
-
       if (!cancel && shouldDismissSheet(finalOffset, s.velocityY, s.sheetHeight)) {
+        el.style.transition = "";
+        el.style.transform = "";
         onDismiss();
+        return;
       }
+
+      // Settle back on the critically damped spring so a bottom-pinned sheet
+      // never overshoots off the bottom edge.
+      if (prefersReducedMotion()) {
+        el.style.transition = "";
+        el.style.transform = "";
+        return;
+      }
+      el.style.transition = "transform var(--duration-spring) var(--ease-spring-soft)";
+      el.style.transform = "";
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        if (!sessionRef.current) el.style.transition = "";
+      }, 560);
     },
     [onDismiss],
   );
@@ -137,21 +249,8 @@ export function useSheetDrag(onDismiss: () => void) {
     [finishDrag],
   );
 
-  // A released sheet settles back on the critically damped spring: the main
-  // one overshoots, and a sheet pinned to the bottom edge that overshoots its
-  // rest position lifts off the edge for a frame or two.
-  const style: CSSProperties = {
-    transform: offsetY !== 0 ? `translate3d(0, ${offsetY}px, 0)` : undefined,
-    transition:
-      dragging || prefersReducedMotion()
-        ? "none"
-        : "transform var(--duration-spring) var(--ease-spring-soft)",
-  };
-
   return {
-    offsetY,
-    dragging,
-    style,
+    handleRef,
     handlers: {
       onPointerDown,
       onPointerMove,

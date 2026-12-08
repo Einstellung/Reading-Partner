@@ -4,8 +4,8 @@
 // "More" on the right. The page
 // number is not here: it is the footer line of the reader's left panel (Sidebar).
 // While a conversation fills the page under it, the bar is that conversation's:
-// the sidebar key and one way back to the page on the left, the call controls
-// and the delete on the right, and none of the reading tools.
+// one way back to the page on the left, the call controls and the delete on
+// the right, and none of the reading tools or the sidebar toggle.
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
@@ -130,25 +130,27 @@ export default function ReaderTopBar(props: {
         {/* LEFT: navigation, one capsule */}
         <div data-chrome-flip="" className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className={BAR_GROUP}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(BAR_CONTROL, sidebarOpen && BAR_CONTROL_ON)}
-              title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-              aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-              aria-pressed={sidebarOpen}
-              onClick={() => toggleReaderPanel(props.onToggleSidebar, undefined, { scales: stats?.layout !== "paged" })}
-            >
-              {/* Background-work dot: prep/notes generating while the drawer is
-                  shut (docs: iPad adaptation). Pinned to the glyph, not the
-                  hit area, which on a touch screen is the bar's full height. */}
-              <span className="relative flex">
-                <IconSidebar size={BAR_ICON} />
-                {props.sidebarBusy && (
-                  <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
-                )}
-              </span>
-            </Button>
+            {!conversation && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(BAR_CONTROL, sidebarOpen && BAR_CONTROL_ON)}
+                title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+                aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+                aria-pressed={sidebarOpen}
+                onClick={() => toggleReaderPanel(props.onToggleSidebar, undefined, { scales: stats?.layout !== "paged" })}
+              >
+                {/* Background-work dot: prep/notes generating while the drawer is
+                    shut (docs: iPad adaptation). Pinned to the glyph, not the
+                    hit area, which on a touch screen is the bar's full height. */}
+                <span className="relative flex">
+                  <IconSidebar size={BAR_ICON} />
+                  {props.sidebarBusy && (
+                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
+                  )}
+                </span>
+              </Button>
+            )}
             {conversation ? (
               <Button
                 variant="ghost"

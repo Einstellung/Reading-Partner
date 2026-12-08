@@ -1,5 +1,5 @@
 // Segmented single/multi-select control built on Radix ToggleGroup
-// (docs/ui/726). Keeps 44px touch targets on coarse pointers and gates hover
+// (docs/ui/30-shadcn迁移.md). Keeps 44px touch targets on coarse pointers and gates hover
 // highlights behind `can-hover:`.
 
 import * as React from "react";

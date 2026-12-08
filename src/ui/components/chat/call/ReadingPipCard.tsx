@@ -32,7 +32,7 @@ export default function ReadingPipCard({ title, badge, body, hoverLabel: hoverLa
 			aria-label={hoverLabel}
 			title={title ? `${hoverLabel} · ${title}` : hoverLabel}
 			className={cn(
-				'pointer-events-auto h-9 w-48 max-w-full flex-col items-stretch gap-0.5 rounded-full bg-background px-3 py-0 text-left shadow-[0_2px_12px_rgb(0_0_0/0.05)] active:bg-muted',
+				'pointer-events-auto h-9 w-48 max-w-full flex-col items-stretch gap-0.5 rounded-full border border-border-soft bg-card px-3 py-0 text-left shadow-raised active:bg-muted',
 				body && '@min-[15rem]/reading-pip:mt-1 @min-[15rem]/reading-pip:h-auto @min-[15rem]/reading-pip:w-60 @min-[15rem]/reading-pip:self-start @min-[15rem]/reading-pip:gap-1.5 @min-[15rem]/reading-pip:rounded-[1.25rem] @min-[15rem]/reading-pip:p-3',
 			)}
 		>

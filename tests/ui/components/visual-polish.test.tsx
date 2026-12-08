@@ -1,4 +1,4 @@
-// Pure-UI visual polish regression checks for v1.5:
+// Pure-UI visual polish regression checks:
 //   - Shelf/Vestibule loading skeletons and cloud badges
 //   - PhoneShelf directional push/pop transition classes
 //   - ObservationPanel theme-aware semantic badges (no light -100 pastels) and Collapse

@@ -118,7 +118,7 @@ export default {
   "features.themePaper": "紙色",
   "features.themeDark": "ダーク",
   "features.themeHint":
-    "このデバイスの配色を選択します（標準の生成り、紙色、ダークモード）。このデバイスのみに保存されます。",
+    "このデバイスの配色を選択します（標準のニュートラルライト、紙色、ダークモード）。このデバイスのみに保存されます。",
   "features.reading": "読書",
   "features.companionName": "コンパニオンの名前",
   "features.thisComputer": "このコンピュータ",

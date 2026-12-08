@@ -1,5 +1,5 @@
-// The reader bar while a conversation fills the page under it: the sidebar key
-// and one way back on the left, the delete on the right, no reading tools, no
+// The reader bar while a conversation fills the page under it: one way back
+// on the left, the delete on the right, no sidebar key, no reading tools, no
 // book-level entry and no "More".
 //
 // Run: bun test.
@@ -41,26 +41,27 @@ const labels = (root: HTMLElement) => [...root.querySelectorAll("button")].map((
 test("over the page the bar carries the reading tools and no conversation doors", () => {
   const root = bar(null);
   // The way out is named for the screen the book came from (base/shell-origin.ts).
+  expect(labels(root)).toContain("Open panel");
   expect(labels(root)).toContain("Back to Today");
   expect(labels(root)).toContain("Learn this book with AI");
   expect(labels(root)).toContain("More");
   expect(labels(root)).not.toContain("Delete conversation");
-});
-
-test("over a conversation the bar carries its way back and its delete only", () => {
-  const back: true[] = [];
-  const root = bar({ back: { label: "Back to reading", detail: "p.37", onClick: () => void back.push(true) }, onDelete: () => {} });
-  expect(labels(root)).toEqual(["Open panel", "Back to reading", "Delete conversation"]);
-  const button = root.querySelector<HTMLButtonElement>('button[aria-label="Back to reading"]')!;
-  expect(button.textContent).toContain("p.37");
-  fireEvent.click(button);
-  expect(back).toEqual([true]);
   // The busy dot rides the sidebar glyph, not the full-height hit area.
   const dot = root.querySelector('button[aria-label="Open panel"] span.relative > span.absolute');
   expect(dot).not.toBeNull();
 });
 
+test("over a conversation the bar carries its way back and its delete only", () => {
+  const back: true[] = [];
+  const root = bar({ back: { label: "Back to reading", detail: "p.37", onClick: () => void back.push(true) }, onDelete: () => {} });
+  expect(labels(root)).toEqual(["Back to reading", "Delete conversation"]);
+  const button = root.querySelector<HTMLButtonElement>('button[aria-label="Back to reading"]')!;
+  expect(button.textContent).toContain("p.37");
+  fireEvent.click(button);
+  expect(back).toEqual([true]);
+});
+
 test("a conversation with nothing to delete gets no trash", () => {
   const root = bar({ back: { label: "Back to the lesson", onClick: () => {} } });
-  expect(labels(root)).toEqual(["Open panel", "Back to the lesson"]);
+  expect(labels(root)).toEqual(["Back to the lesson"]);
 });

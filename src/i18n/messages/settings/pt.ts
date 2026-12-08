@@ -119,7 +119,7 @@ export default {
   "features.themePaper": "Papel",
   "features.themeDark": "Escuro",
   "features.themeHint":
-    "Escolha a paleta deste dispositivo: branco quente padrão, tom de papel ou modo escuro. Fica apenas neste dispositivo.",
+    "Escolha a paleta deste dispositivo: claro neutro padrão, tom de papel quente ou modo escuro. Fica apenas neste dispositivo.",
   "features.reading": "Leitura",
   "features.companionName": "Nome do companheiro",
   "features.thisComputer": "Este computador",

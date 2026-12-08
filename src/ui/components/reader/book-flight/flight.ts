@@ -33,6 +33,7 @@ import {
   COVER_IN_SHARE,
   EASE,
   FIRST_FRAME_MS,
+  HOLD_CAP_MS,
   OPEN_MS,
   PAPER_IN_SHARE,
   PLAIN_MS,
@@ -53,6 +54,9 @@ export const BOOK_FRAME_ATTRIBUTE = "data-book-frame";
 export const FLIGHT_ATTRIBUTE = "data-book-flight";
 export const STILL_ATTRIBUTE = "data-book-flight-still";
 const PAGE_SELECTOR = "[data-page-raster]";
+// Just above OVERLAY_Z.lockDialog (1250 in ui/overlay.tsx) so an active flight
+// sits over all app chrome without resorting to 2^31-1.
+const FLIGHT_Z = "1300";
 // How many frames the way back waits for the shelf to draw the cover's cell.
 const CELL_WAIT_FRAMES = 10;
 
@@ -95,6 +99,22 @@ function setStyle(el: HTMLElement, style: Record<string, string>): void {
 // again) and its aspect. And the reader's colours, for the next scrim.
 const covers = new Map<string, { art: HTMLElement; aspect: number }>();
 const colours = { paper: "", frame: "" };
+let cachedTheme: string | null = null;
+
+// Drop cached theme colours and cloned covers whenever `<html data-tint>` changes
+// so a subsequent flight never flashes the previous theme's scrim or cover tint.
+export function syncThemeCache(doc: Document): boolean {
+  const theme = doc.documentElement?.getAttribute("data-tint") ?? "default";
+  if (cachedTheme === theme) return false;
+  const changed = cachedTheme !== null;
+  cachedTheme = theme;
+  if (changed) {
+    colours.paper = "";
+    colours.frame = "";
+    covers.clear();
+  }
+  return changed;
+}
 // The page's box the last time a book landed, and the window it was in: where
 // the next flight aims from the press (geometry.ts predictPaper). Kept across
 // launches, so the first book of a session aims right too.
@@ -272,7 +292,7 @@ function overlay(doc: Document): HTMLElement {
   setStyle(el, {
     position: "fixed",
     inset: "0",
-    "z-index": "2147483000",
+    "z-index": FLIGHT_Z,
     overflow: "hidden",
     contain: "strict",
     "user-select": "none",
@@ -367,6 +387,7 @@ function dip(doc: Document, colour: string, change: () => void, ms: number): () 
   };
   const done = () => {
     run();
+    if (pendingOpen === run) pendingOpen = null;
     top.remove();
     if (active === flight) active = null;
   };
@@ -412,6 +433,7 @@ function plainOpening(doc: Document | undefined, ms: number): BookOpening {
         show();
         return;
       }
+      syncThemeCache(doc);
       pendingOpen = dip(doc, colours.frame || pageColour(doc), show, ms);
     },
     abandon() {},
@@ -420,6 +442,7 @@ function plainOpening(doc: Document | undefined, ms: number): BookOpening {
 
 export function beginBookOpen(path: string | null, { doc = globalThis.document }: { doc?: Document } = {}): BookOpening {
   if (!doc?.defaultView || !path) return plainOpening(doc, PLAIN_MS);
+  syncThemeCache(doc);
   if (reducedMotion(doc)) return plainOpening(doc, REDUCED_MS);
   const cell = coverCell(doc, path);
   if (!cell || !onScreen(rectOf(cell), viewportOf(doc))) return plainOpening(doc, PLAIN_MS);
@@ -448,8 +471,10 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
   let committed = false;
   let scrimUp = false;
   let pendingShow: (() => void) | null = null;
+  let openHook: (() => void) | null = null;
   let stopWatch: (() => void) | null = null;
   let landing: number | undefined;
+  let commitCap: number | undefined;
   let presentedNow = () => {};
   const presented = new Promise<void>((r) => (presentedNow = r));
   const claim = claimFirstScreen();
@@ -459,8 +484,10 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
     over = true;
     stopWatch?.();
     win.clearTimeout(landing);
+    win.clearTimeout(commitCap);
     gate.cancel();
     claim.release();
+    if (openHook && pendingOpen === openHook) pendingOpen = null;
     art.remove();
     top.remove();
     if (host.isConnected) {
@@ -544,6 +571,8 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
   };
 
   const show = (put: () => void) => {
+    win.clearTimeout(commitCap);
+    if (openHook && pendingOpen === openHook) pendingOpen = null;
     pendingShow = null;
     put();
     committed = true;
@@ -559,7 +588,13 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
   const scrimDone = () => {
     scrimUp = true;
     presentedNow();
-    pendingShow?.();
+    if (pendingShow) {
+      pendingShow();
+    } else if (!over && !committed) {
+      commitCap = win.setTimeout(() => {
+        if (!over && !committed) cleanup();
+      }, HOLD_CAP_MS);
+    }
   };
   void scrimIn.finished.then(scrimDone, scrimDone);
 
@@ -571,7 +606,8 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
         return;
       }
       pendingShow = () => show(put);
-      pendingOpen = () => pendingShow?.();
+      openHook = () => pendingShow?.();
+      pendingOpen = openHook;
       if (scrimUp) pendingShow();
     },
     abandon() {
@@ -604,6 +640,7 @@ export function closeBookToCover(
     close();
     return;
   }
+  syncThemeCache(doc);
   const memory = path ? covers.get(path) : undefined;
   if (reducedMotion(doc)) return plainClose(doc, close, REDUCED_MS);
   if (!path || !memory) return plainClose(doc, close, PLAIN_MS);

@@ -198,7 +198,6 @@
        `var(--page-wash, transparent)`, and the two answers have to be the same
        one. */
     --page-wash: transparent;
-    --pdf-annotation-opacity: 1;
 
     /* Semantic status tokens: muted, paper-harmonized hues for
        prep/sync/connection indicators across all three themes. */
@@ -385,10 +384,8 @@
   }
 
   /* App-wide dark theme: anchored on the phone reader's verified
-     #1b1c1e / #d5d2cb dark paper so the entire app shares one dark ground.
-     Single-quoted selector matches DOM `data-tint="dark"` identically while
-     keeping legacy paper-tint-contract regex untouched. */
-  [data-tint='dark'] {
+     #1b1c1e / #d5d2cb dark paper so the entire app shares one dark ground. */
+  [data-tint="dark"] {
     --background: #1b1c1e;
     --foreground: #d5d2cb;
 
@@ -437,7 +434,6 @@
 
     --desk: #141517;
     --page-wash: #b8b3a8;
-    --pdf-annotation-opacity: 0.72;
 
     --status-success: #82b989;
     --status-success-bg: #1e2d21;
@@ -512,8 +508,46 @@
   }
 
   /* Light-paper chrome reset so choosing White/Paper/Green in the phone reader
-     while dark app tint is active never pairs dark toolbars with a white page. */
-  [data-reader-paper="white"],
+     while dark app tint is active never pairs dark toolbars with a light page. */
+  [data-reader-paper="white"] {
+    --background: #fcfcfc;
+    --foreground: #252922;
+    --card: #ffffff;
+    --card-foreground: #252922;
+    --popover: #ffffff;
+    --popover-foreground: #252922;
+    --primary: #252922;
+    --primary-foreground: #ffffff;
+    --primary-hover: #3a3e36;
+    --accent-line: #52664e;
+    --ring: var(--accent-line);
+    --secondary: #ebebeb;
+    --secondary-faint: #f3f3f3;
+    --secondary-foreground: #252922;
+    --secondary-border: #dcdcdc;
+    --secondary-hover: #e4e4e4;
+    --muted: #f1f1f1;
+    --accent: #f1f1f1;
+    --accent-foreground: #252922;
+    --muted-foreground: #5e5e5e;
+    --faint-foreground: #707070;
+    --muted-faint: #f6f6f6;
+    --muted-soft: #f3f3f3;
+    --muted-strong: #e4e4e4;
+    --border: #e5e5e5;
+    --input: #e5e5e5;
+    --border-soft: #ececec;
+    --border-subtle: #f0f0f0;
+    --border-faint: #f5f5f5;
+    --shadow-raised-value: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
+    --shadow-raised-hover-value: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    --shadow-overlay-value: 0 16px 48px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+    --shadow-drawer-value: 0 -12px 40px rgba(0, 0, 0, 0.10), 0 -1px 4px rgba(0, 0, 0, 0.05);
+
+    --glass-bg: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(0, 0, 0, 0.08);
+  }
+
   [data-reader-paper="paper"],
   [data-reader-paper="green"] {
     --background: #faf9f6;
@@ -1150,8 +1184,6 @@
   transition: none !important;
 }
 
-/* ---- end v3 view transitions ------------------------------------------- */
-
 /* Global baseline on top of preflight. box-sizing, the margin reset and
    -webkit-tap-highlight-color come from preflight now (docs/pitfall/43); what
    is left is what preflight does not carry. */
@@ -1392,25 +1424,25 @@ body {
 }
 
 /* Warm-dark syntax highlighting tokens so lazy-loaded highlight.js github.css
-   remains readable in [data-tint='dark'] and [data-reader-paper="dark"].
+   remains readable in [data-tint="dark"] and [data-reader-paper="dark"].
    Kept unlayered to match github.css and win via higher selector specificity. */
-[data-tint='dark'] .hljs,
+[data-tint="dark"] .hljs,
 [data-reader-paper="dark"] .hljs {
   color: var(--foreground);
   background: transparent;
 }
 
-[data-tint='dark'] .hljs-comment,
-[data-tint='dark'] .hljs-quote,
+[data-tint="dark"] .hljs-comment,
+[data-tint="dark"] .hljs-quote,
 [data-reader-paper="dark"] .hljs-comment,
 [data-reader-paper="dark"] .hljs-quote {
   color: var(--faint-foreground);
 }
 
-[data-tint='dark'] .hljs-keyword,
-[data-tint='dark'] .hljs-selector-tag,
-[data-tint='dark'] .hljs-type,
-[data-tint='dark'] .hljs-deletion,
+[data-tint="dark"] .hljs-keyword,
+[data-tint="dark"] .hljs-selector-tag,
+[data-tint="dark"] .hljs-type,
+[data-tint="dark"] .hljs-deletion,
 [data-reader-paper="dark"] .hljs-keyword,
 [data-reader-paper="dark"] .hljs-selector-tag,
 [data-reader-paper="dark"] .hljs-type,
@@ -1418,11 +1450,11 @@ body {
   color: #e08b7a;
 }
 
-[data-tint='dark'] .hljs-string,
-[data-tint='dark'] .hljs-regexp,
-[data-tint='dark'] .hljs-addition,
-[data-tint='dark'] .hljs-attribute,
-[data-tint='dark'] .hljs-meta .hljs-string,
+[data-tint="dark"] .hljs-string,
+[data-tint="dark"] .hljs-regexp,
+[data-tint="dark"] .hljs-addition,
+[data-tint="dark"] .hljs-attribute,
+[data-tint="dark"] .hljs-meta .hljs-string,
 [data-reader-paper="dark"] .hljs-string,
 [data-reader-paper="dark"] .hljs-regexp,
 [data-reader-paper="dark"] .hljs-addition,
@@ -1431,11 +1463,11 @@ body {
   color: #9cc294;
 }
 
-[data-tint='dark'] .hljs-number,
-[data-tint='dark'] .hljs-literal,
-[data-tint='dark'] .hljs-variable,
-[data-tint='dark'] .hljs-template-variable,
-[data-tint='dark'] .hljs-attr,
+[data-tint="dark"] .hljs-number,
+[data-tint="dark"] .hljs-literal,
+[data-tint="dark"] .hljs-variable,
+[data-tint="dark"] .hljs-template-variable,
+[data-tint="dark"] .hljs-attr,
 [data-reader-paper="dark"] .hljs-number,
 [data-reader-paper="dark"] .hljs-literal,
 [data-reader-paper="dark"] .hljs-variable,
@@ -1444,11 +1476,11 @@ body {
   color: #d8b26e;
 }
 
-[data-tint='dark'] .hljs-title,
-[data-tint='dark'] .hljs-section,
-[data-tint='dark'] .hljs-name,
-[data-tint='dark'] .hljs-selector-id,
-[data-tint='dark'] .hljs-selector-class,
+[data-tint="dark"] .hljs-title,
+[data-tint="dark"] .hljs-section,
+[data-tint="dark"] .hljs-name,
+[data-tint="dark"] .hljs-selector-id,
+[data-tint="dark"] .hljs-selector-class,
 [data-reader-paper="dark"] .hljs-title,
 [data-reader-paper="dark"] .hljs-section,
 [data-reader-paper="dark"] .hljs-name,
@@ -1457,11 +1489,11 @@ body {
   color: #8eb5d8;
 }
 
-[data-tint='dark'] .hljs-built_in,
-[data-tint='dark'] .hljs-symbol,
-[data-tint='dark'] .hljs-bullet,
-[data-tint='dark'] .hljs-link,
-[data-tint='dark'] .hljs-meta,
+[data-tint="dark"] .hljs-built_in,
+[data-tint="dark"] .hljs-symbol,
+[data-tint="dark"] .hljs-bullet,
+[data-tint="dark"] .hljs-link,
+[data-tint="dark"] .hljs-meta,
 [data-reader-paper="dark"] .hljs-built_in,
 [data-reader-paper="dark"] .hljs-symbol,
 [data-reader-paper="dark"] .hljs-bullet,
@@ -1470,7 +1502,7 @@ body {
   color: #c8a6d6;
 }
 
-[data-tint='dark'] .hljs-subst,
+[data-tint="dark"] .hljs-subst,
 [data-reader-paper="dark"] .hljs-subst {
   color: var(--foreground);
 }

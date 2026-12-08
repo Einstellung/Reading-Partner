@@ -118,7 +118,7 @@ export default {
   "features.themePaper": "Papier",
   "features.themeDark": "Dunkel",
   "features.themeHint":
-    "Wähle die Farbpalette für dieses Gerät – Standard-Warmweiß, tieferer Papierton oder Dunkelmodus. Bleibt auf diesem Gerät.",
+    "Wähle die Farbpalette für dieses Gerät – neutrales Hell (Standard), warmer Papierton oder Dunkelmodus. Bleibt auf diesem Gerät.",
   "features.reading": "Lesen",
   "features.companionName": "Name des Begleiters",
   "features.thisComputer": "Dieser Computer",

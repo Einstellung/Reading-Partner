@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 // The opening gate is pure; the transitions themselves are covered in
-// base/v3-foundation.test.ts, which already loads react-dom.
+// base/shell-motion-foundation.test.ts, which already loads react-dom.
 import { createOpeningGate } from "../../../../src/ui/components/reader/opening-gate";
 
 function gate() {
@@ -50,4 +50,14 @@ test("after a close the next plain open has no cover to go back into", () => {
   g.title("From a citation");
   expect(g.current()).toBeNull();
   expect(log).toEqual(["show /a.pdf A", "plain null", "plain From a citation"]);
+});
+
+test("canceling an aborted cover open clears the pending path before the next plain open", () => {
+  const { g, log } = gate();
+  g.opening("/missing.pdf");
+  g.cancel();
+  expect(g.current()).toBeNull();
+  g.title("From a citation");
+  expect(log).toEqual(["plain From a citation"]);
+  expect(g.current()).toBeNull();
 });

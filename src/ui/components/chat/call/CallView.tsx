@@ -110,7 +110,7 @@ interface CallViewProps {
 	cornerCard?: ReactNode;
 	// The host's bar above carries the close, the delete and the way back (the
 	// iPad and desktop reader bar): the built-in header keeps only the chapter
-	// line, and is not drawn without one.
+	// line and any cornerCard, and is not drawn without either.
 	hostBar?: boolean;
 }
 
@@ -201,7 +201,7 @@ export default function CallView({
 			{!cramped && header}
 
 			{/* The built-in header holds the controls and chapter line above the transcript. */}
-			{!header && !cramped && !(hostBar && (aside || !chapterFocus)) && (
+			{!header && !cramped && !(hostBar && (aside || !chapterFocus) && !cornerCard) && (
 			<div
 				data-call-header
 				className="relative grid min-h-14 flex-none grid-cols-2 items-start gap-x-2 px-3 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] sm:px-4"
@@ -247,7 +247,7 @@ export default function CallView({
 			{/* The card can expand into the space to the right of the scaled
 			    conversation, with a 0.75rem gap on each side. Otherwise it fits
 			    inside this header as a compact return control. */}
-			{cornerCard && !hostBar && (
+			{cornerCard && (
 				<div className="pointer-events-none absolute right-3 top-1 z-10 @container/reading-pip flex h-12 w-[max(12rem,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem))] max-w-[calc(50%-1rem)] items-center justify-end sm:right-4 sm:max-w-[calc(25%-1rem)]">
 					{cornerCard}
 				</div>

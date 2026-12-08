@@ -118,7 +118,7 @@ export default {
   "features.themePaper": "Papier",
   "features.themeDark": "Sombre",
   "features.themeHint":
-    "Choisissez la palette de cet appareil : blanc cassé par défaut, teinte papier ou mode sombre. Enregistré sur cet appareil.",
+    "Choisissez la palette de cet appareil : clair neutre par défaut, teinte papier chaud ou mode sombre. Enregistré sur cet appareil.",
   "features.reading": "Lecture",
   "features.companionName": "Nom du compagnon",
   "features.thisComputer": "Cet ordinateur",

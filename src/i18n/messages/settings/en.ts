@@ -118,7 +118,7 @@ export default {
   "features.themePaper": "Paper",
   "features.themeDark": "Dark",
   "features.themeHint":
-    "Choose the surface palette for this device — default warm off-white, deeper paper tint, or dark mode. Stays on this device.",
+    "Choose the surface palette for this device — default neutral light, warm paper tint, or dark mode. Stays on this device.",
   "features.reading": "Reading",
   "features.companionName": "Companion name",
   "features.thisComputer": "This computer",

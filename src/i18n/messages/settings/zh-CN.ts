@@ -114,7 +114,7 @@ export default {
   "features.themePaper": "暖纸",
   "features.themeDark": "深色",
   "features.themeHint":
-    "选择这台设备的界面主题——默认暖纸白、深暖纸色或深色模式。仅保存在当前设备。",
+    "选择这台设备的界面主题——默认浅色、暖纸色或深色模式。仅保存在当前设备。",
   "features.reading": "阅读",
   "features.companionName": "伙伴的名字",
   "features.thisComputer": "这台电脑",

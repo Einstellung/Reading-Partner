@@ -117,7 +117,7 @@ export default {
   "features.themePaper": "종이",
   "features.themeDark": "다크",
   "features.themeHint":
-    "이 기기의 색상 테마를 선택합니다 — 기본 미색, 종이 톤 또는 다크 모드. 이 기기에만 저장됩니다.",
+    "이 기기의 색상 테마를 선택합니다 — 기본 라이트, 따뜻한 종이 톤 또는 다크 모드. 이 기기에만 저장됩니다.",
   "features.reading": "읽기",
   "features.companionName": "동반자 이름",
   "features.thisComputer": "이 컴퓨터",
