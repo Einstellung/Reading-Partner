@@ -1,6 +1,5 @@
-// The v3 foundation (docs/ui/v3-体验重构.md): where the way back goes, what
-// hidden chrome may be pressed, how presence is stamped, and when a change runs
-// as a View Transition.
+// The v3 foundation: where the way back goes, what hidden chrome may be
+// pressed, how presence is stamped, and how opening and closing a book commit.
 import { afterEach, expect, test } from "bun:test";
 
 import {

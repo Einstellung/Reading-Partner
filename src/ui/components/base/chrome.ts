@@ -1,5 +1,5 @@
 // The one control language for chrome floating over content
-// (docs/ui/pure-ui-v2-plan.md, D; docs/ui/1030). The reader's top bar is
+// (docs/ui/1030-动效架构.md, 控件语言). The reader's top bar is
 // frosted capsules floating over the page — navigation, the tool rack, the
 // call controls with the AI entry and More — and every control in a capsule is
 // the same round button: 32px on a fine pointer and 44px under a coarse one

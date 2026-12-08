@@ -1,4 +1,4 @@
-// The one way back to the previous page, everywhere (docs/ui/v3-体验重构.md):
+// The one way back to the previous page, everywhere:
 // a chevron and the name of where it goes. Never "Back", "Done" or "Close" —
 // those name the act, not the place, and the reader has to guess where they
 // land. Closing something that floats over the page is a different act and a

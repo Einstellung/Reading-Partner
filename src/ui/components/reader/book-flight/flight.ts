@@ -1,5 +1,5 @@
 // Opening a book is its cover becoming the page, and closing it is the page
-// going back into its cover (docs/ui/v3-体验重构.md, 进书 / 离开). Both are one
+// going back into its cover (docs/ui/1030-动效架构.md, 开书合书). Both are one
 // overlay over the whole app, fixed on <body>, whose layers move by transform
 // and fade by opacity only, so the compositor runs them while the main thread
 // mounts a reader or a shelf underneath:

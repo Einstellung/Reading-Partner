@@ -1,4 +1,4 @@
-// The desktop reader's top bar comes and goes (docs/ui/v3-体验重构.md, 沉浸).
+// The desktop reader's top bar comes and goes (docs/ui/1030-动效架构.md).
 // It floats over the page as three capsules, and while the reader is reading
 // it is not there at all:
 //
