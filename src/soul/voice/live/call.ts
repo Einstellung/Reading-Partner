@@ -32,7 +32,7 @@ export const NO_VOICE_CALL = "This device cannot hold a voice call.";
 
 /** What every call takes from the screen that started it. */
 export interface LiveCallHooks {
-  /** A result the reader asked to see (the front's `show`). */
+  /** A result that came back, opened on screen while it is read out (136 "落盒"). */
   onShow?: (card: FrontCard) => void;
   /**
    * How many of this call's background runs are in flight, and the tool the

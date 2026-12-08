@@ -2,14 +2,15 @@
 // answered by one short model call each, outside the durable runtime and never
 // queued behind another turn on the conversation. It plugs into the existing
 // driver (voice-call.ts) as its model and transcript ports, and takes the floor
-// on its own through program turns: the sentence that says a result is back,
-// and a result read out word for word.
+// on its own through program turns: a result that came back, opened on screen
+// and read out word for word, and the sentence that says a run failed.
 //
 // A reply can carry a sentence and a delegate together. The sentence is spoken
 // as it streams, the call is carried out as soon as it arrives, nothing is fed
 // back, and the turn ends. A reply that only hands off gets the filler line; one
-// that only calls a run back gets a short acknowledgement; one that fails before
-// it said or did anything gets the lost cue when the reader can try again.
+// that only calls a run back or stops a read-out gets a short acknowledgement;
+// one that fails before it said or did anything gets the lost cue when the
+// reader can try again.
 
 import { speechUncertain, type ConversationEvent, type UncertainSpan } from "../conversation";
 import { formatUncertainHint } from "../glossary-repair";
@@ -63,7 +64,7 @@ export interface FrontFloor {
 /** A line the front writes to the conversation the call belongs to. */
 export type FrontWriter = (line: { key: string; role: "user" | "ai"; text: string }) => void;
 
-/** A result the reader asked to see on screen. */
+/** A result opened on screen while it is read out (136 "落盒"). */
 export interface FrontCard {
   number: number;
   text: string;
@@ -96,6 +97,7 @@ export interface CascadeFrontDeps {
    * `front:read-out-start`/`-end`, `front:cue`). The silent bench's trace.
    */
   trace?: (name: string, data?: Record<string, unknown>) => void;
+  /** Open a result on screen; called again for one already open, which the screen keeps once. */
   onShow: (card: FrontCard) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => () => void;
@@ -106,9 +108,11 @@ export interface CascadeFrontDeps {
 
 // A `say` is the program's own sentence (a prep timer running out, the next
 // step asked for), spoken as it is through the read-out path: no model turn.
+// A `read` that `arrived` is a result that came back, read without being
+// asked; the others are the reader's read_out.
 type Program =
   | { kind: "notify"; notes: FrontNote[] }
-  | { kind: "read"; number: number; from: number }
+  | { kind: "read"; number: number; from: number; arrived?: boolean }
   | { kind: "say"; text: string };
 
 export interface CascadeFront extends VoiceFront {
@@ -160,10 +164,15 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
   let lineAt = new Map<string, number>();
   let uncertainByTurn = new Map<number, UncertainSpan[]>();
   const programs = new Map<number, Program>();
+  // Failed runs, and results with no text, for the front to say a sentence about.
   let notes: FrontNote[] = [];
+  // Results that came back, by number, waiting for a gap to be shown and read.
+  let arrivals: number[] = [];
   let reads: Program[] = [];
   // Where an interrupted read-out picks up again, by number.
   const resumeAt = new Map<number, number>();
+  // The result whose read-out the reader last cut off and that was not read since.
+  let cutOff: number | null = null;
 
   function list(): FrontListRow[] {
     return deps.backend
@@ -190,11 +199,12 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     return place.then((p) => ({ place: p, ...now }));
   }
 
-  // The floor is free for a read-out at once, and for a notice after the gap.
+  // The floor is free for a read-out the reader asked for at once, and for a
+  // result that came back or a notice after the gap.
   function schedule(): void {
     timer?.();
     timer = null;
-    if (!floor || (reads.length === 0 && notes.length === 0)) return;
+    if (!floor || (reads.length === 0 && arrivals.length === 0 && notes.length === 0)) return;
     if (phase !== "listening" || userSpeaking) return;
     if (reads.length > 0) {
       void take();
@@ -211,8 +221,15 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
 
   async function take(): Promise<void> {
     if (!floor || taking) return;
+    const arrived = arrivals[0];
     const program: Program | undefined =
-      reads.length > 0 ? reads[0] : notes.length > 0 ? { kind: "notify", notes: [...notes] } : undefined;
+      reads.length > 0
+        ? reads[0]
+        : arrived !== undefined
+          ? { kind: "read", number: arrived, from: 0, arrived: true }
+          : notes.length > 0
+            ? { kind: "notify", notes: [...notes] }
+            : undefined;
     if (!program) return;
     const id = nextProgram--;
     programs.set(id, program);
@@ -225,7 +242,8 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       return;
     }
     if (program.kind === "read") {
-      reads.shift();
+      if (program.arrived) arrivals = arrivals.filter((n) => n !== program.number);
+      else reads.shift();
       held = true;
     } else if (program.kind === "say") reads.shift();
     else notes = notes.filter((n) => !program.notes.includes(n));
@@ -251,12 +269,24 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       reads.push({ kind: "read", number: n, from: resumeAt.get(n) ?? 0 });
       return `#${n} will be read out.`;
     },
-    async show(n) {
-      const text = await deps.backend.text(n);
-      if (!text) return `#${n} has nothing to show yet.`;
-      deps.onShow({ number: n, text });
-      await deps.backend.told(n);
-      return `#${n} is open on screen.`;
+    // On screen and not to be read again: told (136 "落盒").
+    async stopReading(n) {
+      const numbers = n === null ? [...(cutOff === null ? [] : [cutOff]), ...arrivals] : [n];
+      const stopped = new Set(numbers);
+      arrivals = arrivals.filter((a) => !stopped.has(a));
+      reads = reads.filter((r) => r.kind !== "read" || !stopped.has(r.number));
+      if (cutOff !== null && stopped.has(cutOff)) cutOff = null;
+      const done: number[] = [];
+      for (const number of stopped) {
+        resumeAt.delete(number);
+        const text = await deps.backend.text(number);
+        if (!text) continue;
+        deps.onShow({ number, text });
+        await deps.backend.told(number);
+        done.push(number);
+      }
+      trace("front:stop-reading", { numbers: done });
+      return done.length > 0 ? `Stopped reading ${done.map((d) => `#${d}`).join(", ")}; on screen.` : "Nothing was being read.";
     },
   };
   const tools = buildFrontTools(deps.backend.delegateTool(), actions);
@@ -324,8 +354,16 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     }
   }
 
+  // What is read is on screen: this result, and with one that came back, every
+  // other result waiting its turn, so two back at once are both open.
   async function readOut(program: Extract<Program, { kind: "read" }>, onDelta: (s: string) => void): Promise<void> {
-    const text = await deps.backend.text(program.number);
+    const numbers = [program.number, ...(program.arrived ? arrivals.filter((n) => n !== program.number) : [])];
+    let text: string | null = null;
+    for (const number of numbers) {
+      const t = await deps.backend.text(number);
+      if (number === program.number) text = t;
+      if (t) deps.onShow({ number, text: t });
+    }
     if (text) onDelta(text.slice(program.from));
   }
 
@@ -333,14 +371,9 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     const ctx = context();
     const { system, messages } = frontRequest(ctx instanceof Promise ? await ctx : ctx);
     const about = program.notes
-      .map((n) => `#${n.number} (${n.task}) ${n.outcome === "done" ? "is ready" : `failed: ${n.cover}`}`)
+      .map((n) => `#${n.number} (${n.task}) ${n.outcome === "done" ? "came back with nothing to read" : `failed: ${n.cover}`}`)
       .join("; ");
-    messages.push({
-      role: "user",
-      text:
-        `(Not said by the reader. ${about}. Tell the reader in one sentence, and for a ready one ask whether to read it ` +
-        "out or show it. Do not say what it found.)",
-    });
+    messages.push({ role: "user", text: `(Not said by the reader. ${about}. Tell the reader in one sentence.)` });
     await request(turn, {
       system,
       messages,
@@ -390,7 +423,7 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
         const tool = byName.get(name);
         if (!tool) return;
         if (name === "delegate") marks.mark(turn, "delegate-sent");
-        if (name === "cancel") calledBack = true;
+        if (name === "cancel" || name === "stop_reading") calledBack = true;
         req.onActivity({ kind: "tool", name, phase: "start" });
         // Carried out whatever happens to the sentence: a barge-in cuts what
         // the front is saying, not what it handed off (136 一期).
@@ -482,8 +515,10 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       trace("front:read-out-end", { turn: entry.turn, number: program.number, interrupted: Boolean(entry.interrupted) });
       if (entry.interrupted) {
         resumeAt.set(program.number, program.from + resumeOffset(entry.text));
+        cutOff = program.number;
       } else {
         resumeAt.delete(program.number);
+        if (cutOff === program.number) cutOff = null;
         void deps.backend.told(program.number);
       }
       held = false;
@@ -542,9 +577,22 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     bind(f) {
       floor = f;
     },
+    // A result with text waits to be shown and read; a failure, or a result
+    // with nothing to read, waits for the front's sentence.
     notify(note) {
-      if (!notes.some((n) => n.number === note.number)) notes.push(note);
-      schedule();
+      const queued = () => arrivals.includes(note.number) || notes.some((n) => n.number === note.number);
+      if (queued()) return;
+      if (note.outcome === "failed") {
+        notes.push(note);
+        schedule();
+        return;
+      }
+      void deps.backend.text(note.number).then((text) => {
+        if (queued()) return;
+        if (text?.trim()) arrivals.push(note.number);
+        else notes.push(note);
+        schedule();
+      });
     },
     // The cascade's barge-in is the driver's: the session cuts the sentence
     // being said and nothing else. Nothing for the front to do on top.

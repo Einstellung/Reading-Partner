@@ -1,19 +1,20 @@
 // The front's four tools (docs/companion/136 "前台接口"、"delegate"、"落盒"). The
-// only side effects are handing work off and calling it back, and both can be
-// undone. What a call answers is never fed back to the model: the front's turn
+// only side effects are handing work off and calling it back, both of which can
+// be undone, and stopping a read-out. What a call answers is never fed back to the model: the front's turn
 // ends with its sentence (136 "级联前台的一次回复"), so the answer is for the log.
 
 import { Type } from "typebox";
 import type { AgentTool } from "../../../legion/durable/contract";
 
-export const FRONT_TOOL_NAMES = ["delegate", "cancel", "read_out", "show"] as const;
+export const FRONT_TOOL_NAMES = ["delegate", "cancel", "read_out", "stop_reading"] as const;
 
 /** What the tools do, by list number. The cascade front implements it. */
 export interface FrontActions {
   /** `said` is the reader's words that dropped it, kept for the trace. */
   cancel(number: number, said: string): Promise<string>;
   readOut(number: number): Promise<string>;
-  show(number: number): Promise<string>;
+  /** Null: every result being read or waiting to be read. */
+  stopReading(number: number | null): Promise<string>;
 }
 
 const numberParam = (what: string) => Type.Number({ description: `The number in the list of the ${what}.` });
@@ -48,17 +49,25 @@ export function buildFrontTools(delegate: AgentTool, actions: FrontActions): Age
       label: () => "Reading it out",
       effect: "read",
       description:
-        "Read a result out to the reader word for word, when they ask to hear it. You do not say the text yourself.",
+        "Read a result out to the reader word for word, when they ask to hear it again or to go on with one that was cut off. " +
+        "You do not say the text yourself.",
       parameters: Type.Object({ number: numberParam("result to read out") }),
       execute: async (args) => actions.readOut(num(args.number, "read_out")),
     },
     {
-      name: "show",
-      label: () => "Opening it",
+      name: "stop_reading",
+      label: () => "Stopping the reading",
       effect: "read",
-      description: "Open a result on the screen, when the reader would rather read it themselves. The call goes on.",
-      parameters: Type.Object({ number: numberParam("result to open") }),
-      execute: async (args) => actions.show(num(args.number, "show")),
+      description:
+        "When the reader says they will read it themselves or do not need it read, in any words: stop reading results out. " +
+        "They stay on the screen and are not read again unless the reader asks.",
+      parameters: Type.Object({
+        number: Type.Optional(
+          Type.Number({ description: "Only when the reader means one result: its number in the list. Leave out to stop all reading." }),
+        ),
+      }),
+      execute: async (args) =>
+        actions.stopReading(args.number === undefined || args.number === null ? null : num(args.number, "stop_reading")),
     },
   ];
 }

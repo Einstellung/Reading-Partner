@@ -122,6 +122,12 @@ function setup(
   return { back, told, front, marks, cards, requests, written, programs, advance, traced };
 }
 
+/** A back-half note, and the tick its text lookup takes. */
+async function note(h: ReturnType<typeof setup>, n: CallNote) {
+  for (const fn of h.back.listeners) fn(n);
+  await new Promise((r) => setTimeout(r, 0));
+}
+
 async function ask(front: ReturnType<typeof setup>["front"], turn: number, text = "", signal = new AbortController().signal) {
   const deltas: string[] = [];
   const activity: TurnActivity[] = [];
@@ -251,7 +257,7 @@ test("the prompt says a wrap-up drops nothing and cancel asks for the reader's w
   const cancel = buildFrontTools(new Back().delegateTool(), {
     cancel: async () => "",
     readOut: async () => "",
-    show: async () => "",
+    stopReading: async () => "",
   }).find((t) => t.name === "cancel")!;
   expect(cancel.description).toContain("Thanks, goodbye");
   expect(JSON.stringify(cancel.parameters)).toContain('"said"');
@@ -293,10 +299,25 @@ test("a place read off a promise is read again at every turn (the door's, with a
   expect(h.requests[1]!.system).not.toContain("On page 2 of 9.");
 });
 
-test("a result back is said in the next gap, not while anyone is talking", async () => {
-  const h = setup(async (req) => req.onText("刚才那个想好了，要我念还是你自己看？"));
+test("the prompt keeps chit-chat with the front, offers no choice when a result is back, and lets the reader stop the reading", () => {
+  expect(FRONT_DUTY).toContain("Never delegate chit-chat, complaints, remarks about you or how you sound, thanks, or speech you cannot make sense of");
+  expect(FRONT_DUTY).toContain("do not answer it yourself");
+  expect(FRONT_DUTY).toContain("opened on screen and read out word for word without you");
+  expect(FRONT_DUTY).toContain("call stop_reading");
+  expect(FRONT_DUTY).not.toContain("show");
+  const names = buildFrontTools(new Back().delegateTool(), {
+    cancel: async () => "",
+    readOut: async () => "",
+    stopReading: async () => "",
+  }).map((t) => t.name);
+  expect(names).toEqual(["delegate", "cancel", "read_out", "stop_reading"]);
+});
+
+test("a result back is opened and read word for word in the next gap, not while anyone is talking, with no question first", async () => {
+  const h = setup(async () => {});
+  h.back.texts.set(1, "X 是 Y。理由一。");
   h.front.observe({ type: "orb", phase: "speaking" });
-  for (const fn of h.back.listeners) fn({ callId: "c", n: 1, task: "Find X", status: "done", cover: "X is Y." });
+  await note(h, { callId: "c", n: 1, task: "Find X", status: "done", cover: "X 是 Y。" });
   h.advance(3000);
   expect(h.programs).toEqual([]);
   h.front.observe({ type: "orb", phase: "listening" });
@@ -306,20 +327,110 @@ test("a result back is said in the next gap, not while anyone is talking", async
   h.front.event({ kind: "speech-resume", turn: 2 });
   h.advance(1000);
   expect(h.programs).toEqual([]);
+  expect(h.cards).toEqual([]);
   h.advance(1100);
   expect(h.programs).toEqual([-1]);
   const r = await ask(h.front, -1);
-  expect(r.said).toContain("想好了");
-  expect(h.requests[0]!.tools).toEqual([]);
-  expect(h.requests[0]!.messages[h.requests[0]!.messages.length - 1]!.text).toContain("#1 (Find X) is ready");
+  expect(r.said).toBe("X 是 Y。理由一。");
+  expect(h.cards).toEqual([{ number: 1, text: "X 是 Y。理由一。" }]);
+  // No model turn: nothing asks "read it or show it".
+  expect(h.requests).toEqual([]);
+  h.front.transcript.record({ role: "ai", turn: -1, text: "X 是 Y。理由一。", interrupted: false });
+  expect(h.told).toEqual([1]);
+  expect(h.written).toEqual([]);
 });
 
-test("a notice waits out the user's whole turn: speech-stop opens it, speech-end closes it", async () => {
-  const h = setup(async (req) => req.onText("想好了。"));
+test("two results back at once are both opened and read one after the other", async () => {
+  const h = setup(async () => {});
+  h.back.texts.set(1, "一的结论。");
+  h.back.texts.set(2, "二的结论。");
+  h.front.observe({ type: "orb", phase: "listening" });
+  await note(h, { callId: "c", n: 1, task: "Find X", status: "done", cover: "一的结论。" });
+  await note(h, { callId: "c", n: 2, task: "Find Z", status: "done", cover: "二的结论。" });
+  h.advance(2100);
+  expect(h.programs).toEqual([-1]);
+  const first = await ask(h.front, -1);
+  expect(first.said).toBe("一的结论。");
+  expect(h.cards.map((c) => c.number)).toEqual([1, 2]);
+  h.front.observe({ type: "orb", phase: "speaking" });
+  h.front.transcript.record({ role: "ai", turn: -1, text: "一的结论。", interrupted: false });
+  h.front.observe({ type: "orb", phase: "listening" });
+  h.advance(2100);
+  expect(h.programs).toEqual([-1, -2]);
+  const second = await ask(h.front, -2);
+  expect(second.said).toBe("二的结论。");
+  h.front.transcript.record({ role: "ai", turn: -2, text: "二的结论。", interrupted: false });
+  expect(h.told).toEqual([1, 2]);
+  expect(h.requests).toEqual([]);
+});
+
+test("\"I'll read it myself\" during a reading stops it for good: on screen, told, the next one not read either", async () => {
+  const h = setup(async (req) => req.onToolCall({ name: "stop_reading", args: {} }));
+  h.back.texts.set(1, "第一句。第二句。");
+  h.back.texts.set(2, "另一个。");
+  h.front.observe({ type: "orb", phase: "listening" });
+  await note(h, { callId: "c", n: 1, task: "Find X", status: "done", cover: "第一句。" });
+  await note(h, { callId: "c", n: 2, task: "Find Z", status: "done", cover: "另一个。" });
+  h.advance(2100);
+  await ask(h.front, -1);
+  h.front.transcript.record({ role: "ai", turn: -1, text: `第一句。\n${INTERRUPTED_MARK}`, interrupted: true });
+  expect(h.told).toEqual([]);
+  h.front.observe({ type: "orb", phase: "thinking" });
+  const r = await ask(h.front, 3, "我自己看");
+  expect(r.said).toBe("好的。");
+  expect(h.told.sort()).toEqual([1, 2]);
+  // Opened again is the same card: the screen keeps one per number (call-cards.ts).
+  expect([...new Set(h.cards.map((c) => c.number))]).toEqual([1, 2]);
+  expect(h.traced.find((t) => t.name === "front:stop-reading")!.data).toEqual({ numbers: [1, 2] });
+  h.front.observe({ type: "orb", phase: "listening" });
+  h.advance(10000);
+  expect(h.programs).toEqual([-1]);
+});
+
+test("cut off with anything else: the front answers, the cut one waits for \"go on\", the next one is read at the next gap", async () => {
+  const h = setup(async (req) => req.onText("嗯，在的。"));
+  h.back.texts.set(1, "第一句。第二句。");
+  h.back.texts.set(2, "另一个。");
+  h.front.observe({ type: "orb", phase: "listening" });
+  await note(h, { callId: "c", n: 1, task: "Find X", status: "done", cover: "第一句。" });
+  await note(h, { callId: "c", n: 2, task: "Find Z", status: "done", cover: "另一个。" });
+  h.advance(2100);
+  await ask(h.front, -1);
+  h.front.transcript.record({ role: "ai", turn: -1, text: `第一句。\n${INTERRUPTED_MARK}`, interrupted: true });
+  h.front.observe({ type: "orb", phase: "thinking" });
+  const r = await ask(h.front, 3, "你还在吗");
+  expect(r.said).toBe("嗯，在的。");
+  h.front.observe({ type: "orb", phase: "listening" });
+  h.advance(2100);
+  expect(h.programs).toEqual([-1, -2]);
+  expect((await ask(h.front, -2)).said).toBe("另一个。");
+  expect(h.told).toEqual([]);
+});
+
+test("a run that failed, or came back with nothing to read, gets the front's one sentence at the gap", async () => {
+  const h = setup(async (req) => req.onText("那个没查成。"));
+  h.front.observe({ type: "orb", phase: "listening" });
+  await note(h, { callId: "c", n: 1, task: "Find X", status: "failed", reason: "offline" });
+  await note(h, { callId: "c", n: 2, task: "Find Z", status: "done", cover: "" });
+  h.advance(2100);
+  expect(h.programs).toEqual([-1]);
+  const r = await ask(h.front, -1);
+  expect(r.said).toBe("那个没查成。");
+  expect(h.requests[0]!.tools).toEqual([]);
+  const asked = h.requests[0]!.messages[h.requests[0]!.messages.length - 1]!.text;
+  expect(asked).toContain("#1 (Find X) failed: offline");
+  expect(asked).toContain("#2 (Find Z) came back with nothing to read");
+  expect(asked).not.toContain("show");
+  expect(h.cards).toEqual([]);
+});
+
+test("a result back waits out the user's whole turn: speech-stop opens it, speech-end closes it", async () => {
+  const h = setup(async () => {});
+  h.back.texts.set(1, "X is Y.");
   h.front.observe({ type: "orb", phase: "listening" });
   h.front.event({ kind: "speech-duck", turn: 3 });
   h.front.event({ kind: "speech-stop", turn: 4, cut: { utterance: -1, sentence: -1, charOffset: -1, playedMs: 0 } });
-  for (const fn of h.back.listeners) fn({ callId: "c", n: 1, task: "Find X", status: "done", cover: "X is Y." });
+  await note(h, { callId: "c", n: 1, task: "Find X", status: "done", cover: "X is Y." });
   h.advance(5000);
   expect(h.programs).toEqual([]);
   h.front.event({ kind: "speech-end", turn: 4, text: "", silentMs: 0 });
@@ -337,10 +448,10 @@ test("a notice cut off by the user is said at the next gap, once, together with 
       await new Promise((r) => cut.signal.addEventListener("abort", r));
       throw new Error("Request was aborted");
     }
-    req.onText("两个都好了，要念还是要看？");
+    req.onText("两个都没查成。");
   });
   h.front.observe({ type: "orb", phase: "listening" });
-  for (const fn of h.back.listeners) fn({ callId: "c", n: 1, task: "Find X", status: "done", cover: "X is Y." });
+  for (const fn of h.back.listeners) fn({ callId: "c", n: 1, task: "Find X", status: "failed", reason: "offline" });
   h.advance(2100);
   expect(h.programs).toEqual([-1]);
   const first = ask(h.front, -1, "", cut.signal);
@@ -349,7 +460,7 @@ test("a notice cut off by the user is said at the next gap, once, together with 
   h.front.event({ kind: "speech-duck", turn: 1 });
   h.front.event({ kind: "speech-stop", turn: 2, cut: { utterance: -1, sentence: -1, charOffset: -1, playedMs: 0 } });
   h.front.observe({ type: "orb", phase: "listening" });
-  for (const fn of h.back.listeners) fn({ callId: "c", n: 2, task: "Find Z", status: "done", cover: "Z is W." });
+  for (const fn of h.back.listeners) fn({ callId: "c", n: 2, task: "Find Z", status: "failed", reason: "timed out" });
   h.front.event({ kind: "speech-end", turn: 2, text: "周末读什么？", silentMs: 0 });
   h.front.observe({ type: "abort", turn: -1 });
   h.front.observe({ type: "orb", phase: "thinking" });
@@ -367,10 +478,10 @@ test("a notice cut off by the user is said at the next gap, once, together with 
   h.advance(200);
   expect(h.programs).toEqual([-1, -2]);
   const r = await ask(h.front, -2);
-  expect(r.said).toContain("两个都好了");
+  expect(r.said).toContain("两个都没查成");
   const asked = h.requests[1]!.messages[h.requests[1]!.messages.length - 1]!.text;
-  expect(asked).toContain("#1 (Find X) is ready");
-  expect(asked).toContain("#2 (Find Z) is ready");
+  expect(asked).toContain("#1 (Find X) failed: offline");
+  expect(asked).toContain("#2 (Find Z) failed: timed out");
   // Said once: later gaps bring nothing back.
   h.front.observe({ type: "orb", phase: "speaking" });
   h.front.observe({ type: "orb", phase: "listening" });
@@ -406,12 +517,20 @@ test("read_out speaks the original without the model; told only when heard to th
   expect(h.told).toEqual([1]);
 });
 
-test("show opens the card and marks it told", async () => {
-  const h = setup(async (req) => req.onToolCall({ name: "show", args: { number: 1 } }));
-  h.back.texts.set(1, "全文。");
-  await ask(h.front, 1, "我自己看");
-  expect(h.cards).toEqual([{ number: 1, text: "全文。" }]);
-  expect(h.told).toEqual([1]);
+test("stop_reading with a number stops that one alone; the other is still read", async () => {
+  const h = setup(async (req) => req.onToolCall({ name: "stop_reading", args: { number: 2 } }));
+  h.back.texts.set(1, "一。");
+  h.back.texts.set(2, "二。");
+  h.front.observe({ type: "orb", phase: "speaking" });
+  await note(h, { callId: "c", n: 1, task: "A", status: "done", cover: "一。" });
+  await note(h, { callId: "c", n: 2, task: "B", status: "done", cover: "二。" });
+  await ask(h.front, 3, "第二个我自己看");
+  expect(h.cards).toEqual([{ number: 2, text: "二。" }]);
+  expect(h.told).toEqual([2]);
+  h.front.observe({ type: "orb", phase: "listening" });
+  h.advance(2100);
+  expect(h.programs).toEqual([-1]);
+  expect((await ask(h.front, -1)).said).toBe("一。");
 });
 
 test("resumeOffset starts at the sentence the cut fell in", () => {

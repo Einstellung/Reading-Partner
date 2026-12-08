@@ -32,7 +32,8 @@
 //       The output itself, for read_out: the same text the conversation and
 //       the box item hold. Null until it came back.
 //   told(callId, n) -> boolean
-//       Marks the task's box item `told` (read out to the end, or opened).
+//       Marks the task's box item `told` (read out to the end, or the reader
+//       said they would read it themselves while it was on screen).
 //       False when there is no item yet. An interrupted read-out does not call
 //       this; the item stays `in box`.
 //
