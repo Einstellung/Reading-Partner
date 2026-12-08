@@ -10,6 +10,7 @@ import { BOX_CARD_DISMISS_OP, BOX_CARD_FOLLOW_OP, type BoxItemCard } from "../..
 import { useT } from "../../../i18n";
 import type { CardComponentProps, CardRegistryFor } from "../chat/chatParts";
 import { cn } from "../lib/utils";
+import { CoverText } from "../markdown/CoverText";
 import { boxCover, isDismissSwipe, originLabel } from "./box-cards";
 
 export function BoxCard({ payload, dispatch }: CardComponentProps<BoxItemCard>) {
@@ -33,7 +34,7 @@ export function BoxCard({ payload, dispatch }: CardComponentProps<BoxItemCard>) 
 			)}>
 				{item.needsDecision ? t("shell.companion.needsDecision") : t("shell.box.cardKicker")}
 			</span>
-			<span className="line-clamp-3 pr-5 text-[14px] leading-snug text-foreground">{boxCover(item)}</span>
+			<span className="line-clamp-3 pr-5 text-[14px] leading-snug text-foreground"><CoverText text={boxCover(item)} /></span>
 			<span className="text-[12px] text-muted-foreground">{originLabel(item.origin, payload.bookTitle)}</span>
 		</>
 	);

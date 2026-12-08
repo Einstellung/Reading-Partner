@@ -39,6 +39,7 @@ import { withoutBriefNote } from "../legion/subagent";
 import { appData } from "../platform/app/appdata";
 import { appendRunConfirmCards, type ThreadAddress } from "./run-confirm-cards";
 import { plainBlocks } from "../platform/std/markdown-plain";
+import { mathSpans, spanAround } from "../platform/std/inline-math";
 import type { Settings } from "../platform/app/settings";
 import { appBox, type BoxOrigin, type BoxStore } from "../box";
 import { doorDate } from "./door";
@@ -231,9 +232,23 @@ export function coverOf(reply: string): string {
   // its marks off, so a reply that opens on a heading is covered by it.
   const text = plainBlocks(reply)[0] ?? "";
   if (text === "") return "";
-  const end = text.search(/[.!?。！？](\s|$)/u);
+  // Math stays as written ($…$) and the card draws it, so neither the sentence
+  // end nor the cut may fall inside a formula: `$a. b$` is not a full stop, and
+  // a formula that does not fit goes whole, the cut moving to before it.
+  const spans = mathSpans(text);
+  let end = -1;
+  for (const m of text.matchAll(/[.!?。！？](?=\s|$)/gu)) {
+    if (!spanAround(spans, m.index)) {
+      end = m.index;
+      break;
+    }
+  }
   const first = end === -1 ? text : text.slice(0, end + 1);
-  return first.length > COVER_MAX ? `${first.slice(0, COVER_MAX - 1).trimEnd()}…` : first;
+  if (first.length <= COVER_MAX) return first;
+  let cut = COVER_MAX - 1;
+  const inside = spanAround(spans, cut);
+  if (inside && inside.start > 0) cut = inside.start;
+  return `${first.slice(0, cut).trimEnd()}…`;
 }
 
 // Only one pass at a time in this process, whatever calls it — the tick, the
