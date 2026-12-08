@@ -114,12 +114,12 @@ export function HomeLumen({
 								!shown && AWAY,
 							)}
 						>
-							{/* The tail points at him: up on the phone, where the bubble is under his head; left beside him elsewhere. */}
+							{/* The tail sits on his side of the bubble, level with his face on the phone. */}
 							<span
 								aria-hidden="true"
-								className={cn("pointer-events-none absolute size-4 rotate-45 rounded-[3px] bg-card", phone ? "-top-[7px] left-10" : "-left-[7px] bottom-4")}
+								className={cn("pointer-events-none absolute -left-[7px] size-4 rotate-45 rounded-[3px] bg-card", phone ? "top-[min(2rem,calc(100%-1.5rem))]" : "bottom-4")}
 							/>
-							<span className="relative line-clamp-2">{bubbleLine}</span>
+							<span className={cn("relative", phone ? "line-clamp-5" : "line-clamp-2")}>{bubbleLine}</span>
 						</button>
 					</div>,
 					slots.bubble,

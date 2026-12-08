@@ -220,8 +220,8 @@ export function HomeHero({
       {eyebrow}
       <div className="mt-4 flex items-start">
         {cover}
-        {/* Under his head rather than beside it, over the edge of the cover: two lines fit the longest line in every language. */}
-        <div ref={bubbleRef} className="relative z-20 mt-[7.5rem] -ml-8 min-w-0 flex-1" />
+        {/* Right of his head, from his tuft down: a narrow column that wraps to as many lines as it needs. */}
+        <div ref={bubbleRef} className="mt-10 ml-10 min-w-0 flex-1" />
       </div>
       <div className="mt-12 flex flex-col">{body}</div>
     </section>
