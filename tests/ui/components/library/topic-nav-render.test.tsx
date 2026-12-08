@@ -1,6 +1,6 @@
-// The topic tab row's rendered contract, pinned by a static render: four tabs in
-// order, each a 44px target, and the open one marked. The sections themselves are
-// in topic-nav.test.ts. Run: bun test.
+// The topic's section nav, pinned by a static render: four rows in order, each
+// a ListRow of the page-section density (a 44px target under a finger), and the
+// open one marked. The sections themselves are in topic-nav.test.ts. Run: bun test.
 
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -15,17 +15,16 @@ test("the four sections read as text in order", () => {
   expect(html.indexOf(">AI observations<")).toBeGreaterThan(html.indexOf(">Rehearsal<"));
 });
 
-test("the open section is the current one", () => {
-  expect(html).toContain('aria-current="page"');
+test("the open section is the current one, and the only lit row", () => {
+  expect(html.match(/aria-current="page"/g)?.length).toBe(1);
+  expect(html.match(/data-selected=""/g)?.length).toBe(1);
 });
 
-test("every tab is a 44px touch target", () => {
-  expect(html.match(/h-11/g)?.length).toBe(4);
+test("every section is a page-section row, a compact row's height below lg", () => {
+  expect(html.match(/data-density="section"/g)?.length).toBe(4);
+  expect(html.match(/min-h-row-compact/g)?.length).toBe(4);
 });
 
-// The underline is the tab, and it is one of the few places the green is
-// allowed: a 2px line. Exactly one tab carries it.
-test("only the open tab is underlined", () => {
-  expect(html.match(/border-accent-line/g)?.length).toBe(1);
-  expect(html).not.toContain("bg-accent-line");
+test("the open section is lit by fill, not by the green", () => {
+  expect(html).not.toContain("accent-line");
 });

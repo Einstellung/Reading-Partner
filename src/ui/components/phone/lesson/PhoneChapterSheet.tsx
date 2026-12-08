@@ -9,6 +9,7 @@
 
 import { useT } from "../../../../i18n";
 import { Dialog, DialogSheetContent, DialogTitle } from "../../ui/dialog";
+import { ListRow, ListRowGroup } from "../../ui/list-row";
 import type { TableChapter } from "../../../../reading/chapters/table";
 import { lessonChapterRows } from "./lesson-view";
 
@@ -35,11 +36,11 @@ export default function PhoneChapterSheet(props: {
             {t("phone.chapterSheet.empty")}
           </p>
         ) : (
-          <ul className="m-0 list-none overflow-y-auto p-0 pb-safe-4">
+          <ListRowGroup density="comfortable" className="overflow-y-auto pb-safe-4">
             {rows.map((row) => (
               <li key={row.index}>
-                <button
-                  className="flex w-full items-center gap-2.5 border-0 bg-transparent px-4 py-2 text-left coarse:min-h-[52px] can-hover:hover:bg-muted"
+                <ListRow
+                  density="comfortable"
                   onClick={() => {
                     props.onOpenChange(false);
                     if (row.state === "now") return;
@@ -70,10 +71,10 @@ export default function PhoneChapterSheet(props: {
                       p.{row.startPage}
                     </span>
                   )}
-                </button>
+                </ListRow>
               </li>
             ))}
-          </ul>
+          </ListRowGroup>
         )}
       </DialogSheetContent>
     </Dialog>

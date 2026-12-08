@@ -20,16 +20,20 @@
 // the backdrop, the panel, the tab row with the page line, and forwards clicks.
 //
 // The drawer's slide is a compositor-driven transform, so the reader never
-// relayouts while it moves. The column deliberately has no animation: every
-// frame of a width transition is a viewport resize, the engine answers each one
-// with a re-fit and the zoom plugin answers it again 150ms later
-// (docs/pitfall/57), so the page would be re-laid-out a dozen times to arrive
-// where one step puts it.
+// relayouts while it moves. The column never animates its width: every frame of
+// a width transition is a viewport resize, the engine answers each one with a
+// re-fit and the zoom plugin answers it again 150ms later (docs/pitfall/57), so
+// the page would be re-laid-out a dozen times to arrive where one step puts it.
+// Instead the column changes in one step and transforms carry the motion
+// (reader-panel-transition.ts): the panel slides in from its edge while a copy
+// of the page moves across to the book's new box and the engine re-fits under
+// it, all on the compositor.
 
 import type { ReactNode } from "react";
 import { useT, type Translate } from "../../../../i18n";
 import { IconHighlight, IconOutline, IconSparkle } from "../../base/icons";
 import { Button } from "../../ui/button";
+import { inertWhen } from "../../base/presence";
 import OutlineView from "./OutlineView";
 import TraceList from "./TraceList";
 import type { Annotation } from "../types";
@@ -57,12 +61,8 @@ function tabs(t: Translate): { id: SidebarTab; label: string; Icon: (p: { size?:
 	];
 }
 
-// A tab button. The active tab shows its label beside the icon so the panel is
-// self-describing without hover tooltips (which never fire on touch); inactive
-// tabs are icon-only. h-11 keeps every tab a 44px touch target. Geometry only:
-// the fill, the hover and the label colour come from the ghost variant.
-const TAB_BTN = "h-11 rounded-md px-2 text-muted-foreground coarse:min-w-[44px]";
-const TAB_BTN_ACTIVE = "bg-accent text-accent-foreground can-hover:hover:bg-accent";
+const TAB_BTN = "rounded-lg px-2 text-muted-foreground can-hover:hover:text-foreground";
+const TAB_BTN_ACTIVE = "bg-card text-foreground shadow-raised ring-1 ring-border-soft can-hover:hover:bg-card";
 
 interface SidebarProps {
 	open: boolean;
@@ -132,7 +132,7 @@ export default function Sidebar({
 			    and no outside tap to catch. */}
 			<div
 				className={
-					"absolute inset-0 z-20 bg-black/20 transition-opacity duration-200 lg:hidden " +
+					"absolute inset-0 z-20 bg-black/25 backdrop-blur-[1px] transition-opacity duration-base ease-standard motion-reduce:transition-none lg:hidden " +
 					(open ? "opacity-100" : "pointer-events-none opacity-0")
 				}
 				onClick={onClose}
@@ -145,12 +145,16 @@ export default function Sidebar({
 			    the flow entirely so the page gets the width back. */}
 			<aside
 				className={
-					`absolute left-0 top-0 z-30 flex h-full flex-col border-r border-border bg-background shadow-xl [will-change:transform] transition-transform duration-200 ease-out ${PANEL_WIDTH_CLASS} lg:static lg:z-0 lg:flex-none lg:shadow-none lg:transition-none lg:[will-change:auto] ` +
+					`absolute left-0 top-0 z-30 flex h-full flex-col border-r border-border-soft bg-background shadow-overlay [will-change:transform] transition-transform duration-slow ease-standard motion-reduce:transition-none ${PANEL_WIDTH_CLASS} lg:static lg:z-0 lg:flex-none lg:shadow-none lg:transition-none lg:[will-change:auto] ` +
 					(open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:hidden")
 				}
+				data-reader-panel=""
 				aria-hidden={!open}
+				{...inertWhen(!open)}
 			>
-				<div className="flex flex-none items-center gap-0.5 border-b border-border px-1.5 py-1">
+				<div className="mx-2.5 my-2 flex flex-none items-center gap-1.5">
+					{/* The tabs as one segmented control; the page line beside it. */}
+					<div className="flex flex-none items-center gap-1 rounded-xl bg-muted/80 p-1 ring-1 ring-border-soft/70">
 					{TABS.map(({ id, label, Icon }) => {
 						const active = tab === id;
 						return (
@@ -158,7 +162,7 @@ export default function Sidebar({
 								key={id}
 								type="button"
 								variant="ghost"
-								size={null}
+								size="tab"
 								className={`${TAB_BTN} ${active ? TAB_BTN_ACTIVE : ""}`}
 								title={label}
 								aria-label={label}
@@ -170,6 +174,7 @@ export default function Sidebar({
 							</Button>
 						);
 					})}
+					</div>
 					{/* One line high and wrapping: the printed page drops to the
 					    clipped second line when it does not fit beside the
 					    position, so only "8 / 165" shows. */}

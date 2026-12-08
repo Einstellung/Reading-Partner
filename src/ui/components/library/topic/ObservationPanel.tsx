@@ -6,23 +6,28 @@
 import { useState } from "react";
 import type { Observation, ObservationConflict, ObservationType, Statement } from "../../../../memory";
 import { formatDateTime, useT } from "../../../../i18n";
+import { IconChevronDown, IconObservations } from "../../base/icons";
+import { Collapse } from "../../common/Collapse";
+import { cn } from "../../lib/utils";
 import { CitationContext, Markdown } from "../../markdown/Markdown";
+import { EmptyState } from "../../ui/empty-state";
+import { Skeleton } from "../../ui/skeleton";
 import { statementRows, type StatementRow } from "./statements-view";
 
 const TYPE_STYLE: Record<ObservationType, string> = {
-  "reading-position": "bg-sky-100 text-sky-700",
-  "stuck-point": "bg-amber-100 text-amber-700",
-  "cannot-explain": "bg-orange-100 text-orange-700",
-  "can-explain": "bg-teal-100 text-teal-700",
-  "understood-concept": "bg-green-100 text-green-700",
-  belief: "bg-violet-100 text-violet-700",
-  correction: "bg-red-100 text-red-700",
+  "reading-position": "border border-status-info-border bg-status-info-bg text-status-info",
+  "stuck-point": "border border-status-warning-border bg-status-warning-bg text-status-warning",
+  "cannot-explain": "border border-status-warning-border bg-status-warning-bg text-status-warning",
+  "can-explain": "border border-status-success-border bg-status-success-bg text-status-success",
+  "understood-concept": "border border-status-success-border bg-status-success-bg text-status-success",
+  belief: "border border-secondary-border bg-secondary text-secondary-foreground",
+  correction: "border border-status-danger-border bg-status-danger-bg text-status-danger",
 };
 
 const KIND_STYLE: Record<Statement["kind"], string> = {
-  profile: "bg-indigo-100 text-indigo-700",
-  known: "bg-sky-100 text-sky-700",
-  concern: "bg-fuchsia-100 text-fuchsia-700",
+  profile: "border border-secondary-border bg-secondary text-secondary-foreground",
+  known: "border border-status-info-border bg-status-info-bg text-status-info",
+  concern: "border border-status-warning-border bg-status-warning-bg text-status-warning",
 };
 
 type ObservationTypeLabelKey =
@@ -80,24 +85,26 @@ function StatementList({ rows }: { rows: StatementRow[] }) {
   const t = useT();
   if (rows.length === 0) return null;
   return (
-    <section className="border-b border-border-subtle px-3 py-2">
-      <div className="text-[13px] text-foreground">{t("library.observations.aboutYou")}</div>
-      <ul className="m-0 mt-2 list-none space-y-2.5 p-0">
+    <section className="border-b border-border-subtle px-4 py-3">
+      <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-faint-foreground">
+        {t("library.observations.aboutYou")}
+      </div>
+      <ul className="m-0 mt-2.5 list-none space-y-3 p-0">
         {rows.map((row) => (
           <li key={row.id}>
-            <div className="text-[13px] leading-snug text-foreground">{row.text}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <div className="text-[13.5px] leading-snug text-foreground">{row.text}</div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <span
-                className={`rounded px-1.5 py-0.5 text-[10px] leading-none ${KIND_STYLE[row.kind]}`}
+                className={`rounded-full px-2 py-0.5 text-[10px] leading-none font-medium ${KIND_STYLE[row.kind]}`}
               >
                 {t(KIND_LABEL_KEY[row.kind])}
               </span>
-              <span className="text-[11px] text-neutral-400">{row.author}</span>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-meta text-faint-foreground">{row.author}</span>
+              <span className="text-meta text-faint-foreground">
                 {t("library.observations.lastSupported", { date: row.lastSupported })}
               </span>
               {row.evidence !== "" && (
-                <span className="text-[11px] text-neutral-400">
+                <span className="text-meta text-faint-foreground">
                   {t("library.observations.fromEvidence", { evidence: row.evidence })}
                 </span>
               )}
@@ -113,29 +120,41 @@ function ObservationRow({ entry }: { entry: Observation }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
   return (
-    <li className="border-b border-border-subtle px-3 py-2">
+    <li className="border-b border-border-subtle px-4 py-3 transition-colors duration-fast ease-standard last:border-b-0 can-hover:hover:bg-muted-faint/60">
       <button
         type="button"
-        className="flex w-full cursor-pointer flex-col items-start gap-1 border-0 bg-transparent p-0 text-left"
+        aria-expanded={expanded}
+        className="flex w-full cursor-pointer items-start gap-2 border-0 bg-transparent p-0 text-left"
         onClick={() => setExpanded((v) => !v)}
       >
-        <span className="text-[13px] leading-snug text-foreground">{entry.summary}</span>
-        <span className="flex items-center gap-1.5">
-          <span className={`rounded px-1.5 py-0.5 text-[10px] leading-none ${TYPE_STYLE[entry.type]}`}>
-            {t(TYPE_LABEL_KEY[entry.type])}
-          </span>
-          <span className="text-[11px] text-neutral-400">
-            {t("library.observations.updated", { date: entry.updated })}
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+          <span className="text-[13.5px] leading-snug text-foreground">{entry.summary}</span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2 py-0.5 text-[10px] leading-none font-medium ${TYPE_STYLE[entry.type]}`}>
+              {t(TYPE_LABEL_KEY[entry.type])}
+            </span>
+            <span className="text-meta text-faint-foreground">
+              {t("library.observations.updated", { date: entry.updated })}
+            </span>
           </span>
         </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "mt-0.5 flex-none text-faint-foreground transition-transform duration-base ease-standard motion-reduce:transition-none",
+            expanded && "rotate-180",
+          )}
+        >
+          <IconChevronDown size={15} />
+        </span>
       </button>
-      {expanded && (
-        <div className="mt-2 rounded-md bg-muted-faint p-2 text-[12px] text-neutral-700">
+      <Collapse open={expanded}>
+        <div className="mt-2.5 rounded-xl border border-border-subtle bg-muted-faint p-3 text-xs text-foreground">
           <CitationContext.Provider value={null}>
             <Markdown text={entry.body} />
           </CitationContext.Provider>
           {(entry.anchors.annotationIds.length > 0 || entry.anchors.messageIds.length > 0) && (
-            <div className="mt-1.5 text-[10px] text-neutral-400">
+            <div className="mt-2 text-[10px] text-faint-foreground">
               {t("library.observations.evidenceLabel")}{" "}
               {[
                 ...entry.anchors.annotationIds.map((id) => t("library.observations.evidenceAnnotation", { id })),
@@ -144,7 +163,7 @@ function ObservationRow({ entry }: { entry: Observation }) {
             </div>
           )}
         </div>
-      )}
+      </Collapse>
     </li>
   );
 }
@@ -160,7 +179,7 @@ function ConflictNotice({ conflicts }: { conflicts: ObservationConflict[] }) {
   const t = useT();
   if (conflicts.length === 0) return null;
   return (
-    <div className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+    <div className="border-b border-status-warning-border bg-status-warning-bg px-3 py-2 text-meta text-status-warning">
       <div>
         {t("library.observations.conflictNotice", {
           copies: t("library.count.conflictCopies", { count: conflicts.length }),
@@ -169,8 +188,8 @@ function ConflictNotice({ conflicts }: { conflicts: ObservationConflict[] }) {
       <ul className="m-0 mt-1.5 list-none space-y-1.5 p-0">
         {conflicts.map((c) => (
           <li key={c.path}>
-            <div className="font-mono text-[10px] break-all text-amber-700">{c.path}</div>
-            <div className="text-amber-900">
+            <div className="font-mono text-[10px] break-all text-status-warning">{c.path}</div>
+            <div className="text-foreground">
               {c.summary || t("library.observations.conflictUnreadable")}
             </div>
           </li>
@@ -190,9 +209,9 @@ export default function ObservationPanel({
   const rows = statementRows(statements);
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 border-b border-border-subtle px-3 py-2">
-        <div className="text-[13px] text-foreground">{t("library.observations.heading")}</div>
-        <div className="mt-0.5 text-[11px] text-neutral-400">
+      <div className="shrink-0 border-b border-border-subtle px-4 py-3">
+        <div className="text-ui font-medium text-foreground">{t("library.observations.heading")}</div>
+        <div className="mt-0.5 text-meta text-faint-foreground">
           {lastDistilledAt
             ? t("library.observations.lastDistilled", {
                 date: formatDateTime(lastDistilledAt, { dateStyle: "medium", timeStyle: "short" }),
@@ -206,18 +225,32 @@ export default function ObservationPanel({
         <StatementList rows={rows} />
         <ul className="m-0 list-none p-0">
           {entries === null && (
-            <li className="px-3 py-4 text-center text-sm text-neutral-400">{t("library.loading")}</li>
+            <li className="space-y-3 px-4 py-4" aria-hidden="true" data-placeholder="observations">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="space-y-2 border-b border-border-subtle pb-3 last:border-b-0 last:pb-0">
+                  <Skeleton className="h-3.5 w-4/5" />
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-4 w-20 rounded-full" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                </div>
+              ))}
+            </li>
           )}
           {entries !== null && entries.length === 0 && (
-            <li className="px-3 py-4 text-center text-sm text-neutral-400">
-              {t("library.observations.empty")}
+            <li className="px-4 py-4">
+              <EmptyState
+                className="py-10"
+                icon={<IconObservations size={24} />}
+                description={t("library.observations.empty")}
+              />
             </li>
           )}
           {entries?.map((e) => <ObservationRow key={e.id} entry={e} />)}
         </ul>
       </div>
 
-      <div className="shrink-0 border-t border-border-subtle px-3 py-2 text-[11px] text-neutral-400">
+      <div className="shrink-0 border-t border-border-subtle px-4 py-2.5 text-meta text-faint-foreground">
         {t("library.observations.footer")}
       </div>
     </div>

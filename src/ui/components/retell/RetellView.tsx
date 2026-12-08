@@ -33,6 +33,7 @@ import MaterialFigureScope from "../common/MaterialFigureScope";
 import NameDialog from "../common/NameDialog";
 import { useKeyboardRoom } from "../common/useKeyboardInset";
 import { Button } from "../ui/button";
+import { Skeleton } from "../ui/skeleton";
 import { useT, type Translate } from "../../../i18n";
 import { rehearsalForRetell, type Rehearsal } from "../../../reading/rehearsal";
 import type { Retell } from "../../../reading/retell";
@@ -120,7 +121,7 @@ export default function RetellView(props: {
   return (
     <MaterialFigureScope retellId={props.retellId}>
       <CitationContext.Provider value={null}>
-        <div className="absolute inset-0 flex flex-col bg-page" style={{ paddingBottom: keyboard.padding }}>
+        <div className="animate-page-fade absolute inset-0 flex flex-col bg-page" style={{ paddingBottom: keyboard.padding }}>
           <div className="flex flex-none items-center gap-2 border-b border-border px-3 py-2">
             <Button
               type="button"
@@ -173,7 +174,21 @@ export default function RetellView(props: {
               </p>
             )}
             {retell.loading ? (
-              <p className="m-0 flex-1 px-4 py-3 text-sm text-muted-foreground">{t("study.retell.loading")}</p>
+              <div
+                className="mx-auto flex w-full max-w-[calc(48rem*var(--chat-scale,1))] flex-1 flex-col gap-5 px-4 py-6"
+                aria-hidden="true"
+                data-placeholder="retell-chat"
+              >
+                <div className="ml-auto w-2/5 space-y-2 rounded-2xl bg-chat-bubble/60 p-3.5">
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-3/4" />
+                </div>
+                <div className="w-3/4 space-y-2.5">
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-11/12" />
+                  <Skeleton className="h-3.5 w-3/5" />
+                </div>
+              </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
                 <MessageList

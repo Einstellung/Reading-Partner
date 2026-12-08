@@ -141,6 +141,8 @@ export default {
   // The sidebar's items (base/shell-nav.ts).
   "nav.today": "Today",
   "nav.topics": "Topics",
+  // The way out of a page, named for where it goes (common/BackButton.tsx).
+  "nav.backTo": "Back to {place}",
 
   "intake.question": "Which topic should this go in?",
   "intake.pickedWaiting": "Going into “{topic}” once it's read",
@@ -184,6 +186,7 @@ export default {
   "vestibule.newTopicDescription": "A topic is one question and the books you read against it.",
   "vestibule.newTopicPlaceholder": "e.g. what makes JITs fast",
   "vestibule.create": "Create",
+  "vestibule.noTopics": "No topics yet",
   "today.pageOf": "p. {page} of {pages}",
   "today.page": "p. {page}",
   "today.morning": "Good morning",

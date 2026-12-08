@@ -30,7 +30,7 @@ function Frame({ intakeId, children }: { intakeId: string; children: ReactNode }
 	return (
 		<div
 			data-intake-id={intakeId}
-			className="w-full max-w-md rounded-[14px] border border-border-soft bg-card px-3 pb-2.5 pt-3 text-foreground"
+			className="w-full max-w-md rounded-2xl border border-border-soft bg-card px-3.5 pb-3 pt-3 text-foreground shadow-raised"
 		>
 			{children}
 		</div>

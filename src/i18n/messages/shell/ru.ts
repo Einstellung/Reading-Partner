@@ -123,6 +123,7 @@ export default {
 
   "nav.today": "Сегодня",
   "nav.topics": "Темы",
+  "nav.backTo": "Назад: {place}",
 
   "intake.question": "В какую тему это положить?",
   "intake.pickedWaiting": "Попадёт в «{topic}», когда дочитаю",
@@ -166,6 +167,7 @@ export default {
   "vestibule.newTopicDescription": "Тема — это один вопрос и книги, которые вы читаете ради ответа на него.",
   "vestibule.newTopicPlaceholder": "напр. почему JIT быстрые",
   "vestibule.create": "Создать",
+  "vestibule.noTopics": "Тем пока нет",
   "today.pageOf": "стр. {page} из {pages}",
   "today.page": "стр. {page}",
   "today.morning": "Доброе утро",

@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { useT } from "../../../../i18n";
 import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -44,25 +45,31 @@ export default function NewRetellDialog(props: {
         {props.candidates.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">{t("library.retell.noCandidates")}</p>
         ) : (
-          <ul className="m-0 flex max-h-[50vh] list-none flex-col gap-1 overflow-y-auto p-0">
-            {props.candidates.map((c) => (
-              <li key={c.bookId}>
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 can-hover:hover:bg-muted coarse:min-h-[44px]">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 flex-none accent-primary"
-                    checked={picked.includes(c.bookId)}
-                    onChange={() => toggle(c.bookId)}
-                  />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm">{c.title}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {t("library.count.marks", { count: c.marks })}
+          <ul className="m-0 flex max-h-[50vh] list-none flex-col divide-y divide-border-subtle overflow-y-auto rounded-xl border border-border-soft bg-card p-0">
+            {props.candidates.map((c) => {
+              const checked = picked.includes(c.bookId);
+              const id = `retell-candidate-${c.bookId}`;
+              return (
+                <li key={c.bookId}>
+                  <label
+                    htmlFor={id}
+                    className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition-colors duration-fast ease-standard can-hover:hover:bg-muted-faint coarse:min-h-[44px]"
+                  >
+                    <Checkbox
+                      id={id}
+                      checked={checked}
+                      onCheckedChange={() => toggle(c.bookId)}
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm font-medium text-foreground">{c.title}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("library.count.marks", { count: c.marks })}
+                      </span>
                     </span>
-                  </span>
-                </label>
-              </li>
-            ))}
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         )}
 

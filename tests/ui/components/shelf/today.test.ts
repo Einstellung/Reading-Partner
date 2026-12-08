@@ -51,3 +51,4 @@ test("the figures read out as one phrase", () => {
   expect(heroFiguresLabel({ page: 4, pages: null, progress: null })).toBe("p. 4");
   expect(heroFiguresLabel({ page: null, pages: null, progress: null })).toBeNull();
 });
+

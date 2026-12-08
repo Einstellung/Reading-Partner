@@ -82,8 +82,8 @@ export default function PhoneDisplaySheet(props: {
                 key={mode}
                 variant="ghost"
                 className={cn(
-                  "h-10 rounded-[9px] text-[15px] font-normal text-muted-foreground",
-                  display.mode === mode && "bg-background font-semibold text-foreground shadow-sm can-hover:hover:bg-background",
+                  "h-10 rounded-[9px] text-[15px] font-normal text-muted-foreground transition-[background-color,color,box-shadow] duration-fast ease-standard",
+                  display.mode === mode && "bg-card font-semibold text-foreground shadow-raised can-hover:hover:bg-card",
                 )}
                 aria-pressed={display.mode === mode}
                 onClick={() => onChange({ ...display, mode })}

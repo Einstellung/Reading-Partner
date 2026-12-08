@@ -16,8 +16,10 @@ import {
   BOOK_PROGRESS_FILL,
   BOOK_READ,
   BOOK_TITLE,
+  GRID_ITEM,
   LIBRARY_CARD,
 } from "./cardStyles";
+import { staggerStyle } from "../base/motion";
 import CardMenu from "./CardMenu";
 import CoverBand from "./CoverBand";
 import { displayFileTitle, readingLabel, readingProgress, type BookMeta } from "./file-title";
@@ -36,6 +38,8 @@ export default function BookCard(props: {
   onMove?: () => void;
   // Delete it, with everything about it.
   onRemove: () => void;
+  // Where it sits in its grid, for the staggered entrance (base/motion.ts).
+  index?: number;
 }) {
   const t = useT();
   const { file, meta } = props;
@@ -46,7 +50,7 @@ export default function BookCard(props: {
   const progress = readingProgress(meta);
 
   return (
-    <li className="relative">
+    <li className={GRID_ITEM} style={staggerStyle(props.index ?? 0)}>
       <button className={LIBRARY_CARD} onClick={props.onOpen}>
         <CoverBand tiles={tiles} />
         <span className={BOOK_LABEL}>

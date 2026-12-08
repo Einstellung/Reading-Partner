@@ -6,6 +6,8 @@
 
 import { useT } from "../../../i18n";
 import { Button } from "../ui/button";
+import { ListRow, ListRowGroup } from "../ui/list-row";
+import { cn } from "../lib/utils";
 import { ROW, ROW_LIST, ROW_NAME } from "./cardStyles";
 
 // A topic's articles (article-row.ts ArticleRow) and the articles kept out of the
@@ -27,15 +29,15 @@ export default function ArticleRows<R extends { title: string; line: string }>(p
   const t = useT();
   if (props.rows.length === 0) return null;
   return (
-    <ul className={`${ROW_LIST}${props.underCards ? " mt-4" : ""}`}>
+    <ListRowGroup density="comfortable" className={cn(ROW_LIST, props.underCards && "mt-stack")}>
       {props.rows.map((row) => (
         <li key={props.rowKey(row)} className={ROW}>
-          <button className={ROW_NAME} onClick={() => props.onOpen(row)}>
+          <ListRow density="comfortable" className={ROW_NAME} onClick={() => props.onOpen(row)}>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate">{row.title}</span>
               {row.line !== "" && <span className="text-xs text-muted-foreground">{row.line}</span>}
             </span>
-          </button>
+          </ListRow>
           <div className="flex gap-1">
             {props.onMove && (props.canMove?.(row) ?? true) && (
               <Button variant="outline" size="sm" onClick={() => props.onMove?.(row)}>
@@ -48,6 +50,6 @@ export default function ArticleRows<R extends { title: string; line: string }>(p
           </div>
         </li>
       ))}
-    </ul>
+    </ListRowGroup>
   );
 }

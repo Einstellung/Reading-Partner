@@ -66,7 +66,7 @@ export default function SteppedTrack(props: {
           ))}
         </SliderTrack>
         <SliderThumb
-          className="size-[22px] border-[1.5px] border-foreground bg-background shadow-[0_1px_3px_rgb(0_0_0/0.2)]"
+          className="size-[22px] border-[1.5px] border-foreground bg-background shadow-raised"
           aria-label={props.label}
           aria-valuetext={props.valueText(index)}
         />

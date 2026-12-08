@@ -11,6 +11,7 @@ import type { CardComponentProps, CardRegistryFor } from "../chat/chatParts";
 import type { ReadingCard } from "../../../reading/retell/cards";
 import { t } from "../../../i18n";
 import { Badge } from "../ui/badge";
+import { surfaceVariants } from "../ui/surface";
 import { TalkArrangementCard } from "./TalkArrangementCard";
 
 // Not useT(): this component is also called directly as a plain function by
@@ -21,7 +22,7 @@ import { TalkArrangementCard } from "./TalkArrangementCard";
 export function RetellDecisionCard({ payload }: CardComponentProps<RetellDecisionCardData>) {
   const kept = payload.include;
   return (
-    <div className="w-full max-w-md rounded-xl border border-black/10 bg-card p-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+    <div className={surfaceVariants({ variant: "tile" }) + " w-full max-w-md p-4"}>
       <div className="flex items-center gap-2">
         <span className="text-[11px] font-medium uppercase tracking-wider text-accent-line">
           {t("reader.retell.chapter", { n: payload.chapter })}

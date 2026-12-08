@@ -76,13 +76,13 @@ export default function TopicDeleteDialog(props: {
     >
       {words.warning && (
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="min-w-0 rounded-md border border-border-subtle">
-            <div className="px-3 pt-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-border-soft bg-card">
+            <div className="border-b border-border-subtle px-3.5 py-2 text-[11px] font-medium tracking-wider text-faint-foreground uppercase">
               {words.onlyCaption}
             </div>
-            <ul className="max-h-48 min-w-0 overflow-y-auto px-3 pb-2">
+            <ul className="m-0 max-h-48 min-w-0 list-none divide-y divide-border-subtle overflow-y-auto p-0">
               {words.rows.map((row) => (
-                <li key={row.file.path} className="flex min-w-0 items-baseline gap-2 py-1 text-sm">
+                <li key={row.file.path} className="flex min-w-0 items-baseline gap-2 px-3.5 py-2 text-sm">
                   <span className="min-w-0 flex-1 truncate">{row.title}</span>
                   <span className="shrink-0 text-xs text-faint-foreground">
                     {row.kind === "Article" ? t("library.topicDelete.kindArticle") : row.kind}
@@ -91,7 +91,7 @@ export default function TopicDeleteDialog(props: {
               ))}
             </ul>
           </div>
-          <p className="text-sm">{words.warning}</p>
+          <p className="m-0 text-sm text-muted-foreground">{words.warning}</p>
         </div>
       )}
     </ConfirmDestructiveDialog>

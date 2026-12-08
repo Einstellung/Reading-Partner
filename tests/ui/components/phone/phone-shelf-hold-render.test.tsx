@@ -140,7 +140,12 @@ test("a click on a held card does not open it", async () => {
 });
 
 // The grid's last tile: a "+" over its label, so its text is "+New topic".
-const newTopicTile = (): HTMLElement | null => byText("+New topic");
+// The tile's "+" is a drawn glyph (AddCard), so its text is the label alone; it
+// is the one "New topic" button that sits in the grid.
+const newTopicTile = (): HTMLElement | null =>
+  [...document.body.querySelectorAll<HTMLElement>("li button")].find(
+    (b) => (b.textContent ?? "").trim() === "New topic",
+  ) ?? null;
 
 test("New topic is the grid's last tile with topics, and a button in the empty state", () => {
   const { root } = draw();

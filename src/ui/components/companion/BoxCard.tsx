@@ -25,7 +25,8 @@ export function BoxCard({ payload, dispatch }: CardComponentProps<BoxItemCard>) 
 		setGone(true);
 		dispatch({ kind: "mutate", op: BOX_CARD_DISMISS_OP });
 	};
-	const className = "flex w-full flex-col items-start gap-1 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left coarse:min-h-[44px]";
+	const className =
+		"flex w-full flex-col items-start gap-1 rounded-2xl border border-border-soft bg-card px-3.5 py-2.5 text-left shadow-raised coarse:min-h-[44px]";
 	const cover = (
 		<>
 			<span className={cn(
@@ -60,7 +61,7 @@ export function BoxCard({ payload, dispatch }: CardComponentProps<BoxItemCard>) 
 			{pinned || canFollow ? (
 				<button
 					type="button"
-					className={cn(className, "can-hover:hover:bg-muted")}
+					className={cn(className, FOLLOWABLE)}
 					onClick={() => {
 						if (!swiped) dispatch({ kind: "mutate", op: BOX_CARD_FOLLOW_OP });
 					}}
@@ -81,6 +82,11 @@ export function BoxCard({ payload, dispatch }: CardComponentProps<BoxItemCard>) 
 		</div>
 	);
 }
+
+// A card that can be followed answers the pointer: a firmer edge and lift on
+// hover, and a small press on the spring.
+const FOLLOWABLE =
+	"transition-[box-shadow,border-color,background-color,transform] duration-fast ease-standard active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100 can-hover:hover:border-border can-hover:hover:bg-muted-faint can-hover:hover:shadow-raised-hover";
 
 export const BOX_CARD_REGISTRY: CardRegistryFor<"box-item"> = {
 	"box-item": BoxCard,

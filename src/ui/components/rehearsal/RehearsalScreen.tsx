@@ -14,6 +14,7 @@
 import { useT } from "../../../i18n";
 import type { Rehearsal } from "../../../reading/rehearsal";
 import MaterialFigureScope from "../common/MaterialFigureScope";
+import { Skeleton } from "../ui/skeleton";
 import RehearsalView from "./RehearsalView";
 import { openTranscriptSource } from "./start";
 import { useTalkOutline } from "./useRehearsal";
@@ -44,8 +45,13 @@ export default function RehearsalScreen(props: {
 
   if (!outline) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-page">
-        <p className="m-0 text-sm text-muted-foreground">{t("study.rehearsal.openingNote")}</p>
+      <div className="animate-page-fade absolute inset-0 flex items-center justify-center bg-page px-6">
+        <div className="w-full max-w-md space-y-3" aria-label={t("study.rehearsal.openingNote")}>
+          <Skeleton className="h-5 w-1/2" />
+          <Skeleton className="h-3.5 w-full" />
+          <Skeleton className="h-3.5 w-5/6" />
+          <Skeleton className="h-3.5 w-2/3" />
+        </div>
       </div>
     );
   }

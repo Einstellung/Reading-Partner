@@ -11,7 +11,7 @@
 // fetched when it is tapped, and a file the desk has not imported yet says that
 // instead of pretending to be either (shelf-list.ts).
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useT, type Translate } from "../../../i18n";
 import { libraryHas, type LibraryEntry } from "../../../platform/app/library";
@@ -28,20 +28,22 @@ import AddCard from "../shelf/AddCard";
 import CoverBand from "../shelf/CoverBand";
 import TopicCardButton from "../shelf/TopicCardButton";
 import {
-  BOOK_LABEL,
   BOOK_READ,
   BOOK_READ_ROW,
   BOOK_TITLE,
   CARD_LABEL,
   CARD_META,
   CARD_TITLE,
-  LIBRARY_CARD,
+  GRID_ITEM,
+  HOLD_CARD,
   LIBRARY_GRID,
   ROW,
   ROW_LIST,
   ROW_NAME,
   TOPIC_CARD_FACE,
+  SHELF_CARD,
 } from "../shelf/cardStyles";
+import { staggerStyle } from "../base/motion";
 import {
   coverTiles,
   fileCountLabel,
@@ -49,9 +51,14 @@ import {
   shelfOrder,
   singleCoverTile,
 } from "../shelf/topic-shelf";
+import { IconBooks, IconCloudDownload } from "../base/icons";
+import PageScaffold from "../base/PageScaffold";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
+import { ListRow, ListRowGroup } from "../ui/list-row";
 import { OVERLAY_Z } from "../ui/overlay";
+import { EmptyState } from "../ui/empty-state";
+import { Skeleton } from "../ui/skeleton";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import HoldMenu, { HOLDABLE, HOLDABLE_ROW } from "./HoldMenu";
 import { visibleItems, type HoldSubject } from "./hold-menu";
@@ -60,6 +67,7 @@ import NewTopicSheet from "./NewTopicSheet";
 import { useHoldDelete, type HoldDeleteControl, type NoticeKind } from "./use-hold-delete";
 import {
   downloadFailureLine,
+  downloadPercent,
   lessonNote,
   materialNote,
   materialTap,
@@ -103,9 +111,23 @@ export default function PhoneShelf(props: {
   // The line after a delete or a new topic, or the one saying it failed.
   onNotice: (kind: NoticeKind, line: string) => void;
 }) {
+  // Track the previous topic so returning from a topic back to the list plays a
+  // subtle pop motion while opening a topic or entering the library pushes in.
+  const prevTopicIdRef = useRef<string | null>(props.topic?.id ?? null);
+  const transitionClass = props.topic
+    ? "animate-phone-push"
+    : prevTopicIdRef.current !== null
+      ? "animate-phone-pop"
+      : "animate-phone-push";
+  useEffect(() => {
+    prevTopicIdRef.current = props.topic?.id ?? null;
+  }, [props.topic?.id]);
+
   if (props.topic) {
     return (
       <TopicShelf
+        key={props.topic.id}
+        transitionClass={transitionClass}
         topic={props.topic}
         topics={props.topics ?? []}
         onChanged={props.onChanged}
@@ -121,6 +143,8 @@ export default function PhoneShelf(props: {
   }
   return (
     <TopicList
+      key="topic-list"
+      transitionClass={transitionClass}
       topics={props.topics}
       entries={props.entries}
       onOpen={props.onOpenTopic}
@@ -131,42 +155,41 @@ export default function PhoneShelf(props: {
   );
 }
 
-function Header(props: {
-  title: string;
-  sub: string;
-  onBack: () => void;
-  backLabel: string;
-}) {
+// The page every top-level screen wears (base/PageScaffold.tsx, docs/ui/1023):
+// the back key's row, the title and its line stand still, the grid scrolls.
+// Where Lumen's row is the shelf's own (companion/phone-row.ts), the back key
+// shares it; nothing stands beside the title: adding is the grid's last tile.
+const ShelfPage = forwardRef<
+  HTMLDivElement,
+  {
+    title: string;
+    sub: ReactNode;
+    onBack: () => void;
+    backLabel: string;
+    className: string;
+    children: ReactNode;
+  }
+>(function ShelfPage(props, scrollRef) {
   const lumenRow = useLumenRow();
   const { card } = usePhoneLumen();
   const back = <PhoneBackButton label={props.backLabel} onClick={props.onBack} />;
-  if (lumenRow) {
-    // The back button shares Lumen's row (companion/phone-row.ts). Nothing
-    // stands beside the title: adding is the grid's last tile.
-    return (
-      <div className="flex-none pb-3">
-        <div
-          className="flex items-start"
-          style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
-        >
-          {/* On Lumen's call card the key stands over it. */}
-          <div className={cn(card && cn("relative", OVERLAY_Z.floatingTop))}>{back}</div>
-        </div>
-        <div className="min-w-0 px-4">
-          <h1 className="m-0 font-display text-[20px] font-semibold">{props.title}</h1>
-          <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="flex-none px-4 pt-3 pb-3">
-      <div className="flex min-h-11 items-center">{back}</div>
-      <h1 className="mx-0 mt-1 mb-0 font-display text-[20px] font-semibold">{props.title}</h1>
-      <p className="mx-0 mt-1 mb-0 text-[13px] text-muted-foreground">{props.sub}</p>
+  const bar = lumenRow ? (
+    <div
+      className="flex flex-none items-start"
+      style={{ height: PHONE_ROW_PX, paddingInline: PHONE_KEY_EDGE_PX, paddingTop: PHONE_KEY_TOP_PX }}
+    >
+      {/* On Lumen's call card the key stands over it. */}
+      <div className={cn(card && cn("relative", OVERLAY_Z.floatingTop))}>{back}</div>
     </div>
+  ) : (
+    <div className="flex min-h-11 flex-none items-center px-4 pt-3">{back}</div>
   );
-}
+  return (
+    <PageScaffold ref={scrollRef} bar={bar} title={props.title} sub={props.sub} className={props.className}>
+      {props.children}
+    </PageScaffold>
+  );
+});
 
 // What both lists hand the hold: the menu next to the held one, and the
 // confirmation or the topic sheet for what was picked in it.
@@ -211,6 +234,7 @@ function HoldLayer(props: { hold: HoldDeleteControl; topics?: Topic[] }) {
 }
 
 function TopicList(props: {
+  transitionClass: string;
   topics: Topic[] | null;
   entries: Record<string, LibraryEntry>;
   onOpen: (topicId: string) => void;
@@ -263,28 +287,44 @@ function TopicList(props: {
   };
 
   return (
-    <div
-      ref={surface}
-      className="absolute inset-0 flex flex-col bg-background select-none [-webkit-touch-callout:none]"
-    >
-      <Header
+    // The hold listens on this wrapper; it draws no box of its own.
+    <div ref={surface} className="contents">
+      <ShelfPage
+        ref={scroller}
         title={t("phone.shelf.libraryLabel")}
-        sub={props.topics === null ? "…" : topicLine(t, topics)}
+        sub={props.topics === null ? <Skeleton className="mt-0.5 h-3.5 w-20" /> : topicLine(t, topics)}
         backLabel={t("phone.shelf.backHome")}
         onBack={props.onBack}
-      />
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-safe-6">
-        {props.topics !== null && topics.length === 0 ? (
-          <div className="flex flex-col items-start gap-3">
-            <p className="m-0 text-[14px] text-faint-foreground">
-              {t("phone.shelf.noTopicsYet")} {NEW_TOPIC_BLURB}
-            </p>
-            <Button onClick={startNaming}>{t("phone.shelf.newTopic")}</Button>
+        className={cn(SHELF_SURFACE, props.transitionClass)}
+      >
+        {props.topics === null ? (
+          <div className={`${LIBRARY_GRID} grid-cols-2`} aria-hidden="true" data-placeholder="phone-topics">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className={cn(SHELF_CARD, "cursor-default")}>
+                <Skeleton className="aspect-[3/4] w-full rounded-none" />
+                <div className={cn(CARD_LABEL, "pr-2.5")}>
+                  <Skeleton className="h-3.5 w-3/4" />
+                  <Skeleton className="mt-2 h-3 w-2/5" />
+                </div>
+              </div>
+            ))}
           </div>
+        ) : topics.length === 0 ? (
+          <EmptyState
+            className="mt-6 rounded-2xl border border-border-soft bg-card shadow-raised"
+            icon={<IconBooks size={26} />}
+            title={<>{t("phone.shelf.noTopicsYet")} </>}
+            description={NEW_TOPIC_BLURB}
+            action={
+              <Button size="lg" className="rounded-xl px-5" onClick={startNaming}>
+                {t("phone.shelf.newTopic")}
+              </Button>
+            }
+          />
         ) : (
           <ul className={`${LIBRARY_GRID} grid-cols-2`}>
-            {topics.map((topic) => (
-              <li key={topic.id} className="min-w-0">
+            {topics.map((topic, i) => (
+              <li key={topic.id} className={GRID_ITEM} style={staggerStyle(i)}>
                 <TopicCardButton
                   data-hold={topic.id}
                   className="data-held:relative data-held:z-21"
@@ -292,7 +332,7 @@ function TopicList(props: {
                 >
                   <span className={TOPIC_CARD_FACE}>
                     <CoverBand tiles={coverTiles(topic)} />
-                    <span className={CARD_LABEL}>
+                    <span className={cn(CARD_LABEL, "pr-2.5")}>
                       <span className={CARD_TITLE}>{topic.name}</span>
                       <span className={CARD_META}>{fileCountLabel(topic.files.length)}</span>
                     </span>
@@ -305,7 +345,7 @@ function TopicList(props: {
             <AddCard topic label={t("phone.shelf.newTopic")} onClick={startNaming} />
           </ul>
         )}
-      </div>
+      </ShelfPage>
       <HoldLayer hold={hold} topics={all} />
       <NewTopicSheet
         open={naming}
@@ -317,11 +357,15 @@ function TopicList(props: {
   );
 }
 
+// The shelf's surface: no text selection or callout under a hold.
+const SHELF_SURFACE = "bg-background select-none [-webkit-touch-callout:none]";
+
 function topicLine(t: Translate, topics: Topic[]): string {
   return t("phone.shelf.topicCount", { count: topics.length });
 }
 
 function TopicShelf(props: {
+  transitionClass: string;
   topic: Topic;
   topics: Topic[];
   onChanged: () => Promise<void>;
@@ -475,77 +519,110 @@ function TopicShelf(props: {
   }, [props, t, topic.id]);
 
   return (
-    <div
-      ref={surface}
-      className="absolute inset-0 flex flex-col bg-background select-none [-webkit-touch-callout:none]"
-    >
-      <Header
+    <div ref={surface} className="contents">
+      <ShelfPage
         title={topic.name}
         sub={fileCountLabel(topic.files.length)}
         backLabel={t("phone.shelf.libraryLabel")}
         onBack={props.onBack}
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-safe-6">
+        className={cn(SHELF_SURFACE, props.transitionClass)}
+      >
         {materials.length === 0 && (
           <p className="mx-0 mt-0 mb-4 text-[14px] text-faint-foreground">{t("phone.shelf.nothingFiled")}</p>
         )}
         <ul className={`${LIBRARY_GRID} grid-cols-2`}>
-          {books.map((m) => (
-            <li key={m.file.path} className="min-w-0">
-              <button
-                data-hold={m.file.path}
-                className={cn(LIBRARY_CARD, HOLDABLE)}
-                onClick={() => void tap(m)}
-              >
-                <CoverBand tiles={singleCoverTile(m.file)} revision={coverRevision} />
-                <span className={BOOK_LABEL}>
-                  <span className={BOOK_TITLE} title={m.file.name}>
-                    {m.title}
-                  </span>
-                  <span className={m.format === "pdf" ? BOOK_READ_ROW : BOOK_READ}>
-                    {/* The mark that says this one is taught, not read. A
-                        word in the label strip rather than a ribbon on the
-                        cover: the cover is artwork to all four edges
-                        (shelf/cardStyles.ts). */}
-                    {m.format === "pdf" && (
-                      <span className="flex-none rounded-full bg-muted px-[6px] text-[10px] leading-[16px] font-medium tracking-[0.08em] text-accent-line uppercase">
-                        {t("phone.shelf.lessonBadge")}
+          {books.map((m, i) => {
+            const isDownloading = downloading === m.bookId;
+            const isCloud = onDevice !== null && !m.onDevice && m.filed && m.format !== "unknown";
+            const percent = isDownloading && progress && progress.total > 0 ? downloadPercent(progress) : null;
+            return (
+              <li key={m.file.path} className={GRID_ITEM} style={staggerStyle(i)}>
+                <button
+                  data-hold={m.file.path}
+                  className={cn(HOLD_CARD, HOLDABLE)}
+                  onClick={() => void tap(m)}
+                >
+                  <span className="relative block">
+                    <span className={cn("block transition-opacity duration-fast", isCloud && !isDownloading && "opacity-85")}>
+                      <CoverBand tiles={singleCoverTile(m.file)} revision={coverRevision} />
+                    </span>
+                    {isCloud && !isDownloading && (
+                      <span
+                        aria-hidden="true"
+                        data-cloud-badge=""
+                        className="pointer-events-none absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full border border-glass-border bg-glass text-foreground shadow-raised backdrop-blur-sm"
+                      >
+                        <IconCloudDownload size={13} />
                       </span>
                     )}
-                    <span className="truncate">
-                      {materialNote(m, downloading === m.bookId, progress) ??
-                        (m.format === "pdf" ? (lessonNotes[m.bookId as string] ?? "") : "")}
+                    {isDownloading && (
+                      <span
+                        aria-hidden="true"
+                        data-download-progress=""
+                        className="pointer-events-none absolute inset-x-0 bottom-0 block h-[3px] overflow-hidden bg-muted-strong/90"
+                      >
+                        <span
+                          className={cn(
+                            "block h-full rounded-r-full bg-accent-line transition-[width] duration-fast ease-standard",
+                            percent === null && "w-1/2 animate-pulse motion-reduce:animate-none",
+                          )}
+                          style={percent !== null ? { width: `${percent}%` } : undefined}
+                        />
+                      </span>
+                    )}
+                  </span>
+                  {/* Two lines, as on a topic's card: the phone draws no author
+                      and no progress bar, so the desk's taller book label
+                      would be a strip of empty card under them. */}
+                  <span className={cn(CARD_LABEL, "pr-2.5")}>
+                    <span className={BOOK_TITLE} title={m.file.name}>
+                      {m.title}
+                    </span>
+                    <span className={m.format === "pdf" ? BOOK_READ_ROW : BOOK_READ}>
+                      {/* The mark that says this one is taught, not read. A
+                          word in the label strip rather than a ribbon on the
+                          cover: the cover is artwork to all four edges
+                          (shelf/cardStyles.ts). */}
+                      {m.format === "pdf" && (
+                        <span className="flex-none rounded-full bg-muted px-[6px] text-[10px] leading-[16px] font-medium tracking-[0.08em] text-accent-line uppercase">
+                          {t("phone.shelf.lessonBadge")}
+                        </span>
+                      )}
+                      <span className="truncate tabular-nums">
+                        {materialNote(m, isDownloading, progress) ??
+                          (m.format === "pdf" ? (lessonNotes[m.bookId as string] ?? "") : "")}
+                      </span>
                     </span>
                   </span>
-                </span>
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            );
+          })}
           {/* Importing is the grid's last tile, not a key in the header:
               the top of the phone belongs to Lumen's row. */}
           <AddCard
             label={importing ? t("phone.shelf.importing") : t("library.screen.addBook")}
             title={t("phone.shelf.importEpub")}
             disabled={importing}
-            labelClassName={BOOK_LABEL}
+            index={books.length}
             onClick={() => void importBook()}
           />
         </ul>
         {articles.length > 0 && (
-          <ul className={`${ROW_LIST} mt-6`}>
+          <ListRowGroup density="comfortable" className={cn(ROW_LIST, "mt-6")}>
             {articles.map((m) => (
               <li key={m.file.path} data-hold={m.file.path} className={cn(ROW, HOLDABLE_ROW)}>
-                <button className={ROW_NAME} onClick={() => void tap(m)}>
+                <ListRow density="comfortable" className={ROW_NAME} onClick={() => void tap(m)}>
                   <span className="min-w-0 flex-1 truncate">{m.title}</span>
-                  <span className="flex-none text-[12px] text-faint-foreground">
+                  <span className="flex-none text-[12px] tabular-nums text-faint-foreground">
                     {materialNote(m, downloading === m.bookId, progress) ?? m.line}
                   </span>
-                </button>
+                </ListRow>
               </li>
             ))}
-          </ul>
+          </ListRowGroup>
         )}
-      </div>
+      </ShelfPage>
       <HoldLayer hold={hold} />
     </div>
   );
