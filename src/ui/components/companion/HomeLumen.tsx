@@ -11,6 +11,7 @@ import { cloneElement, useEffect, useRef, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/utils";
+import { CoverText } from "../markdown/CoverText";
 import type { CompanionProps } from "./Companion";
 import type { HomeLumenSlots } from "./home-lumen";
 
@@ -122,7 +123,7 @@ export function HomeLumen({
 								aria-hidden="true"
 								className={cn("pointer-events-none absolute -left-[7px] size-4 rotate-45 rounded-[3px] bg-card", phone ? "top-[58%]" : "bottom-4")}
 							/>
-							<span className="relative line-clamp-4">{bubbleLine}</span>
+							<span className="relative line-clamp-4"><CoverText text={bubbleLine} /></span>
 						</button>
 					</div>,
 					slots.bubble,
