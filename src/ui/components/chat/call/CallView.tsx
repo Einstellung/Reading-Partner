@@ -282,11 +282,12 @@ export default function CallView({
 							revealLatest={revealLatest}
 						/>
 					</div>
-					<div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-chat-surface from-45%" />
+					<div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-chat-surface to-transparent" />
 				</div>
-				{/* The keyboard covers the space kept for the thumb and home indicator. */}
+				{/* The keyboard covers the space kept for the thumb and home indicator;
+				    when down, avoid doubling the outer shell's p-safe bottom inset. */}
 				<div
-					className={empty ? 'relative w-full max-w-[calc(48rem*var(--chat-scale,1))]' : `relative px-4 ${keyboard.up ? 'pb-2' : 'pb-6'}`}
+					className={empty ? 'relative w-full max-w-[calc(48rem*var(--chat-scale,1))]' : `relative px-4 ${keyboard.up ? 'pb-2' : 'pb-after-safe-6'}`}
 				>
 					{/* Remount the measured slot when it moves (pitfall 386), keeping the composer's draft. */}
 					{composerSlot && (

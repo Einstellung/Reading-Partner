@@ -51,7 +51,7 @@ const composerRow = (root: HTMLElement) => root.querySelector("textarea")!.close
 test("on its own the call pads itself by the covered height", () => {
   const root = draw(null);
   expect(root.style.paddingBottom).toBe("403px");
-  expect(composerRow(root).className).toContain("pb-6");
+  expect(composerRow(root).className).toContain("pb-after-safe-6");
 });
 
 test("in a shell that moves itself, the call pads by what the shell says is covered", () => {
@@ -66,7 +66,7 @@ test("in that shell with the keyboard down the call does not measure for itself"
   // The viewport still reads as the iPad's shrunk one: the shell's word wins.
   const root = draw({ covered: 0, cramped: false });
   expect(root.style.paddingBottom).toBe("");
-  expect(composerRow(root).className).toContain("pb-6");
+  expect(composerRow(root).className).toContain("pb-after-safe-6");
 });
 
 const list = (root: HTMLElement) => root.querySelector(".overflow-y-auto") as HTMLElement;
