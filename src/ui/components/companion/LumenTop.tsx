@@ -53,7 +53,7 @@ import { cn } from "../lib/utils";
 import { orbErrorLine } from "../orb/orb";
 import { Button } from "../ui/button";
 import { OVERLAY_Z, useBottomSheetOpen } from "../ui/overlay";
-import { CallResultCard } from "./CallResultCard";
+import { CallResultCards } from "./CallResultCard";
 import { Companion, CompanionCase } from "./Companion";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
@@ -628,7 +628,7 @@ export function LumenTop({
 		/>
 	);
 	const notices = <>
-		{call.card && <div className="pointer-events-auto mt-2"><CallResultCard card={call.card} onClose={call.dismissCard} /></div>}
+		{call.cards.length > 0 && <div className="pointer-events-auto mt-2"><CallResultCards cards={call.cards} onClose={call.dismissCard} /></div>}
 		{errorLine && <div className="mt-2"><ErrorLine line={errorLine} /></div>}
 	</>;
 	const { circle, circleTop, scale, dy, pillTop, room } = circleLayout;

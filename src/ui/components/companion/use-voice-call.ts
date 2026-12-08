@@ -21,6 +21,7 @@ import type { VoiceCall, VoiceCallError, VoiceCallView } from "../../../soul/voi
 import type { SpeechEnvelope } from "../../../soul/voice/conversation";
 import type { VoiceCallHandle } from "../orb/orb";
 import type { TurnActivity } from "../../../ai/turn-view/activity";
+import { withCard, withoutCard } from "./call-cards";
 import { attentionWithScan, backgroundScan, workWithScan } from "./background-scan";
 import { useAttention } from "./use-attention";
 import { resolveVoiceThread, type CallDestination } from "./voice-destination";
@@ -52,9 +53,9 @@ export interface VoiceCallState extends VoiceCallView {
   work: WorkKind;
   /** The call is reading a book aloud: speaking holds the book (pose.ts). Off unless the read_aloud mode sets it. */
   narrating: boolean;
-  /** A result the reader asked to see during the call (docs/companion/136 show). */
-  card: FrontCard | null;
-  dismissCard: () => void;
+  /** The results that came back during the call, open on screen (docs/companion/136 "落盒"). */
+  cards: FrontCard[];
+  dismissCard: (number: number) => void;
 }
 
 export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
@@ -62,14 +63,15 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
   const [phase, setPhase] = useState<SessionPhase>("idle");
   const [startedOn, setStartedOn] = useState<string | null>(null);
   const [error, setError] = useState<VoiceCallError | null>(null);
-  const [card, setCard] = useState<FrontCard | null>(null);
+  const [cards, setCards] = useState<FrontCard[]>([]);
+  const showCard = useCallback((card: FrontCard) => setCards((open) => withCard(open, card)), []);
   const [running, setRunning] = useState(0);
   const [backTool, setBackTool] = useState<string | null>(null);
   const onRunning = useCallback((n: number, tool: string | null) => {
     setRunning(n);
     setBackTool(tool);
   }, []);
-  const dismissCard = useCallback(() => setCard(null), []);
+  const dismissCard = useCallback((number: number) => setCards((open) => withoutCard(open, number)), []);
   const callRef = useRef<VoiceCall | null>(null);
   const unsubsRef = useRef<(() => void)[]>([]);
   // Whether a start is already on its way, so a double tap does not build two
@@ -140,7 +142,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     void (async () => {
       try {
         // The day at the door is the day the call starts on, and stays that day.
-        const hooks = { onShow: setCard, onRunning };
+        const hooks = { onShow: showCard, onRunning };
         const date = doorDate();
         const call = build
           ? await build(hooks)
@@ -188,7 +190,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
         startingRef.current = false;
       }
     })();
-  }, [drop, onRunning]);
+  }, [drop, onRunning, showCard]);
   const start = useCallback(() => startWith(), [startWith]);
   useEffect(() => registerCallHost({ start: startWith }), [startWith]);
 
@@ -214,7 +216,7 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     };
   }, [drop]);
 
-  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, work, narrating, card, dismissCard };
+  return { phase, startedOn, error, start, stop, subscribeLevel, subscribeEnvelope, attention, work, narrating, cards, dismissCard };
 }
 
 /**

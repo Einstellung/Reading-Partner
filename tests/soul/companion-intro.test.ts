@@ -329,7 +329,8 @@ test("the front's prompt opens with the name, then the duty, then the place and 
   expect(sys.indexOf(FRONT_DUTY)).toBeLessThan(sys.indexOf("On page 3 of 9."));
   expect(sys).toContain("not a person");
   // What the app can do is handed off: the front never sees a tool's result.
-  expect(sys).toContain("Asked what you or the app can do, or how to do something in it, delegate it");
+  expect(sys).toContain("Asked plainly what the app can do, or how to do something in it, delegate it");
+  expect(sys).toContain("A remark or complaint about how you sound, look or talk is not such a question: answer it yourself.");
   expect(frontSystemPrompt("x", [])).toBe(frontSystemPrompt("x", [], "Kris"));
 });
 

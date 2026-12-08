@@ -47,7 +47,7 @@
 // so a failure with nothing on screen is a tap that swallowed the gesture. The
 // one line stacks over the body (ErrorLine), and takes no presses.
 
-import { CallResultCard } from "./CallResultCard";
+import { CallResultCards } from "./CallResultCard";
 import {
 	useCallback,
 	useEffect,
@@ -309,7 +309,7 @@ export function CompanionCorner({
 			// onto it — which is why the drag never touches this style.
 			style={drag.bottomPx ? { marginBottom: `${drag.bottomPx}px` } : undefined}
 		>
-			{call.card && <CallResultCard card={call.card} onClose={call.dismissCard} />}
+			{call.cards.length > 0 && <CallResultCards cards={call.cards} onClose={call.dismissCard} />}
 			{errorLine && <ErrorLine line={errorLine} />}
 			{/* The body's own box, with the case hanging off its left edge.
 			    Nothing here clips: the corner's footprint is wider than the body
