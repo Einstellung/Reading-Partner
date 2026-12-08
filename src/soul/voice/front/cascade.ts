@@ -406,7 +406,9 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     let handed = false;
     let calledBack = false;
     const calls: Promise<void>[] = [];
-    const offered = [...tools, ...(deps.extraTools?.() ?? [])];
+    // stop_reading only while there is a reading to stop: a cut-off one, or one waiting its turn.
+    const reading = cutOff !== null || arrivals.length > 0 || reads.some((r) => r.kind === "read");
+    const offered = [...tools.filter((t) => reading || t.name !== "stop_reading"), ...(deps.extraTools?.() ?? [])];
     const byName = new Map(offered.map((t) => [t.name, t]));
     const asked = request(turn, {
       system,

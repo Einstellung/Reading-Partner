@@ -300,7 +300,8 @@ test("a place read off a promise is read again at every turn (the door's, with a
 });
 
 test("the prompt keeps chit-chat with the front, offers no choice when a result is back, and lets the reader stop the reading", () => {
-  expect(FRONT_DUTY).toContain("Never delegate chit-chat, complaints, remarks about you or how you sound, thanks, or speech you cannot make sense of");
+  expect(FRONT_DUTY).toContain("Chit-chat, complaints, remarks about you or how you sound or look, thanks, and speech you cannot make sense of");
+  expect(FRONT_DUTY).toContain("Never delegate them.");
   expect(FRONT_DUTY).toContain("do not answer it yourself");
   expect(FRONT_DUTY).toContain("opened on screen and read out word for word without you");
   expect(FRONT_DUTY).toContain("call stop_reading");
@@ -382,9 +383,13 @@ test("\"I'll read it myself\" during a reading stops it for good: on screen, tol
   // Opened again is the same card: the screen keeps one per number (call-cards.ts).
   expect([...new Set(h.cards.map((c) => c.number))]).toEqual([1, 2]);
   expect(h.traced.find((t) => t.name === "front:stop-reading")!.data).toEqual({ numbers: [1, 2] });
+  expect(h.requests[0]!.tools.map((t) => t.name)).toContain("stop_reading");
   h.front.observe({ type: "orb", phase: "listening" });
   h.advance(10000);
   expect(h.programs).toEqual([-1]);
+  // Nothing left to stop: the next turn is not offered the tool.
+  await ask(h.front, 4, "谢谢");
+  expect(h.requests[1]!.tools.map((t) => t.name)).not.toContain("stop_reading");
 });
 
 test("cut off with anything else: the front answers, the cut one waits for \"go on\", the next one is read at the next gap", async () => {

@@ -90,14 +90,14 @@ test("a screen's tools are offered on top of the four and run when called; its l
     attached: "1. Chop the onion | Counter | doing now",
   });
   await ask(h.front, 1, "what's next");
-  expect(h.requests[0]!.tools.map((t) => t.name)).toEqual(["delegate", "cancel", "read_out", "stop_reading", "prep_say"]);
+  expect(h.requests[0]!.tools.map((t) => t.name)).toEqual(["delegate", "cancel", "read_out", "prep_say"]);
   expect(h.requests[0]!.system).toContain("In the meals conversation.\n1. Chop the onion | Counter | doing now");
   expect(ran).toEqual([{ what: "next" }]);
 });
 
-test("with nothing attached the call offers the four tools and the place alone", async () => {
+test("with nothing attached and nothing being read the call offers its three standing tools and the place alone", async () => {
   const h = setup(() => {});
   await ask(h.front, 1, "hello");
-  expect(h.requests[0]!.tools.map((t) => t.name)).toEqual(["delegate", "cancel", "read_out", "stop_reading"]);
+  expect(h.requests[0]!.tools.map((t) => t.name)).toEqual(["delegate", "cancel", "read_out"]);
   expect(h.requests[0]!.system).toContain("Where this call is held:\nIn the meals conversation.\n\nThe numbered list");
 });
