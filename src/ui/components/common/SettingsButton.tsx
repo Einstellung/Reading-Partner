@@ -4,9 +4,10 @@
 // affordance that leads to it, instead of a banner that has to be dismissed.
 
 import { useT } from "../../../i18n";
+import { BAR_CONTROL, BAR_DOT, BAR_GROUP_TOUCH, BAR_ICON } from "../base/chrome";
 import { IconGear } from "../base/icons";
+import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
-import { PHONE_CHROME_ICON } from "./phone-chrome";
 
 export default function SettingsButton({
   alert,
@@ -17,20 +18,18 @@ export default function SettingsButton({
 }) {
   const t = useT();
   return (
-    <Button
-      variant="link"
-      size="icon-touch"
-      className="group flex-none rounded-full text-muted-foreground"
-      title={alert ? t("shell.nav.settingsNeedsAttention") : t("shell.nav.settings")}
-      aria-label={alert ? t("shell.nav.settingsNeedsAttention") : t("shell.nav.settings")}
-      onClick={onClick}
-    >
-      <span className={`${PHONE_CHROME_ICON} relative`} aria-hidden>
-        <IconGear size={18} />
-        {alert && (
-          <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-[#b45309] ring-2 ring-card" />
-        )}
-      </span>
-    </Button>
+    <span className={BAR_GROUP_TOUCH}>
+      <Button
+        variant="ghost"
+        size="icon-touch"
+        className={BAR_CONTROL}
+        title={alert ? t("shell.nav.settingsNeedsAttention") : t("shell.nav.settings")}
+        aria-label={alert ? t("shell.nav.settingsNeedsAttention") : t("shell.nav.settings")}
+        onClick={onClick}
+      >
+        <IconGear size={BAR_ICON} />
+        {alert && <span className={cn(BAR_DOT, "bg-status-warning")} />}
+      </Button>
+    </span>
   );
 }

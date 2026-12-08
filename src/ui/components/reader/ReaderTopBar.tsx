@@ -1,6 +1,8 @@
-// The reader's top bar: navigation on the left, the annotation rack in the
-// middle, the Update pill, the call controls, AI entry and "More" on the right. The page number
-// is not here: it is the footer line of the reader's left panel (Sidebar).
+// The reader's top bar, floating over the page as frosted capsules
+// (base/chrome.ts): navigation on the left, the annotation rack in the middle,
+// the Update pill, then one capsule with the call controls, AI entry and
+// "More" on the right. The page
+// number is not here: it is the footer line of the reader's left panel (Sidebar).
 // While a conversation fills the page under it, the bar is that conversation's:
 // the sidebar key and one way back to the page on the left, the call controls
 // and the delete on the right, and none of the reading tools.
@@ -15,7 +17,7 @@ import { useT } from "../../../i18n";
 import type { ToolType } from "./types";
 import {
   IconBookSparkle,
-  IconChevronRight,
+  IconChevronLeft,
   IconFitWidth,
   IconGear,
   IconPagedLayout,
@@ -29,6 +31,10 @@ import PenToolbar from "./PenToolbar";
 import { hasTouchInput, rackOmits } from "./reader-tool";
 import { Button } from "../ui/button";
 import DeleteThreadButton from "../chat/call/DeleteThreadButton";
+import { BackButton } from "../common/BackButton";
+import { toggleReaderPanel } from "./reader-panel-transition";
+import { shellOriginLabelKey } from "../base/shell-origin";
+import { BAR_CONTROL, BAR_CONTROL_ON, BAR_GROUP, BAR_ICON } from "../base/chrome";
 
 // The conversation on the page under the bar (App's chat-main view).
 export interface ReaderBarConversation {
@@ -121,103 +127,108 @@ export default function ReaderTopBar(props: {
   return (
     <>
       <div className={cn("flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2", props.companionShown && "max-w-[calc(50%-3.25rem)]")}>
-        {/* LEFT: navigation */}
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative flex-none text-muted-foreground"
-            title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-            aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
-            aria-pressed={sidebarOpen}
-            onClick={props.onToggleSidebar}
-          >
-            {/* Background-work dot: prep/notes generating while the drawer is
-                shut (docs: iPad adaptation). Pinned to the glyph, not the
-                hit area, which on a touch screen is the bar's full height. */}
-            <span className="relative flex">
-              <IconSidebar size={18} />
-              {props.sidebarBusy && (
-                <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
-              )}
-            </span>
-          </Button>
-          {conversation ? (
+        {/* LEFT: navigation, one capsule */}
+        <div data-chrome-flip="" className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className={BAR_GROUP}>
             <Button
               variant="ghost"
               size="icon"
-              className="w-auto flex-none gap-1.5 px-2 text-[13px] text-muted-foreground coarse:w-auto coarse:min-w-[44px]"
-              title={conversation.back.label}
-              aria-label={conversation.back.label}
-              onClick={conversation.back.onClick}
+              className={cn(BAR_CONTROL, sidebarOpen && BAR_CONTROL_ON)}
+              title={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+              aria-label={sidebarOpen ? t("reader.top.closePanel") : t("reader.top.openPanel")}
+              aria-pressed={sidebarOpen}
+              onClick={() => toggleReaderPanel(props.onToggleSidebar, undefined, { scales: stats?.layout !== "paged" })}
             >
-              <span aria-hidden>‹</span>
-              <span>{conversation.back.label}</span>
-              {conversation.back.detail && (
-                <span className="text-faint-foreground [font-variant-numeric:tabular-nums]">{conversation.back.detail}</span>
-              )}
+              {/* Background-work dot: prep/notes generating while the drawer is
+                  shut (docs: iPad adaptation). Pinned to the glyph, not the
+                  hit area, which on a touch screen is the bar's full height. */}
+              <span className="relative flex">
+                <IconSidebar size={BAR_ICON} />
+                {props.sidebarBusy && (
+                  <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent-line ring-2 ring-background" />
+                )}
+              </span>
             </Button>
+            {conversation ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(BAR_CONTROL, "w-auto gap-1 pr-3 pl-1.5 text-[13px] coarse:w-auto coarse:min-w-11")}
+                title={conversation.back.label}
+                aria-label={conversation.back.label}
+                onClick={conversation.back.onClick}
+              >
+                <IconChevronLeft size={BAR_ICON} />
+                <span>{conversation.back.label}</span>
+                {conversation.back.detail && (
+                  <span className="text-faint-foreground [font-variant-numeric:tabular-nums]">{conversation.back.detail}</span>
+                )}
+              </Button>
+            ) : (
+              // The way out, named for the screen the book was opened from
+              // (base/shell-origin.ts); the chevron alone on a phone, where
+              // every pixel of center width counts.
+              <BackButton
+                to={t(shellOriginLabelKey())}
+                onBack={props.onCloseReader}
+                compact
+                className={BAR_CONTROL}
+              />
+            )}
+          </div>
+          {/* No title breadcrumb: the book is open in front of the reader, so
+              its name carries no information and the width is better spent on
+              the tool group (tight on a phone). */}
+          {!conversation && props.status && (
+            <span className="flex-none text-caption text-status-warning">{props.status}</span>
+          )}
+        </div>
+
+        {/* CENTER: the tool capsule. Leave the middle clear for Lumen; the
+            tools can scroll on narrow bars. */}
+        {!conversation && (
+        <div className={cn("relative flex min-w-0 flex-1 items-center justify-start overflow-x-auto", !props.companionShown && "sm:justify-center")}>
+          <div data-chrome-flip="" className={BAR_GROUP}>
+            <PenToolbar
+              orientation="horizontal"
+              tool={props.tool}
+              onToolChange={props.onToolChange}
+              disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
+              omit={omit}
+            />
+          </div>
+        </div>
+        )}
+      </div>
+
+      <div data-chrome-flip="" className="relative ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+        {props.update && <div className={cn(BAR_GROUP, "empty:hidden")}>{props.update}</div>}
+        {/* RIGHT: one capsule. Lumen's call controls first (portalled in from
+            companion/LumenTop.tsx, drawn as this capsule's controls), then the
+            AI entry and More, or the conversation's delete. */}
+        <div className={cn(BAR_GROUP, "[&:not(:has(button))]:hidden")}>
+          {props.callControlsRef && (
+            <div ref={props.callControlsRef} className="flex empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
+          )}
+          {conversation ? (
+            conversation.onDelete && <DeleteThreadButton onDelete={conversation.onDelete} bar />
           ) : (
             <>
               <Button
                 variant="ghost"
                 size="icon"
-                className="flex-none text-muted-foreground"
-                title={t("reader.top.backToLibrary")}
-                aria-label={t("reader.top.backToLibrary")}
-                onClick={props.onCloseReader}
+                className={BAR_CONTROL}
+                disabled={gate.bookThread !== null}
+                title={gate.bookThread ?? BOOK_THREAD}
+                aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
+                onClick={props.onOpenBookThread}
               >
-                <span aria-hidden className="flex [&_svg]:rotate-180">
-                  <IconChevronRight size={18} />
-                </span>
+                <IconBookSparkle size={BAR_ICON} />
               </Button>
-              {/* No title breadcrumb: the book is open in front of the reader, so
-                  its name carries no information and the width is better spent on
-                  the tool group (tight on a phone). */}
-              {props.status && (
-                <span className="ml-1 flex-none text-xs text-[#b45309] sm:ml-3">{props.status}</span>
-              )}
+              <MoreMenu items={moreItems} alert={props.settingsAlert} />
             </>
           )}
         </div>
-
-        {/* Leave the middle clear for Lumen. The tools can scroll on narrow bars. */}
-        {!conversation && (
-        <div className={cn("flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto sm:gap-2", !props.companionShown && "sm:justify-center")}>
-          <PenToolbar
-            orientation="horizontal"
-            tool={props.tool}
-            onToolChange={props.onToolChange}
-            disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
-            omit={omit}
-          />
-        </div>
-        )}
-      </div>
-
-      <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5 min-[900px]:gap-1">
-        {props.update && <div className="mr-1 flex empty:hidden">{props.update}</div>}
-        {props.callControlsRef && (
-          <div ref={props.callControlsRef} className="empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
-        )}
-        {conversation ? (
-          conversation.onDelete && <DeleteThreadButton onDelete={conversation.onDelete} bar />
-        ) : (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="flex-none text-muted-foreground"
-              disabled={gate.bookThread !== null}
-              title={gate.bookThread ?? BOOK_THREAD}
-              aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
-              onClick={props.onOpenBookThread}
-            >
-              <IconBookSparkle size={20} />
-            </Button>
-            <MoreMenu items={moreItems} alert={props.settingsAlert} />
-          </>
-        )}
       </div>
     </>
   );

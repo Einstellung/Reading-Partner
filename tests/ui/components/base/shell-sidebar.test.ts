@@ -12,6 +12,8 @@ import {
   readSidebarCollapsed,
   showsCollapseToggle,
   showsLabels,
+  SIDEBAR_ROW_ACTIVE,
+  sidebarFadeClass,
   sidebarLabelClass,
   sidebarNameClass,
   sidebarNavClass,
@@ -61,8 +63,9 @@ test("the toggle is named for what it does next", () => {
 });
 
 // CSS carries the `atLg` half of the width rule, so the class strings have to
-// say the same thing the rule above does: collapsed carries no `lg:` variant at
-// all, and uncollapsed is the rail plus what `lg:` adds back.
+// say the same thing the rule above does: collapsed carries no `lg:` variant
+// that widens the column or brings text back, and uncollapsed is the rail plus
+// what `lg:` adds back.
 test("the class strings encode the same rule the widths do", () => {
   for (const cls of [
     sidebarNavClass(true),
@@ -75,10 +78,38 @@ test("the class strings encode the same rule the widths do", () => {
   }
   expect(sidebarNavClass(false)).toContain("w-[3.25rem]");
   expect(sidebarNavClass(false)).toContain("lg:w-56");
-  expect(sidebarLabelClass(false)).toContain("lg:inline");
-  expect(sidebarNameClass(false)).toContain("lg:inline");
-  expect(sidebarLabelClass(true)).toBe("hidden");
-  expect(sidebarNameClass(true)).toBe("hidden");
+  expect(sidebarLabelClass(false)).toContain("lg:opacity-100");
+  expect(sidebarNameClass(false)).toContain("lg:opacity-100");
+  expect(sidebarLabelClass(true)).toContain("opacity-0");
+  expect(sidebarNameClass(true)).toContain("opacity-0");
+});
+
+// The width changes in one step (docs/ui/1030: no width transitions on chrome
+// or sidebars); the text fades over the sheet's 250ms with no delay, and is
+// never truncated, so it is clipped by its row instead of re-ellipsized.
+test("the width never transitions and the text fades with no delay", () => {
+  for (const collapsed of [true, false]) {
+    expect(sidebarNavClass(collapsed)).not.toContain("transition");
+    expect(sidebarNavClass(collapsed)).not.toContain("duration");
+    expect(sidebarFadeClass(collapsed)).not.toContain("delay");
+    expect(sidebarFadeClass(collapsed)).toContain("duration-base");
+    expect(sidebarFadeClass(collapsed)).toContain("motion-reduce:transition-none");
+    expect(sidebarLabelClass(collapsed)).not.toContain("truncate");
+    expect(sidebarLabelClass(collapsed)).toContain("whitespace-nowrap");
+  }
+});
+
+// The icons do not slide while the width changes: the row is the same string in
+// both shapes (full width, 12px before the icon), so only the column moves. On
+// the rail the full-width pill is a 44px circle round its icon.
+test("a row is the same box in both shapes and keeps its 44px target", () => {
+  expect(sidebarRowClass(true)).toBe(sidebarRowClass(false));
+  expect(sidebarRowClass(false)).toContain("h-11 w-full min-w-11");
+  expect(sidebarRowClass(false)).toContain("rounded-full px-3");
+  expect(sidebarRowClass(false)).toContain("press-spring");
+  expect(sidebarRowClass(false)).toContain("focus-visible:ring-2");
+  expect(SIDEBAR_ROW_ACTIVE).toContain("bg-sheet");
+  expect(sidebarWordmarkClass(true)).toBe(sidebarWordmarkClass(false));
 });
 
 test("the choice round-trips through one slot", () => {

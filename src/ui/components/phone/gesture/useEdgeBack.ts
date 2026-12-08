@@ -86,6 +86,7 @@ export function useEdgeBack(options: EdgeBackOptions): MutableRefObject<HTMLDivE
         return;
       }
       animator.run(from, width, EXIT_MS, () => {
+        elRef.current?.setAttribute("data-edge-back-settling", "true");
         optionsRef.current.onBack();
         // The pop is a React state update made from a rAF callback, so it is
         // flushed in the microtask before the next frame: by then the screen
@@ -93,7 +94,9 @@ export function useEdgeBack(options: EdgeBackOptions): MutableRefObject<HTMLDivE
         requestAnimationFrame(() => {
           const offset = -Math.min(width * ENTER_OFFSET_FRACTION, ENTER_OFFSET_MAX);
           draw(offset);
-          animator.run(offset, 0, ENTER_MS);
+          animator.run(offset, 0, ENTER_MS, () => {
+            elRef.current?.removeAttribute("data-edge-back-settling");
+          });
         });
       });
     },
@@ -187,6 +190,7 @@ export function useEdgeBack(options: EdgeBackOptions): MutableRefObject<HTMLDivE
     return () => {
       unbind();
       animator.stop();
+      el.removeAttribute("data-edge-back-settling");
     };
   }, [animator, feed]);
 

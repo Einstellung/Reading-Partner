@@ -13,9 +13,10 @@
 // keyboard when one is up. The page under it does not move either way.
 
 import type { ShellKeyboard } from "../common/useKeyboardInset";
+import { CORNER_BODY_PX } from "./corner-drag";
 
-/** The body (72px) and the column's gap above it. */
-export const PANEL_ABOVE_BODY_PX = 72 + 8;
+/** The body and the column's gap above it. */
+export const PANEL_ABOVE_BODY_PX = CORNER_BODY_PX + 8;
 /** What the panel leaves between itself and the keyboard. */
 export const PANEL_KEYBOARD_GAP_PX = 8;
 /** What it leaves between itself and the top of the screen. */

@@ -29,6 +29,7 @@ import type {
   FlowTool,
 } from "../../../../reading/epub/flow/flow-contract";
 import {
+  FLOW_DISPLAY_KEY,
   FLOW_PAPERS,
   flowPaperSwatch,
   readFlowDisplay,
@@ -38,7 +39,10 @@ import {
 import { EDGE_ZONE } from "../gesture/edge-back-gesture";
 import { pageMarks } from "../../../../platform/app/reader-contract";
 import { browserPrefStore } from "../../base/pref-store";
+import { followThemeUntilChosen, hasStoredDisplay } from "./initial-display";
+import { browserTintStore, readAppTheme } from "../../base/paper-tint";
 import { cn } from "../../lib/utils";
+import { useFirstScreenHold } from "../../reader/first-screen";
 import {
   closePhoneBook,
   mergeSavedMarks,
@@ -121,7 +125,13 @@ export default function PhoneReader(props: {
   // This device's view of the text (flow-display.ts). Read once, synchronously,
   // so the column mounts at the size and paper the reader left it at.
   const prefs = useMemo(() => browserPrefStore(window), []);
-  const [display, setDisplay] = useState<FlowDisplay>(() => readFlowDisplay(prefs));
+  const [display, setDisplay] = useState<FlowDisplay>(() =>
+    followThemeUntilChosen(
+      readFlowDisplay(prefs),
+      hasStoredDisplay(prefs, FLOW_DISPLAY_KEY),
+      readAppTheme(browserTintStore(window)),
+    ),
+  );
   const [hint, setHint] = useState(false);
   // The selection and the tapped mark, each with the screen's box as it was
   // when the view reported them: the rects are the viewport's.
@@ -130,6 +140,9 @@ export default function PhoneReader(props: {
   // The marks live in a ref the session reads; this redraws what shows them.
   const [, setMarksVersion] = useState(0);
   const screenRef = useRef<HTMLDivElement | null>(null);
+  // The column the book is drawn in, held until its first screen is painted
+  // and then faded in whole (reader/first-screen.ts).
+  const columnRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<FlowReaderView | null>(null);
   // Every mark the book has, the half the pane cannot hold included: what is
   // written back is this merged with what the pane hands over.
@@ -138,6 +151,9 @@ export default function PhoneReader(props: {
   const lastStateRef = useRef<ViewState | null>(null);
   // Holds a citation's jump until the column can take it (epub-lesson.ts).
   const gate = useMemo(() => createViewGate<FlowReaderView>(), []);
+  // The pane reports in by clearing the status line (onInitialized below); a
+  // book that could not be drawn says so at once.
+  useFirstScreenHold(columnRef, book ? bookId : null, status === null || failed !== null);
 
   const frameNow = useCallback((): ScreenFrame => {
     const r = screenRef.current?.getBoundingClientRect();
@@ -335,13 +351,16 @@ export default function PhoneReader(props: {
   useEffect(() => () => readerWantsLumen.set(false), []);
 
   return (
-    <div className="absolute inset-0">
+    <div className="animate-phone-push absolute inset-0">
     {/* The paper the reader chose is the whole reading screen's, not just the
         column's: the dark one redefines the tokens the bars and the sheets are
         drawn from (styles.css), and the other three leave them alone. */}
     <div
       ref={screenRef}
+      // data-book-frame: the page a cover flies to and back from
+      // (reader/book-flight/flight.ts), as the desktop's reading frame is.
       className="absolute inset-0 overflow-hidden bg-background"
+      data-book-frame=""
       // The strip under the paged view, where the page line sits, is the paper.
       style={{ backgroundColor: flowPaperSwatch(FLOW_PAPERS[display.paper]) }}
       data-reader-paper={display.paper}
@@ -353,6 +372,7 @@ export default function PhoneReader(props: {
       {/* The paged view leaves a strip at the foot for the page line; the
           scrolled column runs under it. */}
       <div
+        ref={columnRef}
         className={cn("absolute inset-x-0 top-0", display.mode === "paged" ? "bottom-6" : "bottom-0")}
       >
         {failed ? (
@@ -422,7 +442,7 @@ export default function PhoneReader(props: {
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-[64%] left-1/2 z-4 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-primary px-4.5 py-3 text-center text-[14px] leading-snug whitespace-nowrap text-primary-foreground opacity-0 shadow-lg transition-opacity duration-300",
+          "pointer-events-none absolute top-[64%] left-1/2 z-4 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-primary px-4.5 py-3 text-center text-[14px] leading-snug whitespace-nowrap text-primary-foreground opacity-0 shadow-overlay transition-opacity duration-300",
           hint && "opacity-90",
         )}
       >

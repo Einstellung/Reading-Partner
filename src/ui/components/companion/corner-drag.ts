@@ -28,8 +28,8 @@ export interface CornerSpot {
 /** The bottom right, which is where the corner has always been. */
 export const CORNER_SPOT_DEFAULT: CornerSpot = { side: "right", lift: 0 };
 
-/** The body's box, as the corner draws it (`h-18 w-18`). */
-export const CORNER_BODY_PX = 72;
+/** The body's box, as the corner draws it (`h-21 w-21`; 72px until v3 found it too small to read as him). */
+export const CORNER_BODY_PX = 84;
 
 /** The corner's own margin from the side edge, where there is no inset (`p*-safe-4`). */
 export const CORNER_EDGE_PX = 16;

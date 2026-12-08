@@ -1,8 +1,8 @@
 // The phone reader's bars (docs/82). Hidden while reading: a tap in the middle
 // of the page brings both, and a turn, a scroll or another tap puts them away.
 //
-// The top bar is the way back, the book, and where the reader is in it. The
-// bottom bar is the three things a reader reaches for: the Outline panel
+// The top bar is the way back, the book, and where the reader is in it, as
+// frosted capsules floating over the page like the iPad's. The bottom bar is the three things a reader reaches for: the Outline panel
 // (outline, marks and prep), the Display sheet, and Learn, which opens the
 // book's lesson (docs/77). There is no pen rack: marking starts from a hold on
 // the words.
@@ -17,11 +17,12 @@
 import { useT } from "../../../../i18n";
 import type { ViewStats } from "../../../../platform/app/reader-contract";
 import type { LessonDot } from "../../../../reading/session/lesson-dot";
-import { IconBookSparkle, IconChevronRight, IconOutline, IconTextSize } from "../../base/icons";
+import { IconBookSparkle, IconChevronLeft, IconOutline, IconTextSize } from "../../base/icons";
+import { inertWhen, useArmedWhenShown } from "../../base/presence";
 import { useComposerSlot } from "../../chat/call/composer-slot";
-import { PHONE_CHROME_ICON, PHONE_CHROME_SURFACE } from "../../common/phone-chrome";
 import { PHONE_KEY_EDGE_PX, PHONE_ROW_PX } from "../../companion/phone-row";
 import { cn } from "../../lib/utils";
+import { BAR_CONTROL, BAR_GROUP, CHROME_SURFACE } from "../../base/chrome";
 import { readerPageText } from "../../reader/reader-page-text";
 import { Button } from "../../ui/button";
 import { OVERLAY_Z } from "../../ui/overlay";
@@ -62,6 +63,9 @@ export default function PhoneReaderBar(props: {
   const lessonUp = !!props.lessonUp;
   const topHidden = hidden && !lessonUp;
   const keyOnly = !!props.overCard || lessonUp;
+  // Out of reach while away, and for a beat after coming back, so the tap that
+  // brought the bar does not also press what appears under it.
+  const armed = useArmedWhenShown(!topHidden);
   const cornerSlot = useComposerSlot();
 
   return (
@@ -78,50 +82,68 @@ export default function PhoneReaderBar(props: {
         />
       )}
 
+      {/* The top bar floats as capsules over the page, the iPad's (base/
+          chrome.ts): the back key on its own, and the book with where the
+          reader is in it. The band around them has no ground and lets a tap
+          through to the page. With Lumen in the row's middle the title gives
+          way and the page line keeps a small capsule beside the back key; on
+          his call card and over the lesson sheet only the back key stands. */}
       <header
         data-reader-chrome="top"
         aria-hidden={topHidden || undefined}
         className={cn(
-          "absolute inset-x-0 top-0 flex items-center gap-1 py-1 transition-transform duration-[240ms] ease-out motion-reduce:transition-none",
-          // On Lumen's call card and over the lesson sheet only the back key shows.
-          !keyOnly && "bg-background/95 backdrop-blur-md",
-          keyOnly ? cn("pointer-events-none", OVERLAY_Z.floatingTop) : "z-5",
-          topHidden && "pointer-events-none -translate-y-full",
+          "pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 transition-[transform,opacity] duration-slow ease-standard motion-reduce:transition-none",
+          !props.lumenRow && "py-2",
+          keyOnly ? OVERLAY_Z.floatingTop : "z-5",
+          topHidden && "-translate-y-[calc(100%+0.5rem)] opacity-0",
         )}
         style={{
           paddingInline: PHONE_KEY_EDGE_PX,
           height: props.lumenRow ? PHONE_ROW_PX : undefined,
-          paddingBottom: props.lumenRow ? 4 : undefined,
         }}
+        {...inertWhen(!armed)}
       >
-        <Button
-          variant="link"
-          size="icon-touch"
-          className={cn("group flex-none rounded-full text-muted-foreground", keyOnly && !topHidden && "pointer-events-auto")}
-          title={lessonUp ? t("phone.bookLesson.backToPage") : t("phone.readerBar.backToShelf")}
-          aria-label={lessonUp ? t("phone.bookLesson.backToPage") : t("phone.readerBar.backToShelf")}
-          onClick={lessonUp ? props.onCloseLesson : props.onBack}
-        >
-          <span className={cn(PHONE_CHROME_ICON, "[&_svg]:rotate-180")} aria-hidden>
-            <IconChevronRight size={18} />
-          </span>
-        </Button>
-        {/* With Lumen in the middle the title gives way, and the page line stays beside the back key. */}
-        {props.lumenRow ? null : (
-          <span className="min-w-0 flex-1 truncate font-display text-[15px] font-medium text-foreground">
-            {props.title}
+        <span className={cn(BAR_GROUP, !armed && "pointer-events-none")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={BAR_CONTROL}
+            title={lessonUp ? t("phone.bookLesson.backToPage") : t("phone.readerBar.backToShelf")}
+            aria-label={lessonUp ? t("phone.bookLesson.backToPage") : t("phone.readerBar.backToShelf")}
+            onClick={lessonUp ? props.onCloseLesson : props.onBack}
+          >
+            <IconChevronLeft size={20} />
+          </Button>
+        </span>
+        {!keyOnly && (
+          <span
+            className={cn(
+              BAR_GROUP,
+              "h-11 min-w-0 gap-2",
+              props.lumenRow
+                ? "max-w-[calc(50%-7.75rem)] shrink px-2.5 coarse:px-2.5"
+                : "flex-1 shrink pr-1.5 pl-3.5 coarse:pr-1.5 coarse:pl-3.5",
+              !armed && "pointer-events-none",
+            )}
+          >
+            {props.lumenRow ? null : (
+              <span className="min-w-0 flex-1 truncate font-display text-body font-medium text-foreground">
+                {props.title}
+              </span>
+            )}
+            <span
+              className={cn(
+                "min-w-0 truncate rounded-full text-meta font-medium whitespace-nowrap text-muted-foreground [font-variant-numeric:tabular-nums]",
+                !props.lumenRow && "bg-muted/70 px-2 py-0.5",
+              )}
+            >
+              {position}
+              {!props.status && pageText.printed && (
+                <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
+              )}
+            </span>
           </span>
         )}
-        <span className={cn(
-          "px-1 text-[12px] whitespace-nowrap text-faint-foreground [font-variant-numeric:tabular-nums]",
-          props.lumenRow ? "max-w-[calc(50%-8rem)] truncate" : "flex-none",
-          keyOnly && "invisible",
-        )}>
-          {position}
-          {!props.status && pageText.printed && (
-            <span className="ml-1.5 text-faint-foreground">{pageText.printed}</span>
-          )}
-        </span>
       </header>
 
       <nav
@@ -130,7 +152,7 @@ export default function PhoneReaderBar(props: {
         aria-label={t("phone.readerBar.tools")}
         aria-hidden={hidden || undefined}
         className={cn(
-          PHONE_CHROME_SURFACE,
+          CHROME_SURFACE,
           "absolute inset-x-3 bottom-3 z-5 mx-auto grid max-w-xs grid-cols-3 px-2 py-1 transition-[translate,opacity] duration-[240ms] ease-out motion-reduce:transition-none",
           hidden && "pointer-events-none translate-y-[calc(100%+0.75rem)] opacity-0",
         )}

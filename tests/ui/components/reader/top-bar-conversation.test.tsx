@@ -40,7 +40,8 @@ const labels = (root: HTMLElement) => [...root.querySelectorAll("button")].map((
 
 test("over the page the bar carries the reading tools and no conversation doors", () => {
   const root = bar(null);
-  expect(labels(root)).toContain("Back to library");
+  // The way out is named for the screen the book came from (base/shell-origin.ts).
+  expect(labels(root)).toContain("Back to Today");
   expect(labels(root)).toContain("Learn this book with AI");
   expect(labels(root)).toContain("More");
   expect(labels(root)).not.toContain("Delete conversation");

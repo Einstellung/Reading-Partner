@@ -11,13 +11,15 @@
 // widths, the label rules and the stored choice are in base/shell-sidebar.ts.
 // This file renders them and binds the events.
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import appIcon from "../../assets/app-icon.png";
 import { useT } from "../../../i18n";
 import { IconBooks, IconGear, IconSidebar, IconToday } from "../base/icons";
 import { shellNavItems, type ShellNavId } from "../base/shell-nav";
+import { rememberShellOrigin } from "../base/shell-origin";
 import {
+  SIDEBAR_ALERT_DOT_CLASS,
   SIDEBAR_ROW_ACTIVE,
   collapseToggleTitle,
   sidebarLabelClass,
@@ -53,7 +55,7 @@ function Row(props: {
       type="button"
       variant="ghost"
       size={null}
-      className={`relative ${sidebarRowClass(props.collapsed)}${
+      className={`${sidebarRowClass(props.collapsed)}${
         props.active ? ` ${SIDEBAR_ROW_ACTIVE}` : ""
       }`}
       // The title is the label a rail cannot show. It never fires on touch,
@@ -110,6 +112,9 @@ export default function AppSidebar(props: {
   const collapsed = props.collapsed;
   const navRef = useRef<HTMLElement | null>(null);
   useSidebarEdge(navRef);
+  // The sidebar is not drawn while a book is open, so it leaves behind which
+  // screen the book was opened from: the reader's way back is named for it.
+  useEffect(() => rememberShellOrigin(props.active), [props.active]);
   const wordmark = (
     <>
       <img src={appIcon} alt="" width={28} height={28} className="h-7 w-7 flex-none rounded-[7px]" />
@@ -120,7 +125,7 @@ export default function AppSidebar(props: {
   return (
     <nav id={SIDEBAR_ID} ref={navRef} aria-label={t("shell.sidebar.sections")} className={sidebarNavClass(collapsed)}>
       <div className={sidebarWordmarkClass(collapsed)}>
-        <div className="flex min-w-0 flex-1 items-center">{wordmark}</div>
+        {wordmark}
       </div>
 
       {shellNavItems().map((item) => (
@@ -145,7 +150,7 @@ export default function AppSidebar(props: {
         onClick={props.onOpenSettings}
       >
         {props.settingsAlert && (
-          <span className="absolute left-6 top-2 h-2 w-2 rounded-full bg-[#b45309] ring-2 ring-shell-ground" />
+          <span className={SIDEBAR_ALERT_DOT_CLASS} />
         )}
       </Row>
     </nav>

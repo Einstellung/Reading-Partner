@@ -6,6 +6,8 @@
 import { useT, type Translate } from '../../../i18n';
 import { IconAskHere, IconHighlight, IconPointer } from '../base/icons';
 import { Button } from '../ui/button';
+import { cn } from '../lib/utils';
+import { BAR_CONTROL, BAR_CONTROL_ON, BAR_ICON } from '../base/chrome';
 import type { Tool, ToolType } from './types';
 
 interface PenToolbarProps {
@@ -36,7 +38,7 @@ function tools(t: Translate): { type: ToolType; label: string; Icon: (p: { size?
 	];
 }
 
-const CARD = 'rounded-xl border border-black/10 bg-popover shadow-lg';
+const CARD = 'rounded-2xl border border-glass-border bg-glass shadow-overlay backdrop-blur-md';
 
 export default function PenToolbar({
 	tool,
@@ -55,35 +57,31 @@ export default function PenToolbar({
 		onToolChange({ type: type === tool.type ? 'none' : type, color: tool.color });
 	}
 
-	// Horizontal lives inside the header bar (the header is its surface); the
-	// vertical variant is a free-floating card.
+	// Horizontal lives inside the top bar's tool capsule and speaks its control
+	// language (base/chrome.ts); the vertical variant is a free-floating frosted
+	// card beside the page.
 	const rack = horizontal
-		? 'inline-flex flex-row items-center gap-0.5 p-0.5 select-none'
+		? 'inline-flex flex-row items-center gap-0.5 select-none'
 		: `inline-flex flex-col items-center gap-1 p-1.5 select-none ${CARD}`;
-	const toolSize = (horizontal ? 'h-8 w-8' : 'h-9 w-9') + ' coarse:h-11 coarse:w-11';
-	// One selected state for the whole rack: --secondary, the neutral fill this
-	// app gives a control that is standing on. The AI pen keeps an accent of its
-	// own in the resting state (--accent-line) rather than a second selected
-	// colour.
-	// `can-hover:hover:bg-secondary` is not a no-op: it holds the selected fill
-	// against the ghost variant's hover fill, and has to repeat the modifier chain
-	// exactly to replace it (docs/pitfall/78).
-	// The navigation lock is a latch, not a tool, so its pressed state carries an
-	// extra inset ring — it has to read as held down across a whole reading
-	// session, not just as "most recently tapped".
-	// A dim tool drops the accent and the ghost variant's hover fill — the
-	// modifier chain has to repeat exactly to replace it (docs/pitfall/78). The
-	// 40% is the Button's own disabled opacity.
 	const toolBtn = (active: boolean, type: ToolType, off: boolean) =>
-		`rounded-lg ${toolSize} ` +
-		(off
-			? 'text-neutral-700 can-hover:hover:bg-transparent'
-			: active
-				? 'bg-secondary text-secondary-foreground can-hover:hover:bg-secondary' +
-					(type === 'navlock' ? ' ring-2 ring-inset ring-primary' : '')
-				: type === 'ai'
-					? 'text-accent-line'
-					: 'text-neutral-700');
+		horizontal
+			? cn(
+					BAR_CONTROL,
+					off
+						? 'text-foreground can-hover:hover:bg-transparent'
+						: active
+							? [BAR_CONTROL_ON, type === 'navlock' && 'ring-2 ring-inset ring-primary']
+							: type === 'ai' && 'text-accent-line can-hover:hover:text-accent-line',
+				)
+			: 'rounded-lg ' +
+				(off
+					? 'text-foreground can-hover:hover:bg-transparent'
+					: active
+						? 'bg-secondary text-secondary-foreground can-hover:hover:bg-secondary' +
+							(type === 'navlock' ? ' ring-2 ring-inset ring-primary' : '')
+						: type === 'ai'
+							? 'text-accent-line can-hover:hover:bg-muted/70'
+							: 'text-muted-foreground can-hover:hover:bg-muted/70 can-hover:hover:text-foreground');
 
 	return (
 		<div
@@ -99,9 +97,7 @@ export default function PenToolbar({
 						key={type}
 						type="button"
 						variant="ghost"
-						// The rack sets its own square geometry, so no size variant: the
-						// table's `icon` is 32px and these are 32 or 36 by orientation.
-						size={null}
+						size={horizontal ? 'icon' : 'icon-lg'}
 						className={toolBtn(tool.type === type, type, why !== undefined)}
 						disabled={why !== undefined}
 						title={why ?? label}
@@ -109,7 +105,7 @@ export default function PenToolbar({
 						aria-pressed={tool.type === type}
 						onClick={() => pickTool(type)}
 					>
-						<Icon size={20} />
+						<Icon size={horizontal ? BAR_ICON : 20} />
 					</Button>
 				);
 			})}

@@ -49,8 +49,8 @@ test("every row is named whether or not its label is showing", () => {
 });
 
 test("every row and the sheet toggle are 44px touch targets", () => {
-  expect(render().match(/h-11 w-11/g)?.length).toBe(3);
-  expect(render({ collapsed: true }).match(/h-11 w-11/g)?.length).toBe(3);
+  expect(render().match(/h-11 w-full min-w-11/g)?.length).toBe(3);
+  expect(render({ collapsed: true }).match(/h-11 w-full min-w-11/g)?.length).toBe(3);
   expect(renderToggle(false)).toContain("coarse:h-11 coarse:w-11");
 });
 
@@ -69,9 +69,9 @@ test("the wordmark is the app icon and the app's name", () => {
 test("collapsed drops the labelled column entirely", () => {
   const html = render({ collapsed: true });
   expect(html).not.toContain("lg:w-56");
-  expect(html).not.toContain("lg:inline");
+  expect(html).not.toContain("lg:opacity-100");
   expect(render()).toContain("lg:w-56");
-  expect(render()).toContain("lg:inline");
+  expect(render()).toContain("lg:opacity-100");
 });
 
 // One toggle, named for what it will do, and hidden below `lg` where the

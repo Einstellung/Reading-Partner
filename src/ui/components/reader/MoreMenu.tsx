@@ -1,11 +1,14 @@
-// MoreMenu: the reader top bar's overflow ("More") control. A neutral chevron
-// button that opens a small dropdown holding low-frequency controls (fit width,
-// zoom, paged flip, settings). The caller supplies the rows; Radix owns the
+// MoreMenu: the reader top bar's overflow ("More") control. A chevron button
+// in the bar's control language (base/chrome.ts) that opens a small dropdown
+// holding low-frequency controls (fit width, zoom, paged flip, settings). The caller supplies the rows; Radix owns the
 // mechanics — outside press, Escape, focus, arrow keys and typeahead.
 
 import { useRef, useState } from "react";
 import { useT } from "../../../i18n";
 import { IconChevronDown } from "../base/icons";
+import { cn } from "../lib/utils";
+import { Button } from "../ui/button";
+import { BAR_CONTROL, BAR_CONTROL_OPEN, BAR_DOT, BAR_ICON } from "../base/chrome";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -61,13 +64,11 @@ export default function MoreMenu({ items, alert }: { items: MoreItem[]; alert?: 
 	return (
 		<DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
 			<DropdownMenuTrigger asChild>
-				<button
+				<Button
 					type="button"
-					className={
-						"relative flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground " +
-						"cursor-pointer can-hover:hover:bg-black/5 coarse:h-11 coarse:w-11 " +
-						"data-[state=open]:bg-black/5 data-[state=open]:text-foreground"
-					}
+					variant="ghost"
+					size="icon"
+					className={cn(BAR_CONTROL, BAR_CONTROL_OPEN)}
 					title={alert ? t("reader.more.buttonAlert") : t("reader.more.button")}
 					aria-label={alert ? t("reader.more.buttonAlert") : t("reader.more.button")}
 					onPointerDown={(e) => {
@@ -76,23 +77,21 @@ export default function MoreMenu({ items, alert }: { items: MoreItem[]; alert?: 
 					}}
 					onClick={() => setOpen(!wasOpen.current)}
 				>
-					<IconChevronDown size={18} />
+					<IconChevronDown size={BAR_ICON} />
 					{/* Settings lives in here, so a Settings-level warning rides the
 					    trigger the same way it rides the gear on the home headers. */}
-					{alert && (
-						<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-[#b45309] ring-2 ring-background" />
-					)}
-				</button>
+					{alert && <span className={cn(BAR_DOT, "bg-status-warning")} />}
+				</Button>
 			</DropdownMenuTrigger>
 
 			<DropdownMenuContent
 				align="end"
 				sideOffset={4}
-				className="flex w-56 flex-col gap-0.5 rounded-lg border-black/10 p-1 shadow-lg"
+				className="flex w-56 flex-col gap-rows rounded-lg border-border p-1 shadow-overlay"
 			>
 				{items.map((item, i) => {
 					if (item.kind === "divider") {
-						return <DropdownMenuSeparator key={`d${i}`} className="mx-0 my-1 bg-black/10" />;
+						return <DropdownMenuSeparator key={`d${i}`} className="mx-0 my-1 bg-border-subtle" />;
 					}
 					const Icon = item.icon;
 					const on = item.kind === "toggle" && item.on;
@@ -110,7 +109,7 @@ export default function MoreMenu({ items, alert }: { items: MoreItem[]; alert?: 
 							{item.kind === "toggle" && (
 								<span
 									className={
-										"flex-none text-[11px] font-medium " +
+										"flex-none text-meta font-medium " +
 										(item.on ? "text-secondary-foreground" : "text-faint-foreground")
 									}
 								>

@@ -44,6 +44,7 @@ import { voiceStartFeedback, voiceStopFeedback } from "../../../platform/app/hap
 import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
 import { IconClose, IconCollapseDiagonal, IconExpand, IconExpandDiagonal, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
+import { BAR_CONTROL, BAR_GROUP, BAR_GROUP_TOUCH, BAR_ICON } from "../base/chrome";
 import { SHEET_INSET } from "../base/shell-sheet";
 import { COLUMN_CENTRE, sidebarEdge } from "../base/sidebar-edge";
 import { useCompanionName } from "../base/use-companion-name";
@@ -115,9 +116,10 @@ const SAFE_TOP = "env(safe-area-inset-top)";
 const SAFE_LEFT = "env(safe-area-inset-left)";
 const SAFE_RIGHT = "env(safe-area-inset-right)";
 const VOICE_NOTE_MS = 4000;
-const SOFT_SURFACE = "rounded-full bg-popover shadow-[0_3px_16px_rgb(37_41_34/0.08)]";
-const CALL_SURFACE = "relative isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-popover before:shadow-[0_3px_16px_rgb(37_41_34/0.09)] coarse:before:inset-1";
-const CALL_BUTTON = "text-muted-foreground can-hover:hover:bg-muted/65 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring";
+const SOFT_SURFACE = "rounded-full bg-popover shadow-[0_3px_16px_rgb(0_0_0/0.08)]";
+// The call keys are the bar's controls (base/chrome.ts), with the inset focus
+// ring a key filling its capsule needs.
+const CALL_BUTTON = `${BAR_CONTROL} focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring`;
 const MIC_STROKE = "[&_rect]:fill-none [&_rect]:stroke-current [&_rect]:stroke-[1.4]";
 
 const FIGURE_SMALL = { "--companion-figure-inset": `-${PHONE_ART_INSET_PX}px` } as CSSProperties;
@@ -430,11 +432,15 @@ export function LumenTop({
 		</div>
 	);
 
-	const sizeKey = (expanded: boolean, inCapsule = false) => (
+	// A key standing alone is a capsule of one, the phone's at its touch size
+	// at every pointer; in the reader bar the keys join the bar's capsule.
+	const keyGroup = asPhone ? BAR_GROUP_TOUCH : BAR_GROUP;
+	const keySize = inBar ? "icon" : asPhone ? "icon-touch" : "icon";
+	const sizeKeyButton = (expanded: boolean) => (
 		<Button
 			type="button"
 			variant="ghost"
-			size="float"
+			size={keySize}
 			aria-label={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 			title={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 			onClick={() => {
@@ -442,11 +448,13 @@ export function LumenTop({
 				else setFull(!expanded);
 			}}
 			data-lumen={expanded ? "shrink" : "expand"}
-			className={inCapsule ? CALL_BUTTON : cn(CALL_SURFACE, CALL_BUTTON)}
+			className={CALL_BUTTON}
 		>
 			{expanded ? <IconShrink size={16} /> : <IconExpand size={16} />}
 		</Button>
 	);
+	const sizeKey = (expanded: boolean, inCapsule = false) =>
+		inCapsule ? sizeKeyButton(expanded) : <span className={keyGroup}>{sizeKeyButton(expanded)}</span>;
 
 	const closeKey = !wideFull && dismissConversation && (
 		<div
@@ -456,18 +464,20 @@ export function LumenTop({
 				left: `calc(${asPhone ? SAFE_LEFT : sidebarEdge(SAFE_LEFT)} + ${PHONE_KEY_EDGE_PX}px)`,
 			}}
 		>
-			<Button
-				type="button"
-				variant="ghost"
-				size="float"
-				aria-label={t("shell.door.close")}
-				title={t("shell.door.close")}
-				onClick={dismissConversation}
-				data-lumen="close"
-				className={cn(CALL_SURFACE, CALL_BUTTON)}
-			>
-				<IconClose size={18} />
-			</Button>
+			<span className={keyGroup}>
+				<Button
+					type="button"
+					variant="ghost"
+					size={keySize}
+					aria-label={t("shell.door.close")}
+					title={t("shell.door.close")}
+					onClick={dismissConversation}
+					data-lumen="close"
+					className={CALL_BUTTON}
+				>
+					<IconClose size={BAR_ICON} />
+				</Button>
+			</span>
 		</div>
 	);
 
@@ -497,17 +507,17 @@ export function LumenTop({
 			)}
 			style={inBar ? undefined : { top: rowKeyTop, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px + ${SHEET_INSET})` }}
 		>
-			<div data-lumen="capsule" className={cn(!inBar && CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
+			<div data-lumen="capsule" className={cn(inBar ? "flex items-center gap-0.5" : keyGroup, live && !inBar && "flex-col")}>
 				{inBar && canExpand && sizeKey(false, true)}
 				{live ? (
 					<>
-						<Button type="button" variant="ghost" size="float" aria-label={t("shell.companion.hangUp")} title={t("shell.companion.hangUp")} onClick={endCall} data-lumen="end" className={cn(CALL_BUTTON, "text-destructive")}>
+						<Button type="button" variant="ghost" size={keySize} aria-label={t("shell.companion.hangUp")} title={t("shell.companion.hangUp")} onClick={endCall} data-lumen="end" className={cn(CALL_BUTTON, "text-destructive")}>
 							<span aria-hidden className="rotate-[135deg]"><IconPhone size={18} /></span>
 						</Button>
 						<Button
 							type="button"
 							variant="ghost"
-							size="float"
+							size={keySize}
 							aria-pressed={muted}
 							aria-label={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
 							title={muted ? t("shell.companion.unmute") : t("shell.companion.mute")}
@@ -522,7 +532,7 @@ export function LumenTop({
 							<Button
 								type="button"
 								variant="ghost"
-								size="float"
+								size={keySize}
 								aria-label={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 								title={t(expanded ? "shell.door.shrink" : "shell.door.expand")}
 								onClick={() => setExpanded((now) => !now)}
@@ -537,13 +547,15 @@ export function LumenTop({
 					<Button
 						type="button"
 						variant="ghost"
-						size="float"
+						size={keySize}
 						aria-label={t("shell.companion.call", { name: companionName })}
 						title={t("shell.companion.call", { name: companionName })}
-						aria-disabled={speaks ? undefined : true}
+						// Drawn at full ink even without a voice: it still answers a
+						// press (the line saying why there is no call), and a key at
+						// half opacity alone on a page read as an empty capsule.
 						onClick={startCall}
 						data-lumen="call"
-						className={cn(CALL_BUTTON, !speaks && "opacity-50")}
+						className={CALL_BUTTON}
 					>
 						<IconPhone size={18} />
 					</Button>
@@ -642,6 +654,9 @@ export function LumenTop({
 		<div
 			data-lumen-circle={stage === "idle" ? "idle" : "call"}
 			data-lumen-stage={stage}
+			// Centred over the column beside the sidebar: carried when it moves (base/shell-motion.ts).
+			data-shell-flip={asPhone ? undefined : ""}
+			data-flip-anchor="center"
 			// The card sits a layer under the keys, so the screen's corner key can stand on it.
 			className={cn("pointer-events-none fixed", asPhone && "inset-x-0", hidden && "invisible", card ? OVERLAY_Z.floating : OVERLAY_Z.floatingTop)}
 			style={asPhone ? { ...FIGURE_SMALL, top: SAFE_TOP } : {
@@ -662,8 +677,8 @@ export function LumenTop({
 				className={cn(
 					"absolute left-1/2 origin-top bg-card motion-safe:transition-[opacity,translate,scale,top,width,height,border-radius,box-shadow]",
 					card
-						? "pointer-events-auto touch-none bg-[radial-gradient(ellipse_70%_62%_at_50%_58%,oklch(from_var(--color-primary)_l_c_h_/_0.13),transparent_72%)] shadow-[0_0_0_0_transparent,0_14px_36px_-14px_rgb(37_41_34/0.16)]"
-						: "bg-[radial-gradient(circle,var(--color-card)_42%,oklch(from_var(--color-primary)_l_c_h_/_0.10))] shadow-[0_0_0_5px_oklch(from_var(--color-card)_l_c_h_/_0.55),0_6px_28px_rgb(37_41_34/0.12)]",
+						? "pointer-events-auto touch-none bg-[radial-gradient(ellipse_70%_62%_at_50%_58%,oklch(from_var(--color-primary)_l_c_h_/_0.13),transparent_72%)] shadow-[0_0_0_0_transparent,0_14px_36px_-14px_rgb(0_0_0/0.16)]"
+						: "bg-[radial-gradient(circle,var(--color-card)_42%,oklch(from_var(--color-primary)_l_c_h_/_0.10))] shadow-[0_0_0_5px_oklch(from_var(--color-card)_l_c_h_/_0.55),0_6px_28px_rgb(0_0_0/0.12)]",
 					CALL_CIRCLE_MOTION,
 					!asPhone && circleLive && "pointer-events-auto",
 					stage === "idle" && "opacity-0",
@@ -749,6 +764,8 @@ export function LumenTop({
 
 			{circleForm ? callCircle : (
 				<div
+					data-shell-flip={columnAxis ? "" : undefined}
+					data-flip-anchor="center"
 					className={cn(
 						"pointer-events-none left-1/2 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[top] motion-safe:duration-300",
 						wideFull ? "absolute" : "fixed",
@@ -774,7 +791,7 @@ export function LumenTop({
 										width: barCall.halo,
 										height: barCall.halo,
 										marginLeft: -barCall.halo / 2,
-										boxShadow: `0 0 0 ${BAR_HALO_RING_PX}px oklch(from var(--color-card) l c h / 0.55), 0 1px 6px rgb(37 41 34 / 0.10)`,
+										boxShadow: `0 0 0 ${BAR_HALO_RING_PX}px oklch(from var(--color-card) l c h / 0.55), 0 1px 6px rgb(0 0 0 / 0.10)`,
 										// A string: React would put "px" after a bare number (docs/pitfall 788).
 										scale: `${barCall.haloScale}`,
 									}}
@@ -799,6 +816,7 @@ export function LumenTop({
 
 			{(canShrink || (canExpand && !inBar && !doorOpen)) && (
 				<div
+					data-shell-flip={wideFull ? undefined : ""}
 					className={cn("fixed", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
 					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`, left: wideFull ? `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` : `calc(${sidebarEdge(`calc(${SAFE_LEFT} + 50px)`)} + ${PHONE_KEY_EDGE_PX}px)` }}
 				>
