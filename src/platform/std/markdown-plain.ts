@@ -1,7 +1,9 @@
 // A markdown reply read as plain text, for a slot that shows a line of it
 // rather than rendering it: a card in the box, a cover. Not a markdown parser —
 // it knows the shapes a model's reply comes in and takes the marks off them.
-// Pure, and this file imports nothing.
+// Pure; imports only its sibling inline-math.ts.
+
+import { mathSpans } from "./inline-math";
 
 // A reading reply's citation shorthand: [p.12], [pp. 3-4], [p.3 "quote"],
 // [fig:3]. Outside the book there is nothing to jump to, so it goes, with the
@@ -103,7 +105,26 @@ function plainInline(text: string): string {
   return out + unmark(text.slice(at));
 }
 
+// Math keeps what is in it too: `$x^*$ and $y^*$` is two formulas, not an
+// emphasis. Each span is swapped for one private-use character while the marks
+// come off, so emphasis around a formula still closes, then put back.
 function unmark(text: string): string {
+  const spans = /[\uE000-\uF8FF]/.test(text) ? [] : mathSpans(text);
+  if (spans.length === 0 || spans.length > 0x1900) return unmarkPlain(text);
+  let held = "";
+  let at = 0;
+  spans.forEach((span, n) => {
+    held += text.slice(at, span.start) + String.fromCharCode(0xe000 + n);
+    at = span.end;
+  });
+  held += text.slice(at);
+  return unmarkPlain(held).replace(/[\uE000-\uF8FF]/g, (c) => {
+    const span = spans[c.charCodeAt(0) - 0xe000];
+    return text.slice(span.start, span.end);
+  });
+}
+
+function unmarkPlain(text: string): string {
   return text
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")

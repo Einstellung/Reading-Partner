@@ -62,3 +62,9 @@ test("code keeps what is in it", () => {
 test("an unclosed fence runs to the end", () => {
   expect(plainBlocks("```\nopen code")).toEqual(["open code"]);
 });
+
+test("math keeps its marks, emphasis around it still comes off", () => {
+  expect(plainBlocks("共轭 $x^*$ 和 $y^*$ 都是")).toEqual(["共轭 $x^*$ 和 $y^*$ 都是"]);
+  expect(plainBlocks("**结论：$a_1 = b_1$ 成立**")).toEqual(["结论：$a_1 = b_1$ 成立"]);
+  expect(plainBlocks("$$x*y*z$$ and \\(a*b*c\\)")).toEqual(["$$x*y*z$$ and \\(a*b*c\\)"]);
+});
