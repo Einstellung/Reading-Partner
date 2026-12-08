@@ -164,6 +164,8 @@ className={cn(OVERLAY_SAFE.centered, "fixed top-[50%] left-[50%] ...", className
 
 `asChild` 干脆不过 `cn()`，它把两串 className 拼起来（坑 87）。用 `asChild` 保住原来的标签时，样式写在包装组件上而不是子元素上。
 
+**动效**（v2.0）。进出动画也从 `ui/overlay.tsx` 拿：`OVERLAY_MOTION.backdrop / centered / anchored / sheet / page`，和 `OVERLAY_SAFE` 一样用 `cn()` 拼进去。进场走弹簧（`styles.css` 的 `overlay-enter-spring`：`--duration-spring` + `--ease-spring`，配 `zoom-in-96`，锚定型从 Radix 给的 transform origin 长出来；`sheet-enter-spring`：`--ease-spring-soft`，不过冲，sheet 不会离开底边，滑入时不透明），退场仍是 `overlay-exit` / `sheet-exit`。背板只淡入，全屏页只淡入不缩放（它不 Portal，里面有 fixed 浮层）。减少动效要写成 `motion-reduce:data-[state=open]:animate-none`：裸的 `motion-reduce:animate-none` 特异性低于 `data-[state=open]:animate-in`，以前一直没生效。sheet 拖拽松手后的回弹同样走 `--ease-spring-soft`（`base/sheet-drag.ts`）。
+
 **层级登记**。content 组件的 children 里放一个 `<OverlayLayer />`，它不渲染 DOM，只在挂载期间给 `base/overlay-layer.ts` 的计数加一。放在 children 里而不是组件顶层：AlertDialogContent 一直在树上，真正随开关挂载卸载的是 Portal 里那棵。
 
 计数是给应用自己那批「点外面就关」的浮层看的（`CallBubble`、`AnnotationPopup`，第三版还有 `MoreMenu`、`SourcesPage` 的 HealthDot、`PenToolbar`）。它们用 `ref.contains(e.target)` 判断，而 Portal 出去的子树永远不在那个 ref 里，于是落在对话框按钮上的那一按被读成「按在外面」，气泡先关掉，按钮再也收不到 click。改成先问一句 `if (overlayLayerOpen()) return;`：有层开着的时候，任何一按都属于那一层。用计数不用 DOM 归属，是因为要挡住的不只是 content，还有背板和 popper 的包装节点。

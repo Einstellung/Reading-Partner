@@ -44,6 +44,8 @@
 | 出 Android 包、签名、对齐 | Android 构建与签名 |
 | 桌面 webview 行为异常 | WebKit / webview |
 | 画光晕、阴影、模糊之类的装饰效果 | WebKit / webview |
+| 开书合书的覆盖层动画 | WebKit / webview |
+| 侧栏开合、复制页面区做过渡动画 | EmbedPDF 引擎 + WebKit / webview |
 | 用 transform 让一个 SVG 形状变形、压平一条描边 | WebKit / webview |
 | 隐藏 webview 取正文、反爬、UA、站点登录与退出 | WebKit / webview + 网络与 CSP |
 | 渲染链接、点外链、开系统浏览器 | WebKit / webview |
@@ -88,6 +90,7 @@
 
 ## EmbedPDF 引擎
 
+- [1031-a-copied-page-image-draws-broken](./embedpdf/1031-a-copied-page-image-draws-broken.md) — 复制页面区做动画，PDF 的副本全是破图：渲染层在 `onLoad` 里就 revoke 了每张光栅图的 `blob:` URL，复制出的 `<img>` 加载不到。副本里的图换成 `drawImage(原图)` 画好的 canvas，只画动画里看得见的部分。
 - [753-opening-a-book-does-not-make-its-reader-ready](./embedpdf/753-opening-a-book-does-not-make-its-reader-ready.md) — 跨书红盒卡片能打开划线对话，书页却仍停在开书位置。`openBook` 返回时 EPUB 引擎可能还没交出 `onView`，跳页和选中划线要等阅读器就绪，验收时回到书页核对落点。
 - [19-embedpdf-initialdocuments-hang](./embedpdf/19-embedpdf-initialdocuments-hang.md) — initialDocuments 卡 loading，改成 init 后显式 openDocumentBuffer
 - [20-embedpdf-renderlayer-eats-pointer](./embedpdf/20-embedpdf-renderlayer-eats-pointer.md) — RenderLayer 的 img 吃指针事件，划词失效，需 pointerEvents:none
@@ -361,6 +364,9 @@
 
 ## WebKit / webview
 
+- [1024-the-press-task-renders-before-the-overlay-is-drawn](./webview/1024-the-press-task-renders-before-the-overlay-is-drawn.md) — 开书覆盖层在 click 里 3 ms 建好，第一帧却晚 45–80 ms：同一任务里 React 同步渲染阅读器或首页。按下的任务只建覆盖层起动画，其余等 scrim 不透明后再做；交给合成器后主线程长任务不再卡动画。emphasized 曲线起点速度为零，动画从 32 ms 起播。
+- [1032-frame-callbacks-on-time-while-frames-drop](./webview/1032-frame-callbacks-on-time-while-frames-drop.md) — 用 rAF 间隔判断"提交的代价过去了"再开始动画，iPad 上放行后头几帧仍被合成器丢掉：光栅和 GPU 上传不在主线程，回调照样准时，20ms 的阈值在 120Hz 下也放过了丢帧。按最短帧间隔的 1.5 倍判准时，另加 64ms 下限、160ms 上限，动画区间内丢帧归零。
+- [1022-a-commit-before-the-update-callback-lands-in-the-old-picture](./webview/1022-a-commit-before-the-update-callback-lands-in-the-old-picture.md) — `startViewTransition` 先拍旧快照再调更新回调，中间照常提交的状态会进旧快照：开书时会话第二次报同一书名被直接 `setTitle`，封面变形变成阅读框到阅读框、全屏白板。同一件事的后续更新在回调前丢掉，验证读组的起止关键帧。
 - [1018-a-cold-gstreamer-registry-stalls-webkitgtk-visual-capture](./webview/1018-a-cold-gstreamer-registry-stalls-webkitgtk-visual-capture.md) — 空 `XDG_CACHE_HOME` 下 WebKitGTK 首次采集交互图截图时扫描 GStreamer 插件，主页面停帧约 1.79 秒。Linux 无头验收先在同一隔离缓存下运行 `gst-inspect-1.0 coreelements`，停帧降至 54 毫秒。
 - [1017-forcing-loss-of-an-already-lost-webgl-context-warns](./webview/1017-forcing-loss-of-an-already-lost-webgl-context-warns.md) — 立方体图的显式清理和帧运行时的兜底重复释放同一个 WebGL 上下文，预检卸载 4 帧报警 4 次。兜底用 `isContextLost()` 检查后降到 0 次。
 - [1014-a-restored-svg-can-paint-one-rgb-code-off](./webview/1014-a-restored-svg-can-paint-one-rgb-code-off.md) — 无头 Chromium 剪切图从末尾恢复到相同 SVG DOM，28,800 个像素中 826 个最多相差一级 RGB；往返测试核对 DOM 指纹和允许一级误差的像素，判可见变化使用更高阈值。
