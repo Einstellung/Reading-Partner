@@ -497,7 +497,7 @@ export function LumenTop({
 			)}
 			style={inBar ? undefined : { top: rowKeyTop, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px + ${SHEET_INSET})` }}
 		>
-			<div data-lumen="capsule" className={cn(!inBar && CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
+			<div data-lumen="capsule" className={cn(CALL_SURFACE, "flex", live && !inBar && "flex-col")}>
 				{inBar && canExpand && sizeKey(false, true)}
 				{live ? (
 					<>
@@ -558,7 +558,7 @@ export function LumenTop({
 			attention={call.attention}
 			work={call.work}
 			narrating={call.narrating}
-			still={(inReader && !live) || atHome}
+			still={atHome}
 			label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
 			aria-haspopup={asPhone && live ? undefined : "dialog"}
 			aria-expanded={asPhone ? (live || pageUp || phoneCallScreen) : pageUp}
