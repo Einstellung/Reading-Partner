@@ -165,6 +165,8 @@ export default {
   "today.afternoon": "좋은 오후예요",
   "today.evening": "좋은 저녁이에요",
   "today.progress": "읽기 진행률",
+  "today.recap": "지난번 이야기: {topic} · {page} 페이지",
+  "today.recapPage": "{page} 페이지까지 읽었어요",
 
   "license.signIn.title": "Lumen을 사용하려면 로그인하세요",
   "license.signIn.body": "Lumen을 쓰려면 계정이 필요합니다. 책과 대화는 내 Google Drive에 그대로 있습니다.",

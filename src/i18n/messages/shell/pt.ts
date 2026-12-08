@@ -169,6 +169,8 @@ export default {
   "today.afternoon": "Boa tarde",
   "today.evening": "Boa noite",
   "today.progress": "Progresso da leitura",
+  "today.recap": "Da última vez: {topic}, pág. {page}",
+  "today.recapPage": "Você parou na pág. {page}",
 
   "license.signIn.title": "Entre para usar o Lumen",
   "license.signIn.body": "O Lumen precisa de uma conta. Seus livros e conversas continuam no seu próprio Google Drive.",

@@ -18,7 +18,7 @@ import { coverFailurePath, type CoverFailure } from "../reading/covers/cover-cac
 import { parseEpub } from "../reading/epub/file/parse";
 import { fulltextFrom } from "../reading/epub/fulltext";
 import { paginationFile, parsePagination } from "../reading/epub/pagination-store";
-import { openDoubtFile, openDoubtRevision, type OpenDoubtCheck } from "../reading/session/open-doubt";
+import { recapFile, recapRevision, type RecapCheck } from "../reading/session/recap";
 import type { Scenario, ScenarioMessage } from "./scenario";
 
 export interface SeedFile {
@@ -192,24 +192,23 @@ export async function seedFiles(
       };
     }
     out.push({ path: threadFileName(book.hash), bytes: JSON.stringify({ threads }, null, 2) });
-    const saved = scenario.reading[key]?.openDoubt;
+    const saved = scenario.reading[key]?.recap;
     if (saved) {
       const thread = Object.values(threads).find((one) =>
         saved.annotationId ? one.annotationId === saved.annotationId : one.book);
-      if (!thread) throw new Error(`demo open doubt names a missing thread for ${key}`);
-      const check: OpenDoubtCheck = {
+      if (!thread) throw new Error(`demo recap names a missing thread for ${key}`);
+      const check: RecapCheck = {
         threadId: thread.id,
-        revision: await openDoubtRevision(thread),
+        revision: await recapRevision(thread),
         locale: saved.locale,
-        doubt: {
+        recap: {
           bookId: book.hash,
           threadId: thread.id,
-          page: scenario.reading[key].page,
-          line: saved.line,
+          topic: saved.topic,
           createdAt: now - saved.minutesAgo * MINUTE,
         },
       };
-      out.push({ path: openDoubtFile(book.hash), bytes: JSON.stringify(check, null, 2) });
+      out.push({ path: recapFile(book.hash), bytes: JSON.stringify(check, null, 2) });
     }
   }
 

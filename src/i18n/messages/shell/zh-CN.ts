@@ -164,6 +164,8 @@ export default {
   "today.afternoon": "下午好",
   "today.evening": "晚上好",
   "today.progress": "阅读进度",
+  "today.recap": "上次聊到{topic}，读到第 {page} 页",
+  "today.recapPage": "上次读到第 {page} 页",
 
   "license.signIn.title": "登录后使用 Lumen",
   "license.signIn.body": "Lumen 需要一个账号。你的书和对话仍在你自己的 Google Drive 里。",

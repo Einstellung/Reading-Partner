@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { startOpenDoubtJobs } from "../../../reading/session/open-doubt-live";
+import { startRecapJobs } from "../../../reading/session/recap-live";
 
-export function useOpenDoubtJobs(bookId: string | null, enabled: boolean): void {
-  const jobs = useRef<ReturnType<typeof startOpenDoubtJobs> | null>(null);
+export function useRecapJobs(bookId: string | null, enabled: boolean): void {
+  const jobs = useRef<ReturnType<typeof startRecapJobs> | null>(null);
   useEffect(() => {
     if (!enabled || import.meta.env?.VITE_DEMO === "1") return;
-    const running = startOpenDoubtJobs();
+    const running = startRecapJobs();
     jobs.current = running;
     return () => {
       jobs.current = null;

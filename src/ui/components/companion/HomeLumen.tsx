@@ -1,6 +1,6 @@
 // Lumen on Today's hero, drawn into the hero's two slots (home-lumen.ts): his
-// head peeking out from behind the cover, with a book question or a box card
-// beside him. The bubble and the head open the same conversation.
+// head peeking out from behind the cover, with a bubble beside him saying
+// where the reader left off. The bubble opens the book at that page.
 //
 // He stays mounted while a call or his conversation puts him back at the top,
 // faded out, so the two hand over in one crossfade instead of a jump.
@@ -11,7 +11,6 @@ import { cloneElement, useEffect, useRef, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/utils";
-import { CoverText } from "../markdown/CoverText";
 import type { CompanionProps } from "./Companion";
 import type { HomeLumenSlots } from "./home-lumen";
 
@@ -46,7 +45,6 @@ export function HomeLumen({
 	phone,
 	avatar,
 	line,
-	doubt,
 	onTap,
 }: {
 	slots: HomeLumenSlots;
@@ -54,12 +52,11 @@ export function HomeLumen({
 	phone: boolean;
 	avatar: ReactElement<CompanionProps>;
 	line: string | null;
-	doubt: boolean;
 	onTap: () => void;
 }) {
 	// While he is away (in a call's circle) the bubble keeps its last line, faded
 	// out, so the hero's layout, which follows whether a bubble is there, holds
-	// still when the call delivers the box card and the line goes.
+	// still while he is gone.
 	const lastLine = useRef(line);
 	if (line !== null) lastLine.current = line;
 	const bubbleLine = line ?? (shown ? null : lastLine.current);
@@ -104,7 +101,6 @@ export function HomeLumen({
 						<button
 							type="button"
 							data-lumen="bubble"
-							aria-haspopup={doubt ? undefined : "dialog"}
 							aria-hidden={!shown || undefined}
 							tabIndex={shown ? undefined : -1}
 							onClick={onTap}
@@ -112,18 +108,18 @@ export function HomeLumen({
 								"relative block min-h-11 w-fit max-w-full cursor-pointer bg-card px-4 py-3 text-left text-foreground",
 								"shadow-[0_1px_3px_rgb(37_41_34/0.04),0_16px_44px_rgb(37_41_34/0.09)]",
 								"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-								phone ? "rounded-[18px] px-3.5 text-[14px]/[1.4]" : "rounded-[22px] text-[16px]/[1.4]",
+								phone ? "rounded-[18px] px-3 text-[14px]/[1.4]" : "rounded-[22px] text-[16px]/[1.4]",
 								"motion-safe:[transition:opacity_300ms_ease,visibility_300ms_ease,transform_300ms_var(--home-hero-spring)]",
 								"motion-safe:can-hover:hover:[transform:translateY(-2px)_scale(1.01)]",
 								!shown && AWAY,
 							)}
 						>
-							{/* The tail sits on his side of the bubble, below the first line. */}
+							{/* The tail points at him: up on the phone, where the bubble is under his head; left beside him elsewhere. */}
 							<span
 								aria-hidden="true"
-								className={cn("pointer-events-none absolute -left-[7px] size-4 rotate-45 rounded-[3px] bg-card", phone ? "top-[58%]" : "bottom-4")}
+								className={cn("pointer-events-none absolute size-4 rotate-45 rounded-[3px] bg-card", phone ? "-top-[7px] left-10" : "-left-[7px] bottom-4")}
 							/>
-							<span className="relative line-clamp-4"><CoverText text={bubbleLine} /></span>
+							<span className="relative line-clamp-2">{bubbleLine}</span>
 						</button>
 					</div>,
 					slots.bubble,

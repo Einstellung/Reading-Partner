@@ -18,7 +18,7 @@ import { FULLTEXT_VERSION, type Fulltext } from "../../src/fulltext/types";
 import { coverFailurePath, coverRetryDue, parseCoverFailure } from "../../src/reading/covers/cover-cache";
 import { PAGINATION_VERSION } from "../../src/reading/epub/paginate";
 import { paginationFile, parsePagination } from "../../src/reading/epub/pagination-store";
-import { openDoubtFile, openDoubtRevision, parseOpenDoubtCheck, validOpenDoubt } from "../../src/reading/session/open-doubt";
+import { parseRecapCheck, recapFile, recapRevision, validRecap } from "../../src/reading/session/recap";
 import { restoreTarget } from "../../src/reading/epub/reader-logic";
 
 const ROOT = join(import.meta.dir, "../../src/demo");
@@ -129,18 +129,18 @@ describe("demo scenarios", () => {
 
       // A book read before opens on its page, and Today knows its length.
       const states = (JSON.parse(text(STATE_FILE) ?? '{"states":{}}') as ViewStateFile).states;
-      for (const [key, { page, openDoubt }] of Object.entries(scenario.reading)) {
+      for (const [key, { page, recap }] of Object.entries(scenario.reading)) {
         const bookId = ids.get(key)!;
         const table = parsePagination(JSON.parse(text(paginationFile(bookId)) ?? "null"));
         expect(table).not.toBeNull();
         expect(restoreTarget(table!, states[bookId]).pageIndex).toBe(page - 1);
-        if (openDoubt) {
-          const check = parseOpenDoubtCheck(JSON.parse(text(openDoubtFile(bookId)) ?? "null"));
+        if (recap) {
+          const check = parseRecapCheck(JSON.parse(text(recapFile(bookId)) ?? "null"));
           const discussion = check && (await threads.load(bookId))[check.threadId];
-          expect(discussion && validOpenDoubt(check, bookId, openDoubt.locale, await openDoubtRevision(discussion), 1_700_000_000_000)).toMatchObject({
-            page, line: openDoubt.line,
+          expect(discussion && validRecap(check, bookId, recap.locale, await recapRevision(discussion), 1_700_000_000_000)).toMatchObject({
+            topic: recap.topic,
           });
-          expect(discussion?.annotationId).toBe(openDoubt.annotationId ?? "");
+          expect(discussion?.annotationId).toBe(recap.annotationId ?? "");
         }
         const fulltext = JSON.parse(text(fulltextFile(bookId)) ?? "null") as Fulltext;
         expect(fulltext.version).toBe(FULLTEXT_VERSION);
