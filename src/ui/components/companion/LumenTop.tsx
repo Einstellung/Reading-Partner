@@ -29,7 +29,7 @@
 // On iPad and desktop, Escape steps from full screen to the conversation.
 //
 // On Today he leaves the top row and peeks out from behind the cover of the
-// book being read, with the newest box card's question in a bubble
+// book being read, with a bubble saying where the reader left off
 // (HomeLumen.tsx, home-lumen.ts); a call or his conversation puts him back at
 // the top, and the two hand over in one crossfade.
 //
@@ -58,8 +58,7 @@ import { Companion, CompanionCase } from "./Companion";
 import { DoorChat, type DoorBox } from "./DoorChat";
 import { ErrorLine } from "./ErrorLine";
 import { HomeLumen } from "./HomeLumen";
-import { homeBubble, lumenAtHome, useHomeOpenDoubt, type HomeLumenSlots } from "./home-lumen";
-import type { OpenDoubt } from "../../../reading/session/open-doubt";
+import { homeBubble, lumenAtHome, useHomeRecap, type HomeLumenSlots, type HomeRecapTarget } from "./home-lumen";
 import { LumenCallScreen } from "./LumenCallScreen";
 import { badgeCount, caseLabel } from "./box-cards";
 import { doorFocusKey } from "./box-jump";
@@ -145,7 +144,7 @@ export function LumenTop({
 	renderInSettings,
 	homeSlots = null,
 	homeBookId = null,
-	onOpenDoubt,
+	onOpenRecap,
 }: {
 	shell: "phone" | "desktop";
 	/** The logo's switch, per device (corner-pref.ts). Hidden draws nothing but a call already up. */
@@ -174,7 +173,8 @@ export function LumenTop({
 	/** Today's hero, while it is on screen: he stands there instead of at the top (home-lumen.ts). */
 	homeSlots?: HomeLumenSlots | null;
 	homeBookId?: string | null;
-	onOpenDoubt?: (doubt: OpenDoubt) => void;
+	/** The bubble's tap: the book at the page, with the recap's conversation if there is one. */
+	onOpenRecap?: (target: HomeRecapTarget) => void;
 }) {
 	const t = useT();
 	const companionName = useCompanionName();
@@ -183,7 +183,8 @@ export function LumenTop({
 	const keyboard = useShellKeyboard();
 
 	const box = useBoxItems();
-	const doubt = useHomeOpenDoubt(homeSlots && onOpenDoubt ? homeBookId : null);
+	const recapBookId = homeSlots && onOpenRecap ? homeBookId : null;
+	const recap = useHomeRecap(recapBookId);
 	const count = box.items.length;
 	const { door, doorBoxTap, closeDoor, openDoor, tap: tapBox, followIntake } = useLumenBox({
 		box,
@@ -595,19 +596,21 @@ export function LumenTop({
 	);
 	// He in the hero, a second body for the second place: one of the two is
 	// always faded out and still (its loop stopped), so he is never drawn twice.
-	const bubble = homeBubble(doubt, box.items);
-	const homeTap = () => {
-		if (bubble?.kind === "doubt" && onOpenDoubt) onOpenDoubt(bubble.doubt);
-		else tap();
+	const bubble = homeBubble(recapBookId, recap.page, recap.recap);
+	const bubbleTap = () => {
+		if (bubble && onOpenRecap) onOpenRecap(bubble);
 	};
+	// His head goes where the bubble does when it names a conversation, and to
+	// his own conversation otherwise.
+	const headOpensRecap = bubble?.threadId != null;
+	const headTap = headOpensRecap ? bubbleTap : tap;
 	const homeLumen = (slots: HomeLumenSlots) => (
 		<HomeLumen
 			slots={slots}
 			shown={atHome}
 			phone={asPhone}
 			line={bubble?.line ?? null}
-			doubt={bubble?.kind === "doubt"}
-			onTap={homeTap}
+			onTap={bubbleTap}
 			avatar={
 				<Companion
 					handle={handle}
@@ -615,10 +618,10 @@ export function LumenTop({
 					work={call.work}
 					narrating={call.narrating}
 					still={!atHome}
-					label={bubble?.kind === "doubt" ? `${companionName} · ${bubble.line}` : t("shell.companion.tapToChat", { name: companionName })}
-					aria-haspopup={bubble?.kind === "doubt" ? undefined : "dialog"}
-					aria-expanded={bubble?.kind === "doubt" ? undefined : false}
-					onActivate={homeTap}
+					label={headOpensRecap ? `${companionName} · ${bubble.line}` : t("shell.companion.tapToChat", { name: companionName })}
+					aria-haspopup={headOpensRecap ? undefined : "dialog"}
+					aria-expanded={headOpensRecap ? undefined : false}
+					onActivate={headTap}
 					data-lumen="home-head"
 					data-modality={modality}
 					tabIndex={atHome ? undefined : -1}

@@ -1,19 +1,19 @@
 // Lumen on Today (the home's hero), minus React: on the home page he leaves the
-// top row and peeks out from behind the cover of the book being read, with an
-// open reading question or the newest box card in a speech bubble. While a
-// call or his conversation is up, and off the home page, he stands at the top.
+// top row and peeks out from behind the cover of the book being read, with a
+// bubble saying where the reader left off: what the last discussion was about
+// and the page they are on. While a call or his conversation is up, and off the
+// home page, he stands at the top.
 //
 // The hero owns the two places he is drawn into (its layout decides where they
 // are); LumenTop owns him, the box and the call, and draws into them.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocale } from "../../../i18n";
+import { t, useLocale } from "../../../i18n";
 import { onFileWritten } from "../../../platform/app/atomic-fs";
+import { getViewState, STATE_FILE } from "../../../platform/app/storage";
 import { onThreadMessage, threadFileName } from "../../../platform/app/threads";
-import { OPEN_DOUBT_TTL_MS, openDoubtFile, type OpenDoubt } from "../../../reading/session/open-doubt";
-import { readOpenDoubt } from "../../../reading/session/open-doubt-live";
-import type { BoxItem } from "../../../box/types";
-import { boxCover } from "./box-cards";
+import { RECAP_TTL_MS, recapFile, type Recap } from "../../../reading/session/recap";
+import { readRecap } from "../../../reading/session/recap-live";
 
 /** Where the hero puts him and his bubble. */
 export interface HomeLumenSlots {
@@ -21,67 +21,90 @@ export interface HomeLumenSlots {
   bubble: HTMLElement;
 }
 
-/** The bubble's line: the question on the newest card in the box; none with an empty box. */
-export function homeBubbleLine(items: readonly BoxItem[]): string | null {
-  let newest: BoxItem | null = null;
-  for (const item of items) if (!newest || item.createdAt > newest.createdAt) newest = item;
-  return newest ? boxCover(newest) : null;
+/** Where tapping the bubble goes: the book at the page, with the conversation the topic came from. */
+export interface HomeRecapTarget {
+  bookId: string;
+  page: number;
+  threadId: string | null;
 }
 
-export type HomeBubble =
-  | { kind: "doubt"; line: string; doubt: OpenDoubt }
-  | { kind: "box"; line: string };
-
-export function homeBubble(
-  doubt: OpenDoubt | null,
-  items: readonly BoxItem[],
-): HomeBubble | null {
-  if (doubt) return { kind: "doubt", line: doubt.line, doubt };
-  const line = homeBubbleLine(items);
-  return line === null ? null : { kind: "box", line };
+export interface HomeBubble extends HomeRecapTarget {
+  line: string;
 }
 
-/** Read and revalidate the hero's saved line. This hook never starts a check. */
-export function useHomeOpenDoubt(bookId: string | null): OpenDoubt | null {
+/**
+ * The bubble's line, filled in by the program: the model's topic phrase when
+ * there is a current one, the page from the reading state. No page, no bubble.
+ */
+export function homeBubble(bookId: string | null, page: number | null, recap: Recap | null): HomeBubble | null {
+  if (!bookId || page === null || !Number.isInteger(page) || page < 1) return null;
+  if (recap?.bookId === bookId) {
+    return { bookId, page, threadId: recap.threadId, line: t("shell.today.recap", { topic: recap.topic, page }) };
+  }
+  return { bookId, page, threadId: null, line: t("shell.today.recapPage", { page }) };
+}
+
+/**
+ * The hero book's saved recap and the page it is open at. This hook only
+ * reads; the recap is written by the reader's background check (recap-live.ts).
+ */
+export function useHomeRecap(bookId: string | null): { recap: Recap | null; page: number | null } {
   const locale = useLocale();
-  const [saved, setSaved] = useState<{ doubt: OpenDoubt; locale: typeof locale } | null>(null);
+  const [saved, setSaved] = useState<{ recap: Recap; locale: typeof locale } | null>(null);
+  const [page, setPage] = useState<{ bookId: string; page: number } | null>(null);
 
   useEffect(() => {
     if (!bookId) {
       setSaved(null);
+      setPage(null);
       return;
     }
     let revision = 0;
+    let pageRevision = 0;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       const request = ++revision;
-      void readOpenDoubt(bookId, locale)
+      void readRecap(bookId, locale)
         .catch(() => null)
-        .then((doubt) => {
+        .then((recap) => {
           if (request !== revision) return;
           clearTimeout(expiry);
-          setSaved(doubt ? { doubt, locale } : null);
-          if (doubt) expiry = setTimeout(() => setSaved(null), doubt.createdAt + OPEN_DOUBT_TTL_MS - Date.now());
+          setSaved(recap ? { recap, locale } : null);
+          if (recap) expiry = setTimeout(() => setSaved(null), recap.createdAt + RECAP_TTL_MS - Date.now());
+        });
+    };
+    const refreshPage = () => {
+      const request = ++pageRevision;
+      void getViewState(bookId)
+        .catch(() => null)
+        .then((state) => {
+          if (request === pageRevision) setPage(state ? { bookId, page: state.pageIndex + 1 } : null);
         });
     };
     const stopFile = onFileWritten((path) => {
-      if (path === openDoubtFile(bookId) || path === threadFileName(bookId)) refresh();
+      if (path === recapFile(bookId) || path === threadFileName(bookId)) refresh();
+      if (path === STATE_FILE) refreshPage();
     });
     const stopThread = onThreadMessage(({ key, threadId }) => {
       if (key !== bookId) return;
-      setSaved((value) => value?.doubt.threadId === threadId ? null : value);
+      setSaved((value) => value?.recap.threadId === threadId ? null : value);
       refresh();
     });
     refresh();
+    refreshPage();
     return () => {
       revision++;
+      pageRevision++;
       clearTimeout(expiry);
       stopFile();
       stopThread();
     };
   }, [bookId, locale]);
 
-  return saved?.doubt.bookId === bookId && saved.locale === locale ? saved.doubt : null;
+  return {
+    recap: saved?.recap.bookId === bookId && saved.locale === locale ? saved.recap : null,
+    page: page?.bookId === bookId ? page.page : null,
+  };
 }
 
 /**

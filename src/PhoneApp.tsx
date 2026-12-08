@@ -23,9 +23,8 @@ import { PHONE_PLACES, shellPlaces } from "./ui/components/base/places";
 import { CardRegistryProvider } from "./ui/components/CardRegistryProvider";
 import PhoneHome from "./ui/components/phone/PhoneHome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
-import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
-import { useOpenDoubtJobs } from "./ui/components/common/useOpenDoubtJobs";
-import type { OpenDoubt } from "./reading/session/open-doubt";
+import { useHomeLumenSlots, type HomeRecapTarget } from "./ui/components/companion/home-lumen";
+import { useRecapJobs } from "./ui/components/common/useRecapJobs";
 import type { ReaderVoiceConversation } from "./ui/components/companion/voice-destination";
 import type { ChatBoxTap } from "./ui/components/companion/use-chat-box";
 import type { IntakeOpenDocument } from "./ui/components/companion/intake-view";
@@ -131,7 +130,7 @@ export default function PhoneApp({
 
   const base = baseScreen(stack);
   const recentHomeBook = useMemo(() => topics === null ? undefined : continueReading(topics, entries), [topics, entries]);
-  useOpenDoubtJobs(base.kind === "reader" || base.kind === "lesson" ? base.bookId : null, gates.companion);
+  useRecapJobs(base.kind === "reader" || base.kind === "lesson" ? base.bookId : null, gates.companion);
   // Where Lumen stands on the home's hero (companion/home-lumen.ts).
   const homeLumen = useHomeLumenSlots();
   const showSettings = top(stack).kind === "settings";
@@ -236,9 +235,9 @@ export default function PhoneApp({
     setStack((s) => push(s, { kind: "reader", bookId: book.bookId, name: book.name }));
   }, []);
 
-  const openHomeDoubt = (doubt: OpenDoubt) => {
-    if (recentHomeBook?.bookId !== doubt.bookId) return;
-    openReader({ ...recentHomeBook, name: recentHomeBook.title, threadId: doubt.threadId, page: doubt.page });
+  const openHomeRecap = (target: HomeRecapTarget) => {
+    if (recentHomeBook?.bookId !== target.bookId) return;
+    openReader({ ...recentHomeBook, name: recentHomeBook.title, page: target.page, ...(target.threadId ? { threadId: target.threadId } : {}) });
   };
 
   // Into a lesson (docs/70). The first one on this phone is explained before it
@@ -496,7 +495,7 @@ export default function PhoneApp({
         renderInSettings={showSettings ? settingsDialog : undefined}
         homeSlots={base.kind === "home" && !showSettings ? homeLumen.slots : null}
         homeBookId={recentHomeBook?.bookId ?? null}
-        onOpenDoubt={openHomeDoubt}
+        onOpenRecap={openHomeRecap}
       />
       </CardRegistryProvider>
       )}

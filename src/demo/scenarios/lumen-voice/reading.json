@@ -1,8 +1,8 @@
 {
   "frankenstein.epub": {
     "page": 37,
-    "openDoubt": {
-      "line": "还在想维克多为什么一看到它睁眼就逃走吗？",
+    "recap": {
+      "topic": "维克多为何逃离造物",
       "locale": "zh-CN",
       "annotationId": "f38ce51c-55e2-44cb-b32e-7068994bf16e",
       "minutesAgo": 4

@@ -165,6 +165,8 @@ export default {
   "today.afternoon": "こんにちは",
   "today.evening": "こんばんは",
   "today.progress": "読書の進み具合",
+  "today.recap": "前回は{topic}の話、{page} ページまで",
+  "today.recapPage": "前回は {page} ページまで",
 
   "license.signIn.title": "Lumen を使うにはサインイン",
   "license.signIn.body": "Lumen にはアカウントが必要です。本と会話はご自身の Google ドライブに残ります。",

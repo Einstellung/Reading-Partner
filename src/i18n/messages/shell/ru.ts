@@ -172,6 +172,8 @@ export default {
   "today.afternoon": "Добрый день",
   "today.evening": "Добрый вечер",
   "today.progress": "Прогресс чтения",
+  "today.recap": "В прошлый раз: {topic}, стр. {page}",
+  "today.recapPage": "Вы остановились на стр. {page}",
 
   "license.signIn.title": "Войдите, чтобы пользоваться Lumen",
   "license.signIn.body": "Для Lumen нужен аккаунт. Ваши книги и разговоры остаются в вашем Google Диске.",

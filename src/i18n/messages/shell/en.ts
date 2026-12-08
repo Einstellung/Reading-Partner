@@ -190,6 +190,10 @@ export default {
   "today.afternoon": "Good afternoon",
   "today.evening": "Good evening",
   "today.progress": "Reading progress",
+  // Lumen's home bubble (companion/home-lumen.ts): {topic} is a short noun
+  // phrase the model wrote about the last discussion, {page} the reading position.
+  "today.recap": "Last time: {topic}, page {page}",
+  "today.recapPage": "You left off on page {page}",
 
   // The license gate (ui/components/license, docs/platform/713): the
   // sign-in screen, the lock screen and its delete confirmation.

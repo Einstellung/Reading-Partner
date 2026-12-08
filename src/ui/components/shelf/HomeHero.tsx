@@ -1,7 +1,7 @@
 // Today's hero (docs/51, 2026-12 plan A, "the book is the lead"): the book being
 // read as a large tilted cover, the page the reader is on as a large numeral,
 // the title, a thin bar and one dark Continue reading button. Lumen peeks out
-// from behind the cover with the newest box card's question in a bubble; he
+// from behind the cover with a bubble saying where the reader left off; he
 // and the bubble are drawn into the two slots here by LumenTop
 // (companion/home-lumen.ts), which owns him, the box and the call.
 //
@@ -115,7 +115,7 @@ export function HomeHero({
         )}
       </div>
       {wide && (
-        <div ref={bubbleRef} className="absolute bottom-[calc(100%-23px)] left-[calc(100%+38px)] z-20 w-[min(24rem,calc(100vw-17rem))]" />
+        <div ref={bubbleRef} className="absolute bottom-[calc(100%-23px)] left-[calc(100%+38px)] z-20 w-[min(32rem,calc(100vw-23rem))]" />
       )}
     </div>
   );
@@ -220,7 +220,8 @@ export function HomeHero({
       {eyebrow}
       <div className="mt-4 flex items-start">
         {cover}
-        <div ref={bubbleRef} className="mt-14 ml-14 min-w-0 flex-1" />
+        {/* Right of his head, from his tuft down: a narrow column that wraps to as many lines as it needs. */}
+        <div ref={bubbleRef} className="mt-10 ml-10 min-w-0 flex-1" />
       </div>
       <div className="mt-12 flex flex-col">{body}</div>
     </section>

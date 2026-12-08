@@ -110,9 +110,8 @@ import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar, { ShellSidebarToggle } from "./ui/components/common/AppSidebar";
 import { LumenTop } from "./ui/components/companion/LumenTop";
-import { useHomeLumenSlots } from "./ui/components/companion/home-lumen";
-import { useOpenDoubtJobs } from "./ui/components/common/useOpenDoubtJobs";
-import type { OpenDoubt } from "./reading/session/open-doubt";
+import { useHomeLumenSlots, type HomeRecapTarget } from "./ui/components/companion/home-lumen";
+import { useRecapJobs } from "./ui/components/common/useRecapJobs";
 import {
   SHEET_CLASS,
   SHEET_UPDATE_ALONE,
@@ -1254,7 +1253,7 @@ export default function App() {
   const sidebarBusy = !!(prepSnap?.running || spineSnap?.running);
 
   const inReader = !!title;
-  useOpenDoubtJobs(inReader ? bookIdRef.current : null, gates.companion);
+  useRecapJobs(inReader ? bookIdRef.current : null, gates.companion);
   // Off the book the pages sit on a sheet beside the sidebar; its inset is
   // published for what stands over it (base/shell-sheet.ts).
   useShellSheet(!inReader);
@@ -1274,11 +1273,11 @@ export default function App() {
   openBookRef.current = openShelfBook;
 
   const recentHomeBook = topics === null ? undefined : mostRecentlyOpened(topics);
-  const openHomeDoubt = async (doubt: OpenDoubt) => {
-    if (recentHomeBook?.file.hash !== doubt.bookId) return;
-    await openFile(recentHomeBook.file, recentHomeBook.topic.id, doubt.page);
-    if (docIdRef.current !== doubt.bookId) return;
-    const thread = getThread(doubt.bookId, doubt.threadId);
+  const openHomeRecap = async (target: HomeRecapTarget) => {
+    if (recentHomeBook?.file.hash !== target.bookId) return;
+    await openFile(recentHomeBook.file, recentHomeBook.topic.id, target.page);
+    if (!target.threadId || docIdRef.current !== target.bookId) return;
+    const thread = getThread(target.bookId, target.threadId);
     if (thread) reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
   };
 
@@ -1878,7 +1877,7 @@ export default function App() {
         renderInSettings={readerSettings ? readerSettingsDialog : undefined}
         homeSlots={!inReader && homeScreen === "vestibule" ? homeLumen.slots : null}
         homeBookId={recentHomeBook?.file.hash ?? null}
-        onOpenDoubt={(doubt) => void openHomeDoubt(doubt)}
+        onOpenRecap={(target) => void openHomeRecap(target)}
       />
       )}
 

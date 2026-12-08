@@ -119,7 +119,7 @@ export type ScenarioSettings = Record<string, unknown>;
  */
 export type ScenarioReading = Record<string, {
   page: number;
-  openDoubt?: { line: string; locale: Locale; annotationId?: string; minutesAgo: number };
+  recap?: { topic: string; locale: Locale; annotationId?: string; minutesAgo: number };
 }>;
 
 export interface Scenario {
