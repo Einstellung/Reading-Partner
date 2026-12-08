@@ -10,9 +10,10 @@
 import { useId, useState } from "react";
 import { setApiKey, type ProviderId, type ProviderInfo } from "../../../ai";
 import { useT } from "../../../i18n";
+import { Collapse } from "../common/Collapse";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { CARD } from "./cardStyles";
+import { CARD, CARD_ROW, ROW_HINT, ROW_TITLE } from "./cardStyles";
 import CustomEndpointForm from "./CustomEndpointForm";
 import {
   creditsHintKey,
@@ -27,9 +28,11 @@ import {
 export default function KeyCard({
   providers,
   onActivated,
+  flat = false,
 }: {
   providers: ProviderInfo[];
   onActivated: (id: ProviderId) => void;
+  flat?: boolean;
 }) {
   const t = useT();
   const moreId = useId();
@@ -75,33 +78,48 @@ export default function KeyCard({
   const chips = (list: ProviderChip[]) => list.map((c) => chipButton(c.id, c.label));
 
   return (
-    <div className={CARD}>
-      <div className="flex items-center justify-between">
-        <span className="font-medium">{t("settings.apiKey")}</span>
-        {isConnected && <span className="text-xs text-[#5fb236]">{t("settings.connected")}</span>}
-      </div>
-      <div className="flex flex-wrap gap-2">{chips(primaryChips())}</div>
-      <div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-expanded={open}
-          aria-controls={moreId}
-          onClick={() => setToggled(!open)}
-        >
-          <span aria-hidden className={open ? "inline-block rotate-90" : "inline-block"}>
-            ›
+    <div className={flat ? CARD_ROW : CARD}>
+      <div className="flex items-center justify-between gap-3">
+        <span className={ROW_TITLE}>{t("settings.apiKey")}</span>
+        {isConnected && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-2.5 py-0.5 text-[11px] font-medium text-status-success">
+            <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden />
+            {t("settings.connected")}
           </span>
-          {t("settings.key.more")}
-        </Button>
+        )}
       </div>
-      {open && (
-        <div id={moreId} className="flex flex-wrap gap-2">
-          {chips(foldedChips())}
-          {chipButton("custom", t("settings.custom.title"))}
+      <div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {chips(primaryChips())}
+          <Button
+            type="button"
+            variant="ghost"
+            size="chip"
+            className="rounded-full text-muted-foreground can-hover:hover:text-foreground"
+            aria-expanded={open}
+            aria-controls={moreId}
+            onClick={() => setToggled(!open)}
+          >
+            <span
+              aria-hidden
+              className={
+                open
+                  ? "inline-block rotate-90 transition-transform duration-fast ease-standard motion-reduce:transition-none"
+                  : "inline-block transition-transform duration-fast ease-standard motion-reduce:transition-none"
+              }
+            >
+              ›
+            </span>
+            {t("settings.key.more")}
+          </Button>
         </div>
-      )}
+        <Collapse id={moreId} open={open}>
+          <div className="flex flex-wrap gap-1.5 pt-1.5">
+            {chips(foldedChips())}
+            {chipButton("custom", t("settings.custom.title"))}
+          </div>
+        </Collapse>
+      </div>
       {selected === "custom" ? (
         <CustomEndpointForm connected={isConnected} onActivated={() => onActivated("custom")} />
       ) : (
@@ -124,8 +142,8 @@ export default function KeyCard({
           </Button>
         </div>
       )}
-      {creditsKey && <p className="m-0 text-xs text-faint-foreground">{t(creditsKey)}</p>}
-      <p className="m-0 text-xs text-faint-foreground">{t("settings.key.signsOutOthers")}</p>
+      {creditsKey && <p className={ROW_HINT}>{t(creditsKey)}</p>}
+      <p className={ROW_HINT}>{t("settings.key.signsOutOthers")}</p>
     </div>
   );
 }

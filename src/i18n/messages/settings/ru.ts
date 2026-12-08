@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "Настройки",
+  eyebrow: "Предпочтения",
   done: "Готово",
   back: "Назад",
   "tab.account": "ИИ и синхронизация",
@@ -117,6 +118,12 @@ export default {
   "features.paper": "Бумажный фон",
   "features.paperHint":
     "Меняет белый фон всего приложения — чатов, полок, боковых панелей, этого окна и страниц книги — на цвет слегка кремовой бумаги. Оттенок один, более тёмного нет; это не тёмная тема. Выбор хранится только на этом устройстве.",
+  "features.theme": "Оформление",
+  "features.themeDefault": "Обычная",
+  "features.themePaper": "Бумага",
+  "features.themeDark": "Тёмная",
+  "features.themeHint":
+    "Выберите палитру для этого устройства: тёплый кремовый фон, оттенок бумаги или тёмная тема. Сохраняется только на этом устройстве.",
   "features.reading": "Чтение",
   "features.companionName": "Имя компаньона",
   "features.thisComputer": "Этот компьютер",

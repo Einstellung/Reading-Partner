@@ -89,8 +89,8 @@ export default function CustomEndpointForm({
   );
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+    <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-muted-faint/60 p-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5">
         {fieldLabel(t("settings.custom.baseUrl"), "custom-endpoint-url")}
         <Input
           id="custom-endpoint-url"
@@ -139,8 +139,8 @@ export default function CustomEndpointForm({
       {listed && listed.length === 0 && (
         <p className="m-0 text-xs text-faint-foreground">{t("settings.custom.noModelList")}</p>
       )}
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" disabled={!canSave} onClick={save}>
+      <div className="flex items-center justify-end gap-2 border-t border-border-subtle pt-2.5">
+        <Button type="button" variant="outline" className="rounded-lg" disabled={!canSave} onClick={save}>
           {busy ? t("settings.custom.testing") : t("settings.custom.testAndSave")}
         </Button>
       </div>

@@ -18,11 +18,27 @@ import { ChoiceField, FieldGrid } from "./ChoiceField";
 export default function DictationLanguageCard({
   settings,
   onSettingsChange,
+  flat = false,
 }: {
   settings: Settings;
   onSettingsChange: (next: Settings) => void;
+  flat?: boolean;
 }) {
   const t = useT();
+  if (flat) {
+    return (
+      <ChoiceField
+        layout="row"
+        label={t("settings.optional.dictationLanguage")}
+        hint={t("settings.optional.dictationHint")}
+        value={settings.dictationLocale}
+        choices={DICTATION_LOCALE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+        onChange={(v) =>
+          onSettingsChange({ ...settings, dictationLocale: v as DictationLocale })
+        }
+      />
+    );
+  }
   return (
     <div className={CARD}>
       <FieldGrid>

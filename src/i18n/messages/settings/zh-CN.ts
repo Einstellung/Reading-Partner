@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "设置",
+  eyebrow: "偏好",
   done: "完成",
   back: "返回",
   "tab.account": "AI 与同步",
@@ -108,6 +109,12 @@ export default {
   "features.paper": "纸张背景",
   "features.paperHint":
     "把整个应用背后的白色——对话、书架、侧栏、这个窗口和书页——换成米白的纸张色。只有这一种颜色，没有更深的档位；这不是深色模式。该选择只保存在这台设备上。",
+  "features.theme": "外观主题",
+  "features.themeDefault": "默认",
+  "features.themePaper": "暖纸",
+  "features.themeDark": "深色",
+  "features.themeHint":
+    "选择这台设备的界面主题——默认暖纸白、深暖纸色或深色模式。仅保存在当前设备。",
   "features.reading": "阅读",
   "features.companionName": "伙伴的名字",
   "features.thisComputer": "这台电脑",

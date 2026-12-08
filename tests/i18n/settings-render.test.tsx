@@ -1,5 +1,5 @@
 // The Settings screen drawn in another language (docs/ui/81): a static render
-// of the whole body with the locale switched, which proves the migrated panels
+// of the whole page with the locale switched, which proves the migrated panels
 // read the catalog rather than a literal. Run: bun test.
 
 import { afterEach, expect, test } from "bun:test";
@@ -11,7 +11,7 @@ import { useDom } from "../support/dom";
 // whether it is in a browser (docs/pitfall/121, 175): the window comes first.
 await useDom();
 
-const { SettingsBody } = await import("../../src/ui/components/SettingsView");
+const { SettingsPage } = await import("../../src/ui/components/SettingsView");
 const { getLocale, setLocale } = await import("../../src/i18n");
 const { DEFAULT_SETTINGS } = await import("../../src/platform/app/settings");
 
@@ -20,7 +20,7 @@ afterEach(() => setLocale(initial));
 
 function render(): string {
   return renderToStaticMarkup(
-    <SettingsBody
+    <SettingsPage
       settings={{ ...DEFAULT_SETTINGS }}
       onSettingsChange={() => {}}
       device={null}

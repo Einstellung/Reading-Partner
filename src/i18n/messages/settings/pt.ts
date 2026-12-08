@@ -4,6 +4,7 @@ import type en from "./en";
 // Brazilian Portuguese wording.
 export default {
   title: "Ajustes",
+  eyebrow: "Preferências",
   done: "OK",
   back: "Voltar",
   "tab.account": "IA e sincronização",
@@ -113,6 +114,12 @@ export default {
   "features.paper": "Fundo de papel",
   "features.paperHint":
     "Troca o branco por trás de todo o app (chats, estantes, barras laterais, esta janela e as páginas dos livros) por uma cor de papel off-white. Há um só tom e nenhum mais escuro; não é um modo escuro. A escolha fica neste dispositivo.",
+  "features.theme": "Aparência",
+  "features.themeDefault": "Padrão",
+  "features.themePaper": "Papel",
+  "features.themeDark": "Escuro",
+  "features.themeHint":
+    "Escolha a paleta deste dispositivo: branco quente padrão, tom de papel ou modo escuro. Fica apenas neste dispositivo.",
   "features.reading": "Leitura",
   "features.companionName": "Nome do companheiro",
   "features.thisComputer": "Este computador",

@@ -1,25 +1,23 @@
 // Settings: a page of the content area, with the sidebar still beside it and
 // the Settings row at its foot lit (docs/51). What each of the four tabs holds
 // is argued in settings/AccountPanel, settings/FeaturesPanel,
-// settings/OptionalPanel and settings/ExperimentsPanel; this file is the page, the
-// sub-nav, and the footer.
+// settings/OptionalPanel and settings/ExperimentsPanel; this file is the page,
+// the sub-nav, and the footer.
 //
-// The page is a screen like Today: `absolute inset-0` over the
-// column beside the sidebar, one scroller, nothing fixed. Escape and the
-// sidebar are the way out, so there is no Done button — App puts the previous
-// screen back (docs/51).
+// The page is the scaffold every top-level page wears (base/PageScaffold.tsx,
+// docs/ui/1023): the title and the sub-nav stand still and only the panel
+// scrolls. Escape and the sidebar are the way out, so there is no Done button —
+// App puts the previous screen back (docs/51).
 //
-// SettingsBody is exported for SettingsDialog, the full-screen form the phone
+// SettingsPage is exported for SettingsDialog, the full-screen form the phone
 // and the reader still use: neither of them has a sidebar to show a page
-// beside.
+// beside. SettingsBody (the panels without the page) is what a test renders.
 //
-// Two shapes of the sub-nav. The page is set in home's column (PAGE_COLUMN), so
-// its left edge and axis do not move from Today to the topics to settings, and
-// its four sections are the same underline tabs a topic's are. The dialog keeps
-// its own: a 200px column of rows from `lg` up, a scrollable row of chips below
-// it. Radix's `orientation` is a prop and cannot follow a media query, so it
-// stays vertical — that decides which arrow keys walk the strip, and the wide
-// shape is the one with a keyboard on it.
+// The sub-nav is one Radix tab list in the scaffold's nav band: a column of
+// rows beside the panel from `lg` up, a row of chips under the title below it.
+// Radix's `orientation` is a prop and cannot follow a media query, so it stays
+// vertical — that decides which arrow keys walk the strip, and the wide shape
+// is the one with a keyboard on it.
 
 import { useEffect, useState } from "react";
 
@@ -27,6 +25,7 @@ import { LICENSE_NAME, readAppVersion, UNPACKAGED_VERSION } from "../../platform
 import { type Settings } from "../../platform/app/settings";
 import { type DeviceSettings } from "../../platform/app/device";
 import { useT } from "../../i18n";
+import { IconFlask, IconPlug, IconSliders, IconSparkle } from "./base/icons";
 import AccountPanel from "./settings/AccountPanel";
 import FeaturesPanel from "./settings/FeaturesPanel";
 import OptionalPanel from "./settings/OptionalPanel";
@@ -34,12 +33,8 @@ import ExperimentsPanel from "./settings/ExperimentsPanel";
 import { currentPlatform } from "../../platform/app/platform";
 import { experimentsFor } from "../../platform/experiments/registry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import {
-  PAGE_COLUMN,
-  PAGE_TAB,
-  PAGE_TAB_ROW,
-  PAGE_TAB_RULE,
-} from "./shelf/cardStyles";
+import { ListRow } from "./ui/list-row";
+import PageScaffold, { PAGE_NAV_LIST, type PageScaffoldProps } from "./base/PageScaffold";
 
 export interface SettingsBodyProps {
   settings: Settings;
@@ -51,115 +46,119 @@ export interface SettingsBodyProps {
   onDeviceChange: (next: DeviceSettings) => void;
 }
 
-// Home's column and its 32px top and bottom.
-const PAGE = `${PAGE_COLUMN} py-8`;
-
-// The sub-nav. Wide: a 200px column of rows. Narrow: a row of chips that
-// scrolls sideways rather than wrapping, so the cards keep the top of the page.
-// The list's own pill fill and padding come off in both shapes.
-const SUBNAV =
-  "shrink-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 " +
-  "lg:w-[200px] lg:flex-col lg:items-stretch lg:overflow-visible";
-
-// A row of that column, or a chip of that strip. `flex-none` displaces the
-// primitive's `flex-1`, which in a column would divide the sub-nav's height
-// between the four of them and in the strip would stretch the chips instead of
-// letting them scroll. The active one takes the neutral chip fill the sidebar
-// and the reader's panels use, so every list of destinations in the app reads
-// alike.
-const SUBNAV_ROW =
-  "min-h-11 flex-none justify-start rounded-md px-3 text-[14px] font-normal text-muted-foreground " +
-  "data-[state=active]:bg-secondary data-[state=active]:font-medium " +
-  "data-[state=active]:text-secondary-foreground data-[state=active]:shadow-none";
-
-// The page's tabs: the topic's underline tabs, with the primitive's pill fill
-// and its active white block taken off.
-const PAGE_TABS = `${PAGE_TAB_ROW} h-auto w-full justify-start rounded-none bg-transparent p-0`;
-const PAGE_TAB_TRIGGER =
-  `${PAGE_TAB} min-h-0 py-0 coarse:min-h-0 data-[state=active]:border-accent-line ` +
-  "data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
+// The panels are a reading column, narrower than the page's.
+const PANEL = "max-w-[660px]";
 
 // Experiments is the fifth, and only where this platform has an entry for it
 // (platform/experiments/registry.ts).
 const BASE_TABS = ["account", "features", "optional"] as const;
 type Tab = (typeof BASE_TABS)[number] | "experiments";
+const TAB_ICONS: Record<Tab, (p: { size?: number }) => JSX.Element> = {
+  account: IconSparkle,
+  features: IconSliders,
+  optional: IconPlug,
+  experiments: IconFlask,
+};
 function settingsTabs(platform: string): readonly Tab[] {
   return experimentsFor(platform).length > 0 ? [...BASE_TABS, "experiments"] : BASE_TABS;
 }
 
 export default function SettingsView(props: SettingsBodyProps) {
-  const t = useT();
-  return (
-    <div className="absolute inset-0 overflow-y-auto bg-page">
-      <div className={PAGE}>
-        {/* Named for screen readers only: Lumen's row is the page's one visible
-            header, and the sidebar shows which page this is. */}
-        <h1 className="sr-only">{t("settings.title")}</h1>
-        <SettingsBody {...props} nav="page" />
-      </div>
-    </div>
-  );
+  return <SettingsPage {...props} className="animate-screen-in" />;
 }
 
-// The sub-nav and the cards, in both forms of the page: `nav="page"` on the
-// page, the default in the dialog. The version line sits
-// under the cards rather than under the whole thing: it belongs to the column
-// it follows.
-export function SettingsBody({
+// The page: the scaffold inside the tab root, so the nav band's list and the
+// scrolling panels are one Tabs.
+export function SettingsPage({
   settings,
   onSettingsChange,
   device,
   onDeviceChange,
-  nav = "dialog",
-}: SettingsBodyProps & { nav?: "page" | "dialog" }) {
+  ...page
+}: SettingsBodyProps & Pick<PageScaffoldProps, "className" | "style" | "actions" | "bar" | "renderTitle">) {
   const t = useT();
   const tabs = settingsTabs(currentPlatform());
-  const page = nav === "page";
-  const list = (
-    <TabsList className={page ? PAGE_TABS : SUBNAV}>
-      {tabs.map((tab) => (
-        <TabsTrigger key={tab} value={tab} className={page ? PAGE_TAB_TRIGGER : SUBNAV_ROW}>
-          {t(`settings.tab.${tab}`)}
-        </TabsTrigger>
-      ))}
-    </TabsList>
-  );
   return (
-    <Tabs
-      defaultValue="account"
-      orientation="vertical"
-      className={
-        page
-          ? "flex-col items-stretch gap-6"
-          : "flex-col items-stretch gap-4 lg:flex-row lg:items-start lg:gap-8"
-      }
-    >
-      {page ? <div className={PAGE_TAB_RULE}>{list}</div> : list}
-
-      <div className={page ? "min-w-0" : "min-w-0 max-w-[720px] flex-1"}>
-        <TabsContent value="account">
-          <AccountPanel settings={settings} onSettingsChange={onSettingsChange} />
-        </TabsContent>
-        <TabsContent value="features">
-          <FeaturesPanel
-            settings={settings}
-            onSettingsChange={onSettingsChange}
-            device={device}
-            onDeviceChange={onDeviceChange}
-          />
-        </TabsContent>
-        <TabsContent value="optional">
-          <OptionalPanel settings={settings} onSettingsChange={onSettingsChange} />
-        </TabsContent>
-        {tabs.includes("experiments") && (
-          <TabsContent value="experiments">
-            <ExperimentsPanel />
-          </TabsContent>
-        )}
-
-        <VersionLine />
-      </div>
+    <Tabs defaultValue="account" orientation="vertical" className="contents">
+      <PageScaffold
+        {...page}
+        eyebrow={t("settings.eyebrow")}
+        title={t("settings.title")}
+        nav={
+          <TabsList className={PAGE_NAV_LIST}>
+            {tabs.map((tab) => {
+              const Icon = TAB_ICONS[tab];
+              return (
+                // ListRow outside, so its classes reach the trigger through
+                // the trigger's own cn() and replace its defaults rather than
+                // racing them in a concatenated string.
+                <ListRow key={tab} density="section" asChild>
+                  <TabsTrigger value={tab}>
+                    <Icon size={17} />
+                    <span className="whitespace-nowrap">{t(`settings.tab.${tab}`)}</span>
+                  </TabsTrigger>
+                </ListRow>
+              );
+            })}
+          </TabsList>
+        }
+        contentClassName={PANEL}
+      >
+        <SettingsPanels
+          tabs={tabs}
+          settings={settings}
+          onSettingsChange={onSettingsChange}
+          device={device}
+          onDeviceChange={onDeviceChange}
+        />
+      </PageScaffold>
     </Tabs>
+  );
+}
+
+// The panels without the page, in their own tab root: what a test renders.
+export function SettingsBody(props: SettingsBodyProps) {
+  const tabs = settingsTabs(currentPlatform());
+  return (
+    <Tabs defaultValue="account" orientation="vertical" className="contents">
+      <SettingsPanels tabs={tabs} {...props} />
+    </Tabs>
+  );
+}
+
+// The four (or five) panels, and the version line under them: it belongs to
+// the column it follows.
+function SettingsPanels({
+  tabs,
+  settings,
+  onSettingsChange,
+  device,
+  onDeviceChange,
+}: SettingsBodyProps & { tabs: readonly Tab[] }) {
+  return (
+    <>
+      <TabsContent value="account">
+        <AccountPanel settings={settings} onSettingsChange={onSettingsChange} />
+      </TabsContent>
+      <TabsContent value="features">
+        <FeaturesPanel
+          settings={settings}
+          onSettingsChange={onSettingsChange}
+          device={device}
+          onDeviceChange={onDeviceChange}
+        />
+      </TabsContent>
+      <TabsContent value="optional">
+        <OptionalPanel settings={settings} onSettingsChange={onSettingsChange} />
+      </TabsContent>
+      {tabs.includes("experiments") && (
+        <TabsContent value="experiments">
+          <ExperimentsPanel />
+        </TabsContent>
+      )}
+
+      <VersionLine />
+    </>
   );
 }
 
@@ -180,7 +179,7 @@ function VersionLine() {
   }, []);
 
   return (
-    <p className="m-0 pt-4 text-xs text-faint-foreground">
+    <p className="mt-8 border-t border-border-subtle pt-4 text-xs text-faint-foreground">
       Reading Partner {version} · {LICENSE_NAME}
     </p>
   );

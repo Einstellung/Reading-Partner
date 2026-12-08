@@ -3,12 +3,12 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { type DeviceCodeState, type ProviderInfo } from "../../../ai";
 import { useT } from "../../../i18n";
 import { isIOS } from "../../../platform/app/platform";
-import { CARD } from "./cardStyles";
+import { CARD, CARD_ROW, ROW_HINT, ROW_TITLE } from "./cardStyles";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 
 // The inline "or do it the other way" links under the sign-in button.
-const LINK = "self-start text-xs text-accent-line hover:underline";
+const LINK = "self-start text-xs text-accent-line can-hover:hover:underline";
 
 // Subscription-OAuth provider card (OpenAI ChatGPT). Desktop keeps the
 // loopback-capture flow as the primary button with a "Sign in with a code"
@@ -28,6 +28,7 @@ export default function OAuthCard({
   manualStart,
   onChanged,
   onActivated,
+  flat = false,
 }: {
   name: string;
   signInLabel: string;
@@ -42,6 +43,7 @@ export default function OAuthCard({
   manualStart: () => Promise<void>;
   onChanged: () => void;
   onActivated: () => void;
+  flat?: boolean;
 }) {
   const t = useT();
   const ios = isIOS();
@@ -123,20 +125,22 @@ export default function OAuthCard({
   };
 
   return (
-    <div className={CARD}>
-      <div className="flex items-center justify-between">
-        <span className="font-medium">{name}</span>
-        {provider?.configured && <span className="text-xs text-[#5fb236]">{t("settings.connected")}</span>}
+    <div className={flat ? CARD_ROW : CARD}>
+      <div className="flex items-center justify-between gap-3">
+        <span className={ROW_TITLE}>{name}</span>
+        {provider?.configured && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-2.5 py-0.5 text-[11px] font-medium text-status-success">
+            <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden />
+            {t("settings.connected")}
+          </span>
+        )}
       </div>
       {provider?.configured ? (
-        // Not a full-width button, and not the filled one either: signing out is
-        // the quiet way back out of a card that is already doing its job, and a
-        // row-wide button there reads as the card's main action — the same
-        // weight the sign-in button next door carries.
         <Button
           type="button"
           variant="subtle"
-          className="self-start"
+          size="sm"
+          className="self-start rounded-full px-3.5"
           onClick={async () => {
             await logout();
             onChanged();
@@ -154,8 +158,8 @@ export default function OAuthCard({
               </Button>
             )
           ) : (
-            <>
-              <Button type="button" variant="soft" size="capsule" className="self-start" disabled={busy} onClick={signIn}>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="soft" size="capsule" disabled={busy} onClick={signIn}>
                 {busy ? t("settings.oauth.completeInBrowser") : signInLabel}
               </Button>
               {mode === "idle" && (
@@ -163,7 +167,7 @@ export default function OAuthCard({
                   {t("settings.oauth.withCode")}
                 </Button>
               )}
-            </>
+            </div>
           )}
 
           {mode === "device" && (
@@ -188,11 +192,11 @@ export default function OAuthCard({
                   {t("settings.oauth.submit")}
                 </Button>
               </div>
-              <p className="m-0 text-xs text-faint-foreground">{t("settings.oauth.pasteHint")}</p>
+              <p className={ROW_HINT}>{t("settings.oauth.pasteHint")}</p>
             </div>
           )}
 
-          <p className="m-0 text-xs text-faint-foreground">{t("settings.oauth.signsOutOthers")}</p>
+          <p className={ROW_HINT}>{t("settings.oauth.signsOutOthers")}</p>
         </>
       )}
       {error && <p className="m-0 text-xs text-destructive">{error}</p>}

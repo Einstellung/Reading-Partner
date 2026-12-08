@@ -3,7 +3,7 @@ import { ttsEngineBridge } from "../../../ai/voice";
 import type { TtsEngineBridge, TtsEnginesStatus } from "../../../ai/voice/tts-engine";
 import { useT } from "../../../i18n";
 import { Button } from "../ui/button";
-import { CARD } from "./cardStyles";
+import { CARD, CARD_ROW, ROW_HINT, ROW_TITLE } from "./cardStyles";
 import { createVoicePoller, isCallVoice, voiceRowView, type VoicePoller } from "./on-device-voice";
 
 // The voice output card on iOS (and Voice call card on Android): downloads the
@@ -11,8 +11,10 @@ import { createVoicePoller, isCallVoice, voiceRowView, type VoicePoller } from "
 // lets users replace an older/legacy pack with a single click.
 export default function OnDeviceVoiceCard({
   bridge = ttsEngineBridge,
+  flat = false,
 }: {
   bridge?: TtsEngineBridge;
+  flat?: boolean;
 }) {
   const t = useT();
   const [status, setStatus] = useState<TtsEnginesStatus | null>(null);
@@ -38,33 +40,34 @@ export default function OnDeviceVoiceCard({
   const call = isCallVoice();
 
   return (
-    <div className={CARD}>
+    <div className={flat ? CARD_ROW : CARD}>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm">{t("settings.optional.onDeviceVoice")}</span>
+        <span className={ROW_TITLE}>{t("settings.optional.onDeviceVoice")}</span>
         {view.kind === "idle" && (
-          <Button type="button" variant="outline" onClick={download}>
+          <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={download}>
             {view.resumable
               ? t("settings.optional.onDeviceVoiceResume", { percent: view.percent })
               : t("settings.optional.onDeviceVoiceDownload")}
           </Button>
         )}
         {view.kind === "starting" && (
-          <Button type="button" variant="outline" disabled>
+          <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" disabled>
             {t("settings.optional.onDeviceVoiceStarting")}
           </Button>
         )}
         {view.kind === "update-available" && (
-          <Button type="button" variant="outline" onClick={download}>
+          <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={download}>
             {t("settings.optional.onDeviceVoiceReplace")}
           </Button>
         )}
         {view.kind === "failed" && (
-          <Button type="button" variant="outline" onClick={download}>
+          <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={download}>
             {t("settings.optional.onDeviceVoiceRetry")}
           </Button>
         )}
         {view.kind === "ready" && (
-          <span className="text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-2.5 py-0.5 text-[11px] font-medium text-status-success">
+            <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden />
             {t("settings.optional.onDeviceVoiceReady")}
           </span>
         )}
@@ -87,11 +90,11 @@ export default function OnDeviceVoiceCard({
           aria-valuenow={view.percent}
           className="h-1.5 overflow-hidden rounded-full bg-muted"
         >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${view.percent}%` }} />
+          <div className="h-full rounded-full bg-accent-line" style={{ width: `${view.percent}%` }} />
         </div>
       )}
 
-      <p className="m-0 text-xs text-faint-foreground">
+      <p className={ROW_HINT}>
         {view.kind === "ready"
           ? t(call ? "settings.optional.onDeviceVoiceCallHint" : "settings.optional.onDeviceVoiceHint")
           : view.kind === "update-available"
