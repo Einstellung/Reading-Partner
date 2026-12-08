@@ -507,8 +507,10 @@ export default function EmbedPdfView(props: EmbedPdfViewProps): ReactNode {
                       />
                       {/* Base raster fixed at scale 1 (CSS-scaled by the page box);
                           tiles carry the crisp high-res for the visible area only.
-                          Both are non-interactive so pointer events reach selection. */}
-                      <div style={{ position: "absolute", inset: 0, width, height, pointerEvents: "none" }}>
+                          Both are non-interactive so pointer events reach selection.
+                          data-page-raster: where the shell looks to tell whether
+                          a page on screen has its picture yet (first-screen.ts). */}
+                      <div data-page-raster="" style={{ position: "absolute", inset: 0, width, height, pointerEvents: "none" }}>
                         <RenderLayer documentId={activeDocumentId} pageIndex={pageIndex} scale={1} />
                         <TilingLayer documentId={activeDocumentId} pageIndex={pageIndex} />
                       </div>
