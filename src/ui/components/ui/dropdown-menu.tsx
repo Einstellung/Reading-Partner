@@ -27,6 +27,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/ui/components/lib/utils"
 import {
+  OVERLAY_MOTION,
   OVERLAY_SAFE,
   OVERLAY_Z,
   OverlayLayer,
@@ -77,7 +78,8 @@ const DropdownMenuContent = React.forwardRef<
         collisionPadding={collisionPadding ?? safePadding}
         className={cn(
           OVERLAY_Z.anchored,
-          "min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border-soft bg-popover p-1 text-popover-foreground shadow-overlay",
+          OVERLAY_MOTION.anchored,
           OVERLAY_SAFE.anchored,
           className
         )}
@@ -108,9 +110,11 @@ const DropdownMenuGroup = React.forwardRef<
 // the same 13px/36px/44px string in their own file. It belongs here: the touch
 // target of a primitive is the primitive's business (CLAUDE.md, and the same
 // place the button and the field keep theirs). No vertical padding of its own,
-// so the minimum height is what decides how tall a row is.
+// so the minimum height is what decides how tall a row is: the compact row's
+// token (--row-compact, 36px under a mouse and 44px under a finger), the same
+// height and inset as ListRow's compact density (ui/list-row.tsx, docs/ui/1023).
 const ITEM_BASE =
-  "relative flex w-full min-h-[36px] coarse:min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-2.5 py-0 text-left text-[13px] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+  "relative flex w-full min-h-row-compact cursor-pointer items-center gap-2 rounded-lg px-2.5 py-0 text-left text-ui outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,

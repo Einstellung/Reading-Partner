@@ -36,11 +36,13 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/ui/components/lib/utils"
 import {
   BottomSheetLayer,
+  OVERLAY_MOTION,
   OVERLAY_SAFE,
   OVERLAY_Z,
   OverlayLayer,
   useDialogLayer,
 } from "@/ui/components/ui/overlay"
+import { useSheetDrag } from "@/ui/components/base/sheet-drag"
 
 function Dialog({
   ...props
@@ -81,7 +83,8 @@ const DialogOverlay = React.forwardRef<
       ref={ref}
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 bg-black/50",
+        OVERLAY_MOTION.backdrop,
         layer,
         className
       )}
@@ -102,7 +105,8 @@ const DialogContent = React.forwardRef<
         ref={ref}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "fixed top-[50%] left-[50%] grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border border-border-soft bg-background p-6 shadow-overlay outline-none",
+          OVERLAY_MOTION.centered,
           layer,
           OVERLAY_SAFE.centered,
           className
@@ -153,6 +157,7 @@ const DialogFullScreenContent = React.forwardRef<
       data-slot="dialog-full-screen-content"
       className={cn(
         "fixed inset-0 overflow-y-auto bg-background outline-none",
+        OVERLAY_MOTION.page,
         OVERLAY_Z.page,
         className
       )}
@@ -186,8 +191,13 @@ const DialogFullScreenContent = React.forwardRef<
 const DialogSheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentProps<typeof DialogPrimitive.Content>
->(function DialogSheetContent({ className, children, ...props }, ref) {
+>(function DialogSheetContent(
+  { className, children, style, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...props },
+  ref
+) {
   const layer = useDialogLayer()
+  const closeRef = React.useRef<HTMLButtonElement | null>(null)
+  const drag = useSheetDrag(React.useCallback(() => closeRef.current?.click(), []))
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -195,17 +205,41 @@ const DialogSheetContent = React.forwardRef<
         ref={ref}
         data-slot="dialog-sheet-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 grid rounded-t-lg border-t bg-background text-foreground shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom",
+          "fixed inset-x-0 bottom-0 grid rounded-t-[var(--radius-sheet)] border-t border-border-soft bg-background text-foreground shadow-drawer outline-none",
+          OVERLAY_MOTION.sheet,
           layer,
           OVERLAY_SAFE.sheet,
           className
         )}
+        style={{ ...style, ...drag.style }}
+        onPointerDown={(e) => {
+          drag.handlers.onPointerDown(e)
+          onPointerDown?.(e)
+        }}
+        onPointerMove={(e) => {
+          drag.handlers.onPointerMove(e)
+          onPointerMove?.(e)
+        }}
+        onPointerUp={(e) => {
+          drag.handlers.onPointerUp(e)
+          onPointerUp?.(e)
+        }}
+        onPointerCancel={(e) => {
+          drag.handlers.onPointerCancel(e)
+          onPointerCancel?.(e)
+        }}
         {...props}
       >
         <OverlayLayer />
         {/* And it is on the bottom edge, where the shell's corner companion
             stands (base/bottom-sheet.ts). */}
         <BottomSheetLayer />
+        <DialogPrimitive.Close ref={closeRef} className="sr-only" tabIndex={-1} aria-hidden="true" />
+        <div
+          data-sheet-handle=""
+          aria-hidden="true"
+          className="mx-auto mt-2.5 mb-1 h-1 w-9 shrink-0 cursor-grab rounded-full bg-border active:cursor-grabbing"
+        />
         {children}
       </DialogPrimitive.Content>
     </DialogPortal>

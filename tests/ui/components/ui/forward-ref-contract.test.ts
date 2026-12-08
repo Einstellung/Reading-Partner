@@ -40,16 +40,21 @@ const button = await import("../../../../src/ui/components/ui/button");
 const checkbox = await import("../../../../src/ui/components/ui/checkbox");
 const dialog = await import("../../../../src/ui/components/ui/dialog");
 const dropdownMenu = await import("../../../../src/ui/components/ui/dropdown-menu");
+const emptyState = await import("../../../../src/ui/components/ui/empty-state");
 const input = await import("../../../../src/ui/components/ui/input");
 const label = await import("../../../../src/ui/components/ui/label");
+const listRow = await import("../../../../src/ui/components/ui/list-row");
 const overlay = await import("../../../../src/ui/components/ui/overlay");
 const popover = await import("../../../../src/ui/components/ui/popover");
 const select = await import("../../../../src/ui/components/ui/select");
 const separator = await import("../../../../src/ui/components/ui/separator");
+const skeleton = await import("../../../../src/ui/components/ui/skeleton");
 const slider = await import("../../../../src/ui/components/ui/slider");
+const surface = await import("../../../../src/ui/components/ui/surface");
 const switchModule = await import("../../../../src/ui/components/ui/switch");
 const tabs = await import("../../../../src/ui/components/ui/tabs");
 const toast = await import("../../../../src/ui/components/ui/toast");
+const toggleGroup = await import("../../../../src/ui/components/ui/toggle-group");
 
 const UI = join(dirname(fileURLToPath(import.meta.url)), "../../../../src/ui/components/ui");
 const FORWARD_REF = Symbol.for("react.forward_ref");
@@ -61,16 +66,21 @@ const MODULES: Record<string, Record<string, unknown>> = {
   "checkbox.tsx": checkbox,
   "dialog.tsx": dialog,
   "dropdown-menu.tsx": dropdownMenu,
+  "empty-state.tsx": emptyState,
   "input.tsx": input,
   "label.tsx": label,
+  "list-row.tsx": listRow,
   "overlay.tsx": overlay,
   "popover.tsx": popover,
   "select.tsx": select,
   "separator.tsx": separator,
+  "skeleton.tsx": skeleton,
   "slider.tsx": slider,
+  "surface.tsx": surface,
   "switch.tsx": switchModule,
   "tabs.tsx": tabs,
   "toast.tsx": toast,
+  "toggle-group.tsx": toggleGroup,
 };
 
 // The exports that render nothing of their own, so there is no node for a ref to

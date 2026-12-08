@@ -35,7 +35,7 @@ const BY_VALUE_ALLOWED: Record<string, { values: string[]; why: string }> = {
   // stylesheet is not importable, and the test beside it fails when the two
   // drift apart. The white is the paper behind a page, painted on a canvas.
   "reading/engine/page-frame.ts": {
-    values: ["#edece5", "#ffffff"],
+    values: ["#f0f0f0", "#ffffff"],
     why: "the canvas a page is drawn on, with a test of its own against styles.css",
   },
   // The phone reader's four papers (docs/70). They are the colour of a page,
@@ -54,6 +54,12 @@ const BY_VALUE_ALLOWED: Record<string, { values: string[]; why: string }> = {
   "reading/epub/file/epub-cover.ts": {
     values: ["#ffffff"],
     why: "the white a generated cover is drawn on, not a foreground colour",
+  },
+  // The drawn companion's eye highlight. It matches the vector Lumen's own
+  // --lumen-fill-0 by coincidence; both are a character's colours, not the theme's.
+  "ui/components/companion/Companion.tsx": {
+    values: ["#f7fbff"],
+    why: "the drawn companion's eye highlight, a character's colour rather than a theme token",
   },
   "smoke/dictation-bench.tsx": {
     values: ["#b91c1c"],

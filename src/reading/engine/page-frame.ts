@@ -37,7 +37,7 @@
 // Duplicated from styles.css because a stylesheet is not importable; the test
 // beside this file reads the stylesheet and fails if the two drift apart.
 export const DESK = "var(--desk)";
-export const DESK_DEFAULT_HEX = "#edece5";
+export const DESK_DEFAULT_HEX = "#f0f0f0";
 
 export interface PageFrame {
   // Padding around the whole scroll content, in CSS pixels.

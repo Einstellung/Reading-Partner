@@ -63,7 +63,7 @@ const TabsTrigger = React.forwardRef<
       ref={ref}
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex min-h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors coarse:min-h-[44px] can-hover:hover:text-foreground disabled:cursor-default disabled:opacity-40 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm",
+        "inline-flex min-h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-fast ease-standard enabled:active:scale-[0.97] enabled:active:opacity-85 motion-reduce:transition-none motion-reduce:enabled:active:scale-100 coarse:min-h-[44px] can-hover:hover:text-foreground disabled:cursor-default disabled:opacity-40 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-raised",
         className
       )}
       {...props}

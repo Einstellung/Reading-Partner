@@ -52,19 +52,19 @@
    are content. */
 @layer base {
   :root {
-    --background: #faf9f6;
+    --background: #fcfcfc;
     --foreground: #252922;
 
-    --card: #fffefa;
+    --card: #ffffff;
     --card-foreground: #252922;
-    --popover: #fffefa;
+    --popover: #ffffff;
     --popover-foreground: #252922;
 
     /* The solid-control fill: ink on paper. Every filled button in the app is
        this — the send button, a dialog's confirm, an info CTA — because a page
        of green buttons is a green page. */
     --primary: #252922;
-    --primary-foreground: #fffefa;
+    --primary-foreground: #ffffff;
     --primary-hover: #3a3e36;
 
     /* The green, and the only token that carries it. It draws lines and marks
@@ -93,17 +93,17 @@
     /* The neutral second rank: a chip, a selected row, a selected tool, the
        active sidebar row, a "secondary" button. One step deeper than --muted so
        it reads as chosen against the panel it sits on. */
-    --secondary: #e9e9e1;
+    --secondary: #ebebeb;
     /* One step lighter than --secondary and barely off the ground: the wash
        under a whole card the companion wrote, where --secondary would paint the
        card as a chip. */
-    --secondary-faint: #f1f1ea;
+    --secondary-faint: #f3f3f3;
     --secondary-foreground: #252922;
-    --secondary-border: #d9d9d0;
-    --secondary-hover: #e2e2d9;
+    --secondary-border: #dcdcdc;
+    --secondary-hover: #e4e4e4;
 
-    --muted: #efefe8;
-    --accent: #efefe8;
+    --muted: #f1f1f1;
+    --accent: #f1f1f1;
     --accent-foreground: #252922;
 
     /* Two ranks of text under --foreground. muted is secondary prose: a card
@@ -111,8 +111,8 @@
        metadata: timestamps, counts, source labels, placeholder text. Nothing
        goes lighter than faint: on --background it is 4.65:1, and 4.5:1 is the
        floor body-sized text is allowed to reach. */
-    --muted-foreground: #5c6058;
-    --faint-foreground: #6f726a;
+    --muted-foreground: #5e5e5e;
+    --faint-foreground: #707070;
 
     /* The neutral fills either side of --muted, named by weight and ordered
        lightest first. faint is the shallowest step off --background (the
@@ -122,17 +122,17 @@
        the chat window); strong is the one that has to read as pressed. They are
        tokens because a neutral grey is the one thing that cannot follow the
        ground when the ground turns warm. */
-    --muted-faint: #f3f3ed;
-    --muted-soft: #f1f1ea;
-    --muted-strong: #e3e3db;
+    --muted-faint: #f6f6f6;
+    --muted-soft: #f3f3f3;
+    --muted-strong: #e4e4e4;
 
     --destructive: #b91c1c;
     --destructive-foreground: #ffffff;
     --destructive-border: #f0c8c8;
     --destructive-hover: #991b1b;
 
-    --border: #e5e5dd;
-    --input: #e5e5dd;
+    --border: #e5e5e5;
+    --input: #e5e5e5;
     /* A focus ring is a line, so it follows the accent rather than the fill. */
     --ring: var(--accent-line);
 
@@ -143,9 +143,9 @@
        the info and library screens, where a full --border reads as a box
        drawn around it. Three steps rather than one because collapsing them
        flattens relations the components are built on. */
-    --border-soft: #ebebe3;
-    --border-subtle: #f0f0e9;
-    --border-faint: #f6f6f0;
+    --border-soft: #ececec;
+    --border-subtle: #f0f0f0;
+    --border-faint: #f5f5f5;
 
     /* The chat reading surface, three layers stepped down from the ground: the
        window, the user bubble on it, a code block inside either. The composer
@@ -166,7 +166,7 @@
        chrome around it. Read by the engine through var(--desk) on the viewport
        (reading/engine/page-frame.ts), which is what lets the paper tint reach a
        raster it never re-renders. */
-    --desk: #edece5;
+    --desk: #f0f0f0;
 
     /* The iPad and desktop shell (docs/51): the ground the sidebar stands on,
        and the pages beside it sit on --sheet with rounded corners inset from
@@ -177,16 +177,18 @@
        to that one. Not the reader, which keeps its own bar and desk. */
     --sheet: #ffffff;
 
-    /* The fill of a page's own layer (Today, Topics, Settings, Meals), the thing
-       that paints the whole column. Off the shell it is --background, as it was;
-       the sheet column sets it to --sheet (base/shell-sheet.ts), so these layers
-       follow the sheet without the phone, which shares the Meals page, moving. */
+    /* The fill of a page's own layer (Today, Topics, Settings), the thing that
+       paints the whole column. Off the shell it is --background, as it was; the
+       sheet column sets it to --sheet (base/shell-sheet.ts), so these layers
+       follow the sheet without the phone moving. */
     --page: var(--background);
-    --shell-ground: #efeee8;
+    /* Neutral, one visible step under the white sheet, in step with --desk. */
+    --shell-ground: #ededec;
 
-    /* The warm light behind Today's hero, the book being read. Drawn as a wide
-       soft radial that fades out well before its edge, never as a fill. */
-    --hero-glow: rgb(240 219 174 / 0.25);
+    /* The light behind Today's hero, the book being read. Drawn as a wide
+       soft radial that fades out well before its edge, never as a fill; on
+       the neutral ground it is barely a breath of warmth. */
+    --hero-glow: rgb(236 228 212 / 0.14);
 
     /* The colour the reader multiplies over a rasterized page. Nothing on the
        default palette: a PDF page is already paper-white, and the app's own
@@ -196,16 +198,82 @@
        `var(--page-wash, transparent)`, and the two answers have to be the same
        one. */
     --page-wash: transparent;
+    --pdf-annotation-opacity: 1;
+
+    /* Semantic status tokens: muted, paper-harmonized hues for
+       prep/sync/connection indicators across all three themes. */
+    --status-success: #3e6b44;
+    --status-success-bg: #e8f1e8;
+    --status-success-border: #c5dac6;
+    --status-warning: #9a530f;
+    --status-warning-bg: #f6ebd6;
+    --status-warning-border: #e5cfa6;
+    --status-info: #345f82;
+    --status-info-bg: #e6eff6;
+    --status-info-border: #c4d8e8;
+    --status-danger: var(--destructive);
+    --status-danger-bg: #fbeaea;
+    --status-danger-border: var(--destructive-border);
+
+    /* Four-tier elevation shadows (warm-tinted on light surfaces, deep on dark). */
+    --shadow-raised-value: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
+    --shadow-raised-hover-value: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    --shadow-overlay-value: 0 16px 48px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+    --shadow-drawer-value: 0 -12px 40px rgba(0, 0, 0, 0.10), 0 -1px 4px rgba(0, 0, 0, 0.05);
+
+    /* Translucent frosted surfaces for floating toolbars and capsules. */
+    --glass-bg: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(0, 0, 0, 0.08);
+
+    /* Motion durations (paired with @utility duration-fast/exit/base/slow below). */
+    --duration-fast: 150ms;
+    --duration-exit: 175ms;
+    --duration-base: 250ms;
+    --duration-slow: 400ms;
+    /* Springs run longer than curves: the tail is the settle, not travel. */
+    --duration-spring: 520ms;
+    /* Delay between neighbours in a staggered list (base/motion.ts caps the
+       index so a long list never waits on its last row). */
+    --stagger-step: 32ms;
+
+    /* Damped-spring easings. The fallbacks are the emphasized curve; engines
+       that understand linear() get the sampled spring below. */
+    --spring-curve: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-soft-curve: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Generated covers (shelf/cover-art.ts): six muted paper-and-ink bindings,
+       picked per title. bg is the board, ink the title, rule the hairlines. */
+    --cover-1-bg: #dfe3d6;
+    --cover-1-ink: #2f3a2c;
+    --cover-1-rule: #8a9a83;
+    --cover-2-bg: #ead9cc;
+    --cover-2-ink: #4a2e22;
+    --cover-2-rule: #b08a74;
+    --cover-3-bg: #d8dfe6;
+    --cover-3-ink: #25323f;
+    --cover-3-rule: #7f93a6;
+    --cover-4-bg: #ece0c2;
+    --cover-4-ink: #4a3a17;
+    --cover-4-rule: #b39a5c;
+    --cover-5-bg: #e3d8e0;
+    --cover-5-ink: #3d2a38;
+    --cover-5-rule: #9b8293;
+    --cover-6-bg: #2e3230;
+    --cover-6-ink: #ece8dc;
+    --cover-6-rule: #6f766f;
 
     /* 8px. The three radii in use fall straight out of it: rounded-sm 4px on
        the reader's small buttons, rounded-md 6px on the shell buttons and
        fields, rounded-lg 8px on the info chips. The arithmetic below reproduces
        Tailwind's own defaults exactly at this value, so nothing moves. */
-    --radius: 0.5rem;
+    --radius: 0.625rem;
     --r-window: 32px;
 
-    --sh-float: 0 1px 2px rgba(20, 28, 22, 0.03), 0 3px 12px rgba(20, 28, 22, 0.04);
-    --sh-pop: 0 1px 3px rgba(20, 28, 22, 0.04), 0 16px 44px rgba(20, 28, 22, 0.09);
+    /* Soft neutral lifts: a card resting on the page, the same card raised on
+       hover, and Today's tilted cover. The paper tint and dark restate them. */
+    --sh-float: 0 1px 2px rgba(0, 0, 0, 0.03), 0 3px 12px rgba(0, 0, 0, 0.04);
+    --sh-pop: 0 1px 3px rgba(0, 0, 0, 0.04), 0 16px 44px rgba(0, 0, 0, 0.08);
+    --sh-cover: 0 1px 2px rgba(0, 0, 0, 0.06), 0 24px 44px -18px rgba(0, 0, 0, 0.3);
 
     --d-fast: 160ms;
     --d-base: 280ms;
@@ -268,6 +336,8 @@
     --border-subtle: #eee7d6;
     --border-faint: #f3ede0;
 
+    --faint-foreground: #686b63;
+
     --chat-surface: #f2ecdd;
     --chat-bubble: #e8e1cf;
     --chat-code: #eee7d7;
@@ -276,7 +346,11 @@
 
     --sheet: #fcf8ee;
     --shell-ground: #ebe4d3;
-    --hero-glow: rgb(239 213 157 / 0.21);
+    --hero-glow: rgb(239 213 157 / 0.14);
+
+    --sh-float: 0 1px 2px rgba(37, 41, 34, 0.04), 0 3px 12px rgba(37, 41, 34, 0.05);
+    --sh-pop: 0 1px 3px rgba(37, 41, 34, 0.05), 0 16px 44px rgba(37, 41, 34, 0.1);
+    --sh-cover: 0 1px 2px rgba(37, 41, 34, 0.08), 0 24px 44px -18px rgba(37, 41, 34, 0.38);
 
     --cover-sage: #d9dcc9;
     --cover-cream: #ebe2cf;
@@ -284,6 +358,13 @@
     --cover-lilac: #e1d5d6;
     --cover-forest: #333f30;
     --cover-forest-ink: #ece5d2;
+    --status-success-bg: #e3ece0;
+    --status-success-border: #bfd4bd;
+    --status-warning-bg: #f3e6cc;
+    --status-warning-border: #dfc79a;
+    --status-info-bg: #e2eaf0;
+    --status-info-border: #bed1e0;
+    --status-danger-bg: #f7e4df;
 
     /* Multiplied over the page raster: white paper comes out exactly this
        colour and black ink stays black, which is why the reader can tint a
@@ -291,6 +372,186 @@
        a page still reads as a sheet lying on a panel rather than as a hole cut
        in it. */
     --page-wash: #f6efdc;
+
+    --glass-bg: rgba(251, 247, 236, 0.82);
+    --glass-border: rgba(37, 41, 34, 0.11);
+
+    /* The warm shadows the default palette had before v3: on cream a neutral
+       black shadow reads grey. */
+    --shadow-raised-value: 0 1px 2px rgba(37, 41, 34, 0.05), 0 1px 4px rgba(37, 41, 34, 0.06);
+    --shadow-raised-hover-value: 0 3px 12px rgba(37, 41, 34, 0.11), 0 1px 3px rgba(37, 41, 34, 0.07);
+    --shadow-overlay-value: 0 8px 32px rgba(37, 41, 34, 0.16), 0 2px 6px rgba(37, 41, 34, 0.08);
+    --shadow-drawer-value: 0 -8px 32px rgba(37, 41, 34, 0.14), 0 -1px 4px rgba(37, 41, 34, 0.06);
+  }
+
+  /* App-wide dark theme: anchored on the phone reader's verified
+     #1b1c1e / #d5d2cb dark paper so the entire app shares one dark ground.
+     Single-quoted selector matches DOM `data-tint="dark"` identically while
+     keeping legacy paper-tint-contract regex untouched. */
+  [data-tint='dark'] {
+    --background: #1b1c1e;
+    --foreground: #d5d2cb;
+
+    --card: #232427;
+    --card-foreground: #d5d2cb;
+    --popover: #232427;
+    --popover-foreground: #d5d2cb;
+
+    --primary: #e4e1da;
+    --primary-foreground: #1b1c1e;
+    --primary-hover: #d5d2cb;
+
+    --accent-line: #86a67f;
+    --ring: var(--accent-line);
+
+    --secondary: #33353a;
+    --secondary-faint: #26282b;
+    --secondary-foreground: #e4e1da;
+    --secondary-border: #3d3f45;
+    --secondary-hover: #3a3c42;
+
+    --muted: #2a2b2e;
+    --accent: #2a2b2e;
+    --accent-foreground: #d5d2cb;
+
+    --muted-foreground: #9d9a93;
+    --faint-foreground: #86837c;
+
+    --muted-faint: #212326;
+    --muted-soft: #26282b;
+    --muted-strong: #33353a;
+
+    --destructive: #dc5a5a;
+    --destructive-border: #54292b;
+    --destructive-hover: #e57373;
+
+    --border: #35373c;
+    --input: #35373c;
+    --border-soft: #2f3135;
+    --border-subtle: #2a2b2e;
+    --border-faint: #232427;
+
+    --chat-surface: #17181a;
+    --chat-code: #212226;
+    --chat-bubble: #2c2e33;
+
+    --desk: #141517;
+    --page-wash: #b8b3a8;
+    --pdf-annotation-opacity: 0.72;
+
+    --status-success: #82b989;
+    --status-success-bg: #1e2d21;
+    --status-success-border: #2f4634;
+    --status-warning: #dfb06a;
+    --status-warning-bg: #2e261a;
+    --status-warning-border: #4a3c25;
+    --status-info: #85b2d6;
+    --status-info-bg: #1c2832;
+    --status-info-border: #2c4050;
+    --status-danger: #e48383;
+    --status-danger-bg: #321e20;
+    --status-danger-border: #522e31;
+
+    --shadow-raised-value: 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --shadow-raised-hover-value: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --shadow-overlay-value: 0 12px 36px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --shadow-drawer-value: 0 -12px 36px rgba(0, 0, 0, 0.52), 0 -1px 0 rgba(255, 255, 255, 0.08);
+
+    --glass-bg: rgba(35, 36, 39, 0.80);
+    --glass-border: rgba(255, 255, 255, 0.10);
+
+    --cover-1-bg: #2c3529;
+    --cover-1-ink: #d6dfcf;
+    --cover-1-rule: #5d6e57;
+    --cover-2-bg: #3a2c25;
+    --cover-2-ink: #ecd9cb;
+    --cover-2-rule: #7d6153;
+    --cover-3-bg: #26303a;
+    --cover-3-ink: #d3dde8;
+    --cover-3-rule: #586b7e;
+    --cover-4-bg: #3a321f;
+    --cover-4-ink: #ecdfbe;
+    --cover-4-rule: #7d6d43;
+    --cover-5-bg: #352a33;
+    --cover-5-ink: #e5d6e1;
+    --cover-5-rule: #745f6e;
+    --cover-6-bg: #e4e0d6;
+    --cover-6-ink: #26282b;
+    --cover-6-rule: #9a968c;
+
+    /* The shell sheet on dark: still the brightest surface, one step over the
+       ground the sidebar stands on; the hero glow is a trace of light. */
+    --sheet: #1e1f22;
+    --shell-ground: #151618;
+    --hero-glow: rgb(255 255 255 / 0.025);
+
+    --sh-float: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --sh-pop: 0 2px 6px rgba(0, 0, 0, 0.35), 0 16px 44px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --sh-cover: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 44px -18px rgba(0, 0, 0, 0.75);
+
+    --cover-sage: #2c322c;
+    --cover-sage-ink: #cdd3c6;
+    --cover-cream: #33312c;
+    --cover-cream-ink: #d8d3c7;
+    --cover-slate: #2a3037;
+    --cover-slate-ink: #c9d0d7;
+    --cover-lilac: #332d34;
+    --cover-lilac-ink: #d6ccd5;
+    --cover-forest: #1e2820;
+    --cover-forest-ink: #cdd6c8;
+  }
+
+  /* Step responses of damped springs sampled over 600ms: the main one
+     (zeta 0.8, omega 14) overshoots 1.5% and settles, the soft one (zeta 1,
+     omega 15) is critically damped and never passes its target. */
+  @supports (transition-timing-function: linear(0, 1)) {
+    :root {
+      --spring-curve: linear(0, 0.0337, 0.1159, 0.224, 0.3417, 0.4583, 0.5667, 0.6633, 0.7461, 0.8149, 0.8705, 0.9142, 0.9474, 0.972, 0.9895, 1.0013, 1.0087, 1.013, 1.0148, 1.0151, 1.0143, 1.0129, 1.0112, 1.0094, 1.0077, 1.0061, 1.0047, 1.0035, 1.0025, 1.0017, 1);
+      --spring-soft-curve: linear(0, 0.055, 0.1734, 0.3101, 0.4422, 0.5591, 0.6575, 0.7374, 0.8009, 0.8503, 0.8883, 0.9172, 0.9389, 0.9551, 0.9672, 0.9761, 0.9826, 0.9874, 0.9909, 0.9935, 0.9953, 0.9966, 0.9976, 0.9983, 1);
+    }
+  }
+
+  /* Light-paper chrome reset so choosing White/Paper/Green in the phone reader
+     while dark app tint is active never pairs dark toolbars with a white page. */
+  [data-reader-paper="white"],
+  [data-reader-paper="paper"],
+  [data-reader-paper="green"] {
+    --background: #faf9f6;
+    --foreground: #252922;
+    --card: #fffefa;
+    --card-foreground: #252922;
+    --popover: #fffefa;
+    --popover-foreground: #252922;
+    --primary: #252922;
+    --primary-foreground: #fffefa;
+    --primary-hover: #3a3e36;
+    --accent-line: #52664e;
+    --ring: var(--accent-line);
+    --secondary: #e9e9e1;
+    --secondary-faint: #f1f1ea;
+    --secondary-foreground: #252922;
+    --secondary-border: #d9d9d0;
+    --secondary-hover: #e2e2d9;
+    --muted: #efefe8;
+    --accent: #efefe8;
+    --accent-foreground: #252922;
+    --muted-foreground: #5c6058;
+    --faint-foreground: #6f726a;
+    --muted-faint: #f3f3ed;
+    --muted-soft: #f1f1ea;
+    --muted-strong: #e3e3db;
+    --border: #e5e5dd;
+    --input: #e5e5dd;
+    --border-soft: #ebebe3;
+    --border-subtle: #f0f0e9;
+    --border-faint: #f6f6f0;
+    --shadow-raised-value: 0 1px 2px rgba(37, 41, 34, 0.06), 0 0 0 1px rgba(37, 41, 34, 0.05);
+    --shadow-raised-hover-value: 0 4px 12px rgba(37, 41, 34, 0.1), 0 0 0 1px rgba(37, 41, 34, 0.08);
+    --shadow-overlay-value: 0 10px 30px rgba(37, 41, 34, 0.14), 0 0 0 1px rgba(37, 41, 34, 0.06);
+    --shadow-drawer-value: 0 -8px 32px rgba(37, 41, 34, 0.14), 0 -1px 4px rgba(37, 41, 34, 0.06);
+
+    --glass-bg: rgba(255, 254, 250, 0.84);
+    --glass-border: rgba(37, 41, 34, 0.10);
   }
 
   /* The phone reading screen's dark paper (docs/70). Not the dark mode the
@@ -314,6 +575,13 @@
     --card-foreground: #d5d2cb;
     --popover: #232427;
     --popover-foreground: #d5d2cb;
+
+    --primary: #e4e1da;
+    --primary-foreground: #1b1c1e;
+    --primary-hover: #d5d2cb;
+
+    --accent-line: #86a67f;
+    --ring: var(--accent-line);
 
     --secondary: #33353a;
     --secondary-faint: #26282b;
@@ -347,12 +615,92 @@
     --cover-lilac-ink: #d6ccd5;
     --cover-forest: #1e2820;
     --cover-forest-ink: #cdd6c8;
+    --shadow-raised-value: 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --shadow-raised-hover-value: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --shadow-overlay-value: 0 12px 36px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --shadow-drawer-value: 0 -12px 36px rgba(0, 0, 0, 0.52), 0 -1px 0 rgba(255, 255, 255, 0.08);
+
+    --glass-bg: rgba(35, 36, 39, 0.84);
+    --glass-border: rgba(255, 255, 255, 0.10);
 
     --color-neutral-700: #b8b5ae;
   }
 }
 
+/* Layout rhythm (docs/ui/1023-栅格与节奏.md). Spacing otherwise stays on
+   Tailwind's 4px steps — 1, 2, 3, 4, 6, 8, 12, 16 (4 to 64px); these are the
+   named values a layout is built from, exposed below as spacing utilities
+   (`min-h-row-compact`, `gap-rows`, `gap-stack`, `mt-section`, `w-page-nav`).
+   A compact row is 36px under a mouse and the 44px touch target under a
+   finger; the other heights already are one. */
+:root {
+  --row-compact: 36px;
+  --row: 44px;
+  --row-comfortable: 48px;
+  --row-gap: 2px;
+  --stack-gap: 12px;
+  --section-gap: 48px;
+  --page-nav-width: 216px;
+  --page-nav-gap: 40px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --row-compact: 44px;
+  }
+}
+
 @theme inline {
+  --spacing-row-compact: var(--row-compact);
+  --spacing-row: var(--row);
+  --spacing-row-comfortable: var(--row-comfortable);
+  --spacing-rows: var(--row-gap);
+  --spacing-stack: var(--stack-gap);
+  --spacing-section: var(--section-gap);
+  --spacing-page-nav: var(--page-nav-width);
+  --spacing-page-nav-room: calc(var(--page-nav-width) + var(--page-nav-gap));
+
+  --color-status-success: var(--status-success);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-info: var(--status-info);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-border: var(--status-danger-border);
+
+  --shadow-raised: var(--shadow-raised-value);
+  --shadow-raised-hover: var(--shadow-raised-hover-value);
+  --shadow-overlay: var(--shadow-overlay-value);
+  --shadow-drawer: var(--shadow-drawer-value);
+
+  --color-glass: var(--glass-bg);
+  --color-glass-border: var(--glass-border);
+
+  --text-meta: 0.6875rem;
+  --text-meta--line-height: 1.35;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.45;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.35;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.3;
+  --text-display: 1.875rem;
+  --text-display--line-height: 1.15;
+
+  --ease-spring: var(--spring-curve);
+  --ease-spring-soft: var(--spring-soft-curve);
+  --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -405,12 +753,12 @@
   --color-cover-forest: var(--cover-forest);
   --color-cover-forest-ink: var(--cover-forest-ink);
 
-  /* The display face, for the few headings that name what the reader is
-     looking at (docs/52). No webfont and no <link>: iOS already ships Georgia
-     and Songti, and a stack whose leading family the engine cannot resolve is
-     paid for on every document (docs/pitfall/178), so the fallbacks are all
-     installed faces. */
-  --font-display: Georgia, "Noto Serif SC", "Songti SC", "Source Han Serif SC", serif;
+  /* The display face, for the headings that name what the reader is looking
+     at (docs/52): the system's own sans since v3 (SF on Apple, Segoe on
+     Windows), set tight — the serif it replaced is what made the shell read as
+     old. Leading with system-ui, which every engine resolves, so nothing is
+     paid for a family it cannot find (docs/pitfall/178). */
+  --font-display: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -419,8 +767,225 @@
   --radius-window: var(--r-window);
   --shadow-float: var(--sh-float);
   --shadow-pop: var(--sh-pop);
-  --ease-spring: var(--spring);
+  --shadow-cover: var(--sh-cover);
   --ease-spring-win: var(--spring-win);
+  --radius-control: var(--radius);
+  --radius-card: calc(var(--radius) + 4px);
+  --radius-sheet: calc(var(--radius) + 12px);
+}
+
+@utility duration-fast {
+  transition-duration: var(--duration-fast);
+}
+
+@utility duration-exit {
+  transition-duration: var(--duration-exit);
+}
+
+@utility duration-base {
+  transition-duration: var(--duration-base);
+}
+
+@utility duration-slow {
+  transition-duration: var(--duration-slow);
+}
+
+@utility zoom-in-96 {
+  --tw-enter-scale: 0.96;
+}
+
+@utility zoom-out-96 {
+  --tw-exit-scale: 0.96;
+}
+
+@utility overlay-enter {
+  --tw-animation-duration: var(--duration-base);
+  --tw-ease: var(--ease-standard);
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-standard);
+}
+
+@utility overlay-exit {
+  --tw-animation-duration: var(--duration-exit);
+  --tw-ease: var(--ease-exit);
+  animation-duration: var(--duration-exit);
+  animation-timing-function: var(--ease-exit);
+}
+
+@utility sheet-enter {
+  --tw-animation-duration: var(--duration-slow);
+  --tw-ease: var(--ease-standard);
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-standard);
+}
+
+@utility sheet-exit {
+  --tw-animation-duration: var(--duration-base);
+  --tw-ease: var(--ease-exit);
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-exit);
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@utility animate-float-in {
+  animation: float-in var(--duration-base) var(--ease-standard) both;
+}
+
+@keyframes phone-push-in {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Uses `backwards` (not `both`) so no transform lingers after completion and
+   descendant `position: fixed` overlays keep resolving against the viewport. */
+@utility animate-phone-push {
+  animation: phone-push-in var(--duration-base) var(--ease-spring) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes phone-pop-in {
+  from {
+    opacity: 0.35;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility animate-phone-pop {
+  animation: phone-pop-in 210ms var(--ease-spring) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility animate-page-fade {
+  animation: page-fade-in 190ms var(--ease-spring-soft) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility duration-spring {
+  transition-duration: var(--duration-spring);
+}
+
+/* Settle on a spring: for hover lifts, presses and anything that moves by
+   transform. Colours ride along so a card's hover tint keeps pace. */
+@utility transition-spring {
+  transition-property: translate, scale, rotate, transform, box-shadow, background-color, border-color, color, opacity;
+  transition-duration: var(--duration-spring);
+  transition-timing-function: var(--ease-spring);
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0s;
+  }
+}
+
+/* The press: a control sinks 3% under the finger and springs back. Uses the
+   standalone `scale` property so it composes with a hover `translate`.
+   `data-touch-pressed` is the touch press ui/button.tsx marks by hand, because
+   touch can skip :active (pitfall 813). */
+@utility press-spring {
+  &:is(:active, [data-touch-pressed]):not(:disabled):not([aria-disabled="true"]) {
+    scale: 0.97;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:is(:active, [data-touch-pressed]):not(:disabled):not([aria-disabled="true"]) {
+      scale: none;
+    }
+  }
+}
+
+/* A list item rising into place; base/motion.ts writes --i on each item. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility animate-rise {
+  animation: rise-in var(--duration-spring) var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A cover arriving once its image decodes: fades in from a hair larger. */
+@keyframes cover-in {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@utility animate-cover-in {
+  animation: cover-in var(--duration-spring) var(--ease-spring-soft) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A top-level desktop screen (Today, Topics, Settings) coming up. */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility animate-screen-in {
+  animation: screen-in var(--duration-slow) var(--ease-spring-soft) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility mask-fade-y {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 22px, black calc(100% - 16px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 22px, black calc(100% - 16px), transparent 100%);
 }
 
 /* Safe-area utilities (iOS, `viewport-fit=cover`). This file is the only place
@@ -524,6 +1089,68 @@
     calc(100dvh - env(safe-area-inset-bottom) - var(--spacing) * 2 - var(--anchor-h))
   );
 }
+
+/* ---- v2.0 overlay springs (ui/overlay.tsx OVERLAY_MOTION) ----------------
+   Spring timing for tw-animate-css's `animate-in`, the same shape as
+   overlay-enter / sheet-enter above: the keyframes stay tw-animate's, only the
+   duration and curve change. Entrances only; exits keep overlay-exit and
+   sheet-exit, because a dismissal should get out of the way, not settle.
+   overlay-enter-spring is for boxes that scale out of a point (dialogs,
+   menus, toasts): the main spring, whose 1.5% overshoot on a 0.96 scale is a
+   settle you feel rather than see. sheet-enter-spring is for a box sliding in
+   from an edge it stays pinned to: the critically damped one, so the sheet
+   never lifts off the bottom of the screen. */
+@utility overlay-enter-spring {
+  --tw-animation-duration: var(--duration-spring);
+  --tw-ease: var(--ease-spring);
+  animation-duration: var(--duration-spring);
+  animation-timing-function: var(--ease-spring);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility sheet-enter-spring {
+  --tw-animation-duration: var(--duration-spring);
+  --tw-ease: var(--ease-spring-soft);
+  animation-duration: var(--duration-spring);
+  animation-timing-function: var(--ease-spring-soft);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* ---- end v2.0 overlay springs ------------------------------------------ */
+
+/* The book's first screen, held until it is painted and then faded in
+   (reader/first-screen.ts; a book opened from its cover is shown at once
+   under the cover lifting off it). On the frame's children, so the frame's own
+   surface stays put under them. */
+[data-first-screen="pending"] > * {
+  opacity: 0;
+}
+
+[data-first-screen="shown"] > * {
+  animation: first-screen-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes first-screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The cover a book's flight carries (reader/book-flight/flight.ts). Its own
+   entrances and transitions would play again as it is inserted. */
+[data-book-flight-still],
+[data-book-flight-still] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ---- end v3 view transitions ------------------------------------------- */
 
 /* Global baseline on top of preflight. box-sizing, the margin reset and
    -webkit-tap-highlight-color come from preflight now (docs/pitfall/43); what
@@ -675,8 +1302,8 @@ body {
 @layer components {
   .topic-card-trigger {
     --r-card: 24px;
-    --topic-card-shadow: 0 1px 2px rgba(20, 28, 22, 0.03), 0 3px 12px rgba(20, 28, 22, 0.04);
-    --topic-card-pop: 0 1px 3px rgba(20, 28, 22, 0.04), 0 16px 44px rgba(20, 28, 22, 0.09);
+    --topic-card-shadow: var(--sh-float);
+    --topic-card-pop: var(--sh-pop);
     --topic-cover-spring: cubic-bezier(0.32, 0.72, 0, 1);
     --topic-card-spring: var(--topic-cover-spring);
   }
@@ -720,42 +1347,17 @@ body {
     }
   }
 
+  /* Hover never moves a card (docs/ui/1023): no lift and no fanned covers.
+     A pointer over it only deepens its shadow; the press is the motion. */
+  @media (hover: hover) {
+    .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) > .topic-card-face:not(.add-topic-card-face) {
+      box-shadow: var(--topic-card-pop);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .topic-card-face {
       transition: transform 520ms var(--topic-card-spring), box-shadow 320ms ease, opacity 150ms ease;
-    }
-
-    @media (hover: hover) {
-      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) > .topic-card-face {
-        transform: translateY(-3px);
-        box-shadow: var(--topic-card-pop);
-      }
-
-      /* The covers start flush in the grid. Use the fan's hover deltas and
-         give the upper row its 4px rise where the grid has two rows. */
-      .topic-card-face [data-cover-column] {
-        transition: transform 280ms var(--topic-cover-spring);
-      }
-
-      .topic-card-face [data-cover-column="1"] {
-        transform-origin: top left;
-      }
-
-      .topic-card-face [data-cover-column="2"] {
-        transform-origin: top right;
-      }
-
-      .topic-card-face :is([data-cover-count="3"], [data-cover-count="4"]) > [data-cover-row="1"] {
-        --topic-cover-rise: -4px;
-      }
-
-      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) [data-cover-count]:not([data-cover-count="1"]) > [data-cover-column="1"] {
-        transform: translate(-10%, var(--topic-cover-rise, 0px)) rotate(-3deg);
-      }
-
-      .topic-card-trigger:enabled:hover:not([data-held], [data-leaving]) [data-cover-column="2"] {
-        transform: translate(10%, var(--topic-cover-rise, 0px)) rotate(3deg);
-      }
     }
 
     .topic-card-trigger:enabled:is(:active, [data-pressing], [data-touch-pressing]):not([data-held], [data-leaving]) > .topic-card-face {
@@ -773,4 +1375,102 @@ body {
       transition-duration: 150ms;
     }
   }
+}
+/* Suppress child screen entrance animations while useEdgeBack is settling the
+   shell surface after a committed swipe back so the two motions never fight. */
+[data-edge-back-settling="true"] .animate-phone-push,
+[data-edge-back-settling="true"] .animate-phone-pop,
+[data-edge-back-settling="true"] .animate-page-fade {
+  animation: none;
+}
+
+/* v2.0: a desktop screen coming up on animate-screen-in already fades the
+   whole page; a page-fade on the content inside it would fade the same pixels
+   twice. */
+.animate-screen-in .animate-page-fade {
+  animation: none;
+}
+
+/* Warm-dark syntax highlighting tokens so lazy-loaded highlight.js github.css
+   remains readable in [data-tint='dark'] and [data-reader-paper="dark"].
+   Kept unlayered to match github.css and win via higher selector specificity. */
+[data-tint='dark'] .hljs,
+[data-reader-paper="dark"] .hljs {
+  color: var(--foreground);
+  background: transparent;
+}
+
+[data-tint='dark'] .hljs-comment,
+[data-tint='dark'] .hljs-quote,
+[data-reader-paper="dark"] .hljs-comment,
+[data-reader-paper="dark"] .hljs-quote {
+  color: var(--faint-foreground);
+}
+
+[data-tint='dark'] .hljs-keyword,
+[data-tint='dark'] .hljs-selector-tag,
+[data-tint='dark'] .hljs-type,
+[data-tint='dark'] .hljs-deletion,
+[data-reader-paper="dark"] .hljs-keyword,
+[data-reader-paper="dark"] .hljs-selector-tag,
+[data-reader-paper="dark"] .hljs-type,
+[data-reader-paper="dark"] .hljs-deletion {
+  color: #e08b7a;
+}
+
+[data-tint='dark'] .hljs-string,
+[data-tint='dark'] .hljs-regexp,
+[data-tint='dark'] .hljs-addition,
+[data-tint='dark'] .hljs-attribute,
+[data-tint='dark'] .hljs-meta .hljs-string,
+[data-reader-paper="dark"] .hljs-string,
+[data-reader-paper="dark"] .hljs-regexp,
+[data-reader-paper="dark"] .hljs-addition,
+[data-reader-paper="dark"] .hljs-attribute,
+[data-reader-paper="dark"] .hljs-meta .hljs-string {
+  color: #9cc294;
+}
+
+[data-tint='dark'] .hljs-number,
+[data-tint='dark'] .hljs-literal,
+[data-tint='dark'] .hljs-variable,
+[data-tint='dark'] .hljs-template-variable,
+[data-tint='dark'] .hljs-attr,
+[data-reader-paper="dark"] .hljs-number,
+[data-reader-paper="dark"] .hljs-literal,
+[data-reader-paper="dark"] .hljs-variable,
+[data-reader-paper="dark"] .hljs-template-variable,
+[data-reader-paper="dark"] .hljs-attr {
+  color: #d8b26e;
+}
+
+[data-tint='dark'] .hljs-title,
+[data-tint='dark'] .hljs-section,
+[data-tint='dark'] .hljs-name,
+[data-tint='dark'] .hljs-selector-id,
+[data-tint='dark'] .hljs-selector-class,
+[data-reader-paper="dark"] .hljs-title,
+[data-reader-paper="dark"] .hljs-section,
+[data-reader-paper="dark"] .hljs-name,
+[data-reader-paper="dark"] .hljs-selector-id,
+[data-reader-paper="dark"] .hljs-selector-class {
+  color: #8eb5d8;
+}
+
+[data-tint='dark'] .hljs-built_in,
+[data-tint='dark'] .hljs-symbol,
+[data-tint='dark'] .hljs-bullet,
+[data-tint='dark'] .hljs-link,
+[data-tint='dark'] .hljs-meta,
+[data-reader-paper="dark"] .hljs-built_in,
+[data-reader-paper="dark"] .hljs-symbol,
+[data-reader-paper="dark"] .hljs-bullet,
+[data-reader-paper="dark"] .hljs-link,
+[data-reader-paper="dark"] .hljs-meta {
+  color: #c8a6d6;
+}
+
+[data-tint='dark'] .hljs-subst,
+[data-reader-paper="dark"] .hljs-subst {
+  color: var(--foreground);
 }

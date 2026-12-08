@@ -71,15 +71,18 @@ test("a menu row is a 44px touch target, in the primitive and nowhere else", () 
   // app each used to re-add the same geometry in their own file; it lives in
   // ITEM_BASE now, which is what Item and CheckboxItem both take, so both
   // shapes of row are covered by the one string.
-  expect(dropdown).toMatch(/const ITEM_BASE =\s*\n?\s*"[^"]*coarse:min-h-\[44px\][^"]*"/);
-  expect(dropdown).toContain("min-h-[36px]");
+  // The height is the compact row's token: 36px under a mouse, 44px under a
+  // finger (styles.css --row-compact, docs/ui/1023).
+  expect(dropdown).toMatch(/const ITEM_BASE =\s*\n?\s*"[^"]*min-h-row-compact[^"]*"/);
   expect(dropdown).not.toContain("py-1.5 text-sm outline-hidden");
 
   // And no call site carries it back. A row that re-declares the minimum is a
   // row that will drift from the others.
   const COMPONENTS = join(dirname(fileURLToPath(import.meta.url)), "../../../src/ui/components");
   for (const file of ["shelf/CardMenu.tsx", "reader/MoreMenu.tsx"]) {
-    expect(readFileSync(join(COMPONENTS, file), "utf8")).not.toContain("coarse:min-h-[44px]");
+    const source = readFileSync(join(COMPONENTS, file), "utf8");
+    expect(source).not.toContain("coarse:min-h-[44px]");
+    expect(source).not.toContain("min-h-row-compact");
   }
 });
 

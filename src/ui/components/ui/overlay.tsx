@@ -169,6 +169,34 @@ export const OVERLAY_SAFE = {
     "max-w-(--radix-popper-available-width) max-h-(--radix-popper-available-height)",
 } as const;
 
+// How each shape of overlay comes and goes. Entrances settle on a spring
+// (styles.css, overlay-enter-spring / sheet-enter-spring); exits leave on the
+// quick exit curve, so closing never waits on a settle. Every entry stops under
+// reduced motion.
+export const OVERLAY_MOTION = {
+  // The dim behind a dialog or a sheet: a plain fade, done before the box it
+  // backs has settled.
+  backdrop:
+    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:overlay-enter data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:overlay-exit motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none",
+  // A box in the middle of the screen (Dialog, AlertDialog) grows from 96% of
+  // itself.
+  centered:
+    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-96 data-[state=open]:overlay-enter-spring data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-96 data-[state=closed]:overlay-exit motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none",
+  // A box hung on a trigger (Popover, DropdownMenu, Select) does the same from
+  // the point Radix names as its transform origin — the caller's origin-(...)
+  // utility — and drifts 8px off the trigger as it comes.
+  anchored:
+    "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-96 data-[state=open]:overlay-enter-spring data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-96 data-[state=closed]:overlay-exit motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none",
+  // A box on the bottom edge slides up from it, opaque the whole way so the
+  // page never shows through it, and goes back down it.
+  sheet:
+    "data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=open]:sheet-enter-spring data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom data-[state=closed]:sheet-exit motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none",
+  // The full-screen page fades and nothing else: it is not portalled and holds
+  // fixed overlays of its own, which a scale would make resolve against it for
+  // as long as the animation ran (docs/pitfall/89).
+  page: "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:overlay-enter motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none",
+} as const;
+
 // useLayoutEffect where there is a document, useEffect where there is not.
 // Rendering to a string is how several tests read a portalled overlay's markup,
 // and React warns on every layout effect it meets there; the effect cannot run

@@ -33,7 +33,7 @@ const ToastViewport = React.forwardRef<
       ref={ref}
       data-slot="toast-viewport"
       className={cn(
-        "pointer-events-none fixed left-1/2 flex -translate-x-1/2 flex-col items-center gap-2",
+        "pointer-events-none fixed left-1/2 flex w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 pb-16 sm:pb-0",
         OVERLAY_Z.toast,
         OVERLAY_SAFE.bottom,
         className,
@@ -43,14 +43,17 @@ const ToastViewport = React.forwardRef<
   );
 });
 
+// The stack fans out (common/Toast.tsx moves each card's `scale` and margin) and
+// a released swipe goes back (`translate`) on the same spring the card arrives
+// on; a swipe in progress follows the finger with no transition at all.
 const toastVariants = cva(
-  "pointer-events-auto flex max-w-[420px] items-start gap-2 rounded-lg border px-3 py-2 text-sm shadow-md data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none",
+  "pointer-events-auto flex w-full max-w-[420px] items-center gap-2.5 rounded-2xl border bg-card px-3.5 py-2.5 text-sm text-foreground shadow-overlay transition-[translate,scale,opacity,margin] duration-spring ease-spring motion-reduce:transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-4 data-[state=open]:zoom-in-96 data-[state=open]:overlay-enter-spring data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-full data-[state=closed]:overlay-exit motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none",
   {
     variants: {
       kind: {
-        info: "border-border bg-card text-foreground",
-        warn: "border-amber-300 bg-amber-50 text-amber-800",
-        error: "border-red-300 bg-red-50 text-red-800",
+        info: "border-border-soft",
+        warn: "border-status-warning-border",
+        error: "border-status-danger-border",
       },
     },
     defaultVariants: { kind: "warn" },
@@ -96,7 +99,7 @@ const ToastClose = React.forwardRef<
       ref={ref}
       data-slot="toast-close"
       className={cn(
-        "flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center opacity-60 can-hover:hover:opacity-100 coarse:h-11 coarse:w-11",
+        "flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground opacity-60 transition-opacity duration-fast ease-standard motion-reduce:transition-none can-hover:hover:opacity-100 coarse:h-11 coarse:w-11",
         className,
       )}
       {...props}
