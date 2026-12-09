@@ -8,7 +8,7 @@ import { type Settings } from "../../../platform/app/settings";
 import { useT } from "../../../i18n";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { CARD } from "./cardStyles";
+import { CARD_ROW, ROW_HINT, ROW_TITLE } from "./cardStyles";
 import { SETTINGS_PANEL, SettingsSection } from "./SettingsSection";
 import DictationLanguageCard from "./DictationLanguageCard";
 import OnDeviceVoiceCard from "./OnDeviceVoiceCard";
@@ -28,13 +28,15 @@ export default function OptionalPanel({
   const speaks = useSyncExternalStore(subscribeVoiceCapability, hasNativeSpeech, hasNativeSpeech);
   return (
     <>
-      <p className="mt-0 mb-5 text-xs text-faint-foreground">{t("settings.optional.intro")}</p>
+      <p className="mt-0 mb-6 px-1 text-[13px] leading-relaxed text-muted-foreground">
+        {t("settings.optional.intro")}
+      </p>
 
       <div className={SETTINGS_PANEL}>
-        <SettingsSection title={t("settings.optional.lessonPrep")}>
-          <div className={CARD}>
+        <SettingsSection title={t("settings.optional.lessonPrep")} grouped>
+          <div className={CARD_ROW}>
             <Label layout="stack">
-              {t("settings.optional.s2Key")}
+              <span className={ROW_TITLE}>{t("settings.optional.s2Key")}</span>
               <Input
                 type="password"
                 placeholder={t("settings.optional.s2Placeholder")}
@@ -47,11 +49,11 @@ export default function OptionalPanel({
                 }
               />
             </Label>
-            <p className="m-0 text-xs text-faint-foreground">{t("settings.optional.s2Hint")}</p>
+            <p className={ROW_HINT}>{t("settings.optional.s2Hint")}</p>
           </div>
-          <div className={CARD}>
+          <div className={CARD_ROW}>
             <Label layout="stack">
-              {t("settings.optional.openAlexKey")}
+              <span className={ROW_TITLE}>{t("settings.optional.openAlexKey")}</span>
               <Input
                 type="password"
                 placeholder={t("settings.optional.openAlexPlaceholder")}
@@ -64,13 +66,13 @@ export default function OptionalPanel({
                 }
               />
             </Label>
-            <p className="m-0 text-xs text-faint-foreground">{t("settings.optional.openAlexHint")}</p>
+            <p className={ROW_HINT}>{t("settings.optional.openAlexHint")}</p>
           </div>
         </SettingsSection>
 
         {dictates && (
-          <SettingsSection title={t("settings.optional.voiceInput")}>
-            <DictationLanguageCard settings={settings} onSettingsChange={onSettingsChange} />
+          <SettingsSection title={t("settings.optional.voiceInput")} grouped>
+            <DictationLanguageCard flat settings={settings} onSettingsChange={onSettingsChange} />
           </SettingsSection>
         )}
 
@@ -81,8 +83,9 @@ export default function OptionalPanel({
         {speaks && (
           <SettingsSection
             title={t(isCallVoice() ? "settings.optional.voiceCall" : "settings.optional.voiceOutput")}
+            grouped
           >
-            <OnDeviceVoiceCard />
+            <OnDeviceVoiceCard flat />
           </SettingsSection>
         )}
       </div>

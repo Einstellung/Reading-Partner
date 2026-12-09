@@ -14,7 +14,9 @@ import {
   type SavedArticle,
   type SavedArticleBody,
 } from "../../../reading/saved/saved-articles";
+import { IconChevronLeft } from "../base/icons";
 import { Button } from "../ui/button";
+import { Skeleton } from "../ui/skeleton";
 
 export default function SavedArticleView({
   article,
@@ -52,12 +54,13 @@ export default function SavedArticleView({
     [body, article.url],
   );
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-page">
+    <div className="animate-page-fade absolute inset-0 overflow-y-auto bg-page">
       <style>{ARTICLE_PROSE_CSS}</style>
       <div className="mx-auto flex w-full max-w-[46rem] flex-col px-4 py-5 sm:px-6 sm:py-8">
         <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 border-b border-border-subtle bg-page/85 px-4 py-2 backdrop-blur sm:-mx-6 sm:mb-6 sm:gap-3 sm:px-6 sm:py-3">
-          <Button variant="subtle" size="chip" onClick={onBack}>
-            ‹ {backLabel ?? t("library.savedArticle.backDefault")}
+          <Button variant="subtle" size="chip" className="gap-1 rounded-full pl-2 pr-3" onClick={onBack}>
+            <IconChevronLeft size={15} />
+            <span>{backLabel ?? t("library.savedArticle.backDefault")}</span>
           </Button>
           {article.sourceName && (
             <span className="text-[12px] text-faint-foreground">{article.sourceName}</span>
@@ -70,12 +73,21 @@ export default function SavedArticleView({
         </h1>
 
         {article.summaryOnly && (
-          <p className="mb-6 rounded-lg border border-[#efe2c4] bg-[#fdf8ec] px-3 py-2 text-[13px] leading-relaxed text-[#7a6432]">
+          <p className="mb-6 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-ui leading-relaxed text-status-warning">
             {t("library.savedArticle.summaryOnlyNote")}
           </p>
         )}
 
-        {body === null ? null : html ? (
+        {body === null ? (
+          <div className="flex flex-col gap-3 py-2" aria-hidden="true" data-placeholder="article-body">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="mt-3 h-4 w-full" />
+            <Skeleton className="h-4 w-10/12" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        ) : html ? (
           <div
             className={ARTICLE_PROSE_CLASS}
             onErrorCapture={(e) => hideBrokenImage(e.target)}

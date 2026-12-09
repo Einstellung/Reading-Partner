@@ -23,6 +23,7 @@ import {
 } from "../../../reading/aside";
 import type { CardComponentProps, CardRegistryFor } from "../chat/chatParts";
 import { useT } from "../../../i18n";
+import { IconChevronRight } from "../base/icons";
 import { Button } from "../ui/button";
 
 // The rule down the left, which is what makes a run of rows read as one block
@@ -66,8 +67,8 @@ function AsideReceiptRow({
         </span>
       )}
       <span className="min-w-0 flex-1 truncate">{item.question}</span>
-      <span aria-hidden className="shrink-0 leading-none text-faint-foreground">
-        ›
+      <span aria-hidden className="flex shrink-0 items-center text-faint-foreground">
+        <IconChevronRight size={13} />
       </span>
     </Button>
   );
@@ -96,9 +97,9 @@ export function AsideReceiptCard({ payload, dispatch }: CardComponentProps<Aside
         <summary className="list-none">
           <span
             aria-hidden
-            className="shrink-0 leading-none text-faint-foreground transition-transform group-open:rotate-90"
+            className="flex shrink-0 items-center text-faint-foreground transition-transform duration-fast ease-standard motion-reduce:transition-none group-open:rotate-90"
           >
-            ›
+            <IconChevronRight size={13} />
           </span>
           <span className={LABEL}>{t("reader.aside.label")}</span>
           <span className="min-w-0 flex-1 truncate tabular-nums">

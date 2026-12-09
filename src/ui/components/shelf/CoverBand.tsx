@@ -15,6 +15,7 @@ import { displayFileTitle } from "./file-title";
 import { cn } from "../lib/utils";
 import { COVER_ASPECT, coverGridTemplate, tileStyle, type CoverTile } from "./topic-shelf";
 import { cardTints, cardTitleFitCqi, coverTitleLang, coverTitleLines, type CoverTint, type CoverTitlePlace } from "./typeset-cover";
+import { bindingToneClass, coverBinding } from "./cover-art";
 import { useCovers } from "./useCovers";
 
 // The cover a book with no cover image gets (typeset-cover.ts): a soft tint, a
@@ -72,6 +73,16 @@ function TypesetCover({
   );
 }
 
+// The flat surface of a binding tone for a book with no cover, for a host that
+// wants a tone without the set cover (shelf/cover-art.ts).
+export function placeholderToneClass(name: string): string {
+  return bindingToneClass(coverBinding(name));
+}
+
+// What every cover in a cell wears, image or set in type: it arrives with a fade
+// from a hair larger. It does not move under a hovering pointer (docs/ui/1023).
+const COVER_ART = "block h-full w-full animate-cover-in";
+
 // `revision` is passed through to useCovers: a host that has just put a book on
 // the device bumps it and the band asks for that cover again. `fallback` is an
 // image for a book that turns out to have no cover, in place of the set cover: a
@@ -124,31 +135,50 @@ export default function CoverBand({
         const path = tile.file.path;
         const url = covers[path] === null && fallback ? fallback : covers[path];
         return (
+          // data-cover-path: which book this is, so opening it can fly the
+          // cover to the page and back (reader/book-flight/flight.ts).
           <span
             key={path}
+            data-cover-path={path}
             className="relative block overflow-hidden"
             data-cover-column={tile.column}
             data-cover-row={tile.row}
             style={tileStyle(tile)}
           >
             {url === undefined ? (
-              <span className="block h-full w-full animate-pulse bg-muted" />
+              <span className="block h-full w-full animate-pulse motion-reduce:animate-none bg-muted" />
             ) : url === null ? (
-              <TypesetCover
-                file={tile.file}
-                tint={tints[i]}
-                place={titlePlace}
-                lines={coverTitleLines(tile, tiles.length)}
-                fit={fit}
-              />
+              <span className={COVER_ART}>
+                <TypesetCover
+                  file={tile.file}
+                  tint={tints[i]}
+                  place={titlePlace}
+                  lines={coverTitleLines(tile, tiles.length)}
+                  fit={fit}
+                />
+              </span>
             ) : (
               <img
                 src={url}
                 alt=""
-                className="block h-full w-full object-cover object-top"
+                className={`${COVER_ART} object-cover object-top`}
                 // A URL that will not decode is the same as no cover.
                 onError={() => markFailed(path)}
               />
+            )}
+            {url !== undefined && (
+              <>
+                <span
+                  aria-hidden="true"
+                  data-cover-spine=""
+                  className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-black/15 via-white/10 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  data-cover-hairline=""
+                  className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-foreground/10"
+                />
+              </>
             )}
           </span>
         );

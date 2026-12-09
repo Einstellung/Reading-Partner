@@ -16,7 +16,8 @@ import {
   shelfOrder,
   singleCoverTile,
   tileStyle,
-  SHELF_GRID_COLUMNS,
+  TOPIC_GRID_COLUMNS_CLASS,
+  TOPIC_GRID_STEPS,
 } from "../../../../src/ui/components/shelf/topic-shelf";
 
 function file(name: string, addedAt: number, lastOpenedAt?: number): FileRef {
@@ -32,9 +33,12 @@ function topic(name: string, files: FileRef[], createdAt = 0): Topic {
   return { id: name, name, createdAt, files };
 }
 
-test("the shelf grid is sized from its column, not the viewport", () => {
-  expect(SHELF_GRID_COLUMNS).toContain("auto-fill");
-  expect(SHELF_GRID_COLUMNS).not.toMatch(/\b(sm|md|lg|xl):/);
+test("the grid class string is the same table the numbers come from", () => {
+  expect(TOPIC_GRID_COLUMNS_CLASS).toBe("grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5");
+  // A class Tailwind can only find by reading it: no interpolation anywhere.
+  for (const step of TOPIC_GRID_STEPS) {
+    expect(step.className).toContain(`grid-cols-${step.columns}`);
+  }
 });
 
 test("the shelf lists the newest topic first", () => {

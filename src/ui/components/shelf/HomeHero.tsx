@@ -26,7 +26,7 @@ export type HeroLayout = "wide" | "phone";
 // Tracked small capitals in Latin scripts; CJK has no case and keeps the tracking.
 const EYEBROW = "text-[12px] leading-4 font-semibold uppercase tracking-[0.08em] text-faint-foreground";
 const COVER_SHAPE = "aspect-[19/29] translate-x-[4px] rounded-r-xl";
-const COVER_SHADOW = "shadow-[0_1px_2px_rgb(37_41_34/0.08),0_24px_44px_-18px_rgb(37_41_34/0.45)]";
+const COVER_SHADOW = "shadow-cover";
 const GLOW = "pointer-events-none absolute bg-[radial-gradient(closest-side,var(--color-hero-glow),transparent)]";
 const COVER_MOTION = [
   "origin-[30%_50%] [transform:perspective(1000px)_rotateY(14deg)_rotateZ(-1.5deg)]",
@@ -89,7 +89,7 @@ export function HomeHero({
             className={cn(
               "relative z-10 block w-full cursor-pointer overflow-hidden rounded-l-[5px] bg-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&>span]:h-full [&>span]:border-0",
               // The spine is a shallow edge across the image or the typeset cover.
-              "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_rgb(255_254_250/0.35),inset_7px_0_10px_-6px_rgb(37_41_34/0.12)]",
+              "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_rgb(255_254_250/0.35),inset_7px_0_10px_-6px_rgb(0_0_0/0.1)]",
               COVER_SHAPE,
               COVER_SHADOW,
               COVER_MOTION,

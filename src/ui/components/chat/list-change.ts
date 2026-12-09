@@ -25,3 +25,21 @@ export function conversationChanged(prev: ListSnapshot | null, key: unknown, mes
 		messages.slice(before.length).every((m) => m.role !== 'user' && !m.voice);
 	return !initialAnswer;
 }
+
+/**
+ * Whether the reader just sent a new typed/submitted message into this thread
+ * so the transcript should snap back to the bottom and follow the incoming reply.
+ */
+export function userSentMessage(
+	prev: ListSnapshot | null,
+	key: unknown,
+	messages: readonly ThreadMessage[],
+): boolean {
+	if (!prev || prev.key !== key) return false;
+	return messages.some(
+		(m) =>
+			m.role === 'user' &&
+			!m.voice &&
+			!prev.rows.some((r) => r.role === 'user' && r.ts === m.ts),
+	);
+}

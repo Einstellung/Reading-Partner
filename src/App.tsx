@@ -62,6 +62,18 @@ import BookPane from "./ui/components/reader/BookPane";
 import PhoneSelection from "./ui/components/phone/reader/PhoneSelection";
 import type { ScreenFrame } from "./ui/components/phone/reader/PhonePopup";
 import PrepPanel from "./ui/components/reader/PrepPanel";
+import { readerChromeClass, useReaderChrome } from "./ui/components/reader/use-reader-chrome";
+import { toggleReaderPanel } from "./ui/components/reader/reader-panel-transition";
+import { overlayLayerOpen } from "./ui/components/base/overlay-layer";
+import { inertWhen } from "./ui/components/base/presence";
+import {
+  beginBookOpen,
+  closeBookToCover,
+  flushBookOpen,
+  type BookOpening,
+} from "./ui/components/reader/book-flight/flight";
+import { useFirstScreenHold } from "./ui/components/reader/first-screen";
+import { createOpeningGate } from "./ui/components/reader/opening-gate";
 import ReaderTopBar from "./ui/components/reader/ReaderTopBar";
 import { useReaderZoomKeys } from "./ui/components/reader/reader-zoom-keys";
 import { escapeTarget } from "./ui/components/reader/escape";
@@ -112,6 +124,8 @@ import Toast, { useToasts } from "./ui/components/common/Toast";
 import { LicenseGate } from "./ui/components/license/LicenseGate";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar, { ShellSidebarToggle } from "./ui/components/common/AppSidebar";
+import { toggleShellSidebar as moveShellSidebar } from "./ui/components/base/shell-motion";
+import { BAR_PILL } from "./ui/components/base/chrome";
 import { LumenTop } from "./ui/components/companion/LumenTop";
 import { useHomeLumenSlots, type HomeRecapTarget } from "./ui/components/companion/home-lumen";
 import { useRecapJobs } from "./ui/components/common/useRecapJobs";
@@ -184,12 +198,34 @@ function toDisplayMessages(msgs: ThreadMessage[]): CallMessage[] {
   return msgs.map(rehydrateMessage);
 }
 
+// The lesson over the book, under the reader's bar, which stays above the
+// lesson (use-reader-chrome.ts, overLesson) as the way back to the page and its
+// pens. The strip the bar floats over is the lesson's ground.
+const LESSON_COVER_CLASS = "absolute inset-0 bg-chat-surface pt-14";
+
 export default function App() {
   const t = useT();
   // The reader pane's DOM container: anchor fallbacks measure against it, and
   // its capture-phase pointer handlers implement pen-lift tracking + the
   // touch-the-book dismissal (the engine lives in the same document now).
   const readerPaneRef = useRef<HTMLDivElement>(null);
+  // Opening a book from its cover (reader/book-flight/flight.ts): the flight
+  // starts on the press, and the reader is put up under it when the session
+  // first names the book. The gate says which book is being opened from which
+  // cover.
+  const bookOpeningRef = useRef<BookOpening | null>(null);
+  const [openingGate] = useState(() =>
+    createOpeningGate(
+      (_path, name) => {
+        const opening = bookOpeningRef.current;
+        bookOpeningRef.current = null;
+        if (opening) opening.commit(() => setTitle(name));
+        else setTitle(name);
+      },
+      (name) => setTitle(name),
+    ),
+  );
+  const readerBarRef = useRef<HTMLElement>(null);
   const viewRef = useRef<ViewInstance | null>(null);
   // Whether a transient AI-cited-quote overlay is showing, so Escape can dismiss
   // it before it falls through to closing the call.
@@ -289,6 +325,9 @@ export default function App() {
   const [status, setStatus] = useState("");
   const [pickedTool, setPickedTool] = useState<ToolType>("none");
   const [viewReady, setViewReady] = useState(false);
+  // A new book's pane is held invisible until its first screen is painted, then
+  // faded in whole (first-screen.ts).
+  useFirstScreenHold(readerPaneRef, embedDoc?.docId ?? null, viewReady);
   const [readerCallTarget, setReaderCallTarget] = useState<HTMLDivElement | null>(null);
   // The reader's left panel: a drawer below `lg`, a column beside the page at
   // and above it (docs/54). Which form is on screen is CSS; App holds the open
@@ -323,11 +362,15 @@ export default function App() {
   const lessonBoxRef = useRef(lessonBox);
   lessonBoxRef.current = lessonBox;
 
+  // The width changes in one step and the sheet is carried by a transform
+  // (base/shell-motion.ts).
   const toggleShellSidebar = useCallback(() => {
-    setShellSidebarCollapsed((collapsed) => {
-      writeSidebarCollapsed(browserPrefStore(window), !collapsed);
-      return !collapsed;
-    });
+    moveShellSidebar(() =>
+      setShellSidebarCollapsed((collapsed) => {
+        writeSidebarCollapsed(browserPrefStore(window), !collapsed);
+        return !collapsed;
+      }),
+    );
   }, []);
 
   // Crossing the breakpoint re-decides the panel. Widening into a column adopts
@@ -524,7 +567,6 @@ export default function App() {
     captureHangup,
     close: closeCall,
     current: currentCall,
-    deleteOpenThread,
     discardStagedImages,
     dismissOnPaneTouch,
     dropThread,
@@ -602,10 +644,14 @@ export default function App() {
 
   // Apply the tool once the view is initialized (setTool before the engine
   // is ready throws).
+  // Sent again on every change of conversation too: the engine can move off
+  // the pen on its own (selecting the stroke it just made), and coming back
+  // from an aside leaves toolType where it was, so nothing else would resend it.
+  const callThreadId = call?.threadId ?? null;
   useEffect(() => {
     if (!viewReady) return;
     viewRef.current?.setTool(readerTool(toolType));
-  }, [toolType, viewReady]);
+  }, [toolType, viewReady, callThreadId]);
 
   // Pay down whatever the observations still owe, on a timer and whenever the
   // app comes back (src/memory/observations/arrears.ts). Silent throughout: a sweep that
@@ -870,9 +916,16 @@ export default function App() {
         setBookFulltext(ft);
         setBookFulltextPending(pending);
       },
-      mountReader: setEmbedDoc,
+      // After the reader itself, if it is still waiting on a cover's flight
+      // to be put up (book-flight/flight.ts).
+      mountReader: (doc) => {
+        flushBookOpen();
+        setEmbedDoc(doc);
+      },
       unmountReader: () => setEmbedDoc(null),
-      showTitle: setTitle,
+      // The reader appears here, so this is where it is put up under the
+      // cover flying in (reader/book-flight/flight.ts).
+      showTitle: (name: string | null) => openingGate.title(name),
     }),
     [
       captureHangup,
@@ -961,6 +1014,13 @@ export default function App() {
     async (file: FileRef, topicId?: string, page?: number) => {
       const tid = topicForOpen(topicId, activeTopicId);
       if (!tid) return;
+      openingGate.opening(file.path);
+      const opening = beginBookOpen(file.path);
+      bookOpeningRef.current = opening;
+      // The overlay is drawn on the next frame; the rest of the press (the
+      // topic becoming active re-renders the home, the session starts) waits
+      // for it.
+      await opening.presented;
       // Whichever door was used, the book's topic becomes the active one. The
       // reading session reads its scope off activeTopic (ctxRef above), so a book
       // opened by a door that only named the topic used to run with none at all:
@@ -978,6 +1038,12 @@ export default function App() {
           "error",
           e instanceof BookNotHere ? t("shell.toast.cantOpenDownloading") : t("shell.toast.cantOpenFile"),
         );
+      } finally {
+        if (bookOpeningRef.current === opening) {
+          opening.abandon();
+          openingGate.cancel();
+          bookOpeningRef.current = null;
+        }
       }
     },
     [activeTopicId, openInReader, refreshTopics, pushToast, t],
@@ -1124,7 +1190,7 @@ export default function App() {
         pageIndex: stats ? stats.pageIndex : null,
         pageLabel: stats?.pageLabel ?? null,
         fulltext: currentFulltextRef.current,
-        topInset: 44,
+        topInset: 56, // the floating top bar's band (reader/use-reader-chrome.ts, h-14)
         topPassage: viewRef.current ? viewRef.current.topPassage : null,
         pane: document.querySelector("[data-reader-pane]"),
         stage: () => document.querySelector("[data-lesson-stage]"),
@@ -1150,8 +1216,8 @@ export default function App() {
   }, [reopenThreadCall, pushToast, onEntryPrepTrigger, t, currentCall, showChatMain, sendCallMessage]);
 
   const closeReader = useCallback(() => {
-    closeBook(readerShell, bookIdRef.current, docIdRef.current);
-  }, [readerShell]);
+    closeBookToCover(openingGate.current(), () => closeBook(readerShell, bookIdRef.current, docIdRef.current));
+  }, [readerShell, openingGate]);
 
   // Where the companion stands, and whether at all. Everywhere but a conversation that
   // has the whole window the bottom-right corner is hers; there the composer is
@@ -1198,6 +1264,21 @@ export default function App() {
   );
   const onEmbedSelect = useCallback((ids: string[]) => setSelectedAnnId(ids[0] ?? null), []);
 
+  // The floating top bar's coming and going; it stays up while a conversation
+  // has the window, where there is no page under it to read.
+  const lessonCovers = call?.view === "chat-main";
+  // The corner card over the page sits below the bar while it is shown and glides up when the bar hides.
+  const readerChrome = useReaderChrome(readerPaneRef, readerBarRef, !!title && !lessonCovers, {
+    toolType,
+    pageIndex: stats?.pageIndex ?? null,
+    isOverlayOpen: () =>
+      !!popup || call?.view === "bubble" || quoteHlActive || selectedAnnId !== null || overlayLayerOpen(),
+    getContentState: () =>
+      `${popup ? 1 : 0}:${selectedAnnId ?? ""}:${call?.view ?? ""}:${quoteHlActive ? 1 : 0}:${stats?.pageIndex ?? ""}`,
+  });
+  const revealReaderChrome = readerChrome.reveal;
+  const readerCornerCard = `absolute right-3 z-50 motion-safe:transition-[top] motion-safe:duration-200 ${readerChrome.shown ? "top-16" : "top-3"}`;
+
   // Escape closes whatever is topmost (ui/components/reader/escape.ts; the call
   // by the same path as the hang-up button); Ctrl/Cmd+\ toggles the sidebar.
   // Escape works even while a composer has focus; the sidebar toggle is ignored
@@ -1230,14 +1311,16 @@ export default function App() {
       const typing =
         !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
       if (typing) return;
+      // Tab reaches the reader's floating bar even while it is away.
+      if (e.key === "Tab") revealReaderChrome();
       if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
         e.preventDefault();
-        setSidebarOpen((v) => !v);
+        toggleReaderPanel(() => setSidebarOpen((v) => !v), undefined, { scales: stats?.layout !== "paged" });
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [readerSettings, settingsShowing, popup, endCall, currentCall, returnFromAside, quoteHlActive, sidebarOpen, sidebarColumn]);
+  }, [readerSettings, settingsShowing, popup, endCall, currentCall, returnFromAside, quoteHlActive, sidebarOpen, sidebarColumn, revealReaderChrome, stats?.layout]);
 
   // Which half of prep this document gets. Whichever run exists on disk wins;
   // with neither, the citation density decides (reading/prep/kind.ts). Read off
@@ -1342,7 +1425,7 @@ export default function App() {
   useReaderZoomKeys({
     view: viewRef,
     layout: stats?.layout,
-    ctx: { inReader, chatFullWindow: call?.view === "chat-main" },
+    ctx: { inReader, chatFullWindow: lessonCovers },
   });
 
   // What an empty conversation offers. A mark and an aside drawn on the page
@@ -1461,33 +1544,6 @@ export default function App() {
         inReader ? (call?.view === "chat-main" ? " bg-chat-surface" : "") : " bg-shell-ground"
       }`}
     >
-      {/* z-10: <main> is positioned, so without this it would paint over
-          anything the header drops into the reader area.
-          The tool group scrolls within its own band when the bar is too narrow. */}
-      {inReader && (
-        <header className="relative z-10 flex h-11 flex-none items-center gap-1.5 bg-muted-faint px-2 shadow-[inset_0_-1px_var(--border)] sm:gap-2 sm:px-3">
-          <ReaderTopBar
-            view={viewRef}
-            stats={stats}
-            viewReady={viewReady}
-            sidebarOpen={sidebarOpen}
-            sidebarBusy={sidebarBusy}
-            onToggleSidebar={() => setSidebarOpen((v) => !v)}
-            onCloseReader={closeReader}
-            status={status}
-            tool={{ type: toolType, color: HIGHLIGHT_COLOR }}
-            onToolChange={(t) => setPickedTool(t.type)}
-            gate={gate}
-            companionShown={companionShown}
-            callControlsRef={setReaderCallTarget}
-            onOpenBookThread={openBookThread}
-            onOpenSettings={openSettings}
-            settingsAlert={syncReport.alert !== "none"}
-            update={<UpdateEntry update={appUpdateState} onUpdate={startAppUpdate} />}
-          />
-        </header>
-      )}
-
       <main className="relative flex-1 min-h-0 flex">
         {!inReader && (
           <AppSidebar
@@ -1562,12 +1618,62 @@ export default function App() {
           />
         )}
 
+        {/* The reading column: the page, and the top bar floating over it.
+            Hidden rather than unmounted outside the reader: the pane's ref is
+            handed to the gesture hooks, and a flex sibling with no content
+            would still take half the row away from the home screens beside
+            the sidebar. */}
+        <div className={inReader ? "relative flex-1 min-w-0 h-full" : "hidden"}>
+        {/* The top bar floats over the page as three capsules and goes away
+            while the reader reads (use-reader-chrome.ts): down a scroll or
+            after the pointer rests, back on a scroll up, a movement or Tab.
+            Away, it is inert. Navigation on the left, the tool group in the
+            middle, the AI entry and More on the right. */}
+        {inReader && (
+          <header
+            ref={readerBarRef}
+            data-reader-chrome="top"
+            aria-hidden={!readerChrome.shown || undefined}
+            className={readerChromeClass(readerChrome.shown, lessonCovers ? "z-50" : undefined)}
+            onPointerEnter={readerChrome.onPointerEnter}
+            onPointerLeave={readerChrome.onPointerLeave}
+            {...inertWhen(!readerChrome.shown)}
+          >
+              <ReaderTopBar
+                view={viewRef}
+                stats={stats}
+                viewReady={viewReady}
+                sidebarOpen={sidebarOpen}
+                sidebarBusy={sidebarBusy}
+                onToggleSidebar={() => setSidebarOpen((v) => !v)}
+                onCloseReader={closeReader}
+                status={status}
+                tool={{ type: toolType, color: HIGHLIGHT_COLOR }}
+                onToolChange={(t) => setPickedTool(t.type)}
+                gate={gate}
+                companionShown={companionShown}
+                callControlsRef={setReaderCallTarget}
+                conversation={
+                  call?.view === "chat-main"
+                    ? call.aside && asideBack
+                      ? { back: { label: t("phone.lesson.backToLesson"), onClick: asideBack } }
+                      : { onClose: endCall }
+                    : null
+                }
+                onOpenBookThread={openBookThread}
+                onOpenSettings={openSettings}
+                settingsAlert={syncReport.alert !== "none"}
+                update={<UpdateEntry update={appUpdateState} onUpdate={startAppUpdate} className={BAR_PILL} />}
+              />
+          </header>
+        )}
+        {/* The reading frame: where a cover flies to and the page flies back
+            into its cover from (book-flight/flight.ts), and what holds a new
+            book's pane until its first screen is painted (first-screen.ts). */}
         <div
           ref={readerPaneRef}
-          // Hidden rather than unmounted outside the reader: the ref is handed
-          // to the gesture hooks, and a flex sibling with no content would still
-          // take half the row away from the home screens beside the sidebar.
-          className={inReader ? "relative flex-1 min-w-0 h-full" : "hidden"}
+          className="relative h-full w-full bg-page"
+          data-book-frame=""
           onPointerDownCapture={dismissOnPaneTouch}
           onPointerUpCapture={onPanePointerUp}
         >
@@ -1606,13 +1712,14 @@ export default function App() {
             />
           )}
         </div>
+        </div>
 
         {/* The column beside the sidebar, drawn as the sheet on the ground
             (base/shell-sheet.ts). The home screens position themselves over
             it, so it is what they are inset to rather than the whole row. */}
         {/* Off the book Lumen stands free at the top centre; the screens start
             under him (companion/LumenTop.tsx sets the property). */}
-        <div className={inReader ? "contents" : SHEET_CLASS}>
+        <div className={inReader ? "contents" : SHEET_CLASS} data-shell-sheet={inReader ? undefined : ""}>
         {!inReader && !doorOpen && <ShellSidebarToggle collapsed={shellSidebarCollapsed} onToggle={toggleShellSidebar} />}
         {/* Across from the toggle, left of Lumen's call key when he is out. */}
         {!inReader && !doorOpen && (
@@ -1695,7 +1802,6 @@ export default function App() {
             onSend={sendCallMessage}
             onExpand={showChatMain}
             onClose={endCall}
-            onDelete={deleteOpenThread}
             pendingImages={pendingImages}
             onRemoveImage={removePendingImage}
             hint={imageHint}
@@ -1752,33 +1858,22 @@ export default function App() {
         {/* chat-main: chat takes the whole window over the still-mounted reader
             (z-cover, reading state kept), reading shrinks to the corner card. */}
         {call?.view === "chat-main" && (
-          <div className="absolute inset-0 z-40" data-lesson-stage>
+          <div className={`${LESSON_COVER_CLASS} z-40`} data-lesson-stage>
             <CallView
               messages={chatBox.messages}
               voiceThread={readerVoiceThread}
               focusComposerRef={chatBox.focusComposerRef}
               revealLatest={chatBox.revealLatest}
               cornerCard={(() => {
-                // Only page marks belong in a preview of the reading position.
+                // Only page marks with an excerpt get the reading preview card.
                 const anchoring = annsRef.current.get(call.annotationId);
                 const excerpt = (isPageMark(anchoring) ? markExcerpt(anchoring) : "") || null;
+                if (!excerpt) return undefined;
+                const context = [title, stats?.pageLabel ? t("chat.call.pageBadge", { page: stats.pageLabel }) : ""].filter(Boolean).join(" · ");
                 return (
                   <ReadingPipCard
-                    title={title ?? ""}
-                    badge={
-                      stats?.pageLabel ? (
-                        <span className="shrink-0 text-[11px] text-faint-foreground">
-                          {t("chat.call.pageBadge", { page: stats.pageLabel })}
-                        </span>
-                      ) : undefined
-                    }
-                    body={
-                      excerpt ? (
-                        <span className="line-clamp-3 text-[12px] italic leading-snug text-faint-foreground">
-                          “{excerpt}”
-                        </span>
-                      ) : undefined
-                    }
+                    excerpt={excerpt}
+                    title={context}
                     onClick={() => {
                       onPositionClick();
                       swapToReading();
@@ -1788,7 +1883,6 @@ export default function App() {
               })()}
               onSend={sendCallMessage}
               onHangUp={endCall}
-              onDelete={deleteOpenThread}
               pendingImages={pendingImages}
               onRemoveImage={removePendingImage}
               composerRef={companionComposerRef}
@@ -1844,6 +1938,7 @@ export default function App() {
               emptyNote={callNote}
               voice={callVoice}
               stickKey={call.threadId}
+              hostBar
               // The lesson's two standing chips (docs/74), on the book's
               // thread and not on an aside off it.
               footer={call.isBook && !call.aside ? <LessonChips onSend={sendCallMessage} /> : undefined}
@@ -1853,7 +1948,7 @@ export default function App() {
 
         {/* The lesson stays open behind Lumen while its PDF quote is highlighted. */}
         {call?.view === "chat-pip" && !(embedDoc?.format === "pdf" && quoteHlActive && isBookLesson(call)) && (
-          <div className="absolute right-3 top-3 z-50">
+          <div className={readerCornerCard}>
             <ChatPipCard
               lastMessage={chatGlance(call.messages)}
               onClick={showChatMain}

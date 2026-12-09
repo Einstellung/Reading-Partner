@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "Réglages",
+  eyebrow: "Préférences",
   done: "OK",
   back: "Retour",
   "tab.account": "IA et synchro",
@@ -112,6 +113,12 @@ export default {
   "features.paper": "Fond papier",
   "features.paperHint":
     "Remplace le blanc derrière toute l'app (chats, étagères, barres latérales, cette fenêtre et les pages d'un livre) par une couleur de papier crème. Il n'y a qu'une teinte, sans niveau plus sombre ; ce n'est pas un mode sombre. Le choix reste sur cet appareil.",
+  "features.theme": "Apparence",
+  "features.themeDefault": "Par défaut",
+  "features.themePaper": "Papier",
+  "features.themeDark": "Sombre",
+  "features.themeHint":
+    "Choisissez la palette de cet appareil : clair neutre par défaut, teinte papier chaud ou mode sombre. Enregistré sur cet appareil.",
   "features.reading": "Lecture",
   "features.companionName": "Nom du compagnon",
   "features.thisComputer": "Cet ordinateur",

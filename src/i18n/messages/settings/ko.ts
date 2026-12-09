@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "설정",
+  eyebrow: "환경설정",
   done: "완료",
   back: "뒤로",
   "tab.account": "AI 및 동기화",
@@ -111,6 +112,12 @@ export default {
   "features.paper": "종이 배경",
   "features.paperHint":
     "앱 전체의 흰 바탕(채팅, 책장, 사이드바, 이 창, 책 페이지)을 미색 종이 색으로 바꿉니다. 색은 한 가지뿐이고 더 어두운 단계는 없습니다. 다크 모드가 아닙니다. 이 선택은 이 기기에만 저장됩니다.",
+  "features.theme": "화면 테마",
+  "features.themeDefault": "기본",
+  "features.themePaper": "종이",
+  "features.themeDark": "다크",
+  "features.themeHint":
+    "이 기기의 색상 테마를 선택합니다 — 기본 라이트, 따뜻한 종이 톤 또는 다크 모드. 이 기기에만 저장됩니다.",
   "features.reading": "읽기",
   "features.companionName": "동반자 이름",
   "features.thisComputer": "이 컴퓨터",

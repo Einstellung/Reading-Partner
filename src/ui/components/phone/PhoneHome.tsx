@@ -3,11 +3,14 @@
 // tap from the screen the app opens on; then the topics as covers, ending in a row that opens the whole
 // shelf. What is picked and in what order is in home-library.ts.
 
-
 import { useMemo } from "react";
 
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
+import { IconChevronRight } from "../base/icons";
+import PageScaffold from "../base/PageScaffold";
+import { staggerStyle } from "../base/motion";
+import { Skeleton } from "../ui/skeleton";
 import CoverBand from "../shelf/CoverBand";
 import { HomeHero } from "../shelf/HomeHero";
 import TopicCardButton from "../shelf/TopicCardButton";
@@ -15,7 +18,9 @@ import {
   BOOK_AUTHOR,
   BOOK_LABEL,
   BOOK_TITLE,
+  GRID_ITEM,
   LIBRARY_GRID,
+  SHELF_CARD,
   TOPIC_CARD_FACE,
 } from "../shelf/cardStyles";
 import { coverTiles, fileCountLabel } from "../shelf/topic-shelf";
@@ -28,9 +33,11 @@ import type { ContinueBook } from "./shelf-list";
 // BOOK_LABEL keeps for one.
 const HOME_LABEL = cn(BOOK_LABEL, "pr-2.5");
 
-// The row under a grid that opens the whole shelf.
+// The row under a grid that opens the whole shelf: the shelf card's surface,
+// its press and its hover (cardStyles.ts).
 const ALL_ROW =
-  "mt-3 flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-border-soft bg-card px-4 text-left active:bg-muted";
+  "group mt-3 flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border border-border-soft bg-card px-4 text-left shadow-raised " +
+  "transition-spring press-spring active:bg-muted can-hover:hover:border-border can-hover:hover:shadow-raised-hover";
 
 export default function PhoneHome({
   topics,
@@ -64,8 +71,10 @@ export default function PhoneHome({
   const shownTopics = topics ? homeTopics(topics) : [];
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-2 pb-6">
-      {/* No title: Lumen's row is the page's one header. */}
+    // The page every top-level screen wears (base/PageScaffold.tsx). No visible
+    // title or date: Lumen's row and the hero are the page's head; the name is
+    // there for screen readers.
+    <PageScaffold className="animate-page-fade" title={t("shell.vestibule.title")} titleHidden>
       <HomeHero
         layout="phone"
         book={hero}
@@ -88,8 +97,8 @@ export default function PhoneHome({
         ) : (
           <>
             <ul className={cn(LIBRARY_GRID, "grid-cols-2")}>
-              {shownTopics.map((topic) => (
-                <li key={topic.id} className="min-w-0">
+              {shownTopics.map((topic, i) => (
+                <li key={topic.id} className={GRID_ITEM} style={staggerStyle(i)}>
                   <TopicCardButton onClick={() => onOpenTopic(topic.id)}>
                     <span className={TOPIC_CARD_FACE}>
                       <CoverBand tiles={coverTiles(topic)} />
@@ -106,7 +115,7 @@ export default function PhoneHome({
           </>
         )}
       </section>
-    </div>
+    </PageScaffold>
   );
 }
 
@@ -115,7 +124,13 @@ function CoverSkeleton() {
   return (
     <div className={cn(LIBRARY_GRID, "grid-cols-2")} aria-hidden="true" data-placeholder="covers">
       {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="block aspect-[3/5.1] animate-pulse rounded-lg bg-muted" />
+        <div key={i} className={cn(SHELF_CARD, "cursor-default")}>
+          <Skeleton className="aspect-[3/4] w-full rounded-none" />
+          <div className={HOME_LABEL}>
+            <Skeleton className="h-3.5 w-4/5" />
+            <Skeleton className="mt-2 h-3 w-1/2" />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -125,11 +140,14 @@ function AllRow(props: { name: string; count: string; onClick: () => void }) {
   return (
     <button className={ALL_ROW} onClick={props.onClick}>
       <span className="min-w-0">
-        <span className="block text-[15px] font-medium text-foreground">{props.name}</span>
-        <span className="mt-px block truncate text-[12px] text-faint-foreground">{props.count}</span>
+        <span className="block text-body leading-snug font-medium text-foreground">{props.name}</span>
+        <span className="mt-px block truncate text-caption text-faint-foreground">{props.count}</span>
       </span>
-      <span className="flex-none text-[20px] leading-none text-accent-line" aria-hidden="true">
-        ›
+      <span
+        className="flex flex-none text-accent-line transition-spring can-hover:group-hover:translate-x-0.5"
+        aria-hidden="true"
+      >
+        <IconChevronRight size={18} />
       </span>
     </button>
   );

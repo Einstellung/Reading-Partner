@@ -70,7 +70,7 @@ const SliderThumb = React.forwardRef<
       ref={ref}
       data-slot="slider-thumb"
       className={cn(
-        "block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm outline-none focus-visible:ring-4 focus-visible:ring-ring/40",
+        "block size-4 shrink-0 rounded-full border border-primary bg-background shadow-raised outline-none focus-visible:ring-4 focus-visible:ring-ring/40",
         className
       )}
       {...props}

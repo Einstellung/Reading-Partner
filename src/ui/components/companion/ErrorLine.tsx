@@ -11,7 +11,7 @@ export function ErrorLine({ line }: { line: string }) {
 	return (
 		<p
 			role="status"
-			className="pointer-events-none m-0 max-w-[16rem] rounded-lg border border-border-soft bg-popover px-3 py-1.5 text-[13px] leading-snug text-muted-foreground shadow-sm"
+			className="pointer-events-none m-0 max-w-[16rem] rounded-lg border border-border-soft bg-popover px-3 py-1.5 text-[13px] leading-snug text-muted-foreground shadow-raised"
 		>
 			{line}
 		</p>

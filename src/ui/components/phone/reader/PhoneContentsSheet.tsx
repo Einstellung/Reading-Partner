@@ -59,7 +59,6 @@ export default function PhoneContentsSheet(props: {
         className="flex h-[85dvh] flex-col overflow-hidden"
       >
         <DialogTitle className="sr-only">{t("phone.contents.label")}</DialogTitle>
-        <div className="mx-auto mt-1.5 h-[5px] w-9 flex-none rounded-full bg-border" aria-hidden />
         <div className="flex min-h-12 flex-none items-center justify-between gap-2 border-b border-border-subtle py-1 pr-1 pl-3">
           <div role="tablist" aria-label={t("phone.contents.label")} className="grid max-w-[270px] flex-1 grid-cols-3 gap-[3px] rounded-xl bg-muted p-[3px]">
             {CONTENTS_TABS.map((tab) => (
@@ -69,8 +68,8 @@ export default function PhoneContentsSheet(props: {
                 role="tab"
                 aria-selected={props.tab === tab}
                 className={cn(
-                  "h-[38px] cursor-pointer rounded-[9px] border-0 bg-transparent text-[15px] text-muted-foreground",
-                  props.tab === tab && "bg-background font-semibold text-foreground shadow-sm",
+                  "h-[38px] cursor-pointer rounded-[9px] border-0 bg-transparent text-[15px] text-muted-foreground transition-[background-color,color,box-shadow] duration-fast ease-standard motion-reduce:transition-none",
+                  props.tab === tab && "bg-card font-semibold text-foreground shadow-raised",
                 )}
                 onClick={() => props.onTabChange(tab)}
               >
@@ -85,7 +84,11 @@ export default function PhoneContentsSheet(props: {
           </DialogClose>
         </div>
 
-        <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe-3">
+        <div
+          key={props.tab}
+          role="tabpanel"
+          className="animate-page-fade min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe-3"
+        >
           {props.tab === "outline" && (
             // The phone has no supplements: the tab is the book's chapters only.
             <OutlineView

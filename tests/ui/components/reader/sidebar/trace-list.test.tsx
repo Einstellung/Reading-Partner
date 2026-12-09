@@ -67,7 +67,7 @@ test("the shortcut goes when the conversation it points at is no longer here", (
 
 test("rows come out in document order, whatever order they arrive in", () => {
   const html = render({ annotations: [MARKS[1], MARKS[0]] });
-  expect(html.indexOf("first")).toBeLessThan(html.indexOf("second"));
+  expect(html.indexOf(">first<")).toBeLessThan(html.indexOf(">second<"));
 });
 
 // The two groups (docs/09). A mark drawn on a reply has no page and no
@@ -83,9 +83,9 @@ const ON_A_REPLY: Annotation = {
 
 test("classroom marks sit under their own heading, below the page group", () => {
   const html = render({ annotations: [ON_A_REPLY, ...MARKS] });
-  expect(html.indexOf("On the page")).toBeLessThan(html.indexOf("first"));
-  expect(html.indexOf("first")).toBeLessThan(html.indexOf("second"));
-  expect(html.indexOf("second")).toBeLessThan(html.indexOf("In the classroom"));
+  expect(html.indexOf("On the page")).toBeLessThan(html.indexOf(">first<"));
+  expect(html.indexOf(">first<")).toBeLessThan(html.indexOf(">second<"));
+  expect(html.indexOf(">second<")).toBeLessThan(html.indexOf("In the classroom"));
   expect(html.indexOf("In the classroom")).toBeLessThan(html.indexOf("on a reply"));
 });
 

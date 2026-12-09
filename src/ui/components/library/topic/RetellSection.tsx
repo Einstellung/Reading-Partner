@@ -19,14 +19,23 @@ import {
   type MaterialCandidate,
   type RetellRow,
 } from "../../../../reading/retell";
+import { IconRetell } from "../../base/icons";
 import { Button } from "../../ui/button";
+import { ListRow, ListRowGroup } from "../../ui/list-row";
+import { EmptyState } from "../../ui/empty-state";
+import { Skeleton } from "../../ui/skeleton";
 import CardMenu from "../../shelf/CardMenu";
 import { displayFileTitle } from "../../shelf/file-title";
 import ConfirmDestructiveDialog from "../../common/ConfirmDestructiveDialog";
 import { settleDelete } from "../../common/settle-delete";
 import NewRetellDialog from "./NewRetellDialog";
 
-const ROW = "flex items-center gap-2 rounded-lg border border-border py-1 pl-3 pr-1.5";
+// The rows are ListRows of the comfortable density (ui/list-row.tsx) in a
+// ListRowGroup, which draws the hairlines; the row's frame holds the row and
+// the controls beside it.
+const LIST = "mb-4 overflow-hidden rounded-2xl border border-border-soft bg-card shadow-raised";
+const ROW = "flex items-center gap-2 pr-2";
+const ROW_NAME = "flex-1 flex-col items-start justify-center gap-0.5";
 
 export default function RetellSection(props: {
   topic: Topic;
@@ -90,27 +99,47 @@ export default function RetellSection(props: {
       {error && <p className="mt-0 mb-3 text-sm text-destructive">{error}</p>}
 
       {rows === null ? (
-        <p className="m-0 text-sm text-muted-foreground">{t("library.loading")}</p>
+        <div
+          className="overflow-hidden rounded-2xl border border-border-soft bg-card shadow-raised"
+          aria-hidden="true"
+          data-placeholder="retells"
+        >
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-3 w-1/4" />
+            </div>
+          ))}
+        </div>
       ) : rows.length === 0 ? (
-        <div className="max-w-prose">
-          <p className="m-0 mb-4 text-sm text-muted-foreground">{t("library.retell.emptyBlurb")}</p>
-          <Button onClick={() => setCreating(true)}>{t("library.retell.newRetellButton")}</Button>
+        <div className="rounded-2xl border border-border-soft bg-card shadow-raised">
+          <EmptyState
+            icon={<IconRetell size={26} />}
+            title={t("library.section.retell")}
+            description={t("library.retell.emptyBlurb")}
+            action={
+              <Button size="lg" className="rounded-xl px-5" onClick={() => setCreating(true)}>
+                {t("library.retell.newRetellButton")}
+              </Button>
+            }
+          />
         </div>
       ) : (
         <>
-          <ul className="m-0 mb-3 flex list-none flex-col gap-1.5 p-0">
+          <ListRowGroup density="comfortable" className={LIST}>
             {rows.map((row) => (
               <li key={row.id} className={ROW}>
-                <button
-                  className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-0 py-2 text-left"
+                <ListRow
+                  density="comfortable"
+                  className={ROW_NAME}
                   onClick={() => {
                     logEvent(topic.id, "talk-open", { retellId: row.id });
                     onOpenRetell(row.id);
                   }}
                 >
-                  <span className="truncate text-[15px]">{row.name}</span>
+                  <span className="truncate text-body font-medium text-foreground">{row.name}</span>
                   <span className="text-xs text-muted-foreground">{retellSummary(row)}</span>
-                </button>
+                </ListRow>
                 <CardMenu
                   label={t("library.card.actionsFor", { name: row.name })}
                   items={[
@@ -123,8 +152,8 @@ export default function RetellSection(props: {
                 />
               </li>
             ))}
-          </ul>
-          <Button variant="outline" onClick={() => setCreating(true)}>
+          </ListRowGroup>
+          <Button variant="outline" className="rounded-xl" onClick={() => setCreating(true)}>
             {t("library.retell.newRetellButton")}
           </Button>
         </>

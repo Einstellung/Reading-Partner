@@ -105,7 +105,7 @@ export function HomeLumen({
 							onClick={onTap}
 							className={cn(
 								"relative block min-h-11 w-fit max-w-full cursor-pointer bg-card px-4 py-3 text-left text-foreground",
-								"shadow-[0_1px_3px_rgb(37_41_34/0.04),0_16px_44px_rgb(37_41_34/0.09)]",
+								"shadow-pop",
 								"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
 								phone ? "rounded-[18px] px-3 text-[14px]/[1.4]" : "rounded-[22px] text-[16px]/[1.4]",
 								"motion-safe:[transition:opacity_300ms_ease,visibility_300ms_ease,transform_300ms_var(--home-hero-spring)]",

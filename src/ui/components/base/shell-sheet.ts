@@ -44,10 +44,10 @@ export const SHEET_SIDEBAR_TOGGLE_CLASS =
   "absolute left-[12px] top-[10px] z-10 text-muted-foreground coarse:left-2 max-lg:hidden";
 
 // The Update pill (common/UpdateEntry.tsx) at the sheet's top right, on the
-// same centre line as the toggle and the call key. Both are 36px tall where
-// they show; on a coarse pointer the call key's button is 44px with its circle
-// inset 4px, so the pill moves down and in by those 4px to stay level with the
-// circle and keep an 8px gap to it.
+// same centre line as the toggle and the call key, 8px left of the key. The
+// key is a capsule of one (base/chrome.ts): 38px on a fine pointer (a 32px
+// control, its padding and edge), 44px on a coarse one, where the 36px pill
+// moves down 4px to stay level with its centre.
 export const SHEET_UPDATE_CLASS = "absolute top-[10px] z-10 coarse:top-[14px]";
 export const SHEET_UPDATE_ALONE = "right-[12px]";
-export const SHEET_UPDATE_BESIDE_CALL = "right-[56px] coarse:right-[60px]";
+export const SHEET_UPDATE_BESIDE_CALL = "right-[58px] coarse:right-[64px]";

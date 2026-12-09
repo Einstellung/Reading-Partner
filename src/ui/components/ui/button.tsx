@@ -12,6 +12,12 @@
 // - it is a forwardRef. The generated file is written for React 19, where `ref`
 //   is an ordinary prop; on React 18 a plain function component drops it and
 //   says nothing in a production build (docs/pitfall/95).
+// - the press is the shared spring one (`press-spring` on `transition-spring`,
+//   styles.css) rather than a scale of its own, so every variant sinks and
+//   comes back the way the cards do. A call site that writes its own
+//   `transition-*` replaces `transition-spring` (lib/utils.ts registers it).
+//   The press also follows `data-touch-pressed`, which the pointer handlers
+//   below set because touch can skip :active (pitfall 813).
 
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -21,11 +27,7 @@ import { HIT_44 } from "@/ui/components/base/buttons";
 import { cn } from "@/ui/components/lib/utils";
 
 const buttonVariants = cva(
-  [
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 disabled:cursor-default disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-    "motion-safe:not-disabled:[&:is(:active,[data-touch-pressed])]:scale-[0.96]",
-    "motion-safe:transition-[scale,background-color] motion-safe:duration-[var(--d-base),var(--d-fast)] motion-safe:ease-[var(--jelly),ease]",
-  ],
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 transition-spring press-spring enabled:active:opacity-85 disabled:cursor-default disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       // Colour and border only. Anything about size lives in `size`, so the two
@@ -37,8 +39,9 @@ const buttonVariants = cva(
           "border border-transparent bg-primary text-primary-foreground can-hover:enabled:hover:bg-primary-hover",
         // The filled primary as info uses it: no border, heavier label.
         cta: "bg-primary font-medium text-primary-foreground can-hover:enabled:hover:bg-primary-hover",
-        // The workhorse: bordered, on a white fill.
-        outline: "border border-border bg-background can-hover:enabled:hover:bg-muted",
+        // The workhorse: bordered, on the card white so it lifts off the
+        // near-white page, and a hover one step off it rather than a grey block.
+        outline: "border border-border bg-card can-hover:enabled:hover:bg-muted-faint",
         // Bordered but unfilled, with a quieter label. What info's chips are.
         subtle:
           "border border-border bg-transparent text-muted-foreground can-hover:enabled:hover:bg-muted",
@@ -74,7 +77,7 @@ const buttonVariants = cva(
         // LumenTop's call surface, with the label in the accent so it reads as
         // news rather than as one more tool.
         notice:
-          "border-0 bg-popover font-medium text-accent-line shadow-[0_3px_16px_rgb(37_41_34/0.09)] can-hover:enabled:hover:bg-[color-mix(in_srgb,var(--muted)_65%,var(--popover))]",
+          "border-0 bg-popover font-medium text-accent-line shadow-[0_3px_16px_rgb(0_0_0/0.09)] can-hover:enabled:hover:bg-[color-mix(in_srgb,var(--muted)_65%,var(--popover))]",
         // Voice chat with the companion (companion/DoorChat.tsx): the blue of his light,
         // greyed where a call cannot start, and the dark end that replaces it
         // during a call (also the hang-up on his body).
@@ -85,14 +88,14 @@ const buttonVariants = cva(
       },
       // Geometry only.
       size: {
-        default: "rounded-md px-3 py-1.5 text-sm leading-none coarse:min-h-[44px]",
-        sm: "rounded-md px-2 py-1 text-xs leading-none coarse:min-h-[44px]",
+        default: "rounded-lg px-3.5 py-2 text-sm font-medium leading-none coarse:min-h-[44px]",
+        sm: "rounded-lg px-2.5 py-1.5 text-xs font-medium leading-none coarse:min-h-[44px]",
         // The reader panels' 11px controls.
         xs: "rounded-sm px-1.5 py-0.5 text-[11px] leading-none coarse:min-h-[44px] coarse:px-2.5 coarse:py-2",
         // info's inline chips.
         chip: "rounded-lg px-2.5 py-1 text-[13px] coarse:min-h-[44px]",
         // info's calls to action and the buttons on the home cards.
-        lg: "rounded-lg px-4 py-2 text-[14px] coarse:min-h-[44px]",
+        lg: "rounded-xl px-4 py-2.5 text-[14px] font-medium coarse:min-h-[44px]",
         // The soft capsule: a page header's action, a card's sign-in.
         capsule: "h-9 rounded-full px-4 text-[14px] coarse:h-11 coarse:px-5",
         // The one large call to action on a page (Today's Continue reading): 48px
@@ -113,6 +116,9 @@ const buttonVariants = cva(
         icon: "h-8 w-8 rounded-md coarse:h-11 coarse:w-11",
         // Phone-shell icon controls keep their geometry when forced with ?shell=phone.
         "icon-touch": "h-11 w-11 rounded-md",
+        "icon-sm": "h-6 w-6 rounded-md coarse:h-11 coarse:w-11",
+        "icon-lg": "h-9 w-9 rounded-lg coarse:h-11 coarse:w-11",
+        tab: "h-11 rounded-md px-2 coarse:min-w-[44px]",
         // The chat composer's round Send and Stop, at the big pill's size and
         // at the corner bubble's. Here rather than at the call site so the two
         // of them cannot drift apart or lose the touch target.

@@ -65,8 +65,20 @@ export function writeSidebarCollapsed(store: PrefStore | null, collapsed: boolea
 }
 
 // The class strings. Each is the rail's, plus what `lg:` adds back when the
-// reader has not collapsed it — so `collapsed` drops every `lg:` variant and
-// the rail becomes the shape at every width.
+// reader has not collapsed it — so `collapsed` drops every `lg:` variant that
+// would widen the column or bring text back, and the rail becomes the shape at
+// every width.
+//
+// Geometry is one left edge for both shapes: every row is the column's full
+// inner width with 12px before its 20px icon, so a row's icon sits at the same
+// x whether the column is 52 or 224 wide and does not slide while it changes;
+// on the rail the 44px row is a circle round its icon. The width changes in one
+// step and is never transitioned: a width transition lays out the column, the
+// sheet beside it and everything centred on it again every frame. The motion
+// is the sheet carried by a transform (shell-motion.ts) while the labels fade
+// over the same 250ms. Under reduced motion there is no motion at all. The
+// toggle is not here: it stands on the sheet (shell-sheet.ts, AppSidebar's
+// ShellSidebarToggle).
 
 // Plain padding, not the `-safe-*` utilities: the shell already wears `p-safe`
 // (App.tsx), and a rail whose gutters grow with the inset stops holding its
@@ -74,42 +86,59 @@ export function writeSidebarCollapsed(store: PrefStore | null, collapsed: boolea
 // No fill and no rule of its own: it stands on the shell's ground, beside the
 // sheet the pages are on (shell-sheet.ts).
 const NAV_RAIL =
-  "flex w-[3.25rem] flex-none flex-col items-center gap-0.5 overflow-y-auto px-1 py-4";
+  "flex w-[3.25rem] flex-none flex-col items-stretch gap-0.5 overflow-x-hidden overflow-y-auto px-1 pt-3 pb-4";
 
 export function sidebarNavClass(collapsed: boolean): string {
-  return collapsed ? NAV_RAIL : `${NAV_RAIL} lg:w-56 lg:items-stretch lg:px-2 lg:pt-3`;
+  return collapsed ? NAV_RAIL : `${NAV_RAIL} lg:w-56`;
 }
 
-// One row, in both widths. h-11 is the 44px touch target either way; the rail is
-// 44 wide and grows to the full column when the labels join it.
-const ROW_RAIL = [
-  "h-11 w-11 flex-none justify-center rounded-full px-0 text-muted-foreground can-hover:hover:bg-foreground/4",
-  "motion-safe:not-disabled:[&:is(:active,[data-touch-pressed])]:scale-[0.97]",
-  "motion-safe:transition-[scale,background-color,color,box-shadow]",
-  "motion-safe:duration-[var(--d-base),var(--d-fast),var(--d-fast),var(--d-fast)] motion-safe:ease-[var(--jelly),ease,ease,ease]",
+// Text that leaves with the width: the row labels and the app's name. In the
+// layout at every width (so the fade has something to fade), clipped by its row
+// on the rail, and invisible there.
+const FADE = "opacity-0 transition-opacity duration-base ease-standard motion-reduce:transition-none";
+
+export function sidebarFadeClass(collapsed: boolean): string {
+  return collapsed ? FADE : `${FADE} lg:opacity-100`;
+}
+
+// One row, in both widths. h-11 is the 44px touch target either way; the width
+// is the column's, so the row grows and shrinks with it and nothing inside it
+// moves. A pill, with a hover lighter than the lit pill and a spring press
+// (press-spring follows the touch press ui/button.tsx marks).
+const ROW = [
+  "relative h-11 w-full min-w-11 flex-none justify-start gap-2.5 overflow-hidden rounded-full px-3 text-muted-foreground",
+  "outline-none can-hover:hover:bg-foreground/4 can-hover:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
+  "press-spring transition-[scale,background-color,color,box-shadow] duration-base ease-spring motion-reduce:transition-none",
 ].join(" ");
 
 // The selected pill uses the sheet surface, including when paper tint is on.
 export const SIDEBAR_ROW_ACTIVE = "bg-sheet text-foreground shadow-float can-hover:hover:bg-sheet";
 
-export function sidebarRowClass(collapsed: boolean): string {
-  return collapsed ? ROW_RAIL : `${ROW_RAIL} lg:w-full lg:justify-start lg:gap-2.5 lg:px-3`;
+// `collapsed` changes nothing about the row itself — that sameness is what keeps
+// the icons still — and is taken so the call reads like its neighbours'.
+export function sidebarRowClass(_collapsed: boolean): string {
+  return ROW;
 }
 
 export function sidebarLabelClass(collapsed: boolean): string {
-  return collapsed ? "hidden" : "hidden truncate text-[14px] font-medium lg:inline";
+  return `min-w-0 overflow-hidden whitespace-nowrap text-[14px] font-medium ${sidebarFadeClass(collapsed)}`;
 }
 
-// The app's icon and name. On the rail the name goes and the icon stands alone,
-// centred over the column of icons under it — the same 44px box as a row, so
-// the three destinations start where they do in the wide shape.
-export function sidebarWordmarkClass(collapsed: boolean): string {
-  const rail = "mb-2 flex h-11 flex-none items-center justify-center";
-  return collapsed ? rail : `${rail} lg:mb-3 lg:justify-start lg:pl-3`;
+// The app's icon and name: the same 44px-high row in both shapes, the icon
+// centred over the column of icons under it. The name fades with the width, so
+// nothing in the row moves and the destinations start where they do in the
+// wide shape.
+export function sidebarWordmarkClass(_collapsed: boolean): string {
+  return "mb-3 flex h-11 flex-none items-center gap-2.5 overflow-hidden pl-2";
 }
 
 export function sidebarNameClass(collapsed: boolean): string {
-  return collapsed
-    ? "hidden"
-    : "hidden truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground lg:ml-2.5 lg:inline";
+  return (
+    "min-w-0 overflow-hidden whitespace-nowrap text-[15px] font-semibold tracking-[-0.015em] text-foreground " +
+    sidebarFadeClass(collapsed)
+  );
 }
+
+// The sync alert on Settings, ringed in the ground the column stands on.
+export const SIDEBAR_ALERT_DOT_CLASS =
+  "absolute left-6 top-2 h-2 w-2 rounded-full bg-status-warning ring-2 ring-shell-ground";

@@ -16,6 +16,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, type Translate } from '../../../../i18n';
 import { IconArea, IconHighlight, IconSparkle, IconTrash, IconUnderline } from '../../base/icons';
+import { ListRow } from '../../ui/list-row';
+import { cn } from '../../lib/utils';
 import { Button } from '../../ui/button';
 import { markDoorThread, traceGroups, type TraceGroupKey } from '../../../../reading/chat-marks';
 import type { Annotation } from '../types';
@@ -50,10 +52,12 @@ function groupTitle(t: Translate): Record<TraceGroupKey, string> {
 	};
 }
 
-// The sliding content needs an opaque background of its own: the delete drawer
-// sits behind it, and a translucent hover tint would show it through.
-const ITEM = 'relative flex cursor-pointer items-start gap-2 py-2 pl-3 pr-2 touch-pan-y';
-const ITEM_REST = 'bg-background can-hover:hover:bg-accent';
+// A comfortable ListRow (ui/list-row.tsx: 48px at least, hairlines between
+// rows) at the sidebar's type size. The sliding content needs an opaque
+// background of its own: the delete drawer sits behind it, and a translucent
+// hover tint would show it through.
+const ITEM = 'items-start gap-2 pl-3 pr-2 text-ui touch-pan-y';
+const ITEM_REST = 'bg-background can-hover:hover:bg-accent active:bg-accent';
 const ITEM_SELECTED =
 	"bg-secondary can-hover:hover:bg-secondary-hover before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary";
 
@@ -140,7 +144,7 @@ function TraceRow({ annotation, selected, open, t, hasThread, onOpenChange, onSe
 		<div
 			role="option"
 			aria-selected={selected}
-			className="group relative overflow-hidden border-b border-black/10"
+			className="group relative overflow-hidden border-b border-border-subtle"
 		>
 			{/* The action the row slides off: only mounted once it is uncovered, so
 			    a shut row has nothing under it to press by accident. Its width is
@@ -160,14 +164,14 @@ function TraceRow({ annotation, selected, open, t, hasThread, onOpenChange, onSe
 				</button>
 			)}
 
+			<ListRow asChild density="comfortable" selected={selected}>
 			<div
 				ref={contentRef}
-				className={
-					ITEM +
-					' ' +
-					(selected ? ITEM_SELECTED : ITEM_REST) +
-					(dragging ? ' transition-none' : ' transition-transform duration-200 ease-out')
-				}
+				className={cn(
+					ITEM,
+					selected ? ITEM_SELECTED : ITEM_REST,
+					dragging ? 'transition-none' : 'transition-transform duration-200 ease-out',
+				)}
 				style={{ transform: `translateX(${swipe.offset}px)` }}
 				onPointerDown={(e) => dispatch({ type: 'pointerdown', id: e.pointerId, x: e.clientX, y: e.clientY }, e)}
 				onPointerMove={(e) => dispatch({ type: 'pointermove', id: e.pointerId, x: e.clientX, y: e.clientY }, e)}
@@ -186,15 +190,15 @@ function TraceRow({ annotation, selected, open, t, hasThread, onOpenChange, onSe
 
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					{text && <div className="line-clamp-2 leading-snug">{text}</div>}
-					{comment && <div className="line-clamp-2 text-xs leading-snug text-neutral-500">{comment}</div>}
+					{comment && <div className="line-clamp-2 text-xs leading-snug text-muted-foreground">{comment}</div>}
 					<div className="flex items-center gap-1.5">
-						{pageLabel && <span className="text-[11px] text-neutral-400">{t('reader.trace.page', { label: pageLabel })}</span>}
+						{pageLabel && <span className="text-meta text-faint-foreground">{t('reader.trace.page', { label: pageLabel })}</span>}
 						{door && (
 							<Button
 								type="button"
 								variant="ghost"
-								size={null}
-								className="rounded p-0.5 text-accent-line can-hover:hover:bg-accent-line/10 coarse:h-11 coarse:w-11"
+								size="icon-sm"
+								className="h-auto w-auto p-0.5 text-accent-line can-hover:hover:bg-accent-line/10"
 								title={t('reader.trace.openThread')}
 								aria-label={t('reader.trace.openThread')}
 								onClick={(e) => {
@@ -215,8 +219,8 @@ function TraceRow({ annotation, selected, open, t, hasThread, onOpenChange, onSe
 				<Button
 					type="button"
 					variant="ghost"
-					size={null}
-					className="hidden h-6 w-6 flex-none rounded p-0 text-neutral-400 opacity-0 transition-opacity can-hover:flex group-hover:opacity-100 focus-visible:opacity-100 can-hover:hover:bg-destructive/10 can-hover:hover:text-destructive"
+					size="icon-sm"
+					className="hidden flex-none p-0 text-faint-foreground opacity-0 transition-opacity can-hover:flex group-hover:opacity-100 focus-visible:opacity-100 can-hover:hover:bg-destructive/10 can-hover:hover:text-destructive"
 					title={t('reader.trace.deleteMark')}
 					aria-label={t('reader.trace.deleteMark')}
 					aria-expanded={actionVisible(swipe)}
@@ -228,6 +232,7 @@ function TraceRow({ annotation, selected, open, t, hasThread, onOpenChange, onSe
 					<IconTrash size={14} />
 				</Button>
 			</div>
+			</ListRow>
 		</div>
 	);
 }
@@ -266,7 +271,7 @@ export default function TraceList({ annotations, selectedId, hasThread, onSelect
 	const groups = traceGroups(annotations);
 
 	return (
-		<div className="h-full overflow-y-auto bg-background text-[13px] text-neutral-800 select-none" role="listbox" aria-label={t('reader.trace.list')}>
+		<div className="h-full overflow-y-auto bg-background text-ui text-foreground select-none" role="listbox" aria-label={t('reader.trace.list')}>
 			{groups.map((group) => (
 				<div key={group.key} role="group" aria-labelledby={`trace-group-${group.key}`}>
 					<div

@@ -3,6 +3,7 @@
 
 export default {
   title: "Settings",
+  eyebrow: "Preferences",
   done: "Done",
   back: "Back",
   "tab.account": "AI & sync",
@@ -112,6 +113,12 @@ export default {
   "features.paper": "Paper background",
   "features.paperHint":
     "Turns the white behind the whole app — chats, shelves, sidebars, this dialog, and the pages of a book — into an off-white paper colour. There is one shade and no darker step; this is not a dark mode. The choice stays on this device.",
+  "features.theme": "Appearance",
+  "features.themeDefault": "Default",
+  "features.themePaper": "Paper",
+  "features.themeDark": "Dark",
+  "features.themeHint":
+    "Choose the surface palette for this device — default neutral light, warm paper tint, or dark mode. Stays on this device.",
   "features.reading": "Reading",
   "features.companionName": "Companion name",
   "features.thisComputer": "This computer",

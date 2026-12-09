@@ -28,12 +28,21 @@ import {
 } from "../../../../reading/rehearsal";
 import { listTalkOutlinesForTopic } from "../../../../reading/talk";
 import { listRetellsForTopic } from "../../../../reading/retell";
+import { IconRehearse } from "../../base/icons";
 import { Button } from "../../ui/button";
+import { ListRow, ListRowGroup } from "../../ui/list-row";
+import { EmptyState } from "../../ui/empty-state";
+import { Skeleton } from "../../ui/skeleton";
 import CardMenu from "../../shelf/CardMenu";
 import ConfirmDestructiveDialog from "../../common/ConfirmDestructiveDialog";
 import { settleDelete } from "../../common/settle-delete";
 
-const ROW = "flex items-center gap-2 rounded-lg border border-border py-1 pl-3 pr-1.5";
+// The rows are ListRows of the comfortable density (ui/list-row.tsx) in a
+// ListRowGroup, which draws the hairlines; the row's frame holds the row and
+// the controls beside it.
+const LIST = "mb-4 overflow-hidden rounded-2xl border border-border-soft bg-card shadow-raised";
+const ROW = "flex items-center gap-2 pr-2";
+const ROW_NAME = "flex-1 flex-col items-start justify-center gap-0.5";
 
 export default function RehearsalSection(props: {
   topic: Topic;
@@ -138,23 +147,39 @@ export default function RehearsalSection(props: {
       {error && <p className="mt-0 mb-3 text-sm text-destructive">{error}</p>}
 
       {rows === null ? (
-        <p className="m-0 text-sm text-muted-foreground">{t("library.loading")}</p>
+        <div
+          className="overflow-hidden rounded-2xl border border-border-soft bg-card shadow-raised"
+          aria-hidden="true"
+          data-placeholder="rehearsals"
+        >
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-3 w-1/4" />
+            </div>
+          ))}
+        </div>
       ) : rows.length === 0 ? (
-        <p className="m-0 max-w-prose text-sm text-muted-foreground">
-          {t("library.rehearsal.emptyBlurb")}
-        </p>
+        <div className="rounded-2xl border border-border-soft bg-card shadow-raised">
+          <EmptyState
+            icon={<IconRehearse size={26} />}
+            title={t("library.section.rehearsal")}
+            description={t("library.rehearsal.emptyBlurb")}
+          />
+        </div>
       ) : (
-        <ul className="m-0 mb-3 flex list-none flex-col gap-1.5 p-0">
+        <ListRowGroup density="comfortable" className={LIST}>
           {rows.map((row) => (
             <li key={row.key} className={ROW}>
-              <button
-                className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-0 py-2 text-left"
+              <ListRow
+                density="comfortable"
+                className={ROW_NAME}
                 disabled={busy}
                 onClick={() => void start(row)}
               >
-                <span className="truncate text-[15px]">{row.name}</span>
+                <span className="truncate text-body font-medium text-foreground">{row.name}</span>
                 <span className="text-xs text-muted-foreground">{rehearsalSummary(row)}</span>
-              </button>
+              </ListRow>
               {/* The way back into the talk's conversation without giving a
                   pass first (docs/44): it spans every pass over this talk, so
                   a reply left unread after the last one is still there. */}
@@ -166,7 +191,7 @@ export default function RehearsalSection(props: {
               >
                 {t("library.rehearsal.howItWent")}
               </Button>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => void start(row)}>
+              <Button variant="outline" size="sm" className="rounded-lg" disabled={busy} onClick={() => void start(row)}>
                 {t("library.rehearsal.rehearseButton")}
               </Button>
               {row.id && (
@@ -183,7 +208,7 @@ export default function RehearsalSection(props: {
               )}
             </li>
           ))}
-        </ul>
+        </ListRowGroup>
       )}
 
       {deleting?.id && (

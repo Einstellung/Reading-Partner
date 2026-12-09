@@ -22,18 +22,37 @@ export function sidebarEdge(fallback = "0px"): string {
  */
 export const COLUMN_CENTRE = `calc((${sidebarEdge()} + 100vw - ${SHEET_INSET}) / 2)`;
 
-/** Publish the element's right edge while it is mounted. */
+// The mounted sidebar's publisher, for a change that has to read the new edge
+// in the same task it changed the width in (base/shell-motion.ts): the
+// ResizeObserver only reports it at the next rendering step.
+let publishNow: (() => void) | null = null;
+
+/** Publish the mounted sidebar's edge at once; nothing when none is mounted. */
+export function publishSidebarEdge(): void {
+	publishNow?.();
+}
+
+/**
+ * Publish the element's right edge while it is mounted. Once per change of
+ * its size, not per frame: the sidebar changes width in one step
+ * (base/shell-sidebar.ts), so the observer fires once per toggle.
+ */
 export function useSidebarEdge(ref: RefObject<HTMLElement | null>): void {
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
 		const root = document.documentElement;
-		const publish = () => root.style.setProperty(SIDEBAR_EDGE_PROPERTY, `${Math.round(el.getBoundingClientRect().right)}px`);
+		const publish = () => {
+			const value = `${Math.round(el.getBoundingClientRect().right)}px`;
+			if (root.style.getPropertyValue(SIDEBAR_EDGE_PROPERTY) !== value) root.style.setProperty(SIDEBAR_EDGE_PROPERTY, value);
+		};
 		publish();
+		publishNow = publish;
 		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
 		observer?.observe(el);
 		window.addEventListener("resize", publish);
 		return () => {
+			if (publishNow === publish) publishNow = null;
 			observer?.disconnect();
 			window.removeEventListener("resize", publish);
 			root.style.removeProperty(SIDEBAR_EDGE_PROPERTY);

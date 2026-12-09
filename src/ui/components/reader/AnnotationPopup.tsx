@@ -83,7 +83,8 @@ export default function AnnotationPopup({ annotation, anchor, onChange, onDelete
 		<div
 			ref={ref}
 			className={cn(
-				'fixed flex w-60 coarse:w-72 flex-col gap-2 rounded-lg border border-black/10 bg-popover p-2.5 text-neutral-800 shadow-xl select-none',
+				'fixed flex w-60 coarse:w-72 flex-col gap-2 rounded-2xl border border-glass-border bg-popover/95 p-3 text-popover-foreground shadow-overlay backdrop-blur-md select-none',
+				pos && 'animate-float-in motion-reduce:animate-none',
 				OVERLAY_Z.floating,
 			)}
 			style={pos ? { left: pos.left, top: pos.top, visibility: 'visible' } : { visibility: 'hidden' }}
@@ -94,8 +95,8 @@ export default function AnnotationPopup({ annotation, anchor, onChange, onDelete
 				<Button
 					type="button"
 					variant="ghost"
-					size={null}
-					className="h-6 w-6 coarse:h-9 coarse:w-9 rounded active:bg-accent text-neutral-500"
+					size="icon-sm"
+					className="rounded-full active:bg-accent text-muted-foreground can-hover:hover:text-foreground"
 					title={t("reader.popup.close")}
 					aria-label={t("reader.popup.close")}
 					onClick={onClose}
@@ -105,7 +106,7 @@ export default function AnnotationPopup({ annotation, anchor, onChange, onDelete
 			</div>
 
 			<textarea
-				className="max-h-40 min-h-[60px] w-full resize-y rounded-md border border-black/15 bg-background px-2 py-1.5 text-[13px] coarse:text-base text-neutral-800 select-text focus:border-accent-line focus:outline-none"
+				className="max-h-40 min-h-[60px] w-full resize-y rounded-xl border border-border-soft bg-background/80 px-2.5 py-2 text-[13px] coarse:text-base text-foreground select-text focus:border-accent-line focus:outline-none"
 				placeholder={t("reader.popup.commentPlaceholder")}
 				value={draft}
 				onChange={(e) => {
@@ -119,8 +120,8 @@ export default function AnnotationPopup({ annotation, anchor, onChange, onDelete
 				<Button
 					type="button"
 					variant="ghost"
-					size={null}
-					className="gap-1 rounded-md px-2 py-1 text-xs text-destructive can-hover:hover:bg-destructive/10 active:bg-destructive/10 coarse:px-3 coarse:py-2.5"
+					size="sm"
+					className="gap-1 rounded-full px-2.5 py-1 text-destructive can-hover:hover:bg-destructive/10 active:bg-destructive/10"
 					title={t("reader.popup.delete")}
 					onClick={() => onDelete(annotation.id)}
 				>

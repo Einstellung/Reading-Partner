@@ -1,17 +1,14 @@
 // Where a chat transcript's scroll position goes, and when it moves on its own.
 //
-// Opening a chat lands on its newest message. Scrolling once on mount is not
-// enough for that: markdown, cards, images and fonts all settle after the first
-// paint and make the list taller, leaving a one-shot scroll in the middle of the
-// history. So while the list is opening it is pinned: each growth takes it back
-// to the bottom, until the reader scrolls up, and coming back to the bottom pins
-// it again. The opening ends when the conversation itself changes (`release`,
-// called by the list when a row is added or the last one changes).
+// Opening a chat lands on its newest message (or its remembered place), and a
+// pinned transcript keeps following the bottom as replies, live call turns, and
+// cards stream in. The moment the reader scrolls or drags upward (wheel up,
+// touch drag down, or leaving the bottom band), auto-follow stops immediately so
+// the transcript never fights them while they read history, and the down-arrow
+// appears when new content arrives below (`onBelow`).
 //
-// Once open, the list keeps its scroll offset as messages, replies, live call
-// turns and cards arrive. New overflow below the viewport turns on the
-// down-arrow (`onBelow`). The reader can scroll to the bottom or tap it once
-// (`jumpToLatest`); later growth turns the arrow back on.
+// Scrolling back down to the bottom, tapping the down-arrow (`jumpToLatest`),
+// or sending a new message re-pins the list to follow the newest content.
 //
 // The two shapes this runs in differ: in the call window the list is unbounded
 // and an ancestor scrolls, in the reading bubble the list is capped and scrolls
@@ -23,18 +20,13 @@
 // position to a store that outlives the binding (common/scroll-memory.ts), so a
 // transcript that unmounts and comes back opens where the reader left it. The
 // place is read once at the bind and written once, in the same first pass that
-// pins a list with nothing remembered, and the opening pin starts from the
-// remembered state so that first growth does not drag the reader off the place.
-// The browser echoes that write back as a scroll like any other: a write that
-// landed whole records the place that was already stored, and a write clamped
-// short — the list has not settled to its full height yet — records the bottom
-// over it and leaves the reader on the newest message, where a list with no
-// memory leaves them.
+// pins a list with nothing remembered, and the pin starts from the remembered
+// state so that first growth does not drag the reader off the place.
 //
 // The container can change size under a list too: the phone allows room for
 // the soft keyboard (docs/pitfall/443), and the scroller loses height with no
-// scroll and no content change. While opening, a pinned
-// list follows the bottom. Once open, resize only updates the arrow.
+// scroll and no content change. While pinned, the list follows the bottom; when
+// unpinned, resize keeps the offset and updates the arrow.
 
 /** The part of a scroll container this needs. An Element satisfies it. */
 export interface ScrollHost {
@@ -73,6 +65,8 @@ export interface StickOptions {
 const DEFAULT_THRESHOLD = 40;
 // Scroll dimensions are rounded to integers while scrollTop can be fractional.
 const SCROLL_ROUNDING = 1;
+// Minimum downward finger movement (scrolling viewport up) to break auto-follow.
+const TOUCH_UP_SLOP_PX = 6;
 
 const SCROLLABLE = new Set(["auto", "scroll", "overlay"]);
 
@@ -161,17 +155,17 @@ export function holdInView(el: Element, place?: (host: ScrollHost) => void): voi
 }
 
 /**
- * Ends the opening of the list `list`: from here on growth never moves it. The
- * list calls this when the conversation changes, which settling never does.
+ * Releases any row hold (`holdInView`) once initial settling finishes. If the
+ * list is at the bottom, sticky auto-follow remains active until the reader
+ * scrolls or drags upward.
  */
 export function releaseOpening(list: Element): void {
 	pins.get(list)?.release();
 }
 
 /**
- * Takes the list to its bottom and clears "new content below". Smooth unless the
- * reader asked for reduced motion; `smooth` is injected by the tests. The list is
- * not pinned by it: later growth turns the arrow back on.
+ * Takes the list to its bottom, clears "new content below", and re-pins it so
+ * incoming streamed content continues to follow until the reader scrolls up.
  */
 export function jumpToLatest(list: Element, smooth?: boolean): void {
 	const view = list.ownerDocument?.defaultView;
@@ -187,8 +181,8 @@ function observeHostDefault(host: ScrollHost, onChange: () => void): () => void 
 }
 
 /**
- * Binds `list` to the contract above: pinned to its bottom while it opens, still
- * under new content after that. Returns the teardown.
+ * Binds `list` to the contract above: pinned to its bottom while following, and
+ * unpinned immediately when the reader scrolls or drags upward. Returns the teardown.
  */
 export function stickToBottom(list: Element, options: StickOptions = {}): () => void {
 	const threshold = options.threshold ?? DEFAULT_THRESHOLD;
@@ -198,12 +192,12 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	const saved = options.restore?.() ?? null;
 	const page = list.ownerDocument?.scrollingElement ?? null;
 	let host: ScrollHost | null = null;
-	// Whether the list is still opening, the one time growth moves it.
-	let opening = true;
-	// While opening: whether the list follows its newest content. Seeded from the
-	// memory: started at true it would drag a reader who left mid-history to the
-	// newest message on the first growth after the place was written.
+	// Whether the list automatically follows new content at the bottom.
+	// Seeded from memory: started at true it would drag a reader who left
+	// mid-history to the newest message on the first growth.
 	let stuck = saved ? saved.stuck : true;
+	// Set during an animated jumpToLatest so intermediate frames don't unpin.
+	let jumping = false;
 	// The place to go back to, until the first pass writes it. Null for a list left
 	// at the bottom: that comes back as the pin, not as an offset.
 	let place = saved && !saved.stuck ? saved.top : null;
@@ -213,12 +207,15 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 	let seenHeight = 0;
 	let seenClient = 0;
 	let contentHeight = 0;
+	let prevTop = 0;
+	let touchStartY: number | null = null;
 	// What the list is held on instead of its bottom (holdInView), and where the
 	// hold last put it: the echo of that write is not the reader scrolling.
 	let held: ((host: ScrollHost) => void) | null = null;
 	let heldAt = 0;
 	let below = false;
 	let unobserveHost = () => {};
+	let unlistenGestures = () => {};
 
 	const distance = () => (host ? host.scrollHeight - host.clientHeight - host.scrollTop : 0);
 	const setBelow = (next: boolean) => {
@@ -254,12 +251,29 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		}
 		// A pinned list whose height moved under it: the browser may report that as
 		// a scroll (anchoring), and reading the distance then would unpin it.
-		if (opening && resized && stuck) {
+		if (resized && stuck) {
 			toBottom();
 			return;
 		}
-		if (opening) stuck = distance() <= threshold;
-		if (distance() <= SCROLL_ROUNDING) setBelow(false);
+		const top = host.scrollTop;
+		const movedUp = top < prevTop - SCROLL_ROUNDING;
+		prevTop = top;
+		const dist = distance();
+		if (jumping) {
+			if (movedUp) {
+				jumping = false;
+				stuck = false;
+			} else if (dist <= threshold) {
+				jumping = false;
+				stuck = true;
+				setBelow(false);
+			}
+		} else if (stuck) {
+			if (dist > threshold) stuck = false;
+		} else if (!movedUp && dist <= threshold) {
+			stuck = true;
+		}
+		if (dist <= SCROLL_ROUNDING) setBelow(false);
 		rememberPosition();
 	};
 
@@ -267,23 +281,66 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		if (next === host) return;
 		host?.removeEventListener("scroll", onScroll);
 		unobserveHost();
+		unlistenGestures();
 		unobserveHost = () => {};
+		unlistenGestures = () => {};
 		host = next;
 		host?.addEventListener("scroll", onScroll);
 		if (host) unobserveHost = observeHost(host, onHostResize);
+		if (host && typeof Element !== "undefined" && host instanceof Element) {
+			const el = host;
+			const onWheel = (e: Event) => {
+				if ((e as WheelEvent).deltaY < 0) {
+					stuck = false;
+					jumping = false;
+					held = null;
+				}
+			};
+			const onTouchStart = (e: Event) => {
+				const te = e as TouchEvent;
+				touchStartY = te.touches?.length === 1 ? te.touches[0].clientY : null;
+			};
+			const onTouchMove = (e: Event) => {
+				const te = e as TouchEvent;
+				if (touchStartY === null || te.touches?.length !== 1) return;
+				if (te.touches[0].clientY - touchStartY > TOUCH_UP_SLOP_PX) {
+					stuck = false;
+					jumping = false;
+					held = null;
+				}
+			};
+			const onTouchEnd = () => {
+				touchStartY = null;
+			};
+			el.addEventListener("wheel", onWheel, { passive: true });
+			el.addEventListener("touchstart", onTouchStart, { passive: true });
+			el.addEventListener("touchmove", onTouchMove, { passive: true });
+			el.addEventListener("touchend", onTouchEnd, { passive: true });
+			el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+			unlistenGestures = () => {
+				touchStartY = null;
+				el.removeEventListener("wheel", onWheel);
+				el.removeEventListener("touchstart", onTouchStart);
+				el.removeEventListener("touchmove", onTouchMove);
+				el.removeEventListener("touchend", onTouchEnd);
+				el.removeEventListener("touchcancel", onTouchEnd);
+			};
+		}
 		seenHeight = host?.scrollHeight ?? 0;
 		seenClient = host?.clientHeight ?? 0;
+		prevTop = host?.scrollTop ?? 0;
 	};
 
 	function onHostResize() {
 		if (held) toHeld();
-		else if (opening && stuck) toBottom();
+		else if (stuck) toBottom();
 		else if (distance() <= SCROLL_ROUNDING) setBelow(false);
 	}
 	function toHeld() {
 		if (!host || !held) return;
 		held(host);
 		heldAt = host.scrollTop;
+		prevTop = host.scrollTop;
 		measured();
 	}
 
@@ -292,6 +349,7 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		// Assigning scrollTop is the instant scroll; scrollIntoView would animate
 		// under `scroll-behavior: smooth` and never catch a list that keeps growing.
 		host.scrollTop = host.scrollHeight - host.clientHeight;
+		prevTop = host.scrollTop;
 		measured();
 		setBelow(false);
 	}
@@ -319,11 +377,14 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		// follows leaves the reader on the place.
 		if (place !== null && host) {
 			host.scrollTop = place;
+			prevTop = host.scrollTop;
 			place = null;
 			return;
 		}
-		if (opening) {
-			if (stuck) toBottom();
+		if (stuck) {
+			jumping = false;
+			toBottom();
+			rememberPosition();
 			return;
 		}
 		if (distance() <= SCROLL_ROUNDING) setBelow(false);
@@ -337,12 +398,12 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 
 	const release = () => {
 		held = null;
-		opening = false;
 	};
 	pins.set(list, {
 		hold(at) {
 			held = at;
 			stuck = false;
+			jumping = false;
 			// A remembered place not yet written is overruled by the row asked for.
 			place = null;
 			settleHost();
@@ -352,12 +413,19 @@ export function stickToBottom(list: Element, options: StickOptions = {}): () => 
 		jump(smooth) {
 			release();
 			place = null;
+			stuck = true;
 			setBelow(false);
 			settleHost();
 			if (!host) return;
 			const top = host.scrollHeight - host.clientHeight;
-			if (smooth && host instanceof Element) host.scrollTo({ top, behavior: "smooth" });
-			else toBottom();
+			if (smooth && host instanceof Element) {
+				jumping = true;
+				host.scrollTo({ top, behavior: "smooth" });
+			} else {
+				jumping = false;
+				toBottom();
+				rememberPosition();
+			}
 		},
 	});
 	return () => {

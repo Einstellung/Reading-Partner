@@ -116,6 +116,7 @@ export default {
 
   "nav.today": "오늘",
   "nav.topics": "주제",
+  "nav.backTo": "{place}(으)로 돌아가기",
 
   "intake.question": "어느 주제에 넣을까요?",
   "intake.pickedWaiting": "다 읽으면 「{topic}」에 넣어요",
@@ -159,6 +160,7 @@ export default {
   "vestibule.newTopicDescription": "주제는 하나의 질문과 그에 답하기 위해 읽는 책들입니다.",
   "vestibule.newTopicPlaceholder": "예: JIT는 왜 빠른가",
   "vestibule.create": "만들기",
+  "vestibule.noTopics": "아직 주제가 없습니다",
   "today.pageOf": "{page} / {pages} 페이지",
   "today.page": "{page} 페이지",
   "today.morning": "좋은 아침이에요",

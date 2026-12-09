@@ -9,7 +9,9 @@
 import { useMemo } from "react";
 import { useT } from "../../../i18n";
 import type { Topic } from "../../../platform/app/topics";
-import { CARD_LABEL, CARD_META, CARD_TITLE, TOPIC_CARD_FACE } from "./cardStyles";
+import { CARD_LABEL, CARD_META, CARD_TITLE, GRID_ITEM, TOPIC_CARD_FACE } from "./cardStyles";
+import { staggerStyle } from "../base/motion";
+import { cn } from "../lib/utils";
 import CardMenu from "./CardMenu";
 import CoverBand from "./CoverBand";
 import TopicCardButton from "./TopicCardButton";
@@ -23,18 +25,22 @@ export default function TopicCard(props: {
   // done where the topics are.
   onRename?: () => void;
   onDelete?: () => void;
+  // Where it sits in its grid, for the staggered entrance (base/motion.ts).
+  // Without one every card rises at once.
+  index?: number;
 }) {
   const t = useT();
   const { topic } = props;
   const tiles = useMemo(() => coverTiles(topic), [topic]);
+  const hasMenu = Boolean(props.onRename && props.onDelete);
 
   return (
-    <li className="relative">
+    <li className={GRID_ITEM} style={staggerStyle(props.index ?? 0)}>
       <TopicCardButton onClick={props.onOpen}>
         <span className={TOPIC_CARD_FACE}>
           <CoverBand tiles={tiles} />
-          <span className={CARD_LABEL}>
-            <span className={`${CARD_TITLE} font-display`}>{topic.name}</span>
+          <span className={cn(CARD_LABEL, !hasMenu && "pr-2.5")}>
+            <span className={CARD_TITLE}>{topic.name}</span>
             <span className={CARD_META}>{fileCountLabel(topic.files.length)}</span>
           </span>
         </span>

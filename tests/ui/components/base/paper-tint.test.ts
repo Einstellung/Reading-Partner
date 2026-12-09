@@ -9,13 +9,17 @@
 
 import { expect, test } from "bun:test";
 import {
+  applyAppTheme,
   applyPaperTint,
   browserTintStore,
+  initAppTheme,
   initPaperTint,
   PAPER_TINT,
   PAPER_TINT_KEY,
+  readAppTheme,
   readPaperTint,
   TINT_ATTRIBUTE,
+  writeAppTheme,
   writePaperTint,
   type TintRoot,
   type TintStore,
@@ -125,4 +129,41 @@ test("a webview that refuses localStorage still boots", () => {
   expect(browserTintStore(win)).toBe(null);
   expect(initPaperTint(win)).toBe(false);
   expect(root.attribute).toBe(null);
+});
+
+test("3-way AppTheme reads, writes, and applies default/paper/dark via data-tint and paper-tint", () => {
+  const store = memoryStore();
+  expect(readAppTheme(store)).toBe("default");
+
+  writeAppTheme(store, "paper");
+  expect(store.values[PAPER_TINT_KEY]).toBe("1");
+  expect(readAppTheme(store)).toBe("paper");
+  expect(readPaperTint(store)).toBe(true);
+
+  writeAppTheme(store, "dark");
+  expect(store.values[PAPER_TINT_KEY]).toBe("dark");
+  expect(readAppTheme(store)).toBe("dark");
+  expect(readPaperTint(store)).toBe(false);
+
+  writeAppTheme(store, "default");
+  expect(store.values[PAPER_TINT_KEY]).toBe("0");
+  expect(readAppTheme(store)).toBe("default");
+
+  const root = fakeRoot();
+  applyAppTheme(root, "dark");
+  expect(root.attribute).toBe("dark");
+  applyAppTheme(root, "paper");
+  expect(root.attribute).toBe(PAPER_TINT);
+  applyAppTheme(root, "default");
+  expect(root.attribute).toBe(null);
+
+  // Startup via legacy initPaperTint still synchronously paints data-tint="dark"
+  // so main.tsx requires zero edits.
+  const darkWin = {
+    localStorage: memoryStore({ [PAPER_TINT_KEY]: "dark" }),
+    document: { documentElement: root },
+  } as unknown as Window;
+  expect(initPaperTint(darkWin)).toBe(false);
+  expect(root.attribute).toBe("dark");
+  expect(initAppTheme(darkWin)).toBe("dark");
 });

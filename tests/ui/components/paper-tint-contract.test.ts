@@ -56,12 +56,29 @@ const RAMPS = [
   ["--border-faint", "--border-subtle", "--border-soft", "--border"],
 ];
 
-// The block a variable is declared in. The paper block is the tail of the base
-// layer, so cutting the file at its opening selector separates the two.
-function paletteBlocks(): { base: string; paper: string } {
-  const at = styles.indexOf('[data-tint="paper"]');
-  expect(at).toBeGreaterThan(0);
-  return { base: styles.slice(0, at), paper: styles.slice(at) };
+function extractBlock(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`${escaped}\\s*\\{`).exec(styles);
+  if (!match) throw new Error(`${selector} block is not declared`);
+  let depth = 1;
+  let i = match.index + match[0].length;
+  const start = i;
+  while (i < styles.length && depth > 0) {
+    if (styles[i] === "{") depth++;
+    else if (styles[i] === "}") depth--;
+    i++;
+  }
+  expect(depth).toBe(0);
+  return styles.slice(start, i - 1);
+}
+
+// The brace-balanced blocks for :root, paper, and dark themes.
+function paletteBlocks(): { base: string; paper: string; dark: string } {
+  return {
+    base: extractBlock(":root"),
+    paper: extractBlock('[data-tint="paper"]'),
+    dark: extractBlock('[data-tint="dark"]'),
+  };
 }
 
 function hex(block: string, token: string): string {
@@ -77,14 +94,19 @@ function brightness(value: string): number {
   return (n >> 16) + ((n >> 8) & 0xff) + (n & 0xff);
 }
 
-test("the tint is one attribute with one value, declared after the defaults", () => {
-  const { base, paper } = paletteBlocks();
-  // Off is the attribute being absent. A second value (`data-tint="none"`) would
-  // make every rule that wants the default palette carry a :not().
-  expect(styles).not.toMatch(/\[data-tint="(?!paper")/);
-  // Same specificity as :root, so source order is the whole of why it wins.
-  expect(base).toContain(":root {");
-  expect(paper.indexOf("--background:")).toBeGreaterThan(0);
+test("the tint attribute only uses paper and dark, declared after the defaults", () => {
+  const { base, paper, dark } = paletteBlocks();
+  // Default is the attribute being absent. Any third value (`data-tint="none"`
+  // / `"default"`) would force rules targeting the default palette to negate it.
+  expect(styles).not.toMatch(/\[data-tint=["'](?!paper|dark)/);
+  // Same specificity as :root, so source order is why overrides win.
+  const rootIdx = styles.indexOf(":root {");
+  expect(rootIdx).toBeGreaterThan(-1);
+  expect(styles.indexOf('[data-tint="paper"]')).toBeGreaterThan(rootIdx);
+  expect(styles.indexOf('[data-tint="dark"]')).toBeGreaterThan(rootIdx);
+  expect(base).toContain("--background:");
+  expect(paper.indexOf("--background:")).toBeGreaterThan(-1);
+  expect(dark.indexOf("--background:")).toBeGreaterThan(-1);
 });
 
 // The two jobs --primary used to hold at once. It is the fill of every solid

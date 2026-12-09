@@ -14,8 +14,10 @@ import { useDom } from "../../../../support/dom";
 // react-dom has to be evaluated with a window in scope (tests/support/dom.ts),
 // and CallView reaches it through the delete control's AlertDialog, so the
 // component is imported after the window is up rather than at the top.
-const { cleanup, fireEvent, render } = await useDom();
+const { act, cleanup, fireEvent, render } = await useDom();
 const { default: CallView } = await import("../../../../../src/ui/components/chat/call/CallView");
+const { default: ReadingPipCard } = await import("../../../../../src/ui/components/chat/call/ReadingPipCard");
+const { default: ChatPipCard } = await import("../../../../../src/ui/components/chat/call/ChatPipCard");
 afterEach(cleanup);
 
 type CallViewProps = Parameters<typeof CallView>[0];
@@ -86,9 +88,9 @@ test("a call that is not an aside keeps the hang-up, the delete and the focus li
   expect(trash(draw({}))).toBe(false);
 });
 
-// Under the iPad and desktop reader bar the bar is the conversation's: it holds
-// the way back and the delete, and the view draws only the chapter line.
-test("a conversation under the host's bar leaves its doors to the bar", () => {
+// Under the iPad and desktop reader bar the bar holds the way back and the
+// delete, and the view keeps the chapter line and any corner reading card.
+test("a conversation under the host's bar leaves its doors to the bar and keeps cornerCard", () => {
   const root = draw({
     hostBar: true,
     onDelete: () => {},
@@ -98,9 +100,52 @@ test("a conversation under the host's bar leaves its doors to the bar", () => {
 
   expect(closeBtn(root)).toBe(false);
   expect(trash(root)).toBe(false);
-  expect(root.textContent).not.toContain("corner card");
+  expect(root.textContent).toContain("corner card");
   expect(root.textContent).toContain("Chapter 3 · p.64-107");
 
   cleanup();
   expect(draw({ hostBar: true }).querySelector("[data-call-header]")).toBeNull();
+});
+
+test("ReadingPipCard renders only the highlighted excerpt and supports LaTeX formulas", async () => {
+  await import("../../../../../src/ui/components/markdown/CoverMath");
+  let opened = 0;
+  const { container } = render(
+    createElement(ReadingPipCard, {
+      title: "Frankenstein · p. 12",
+      excerpt: "Energy obeys $E = mc^2$ and \\[a^2 + b^2 = c^2\\]",
+      onClick: () => { opened++; },
+    }),
+  );
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  const btn = container.querySelector("button")!;
+  expect(btn.getAttribute("aria-label")).toBe("Back to reading");
+  expect(btn.getAttribute("title")).toBe("Back to reading · Frankenstein · p. 12");
+  expect(container.textContent).not.toContain("Frankenstein");
+  expect(container.textContent).not.toContain("p. 12");
+  expect(container.textContent).not.toContain("Back to reading");
+  expect(container.querySelectorAll(".katex").length).toBe(2);
+  expect(container.innerHTML).not.toContain("#cc0000");
+  fireEvent.click(btn);
+  expect(opened).toBe(1);
+});
+
+test("ChatPipCard opens the conversation on click and closes without bubbling", () => {
+  let opened = 0;
+  let hungUp = 0;
+  const { container } = render(
+    createElement(ChatPipCard, {
+      lastMessage: "Let us look closely at this paragraph",
+      onClick: () => { opened++; },
+      onHangUp: () => { hungUp++; },
+    }),
+  );
+  const close = container.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+  fireEvent.click(close);
+  expect(hungUp).toBe(1);
+  expect(opened).toBe(0);
+  fireEvent.click(container.querySelector('[role="button"]')!);
+  expect(opened).toBe(1);
 });

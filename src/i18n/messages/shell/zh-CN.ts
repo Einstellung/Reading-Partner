@@ -115,6 +115,7 @@ export default {
 
   "nav.today": "今天",
   "nav.topics": "主题",
+  "nav.backTo": "返回{place}",
 
   "intake.question": "放进哪个主题？",
   "intake.pickedWaiting": "放进「{topic}」，读完就收",
@@ -158,6 +159,7 @@ export default {
   "vestibule.newTopicDescription": "主题是一个问题，以及你为回答它而读的书。",
   "vestibule.newTopicPlaceholder": "例如：JIT 为什么快",
   "vestibule.create": "创建",
+  "vestibule.noTopics": "还没有主题",
   "today.pageOf": "第 {page}/{pages} 页",
   "today.page": "第 {page} 页",
   "today.morning": "早上好",

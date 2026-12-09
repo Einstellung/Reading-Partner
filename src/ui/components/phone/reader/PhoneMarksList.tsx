@@ -10,8 +10,10 @@ import type { OutlineItem } from "../../../../fulltext/types";
 import type { Annotation } from "../../../../platform/app/reader-contract";
 import { HIGHLIGHT_COLOR } from "../../../../platform/app/annotations";
 import { AI_PEN_COLOR } from "../../../../reading/session/use-marks";
-import { IconAskHere, IconUnderline } from "../../base/icons";
+import { IconAskHere, IconHighlight, IconUnderline } from "../../base/icons";
 import { cn } from "../../lib/utils";
+import { EmptyState } from "../../ui/empty-state";
+import { ListRow } from "../../ui/list-row";
 import {
   SWIPE_ACTION_WIDTH,
   actionVisible,
@@ -41,10 +43,12 @@ export default function PhoneMarksList(props: {
 
   if (rows.length === 0) {
     return (
-      <div className="px-8 py-14 text-center text-[14px] leading-normal text-faint-foreground">
-        <b className="mb-1.5 block text-[15px] font-semibold text-muted-foreground">{t("phone.marks.emptyTitle")}</b>
-        {t("phone.marks.emptyBody")}
-      </div>
+      <EmptyState
+        className="px-8 py-14"
+        icon={<IconHighlight size={24} />}
+        title={t("phone.marks.emptyTitle")}
+        description={t("phone.marks.emptyBody")}
+      />
     );
   }
   return (
@@ -120,6 +124,7 @@ function MarkListRow(props: {
           {t("phone.marks.delete")}
         </button>
       )}
+      <ListRow asChild density="comfortable">
       <div
         ref={contentRef}
         role="button"
@@ -127,7 +132,9 @@ function MarkListRow(props: {
         aria-label={label}
         data-mark-row={row.id}
         className={cn(
-          "relative flex min-h-16 cursor-pointer touch-pan-y items-start gap-3 bg-background py-2.5 pr-1 pl-4 select-none active:bg-muted",
+          // A comfortable ListRow (ui/list-row.tsx), opaque because the
+          // delete drawer sits behind it while it slides.
+          "touch-pan-y items-start bg-background pr-1 pl-4 active:bg-muted",
           swipe.phase === "dragging" ? "transition-none" : "transition-transform duration-200 ease-out",
         )}
         style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined }}
@@ -181,6 +188,7 @@ function MarkListRow(props: {
           </button>
         )}
       </div>
+      </ListRow>
     </div>
   );
 }

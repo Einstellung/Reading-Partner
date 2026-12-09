@@ -60,6 +60,7 @@ import { LicenseGate } from "./ui/components/license/LicenseGate";
 import { useT } from "./i18n";
 import { alreadyInLine } from "./ui/components/shelf/move-to";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
+import { beginBookOpen, closeBookToCover } from "./ui/components/reader/book-flight/flight";
 import { useShellBootstrap } from "./ui/components/common/useShellBootstrap";
 import { KeyboardShell } from "./ui/components/common/KeyboardShell";
 import { useBackgroundServices } from "./ui/components/common/useBackgroundServices";
@@ -169,9 +170,17 @@ export default function PhoneApp({
       case "dismissOverlay":
         dismissOverlayRef.current?.();
         break;
-      case "pop":
-        setStack((s) => back(s));
+      case "pop": {
+        // Out of a book the page goes back into its cover, as on the desktop
+        // (reader/book-flight/flight.ts) — unless the edge swipe already carried
+        // the page off, in which case the gesture was the motion.
+        const pop = () => setStack((s) => back(s));
+        const fromCover = top(stackRef.current).kind === "reader" ? coverPathRef.current : null;
+        const swiped = surfaceRef.current?.getAttribute("data-edge-back-settling") === "true";
+        if (fromCover && !swiped) closeBookToCover(fromCover, pop);
+        else pop();
         break;
+      }
       default:
         break;
     }
@@ -234,6 +243,17 @@ export default function PhoneApp({
     setOpenedBook(book);
     setStack((s) => push(s, { kind: "reader", bookId: book.bookId, name: book.name }));
   }, []);
+  // Into a book from its cover on screen (the shelf, the home card): the cover
+  // grows into the page, the same change the desktop makes. The path is kept so
+  // back can shrink the page into the same cover.
+  const coverPathRef = useRef<string | null>(null);
+  const openReaderFromCover = useCallback(
+    (book: PhoneBookOpen) => {
+      coverPathRef.current = book.path || null;
+      beginBookOpen(book.path || null).commit(() => openReader(book));
+    },
+    [openReader],
+  );
 
   const openHomeRecap = (target: HomeRecapTarget) => {
     if (recentHomeBook?.bookId !== target.bookId) return;
@@ -373,7 +393,7 @@ export default function PhoneApp({
               <PhoneHome
                 topics={topics}
                 continueBook={recentHomeBook}
-                onContinue={(book) => openReader({ ...book, name: book.title })}
+                onContinue={(book) => openReaderFromCover({ ...book, name: book.title })}
                 // Through the topic list, so the topic's back lands where its label says.
                 onOpenTopic={(topicId) =>
                   setStack((s) => push(push(s, screen("library")), { kind: "topic", topicId }))
@@ -395,7 +415,7 @@ export default function PhoneApp({
               }
               entries={entries}
               onOpenTopic={(topicId) => setStack((s) => push(s, { kind: "topic", topicId }))}
-              onOpenBook={openReader}
+              onOpenBook={openReaderFromCover}
               onOpenLesson={openLesson}
               onBack={goBack}
               onSay={(line) => pushToast("warn", line)}
@@ -440,6 +460,7 @@ export default function PhoneApp({
               {...(openedBook.threadId ? { threadId: openedBook.threadId } : {})}
               {...(openedBook.page !== undefined ? { page: openedBook.page } : {})}
               onSwitchBook={(bookId, name) => {
+                coverPathRef.current = null;
                 setOpenedBook({ bookId, name, topicId: openedBook.topicId, path: "" });
                 setStack((s) => [...s.slice(0, -1), { kind: "reader", bookId, name }]);
               }}

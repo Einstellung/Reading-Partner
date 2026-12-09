@@ -10,7 +10,7 @@ import type { FrontCard } from "../../../soul/voice/front/cascade";
 export function CallResultCard({ card, onClose }: { card: FrontCard; onClose: () => void }) {
 	const t = useT();
 	return (
-		<div className="pointer-events-auto flex min-h-0 w-[min(28rem,calc(100vw-2rem))] flex-col gap-2 rounded-lg border border-border bg-card p-3 text-card-foreground shadow-lg">
+		<div className="pointer-events-auto flex min-h-0 w-[min(28rem,calc(100vw-2rem))] flex-col gap-2 rounded-lg border border-border bg-card p-3 text-card-foreground shadow-overlay">
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-xs text-muted-foreground">#{card.number}</span>
 				<Button variant="ghost" size="sm" onClick={onClose}>

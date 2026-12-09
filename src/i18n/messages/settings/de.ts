@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "Einstellungen",
+  eyebrow: "Einstellungen",
   done: "Fertig",
   back: "Zurück",
   "tab.account": "KI & Sync",
@@ -112,6 +113,12 @@ export default {
   "features.paper": "Papierhintergrund",
   "features.paperHint":
     "Macht das Weiß hinter der ganzen App – Chats, Regale, Seitenleisten, dieses Fenster und die Seiten eines Buchs – zu einem gebrochenen Papierweiß. Es gibt nur diesen einen Ton und keine dunklere Stufe; das ist kein Dunkelmodus. Die Wahl bleibt auf diesem Gerät.",
+  "features.theme": "Erscheinungsbild",
+  "features.themeDefault": "Standard",
+  "features.themePaper": "Papier",
+  "features.themeDark": "Dunkel",
+  "features.themeHint":
+    "Wähle die Farbpalette für dieses Gerät – neutrales Hell (Standard), warmer Papierton oder Dunkelmodus. Bleibt auf diesem Gerät.",
   "features.reading": "Lesen",
   "features.companionName": "Name des Begleiters",
   "features.thisComputer": "Dieser Computer",

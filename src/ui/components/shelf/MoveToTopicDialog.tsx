@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import type { MoveTarget } from "./move-to";
+import { ListRow, ListRowGroup } from "../ui/list-row";
 
 export default function MoveToTopicDialog(props: {
   open: boolean;
@@ -34,12 +35,13 @@ export default function MoveToTopicDialog(props: {
             {props.fileName}
           </DialogDescription>
         </div>
-        <ul className="m-0 list-none overflow-y-auto p-0 pb-safe-4">
+        <ListRowGroup density="comfortable" className="overflow-y-auto pb-safe-4">
           {props.targets.map((target) => (
             <li key={target.id}>
-              <button
+              <ListRow
+                density="comfortable"
                 disabled={target.here}
-                className="flex min-h-11 w-full items-center gap-2.5 border-0 bg-transparent px-4 py-2 text-left coarse:min-h-[52px] can-hover:hover:bg-muted active:bg-muted disabled:cursor-default disabled:bg-transparent"
+                className="disabled:bg-transparent disabled:opacity-100"
                 onClick={() => props.onPick(target)}
               >
                 <span
@@ -59,10 +61,10 @@ export default function MoveToTopicDialog(props: {
                     {target.count}
                   </span>
                 )}
-              </button>
+              </ListRow>
             </li>
           ))}
-        </ul>
+        </ListRowGroup>
       </Content>
     </Dialog>
   );

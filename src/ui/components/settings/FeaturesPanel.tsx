@@ -1,24 +1,21 @@
 // Settings, second tab: what the app does with a book once a provider is
 // connected. Grouped by where the switch is felt — everywhere, in the reader,
-// on this computer — with plain headings rather than another layer of folds.
-//
-// Three kinds of setting share this panel, and the difference is where each is
-// written. The account's travel between devices (settings.json); this device's
-// do not (device.json, docs/36) and are drawn only where they mean something —
-// the login item on a desktop; and the paper background is neither, because it has to be readable
-// before the first frame is painted (base/paper-tint.ts).
+// on this computer — in inset-grouped rows with iOS switches.
 
 import { hasAutostart } from "../../../platform/app/autostart";
 import type { DeviceSettings } from "../../../platform/app/device";
+import { currentPlatform } from "../../../platform/app/platform";
 import { AI_LANGUAGE_OPTIONS, type AiLanguage, type Settings } from "../../../platform/app/settings";
+import { experimentsFor } from "../../../platform/experiments/registry";
 import { useT } from "../../../i18n";
-import { setPaperTint, usePaperTint } from "../base/usePaperTint";
+import { setAppTheme, useAppTheme } from "../base/usePaperTint";
+import type { AppTheme } from "../base/paper-tint";
 import CompanionNameField from "./CompanionNameField";
-import { Checkbox } from "../ui/checkbox";
-import { Label } from "../ui/label";
+import ExperimentsPanel from "./ExperimentsPanel";
+import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import AutostartCard from "./AutostartCard";
-import { CARD } from "./cardStyles";
-import { ChoiceField, FieldGrid } from "./ChoiceField";
+import { CARD_ROW_INLINE, ROW_HINT, ROW_TITLE } from "./cardStyles";
+import { ChoiceField } from "./ChoiceField";
 import { SETTINGS_PANEL, SettingsSection } from "./SettingsSection";
 
 export default function FeaturesPanel({
@@ -29,16 +26,15 @@ export default function FeaturesPanel({
 }: {
   settings: Settings;
   onSettingsChange: (next: Settings) => void;
-  // Null until device.json has been read. The device cards hold until it lands
-  // rather than drawing a checkbox on a default that is about to change.
   device: DeviceSettings | null;
   onDeviceChange: (next: DeviceSettings) => void;
 }) {
-  // Neither settings.json nor device.json: the tint is kept in localStorage and
+  // Neither settings.json nor device.json: the theme is kept in localStorage and
   // says why in ui/components/base/paper-tint.ts. It is drawn here anyway,
   // beside the other switches that belong to this machine.
-  const paperTint = usePaperTint();
+  const appTheme = useAppTheme();
   const t = useT();
+  const hasExperiments = experimentsFor(currentPlatform()).length > 0;
   // The languages are named in themselves, as a language picker does; only
   // "auto" is a sentence and needs translating.
   const languageChoices = AI_LANGUAGE_OPTIONS.map((o) => ({
@@ -48,36 +44,57 @@ export default function FeaturesPanel({
 
   return (
     <div className={SETTINGS_PANEL}>
-      <SettingsSection title={t("settings.features.general")}>
-        <div className={CARD}>
-          <FieldGrid>
-            <ChoiceField
-              label={t("settings.features.language")}
-              value={settings.aiLanguage}
-              choices={languageChoices}
-              onChange={(v) => onSettingsChange({ ...settings, aiLanguage: v as AiLanguage })}
-            />
-          </FieldGrid>
-          <p className="m-0 text-xs text-faint-foreground">{t("settings.features.languageHint")}</p>
-        </div>
+      <SettingsSection title={t("settings.features.general")} grouped>
+        <ChoiceField
+          layout="row"
+          label={t("settings.features.language")}
+          hint={t("settings.features.languageHint")}
+          value={settings.aiLanguage}
+          choices={languageChoices}
+          onChange={(v) => onSettingsChange({ ...settings, aiLanguage: v as AiLanguage })}
+        />
 
-        <div className={CARD}>
-          <Label>
-            <Checkbox checked={paperTint} onCheckedChange={(v) => setPaperTint(v === true)} />
-            {t("settings.features.paper")}
-          </Label>
-          <p className="m-0 text-xs text-faint-foreground">{t("settings.features.paperHint")}</p>
+        <div className={CARD_ROW_INLINE}>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <span className={ROW_TITLE}>{t("settings.features.theme")}</span>
+            <p className={ROW_HINT}>{t("settings.features.themeHint")}</p>
+          </div>
+          <ToggleGroup
+            type="single"
+            value={appTheme}
+            aria-label={t("settings.features.theme")}
+            className="shrink-0 self-start rounded-xl sm:self-center"
+            onValueChange={(v) => {
+              if (v === "default" || v === "paper" || v === "dark") setAppTheme(v as AppTheme);
+            }}
+          >
+            <ToggleGroupItem value="default" className="rounded-lg">
+              {t("settings.features.themeDefault")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="paper" className="rounded-lg">
+              {t("settings.features.themePaper")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="dark" className="rounded-lg">
+              {t("settings.features.themeDark")}
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </SettingsSection>
 
-      <SettingsSection title={t("settings.features.reading")}>
-        <CompanionNameField settings={settings} onSettingsChange={onSettingsChange} />
+      <SettingsSection title={t("settings.features.reading")} grouped>
+        <CompanionNameField settings={settings} onSettingsChange={onSettingsChange} flat />
       </SettingsSection>
+
+      {hasExperiments && (
+        <SettingsSection title={t("settings.tab.experiments")}>
+          <ExperimentsPanel />
+        </SettingsSection>
+      )}
 
       {/* Nothing here syncs, and none of it exists on a phone. */}
       {device && hasAutostart() && (
-        <SettingsSection title={t("settings.features.thisComputer")}>
-          <AutostartCard device={device} onDeviceChange={onDeviceChange} />
+        <SettingsSection title={t("settings.features.thisComputer")} grouped>
+          <AutostartCard device={device} onDeviceChange={onDeviceChange} flat />
         </SettingsSection>
       )}
     </div>

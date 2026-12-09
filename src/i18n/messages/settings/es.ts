@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "Ajustes",
+  eyebrow: "Preferencias",
   done: "Listo",
   back: "Atrás",
   "tab.account": "IA y sincronización",
@@ -112,6 +113,12 @@ export default {
   "features.paper": "Fondo de papel",
   "features.paperHint":
     "Convierte el blanco de toda la app (chats, estanterías, barras laterales, este cuadro de diálogo y las páginas de los libros) en un color de papel hueso. Hay un solo tono y ninguno más oscuro; no es un modo oscuro. La elección se guarda solo en este dispositivo.",
+  "features.theme": "Apariencia",
+  "features.themeDefault": "Predeterminado",
+  "features.themePaper": "Papel",
+  "features.themeDark": "Oscuro",
+  "features.themeHint":
+    "Elige la paleta de colores para este dispositivo: claro neutro predeterminado, tono papel cálido o modo oscuro. Se guarda solo aquí.",
   "features.reading": "Lectura",
   "features.companionName": "Nombre del acompañante",
   "features.thisComputer": "Este ordenador",

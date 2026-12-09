@@ -9,7 +9,7 @@ import { inlineTex } from './cover-math';
 export default function CoverMath({ pieces }: { pieces: readonly MathPiece[] }) {
 	return pieces.map((piece, i) => {
 		if (piece.kind === 'text') return piece.text;
-		const html = inlineTex(piece.tex);
+		const html = inlineTex(piece.tex, piece.display);
 		// KaTeX markup with trust off (cover-math.ts).
 		return html === null ? piece.raw : <span key={i} dangerouslySetInnerHTML={{ __html: html }} />;
 	});

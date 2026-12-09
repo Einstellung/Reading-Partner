@@ -5,9 +5,11 @@
 // itself and which one is active stay on App, which needs them for the reading
 // context.
 //
-// A topic's four sections are a row of tabs under its name (docs/51): Materials,
-// Retell, Rehearsal, AI observations. Which one is showing lives here — it is
-// view state of this screen and nothing above it reads it.
+// Both pages wear the scaffold every top-level page wears (base/PageScaffold,
+// docs/ui/1023): the title stands still and the content scrolls. A topic's four
+// sections (docs/51) — Materials, Retell, Rehearsal, AI observations — are its
+// nav. Which one is showing lives here — it is view state of this screen and
+// nothing above it reads it.
 //
 // An open retell replaces the whole topic while it lasts (the same move the saved
 // article reader makes), so entering one needs no route and leaving it puts the
@@ -44,24 +46,13 @@ import MaterialFigureScope from "../common/MaterialFigureScope";
 import RehearsalScreen from "../rehearsal/RehearsalScreen";
 import type { Rehearsal } from "../../../reading/rehearsal";
 import { Button } from "../ui/button";
-import { cn } from "../lib/utils";
 import { IconPlus } from "../base/icons";
+import { EmptyState as EmptyStatePrimitive } from "../ui/empty-state";
 import BookCard from "../shelf/BookCard";
 import MoveToTopicDialog from "../shelf/MoveToTopicDialog";
 import { canMoveFile, moveFailedLine, movedLine, moveTargets } from "../shelf/move-to";
 import { readBookMeta } from "../shelf/book-meta";
-import {
-  HEADER_ACTION,
-  LIBRARY_GRID,
-  LIBRARY_PAGE,
-  PAGE_COLUMN,
-  PAGE_EYEBROW,
-  PAGE_HEADER,
-  PAGE_HEADER_TEXT,
-  PAGE_SUB,
-  PAGE_TAB_RULE,
-  PAGE_TITLE,
-} from "../shelf/cardStyles";
+import { HEADER_ACTION, LIBRARY_GRID, SHELF_FILL_COLUMNS } from "../shelf/cardStyles";
 import { displayFileTitle, type BookMeta } from "../shelf/file-title";
 import { deleteMaterialDescription, isArticleFile, savedArticleLine, splitMaterials } from "../shelf/article-row";
 import ArticleRows from "../shelf/ArticleRows";
@@ -71,7 +62,8 @@ import TopicCard from "../shelf/TopicCard";
 import NameDialog from "../common/NameDialog";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
 import TopicDeleteDialog from "./TopicDeleteDialog";
-import { SHELF_GRID_COLUMNS, shelfHeaderLine, shelfOrder } from "../shelf/topic-shelf";
+import { shelfHeaderLine, shelfOrder, TOPIC_GRID_COLUMNS_CLASS } from "../shelf/topic-shelf";
+import PageScaffold from "../base/PageScaffold";
 import ObservationSection from "./topic/ObservationSection";
 import RehearsalSection from "./topic/RehearsalSection";
 import RetellSection from "./topic/RetellSection";
@@ -79,7 +71,10 @@ import TopicNav from "./topic/TopicNav";
 import { topicHeaderLine } from "./topic/topic-header";
 import { DEFAULT_SECTION, type TopicSection } from "../base/topic-nav";
 
-const GRID = `${LIBRARY_GRID} ${SHELF_GRID_COLUMNS}`;
+const GRID = `${LIBRARY_GRID} ${TOPIC_GRID_COLUMNS_CLASS}`;
+// A topic's books stand beside its nav, so their column count follows the room
+// the content has rather than the window's breakpoints.
+const BOOK_GRID = `${LIBRARY_GRID} ${SHELF_FILL_COLUMNS}`;
 
 export default function LibraryScreen(props: {
   topics: Topic[];
@@ -255,56 +250,48 @@ export default function LibraryScreen(props: {
     );
   }
 
-  // One topic: a header that does not scroll — the name, what is in it, and the
-  // four sections as tabs — over the section that does. No way back in it: the
-  // sidebar's Topics is the way back, and Lumen's row is the page's top.
+  // One topic: its name, what is in it and its sections stand still, the
+  // section scrolls. No way back in it: the sidebar's Topics is the way back,
+  // and Lumen's row is the page's top.
   if (activeTopic) {
     return (
-      <div className="absolute inset-0 flex min-h-0 flex-col bg-page">
-        <div className="flex-none pt-8">
-          {/* Home's column, so the page's edge and axis stay put from Today to
-              the topics to one topic. The tabs' rule is the column's width. */}
-          <div className={PAGE_COLUMN}>
-            <h1 className={cn(PAGE_TITLE, "mt-0")}>{activeTopic.name}</h1>
-            <p className={PAGE_SUB}>
-              {topicHeaderLine(activeTopic, meta, new Date())}
-            </p>
-            <div className={`mt-3 flex items-center gap-4 ${PAGE_TAB_RULE}`}>
-              <div className="min-w-0 flex-1">
-                <TopicNav
-                  section={section}
-                  onSelect={(next) => {
-                    if (next === "observations") logEvent(activeTopic.id, "observations-open");
-                    setSection(next);
-                  }}
-                />
-              </div>
-              {/* Only on Materials: the other three sections have nothing to add
-                  a book to, and a button that acts on a section you cannot see
-                  is a button in the wrong place. */}
-              {section === "materials" && (
-                <Button variant="soft" size="capsule" className={HEADER_ACTION} onClick={props.onAddFile}>
-                  <IconPlus size={16} />
-                  {t("library.screen.addBook")}
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-
+      <PageScaffold
+        key={activeTopic.id}
+        className="animate-page-fade"
+        eyebrow={t("library.topics.title")}
+        title={activeTopic.name}
+        sub={topicHeaderLine(activeTopic, meta, new Date())}
+        nav={
+          <TopicNav
+            section={section}
+            onSelect={(next) => {
+              if (next === "observations") logEvent(activeTopic.id, "observations-open");
+              setSection(next);
+            }}
+          />
+        }
+        // Only on Materials: the other three sections have nothing to add a
+        // book to, and a button that acts on a section you cannot see is a
+        // button in the wrong place.
+        actions={
+          section === "materials" ? (
+            <Button variant="soft" size="capsule" className={HEADER_ACTION} onClick={props.onAddFile}>
+              <IconPlus size={16} />
+              {t("library.screen.addBook")}
+            </Button>
+          ) : undefined
+        }
+        // The observations panel scrolls inside itself, so the page does not.
+        scroll={section !== "observations"}
+        contentKey={section}
+        contentClassName="animate-page-fade"
+      >
         {section === "observations" ? (
-          // The panel scrolls inside itself, so this column does not scroll.
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            {/* No second width utility here: LIBRARY_PAGE owns it (docs/30). */}
-            <div className={`${LIBRARY_PAGE} flex min-h-0 flex-1 flex-col`}>
-              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
-                <ObservationSection key={activeTopic.id} topicId={activeTopic.id} />
-              </div>
-            </div>
+          <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border-soft bg-card shadow-raised">
+            <ObservationSection key={activeTopic.id} topicId={activeTopic.id} />
           </div>
         ) : (
-          <div className="min-w-0 flex-1 overflow-y-auto">
-            <div className={LIBRARY_PAGE}>
+          <>
               {section === "rehearsal" ? (
                 <RehearsalSection
                   topic={activeTopic}
@@ -368,15 +355,13 @@ export default function LibraryScreen(props: {
                   }
                 />
               )}
-            </div>
-          </div>
+          </>
         )}
-      </div>
+      </PageScaffold>
     );
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col items-stretch justify-start gap-6 bg-page overflow-y-auto">
       <TopicLibrary
         topics={props.topics}
         onCreate={async (name) => {
@@ -398,37 +383,45 @@ export default function LibraryScreen(props: {
         }
         onOpen={props.onOpenTopic}
       />
-    </div>
   );
 }
 
 
-// The empty shelf both screens draw when they have nothing: three book-shaped
-// outlines standing on a line, so an empty screen says what a full one will look
-// like instead of being white.
+// The empty shelf both screens draw when they have nothing: book-shaped
+// outlines resting on a shelf line, so an empty screen previews its own rhythm.
 function EmptyShelf() {
   return (
     <div
       aria-hidden
-      className="mx-auto flex h-32 w-44 items-end justify-center gap-2.5 border-b border-border"
+      className="mx-auto flex h-32 w-48 items-end justify-center gap-2 border-b border-border pb-px"
     >
-      <span className="block h-[64%] w-[28%] rounded-[2px] border border-dashed border-secondary-border" />
-      <span className="block h-[88%] w-[28%] rounded-[2px] border border-dashed border-secondary-border" />
-      <span className="block h-[74%] w-[28%] rounded-[2px] border border-dashed border-secondary-border" />
+      <span className="relative block h-[62%] w-10 rounded-t-[4px] border border-dashed border-secondary-border bg-card/60 shadow-raised">
+        <span className="absolute inset-x-2 top-3 block h-px bg-border" />
+      </span>
+      <span className="relative block h-[88%] w-11 rounded-t-[4px] border border-border-soft bg-card shadow-raised">
+        <span className="absolute inset-x-2.5 top-3.5 block h-px bg-border" />
+        <span className="absolute inset-x-2.5 top-5.5 block h-px w-4 bg-accent-line/60" />
+      </span>
+      <span className="relative block h-[72%] w-10 origin-bottom-left rotate-[5deg] rounded-t-[4px] border border-dashed border-secondary-border bg-muted-faint/70">
+        <span className="absolute inset-x-2 top-3 block h-px bg-border" />
+      </span>
     </div>
   );
 }
 
 function EmptyState(props: { title: string; blurb: string; action: string; onAction: () => void }) {
   return (
-    <div className="mx-auto max-w-sm pt-14 pb-16 text-center">
-      <EmptyShelf />
-      <p className="mt-7 mb-0 text-[17px] font-medium">{props.title}</p>
-      <p className="mt-2 mb-0 text-sm text-muted-foreground">{props.blurb}</p>
-      <Button variant="soft" size="capsule" className="mt-6" onClick={props.onAction}>
-        {props.action}
-      </Button>
-    </div>
+    <EmptyStatePrimitive
+      className="mx-auto max-w-sm pt-14 pb-16"
+      icon={<EmptyShelf />}
+      title={props.title}
+      description={props.blurb}
+      action={
+        <Button variant="soft" size="capsule" onClick={props.onAction}>
+          {props.action}
+        </Button>
+      }
+    />
   );
 }
 
@@ -449,25 +442,22 @@ function TopicLibrary(props: {
   const topics = shelfOrder(props.topics);
 
   return (
-    <div className={LIBRARY_PAGE}>
-      <div className={PAGE_HEADER}>
-        <div className={PAGE_HEADER_TEXT}>
-          <span className={PAGE_EYEBROW}>{t("library.topics.eyebrow")}</span>
-          <h1 className={PAGE_TITLE}>{t("library.topics.title")}</h1>
-          <p className={PAGE_SUB}>
-            {topics.length === 0 ? t("library.topics.blurb") : shelfHeaderLine(topics)}
-          </p>
-        </div>
-        {/* An empty shelf makes its topic from the empty state's own button,
-            which is the only thing on the page. */}
-        {topics.length > 0 && (
+    <PageScaffold
+      className="animate-screen-in"
+      eyebrow={t("library.topics.eyebrow")}
+      title={t("library.topics.title")}
+      sub={topics.length === 0 ? t("library.topics.blurb") : shelfHeaderLine(topics)}
+      // An empty shelf makes its topic from the empty state's own button,
+      // which is the only thing on the page.
+      actions={
+        topics.length > 0 ? (
           <Button variant="soft" size="capsule" className={HEADER_ACTION} onClick={() => setCreating(true)}>
             <IconPlus size={16} />
             {t("library.topics.newTopicButton")}
           </Button>
-        )}
-      </div>
-
+        ) : undefined
+      }
+    >
       {topics.length === 0 ? (
         <EmptyState
           title={t("library.topics.emptyTitle")}
@@ -476,11 +466,12 @@ function TopicLibrary(props: {
           onAction={() => setCreating(true)}
         />
       ) : (
-        <ul className={`${GRID} mt-6`}>
-          {topics.map((topic) => (
+        <ul className={GRID}>
+          {topics.map((topic, i) => (
             <TopicCard
               key={topic.id}
               topic={topic}
+              index={i}
               onOpen={() => props.onOpen(topic)}
               onRename={() => setRenaming(topic)}
               onDelete={() => setDeleting(topic)}
@@ -519,7 +510,7 @@ function TopicLibrary(props: {
           onConfirm={(files) => props.onDelete(deleting, files)}
         />
       )}
-    </div>
+    </PageScaffold>
   );
 }
 
@@ -571,11 +562,12 @@ function TopicMaterials(props: {
       ) : (
         <>
           {books.length > 0 && (
-            <ul className={GRID}>
-              {books.map((f) => (
+            <ul className={BOOK_GRID}>
+              {books.map((f, i) => (
                 <BookCard
                   key={f.path}
                   file={f}
+                  index={i}
                   meta={meta[f.path]}
                   onOpen={() => props.onOpenFile(f)}
                   onRetell={f.hash ? () => props.onRetell(f) : undefined}

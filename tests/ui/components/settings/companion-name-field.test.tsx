@@ -49,6 +49,8 @@ test("the field shows the default as its placeholder and holds what is stored", 
 
   const set = panel("Mira");
   expect(set).toContain('value="Mira"');
-  // There is no show/hide switch on this page: the experiment's switch is the only one.
+  // There is no show/hide switch on this page: the experiment's switch is moved into Features > Experiments.
+  expect(set).toContain("Experiments");
+  expect(set).toContain("Features that are not finished");
   expect(set).not.toContain("Show Mira");
 });

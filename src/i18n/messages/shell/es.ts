@@ -119,6 +119,7 @@ export default {
 
   "nav.today": "Hoy",
   "nav.topics": "Temas",
+  "nav.backTo": "Volver a {place}",
 
   "intake.question": "¿En qué tema lo guardo?",
   "intake.pickedWaiting": "Irá a «{topic}» cuando termine de leerlo",
@@ -162,6 +163,7 @@ export default {
   "vestibule.newTopicDescription": "Un tema es una pregunta y los libros que lees para responderla.",
   "vestibule.newTopicPlaceholder": "p. ej. por qué son rápidos los JIT",
   "vestibule.create": "Crear",
+  "vestibule.noTopics": "Aún no hay temas",
   "today.pageOf": "pág. {page} de {pages}",
   "today.page": "pág. {page}",
   "today.morning": "Buenos días",

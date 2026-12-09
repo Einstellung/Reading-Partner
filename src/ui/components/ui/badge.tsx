@@ -21,7 +21,13 @@ const badgeVariants = cva("rounded-full px-2 py-0.5 text-[11px] font-medium", {
       // Where a piece of news came from.
       source: "bg-secondary text-secondary-foreground",
       // A briefing item outside the topics the user asked for.
-      aside: "bg-[#f2e4c4] text-[#8a6d1f]",
+      aside: "bg-status-warning-bg text-status-warning",
+      // Semantic status tones (docs/ui/52-配色.md). Never filled green accent (docs/52).
+      neutral: "bg-muted-soft text-muted-foreground",
+      info: "bg-status-info-bg text-status-info",
+      success: "bg-status-success-bg text-status-success",
+      warning: "bg-status-warning-bg text-status-warning",
+      danger: "bg-status-danger-bg text-status-danger",
     },
   },
   defaultVariants: { variant: "source" },

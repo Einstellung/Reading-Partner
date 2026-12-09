@@ -3,10 +3,13 @@ import { mathSpans, spanAround, splitMath } from "../../../src/platform/std/inli
 
 const texs = (text: string) => mathSpans(text).map((s) => [s.tex, s.display]);
 
-test("dollar, double dollar and paren spans", () => {
+test("dollar, double dollar, paren and bracket spans", () => {
   expect(texs("矩阵 $A$ 乘 $v$，满足 $Av = \\lambda v$。")).toEqual([["A", false], ["v", false], ["Av = \\lambda v", false]]);
   expect(texs("so $$x^2 + 1$$ holds")).toEqual([["x^2 + 1", true]]);
-  expect(texs("with \\(\\lambda\\) here")).toEqual([["\\lambda", false]]);
+  expect(texs("with \\(\\lambda\\) and \\[a^2 + b^2 = c^2\\] here")).toEqual([
+    ["\\lambda", false],
+    ["a^2 + b^2 = c^2", true],
+  ]);
   const [span] = mathSpans("a $x$ b");
   expect([span.start, span.end]).toEqual([2, 5]);
 });
@@ -16,6 +19,7 @@ test("an unclosed span is no span", () => {
   expect(texs("只是按一个标量 $\\lambda$ 缩放，即满足 $Av = \\lambd…")).toEqual([["\\lambda", false]]);
   expect(texs("open $$x + 1")).toEqual([]);
   expect(texs("open \\(x + 1")).toEqual([]);
+  expect(texs("open \\[x + 1")).toEqual([]);
 });
 
 test("dollar signs that are money are not math", () => {

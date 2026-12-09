@@ -67,7 +67,7 @@ test("a remembered lift is clamped back into the window it is read in", () => {
   expect(liftPxOf(high, DESK)).toBe(maxLiftPx(DESK));
   // The fraction is kept, so the same spot comes back whole in a window that
   // has room for it.
-  expect(liftPxOf(high, frame(1280, 1600))).toBe(0.9 * 1600);
+  expect(liftPxOf(high, frame(1280, 2000))).toBe(0.9 * 2000);
   expect(liftPxOf({ side: "right", lift: 0 }, DESK)).toBe(0);
   expect(liftFraction(-40, DESK)).toBe(0);
   expect(liftFraction(200, DESK)).toBe(200 / 800);

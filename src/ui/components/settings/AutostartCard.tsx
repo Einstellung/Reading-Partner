@@ -1,24 +1,20 @@
-// Start with the machine. A device setting, not an account one, so it does not
-// go through the Settings object the rest of this panel writes — it rides the
-// device.json state the panel already holds, and the OS registration is done
-// here (platform/app/autostart.ts).
+// Start with the machine. A device setting (device.json), not synced.
 
 import { setAutostart } from "../../../platform/app/autostart";
 import type { DeviceSettings } from "../../../platform/app/device";
 import { useT } from "../../../i18n";
-import { Checkbox } from "../ui/checkbox";
-import { Label } from "../ui/label";
-import { CARD } from "./cardStyles";
+import { Switch } from "../ui/switch";
+import { CARD, ROW_HINT, ROW_TITLE } from "./cardStyles";
 
 export default function AutostartCard({
   device,
   onDeviceChange,
+  flat = false,
 }: {
   device: DeviceSettings;
   onDeviceChange: (next: DeviceSettings) => void;
+  flat?: boolean;
 }) {
-  // The stored intent goes through the panel's state like every other device
-  // setting; the login-item registration is the extra half only this switch has.
   const t = useT();
   const toggle = (next: boolean) => {
     onDeviceChange({ ...device, autostart: next });
@@ -26,12 +22,20 @@ export default function AutostartCard({
   };
 
   return (
-    <div className={CARD}>
-      <Label>
-        <Checkbox checked={device.autostart} onCheckedChange={(v) => toggle(v === true)} />
-        {t("settings.features.autostart")}
-      </Label>
-      <p className="m-0 text-xs text-faint-foreground">{t("settings.features.autostartHint")}</p>
+    <div className={flat ? undefined : CARD}>
+      <label
+        className={
+          flat
+            ? "flex cursor-pointer flex-row-reverse items-center justify-between gap-4 px-5 py-4"
+            : "flex cursor-pointer flex-row-reverse items-center justify-between gap-4"
+        }
+      >
+        <Switch checked={device.autostart} onCheckedChange={(v) => toggle(v === true)} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <span className={ROW_TITLE}>{t("settings.features.autostart")}</span>
+          <p className={ROW_HINT}>{t("settings.features.autostartHint")}</p>
+        </div>
+      </label>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 // Dismissable once the work has stopped.
 
 import { useT } from "../../../i18n";
+import { OVERLAY_Z } from "../ui/overlay";
 
 export default function StatusPill({
   text,
@@ -15,8 +16,8 @@ export default function StatusPill({
 }) {
   const t = useT();
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
-      <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 text-sm text-card-foreground shadow-lg backdrop-blur">
+    <div className={`pointer-events-none fixed inset-x-0 bottom-4 ${OVERLAY_Z.toast} flex justify-center px-4`}>
+      <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 text-sm text-card-foreground shadow-overlay backdrop-blur">
         <span className="truncate">{text}</span>
         {!running && (
           <button

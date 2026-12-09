@@ -3,6 +3,7 @@ import type en from "./en";
 
 export default {
   title: "設定",
+  eyebrow: "環境設定",
   done: "完了",
   back: "戻る",
   "tab.account": "AI と同期",
@@ -112,6 +113,12 @@ export default {
   "features.paper": "紙の背景",
   "features.paperHint":
     "アプリ全体の背後の白――チャット、本棚、サイドバー、このダイアログ、本のページ――を生成り色の紙の色にします。色は一種類で、より暗い段階はありません。ダークモードではありません。この選択はこのデバイスにだけ保存されます。",
+  "features.theme": "外観テーマ",
+  "features.themeDefault": "標準",
+  "features.themePaper": "紙色",
+  "features.themeDark": "ダーク",
+  "features.themeHint":
+    "このデバイスの配色を選択します（標準のニュートラルライト、紙色、ダークモード）。このデバイスのみに保存されます。",
   "features.reading": "読書",
   "features.companionName": "コンパニオンの名前",
   "features.thisComputer": "このコンピュータ",

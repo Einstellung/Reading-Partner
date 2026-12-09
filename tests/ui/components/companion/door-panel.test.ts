@@ -8,8 +8,8 @@ import { NO_KEYBOARD } from "../../../../src/ui/components/common/useKeyboardIns
 import { fullPadding, panelOnKeyboard, panelPadding } from "../../../../src/ui/components/companion/door-panel";
 
 test("with no keyboard the panel stands on the companion, above the corner's margin and its lift", () => {
-  expect(panelPadding(NO_KEYBOARD, 0).paddingBottom).toBe("calc(max(24px, env(safe-area-inset-bottom)) + 80px)");
-  expect(panelPadding(null, 40).paddingBottom).toBe("calc(max(24px, env(safe-area-inset-bottom)) + 120px)");
+  expect(panelPadding(NO_KEYBOARD, 0).paddingBottom).toBe("calc(max(24px, env(safe-area-inset-bottom)) + 92px)");
+  expect(panelPadding(null, 40).paddingBottom).toBe("calc(max(24px, env(safe-area-inset-bottom)) + 132px)");
   expect(panelOnKeyboard(NO_KEYBOARD)).toBe(false);
   expect(panelOnKeyboard(null)).toBe(false);
 });

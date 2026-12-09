@@ -1,4 +1,4 @@
-// TeX math spans in a line of plain text: `$…$`, `$$…$$` and `\(…\)`. A cover
+// TeX math spans in a line of plain text: `$…$`, `$$…$$`, `\(…\)` and `\[…\]`. A cover
 // is a line cut out of a markdown reply (platform/std/markdown-plain.ts), and
 // the math in it stays as the model wrote it; this finds where it is, so a cut
 // does not land inside a formula and a cover can draw it. Pure, imports nothing.
@@ -31,10 +31,11 @@ export function mathSpans(text: string): MathSpan[] {
   while (i < text.length) {
     const c = text[i];
     if (c === "\\") {
-      if (text[i + 1] === "(") {
-        const close = findClose(text, i + 2, "\\)");
+      if (text[i + 1] === "(" || text[i + 1] === "[") {
+        const display = text[i + 1] === "[";
+        const close = findClose(text, i + 2, display ? "\\]" : "\\)");
         if (close !== -1 && text.slice(i + 2, close).trim() !== "") {
-          spans.push({ start: i, end: close + 2, tex: text.slice(i + 2, close), display: false });
+          spans.push({ start: i, end: close + 2, tex: text.slice(i + 2, close), display });
           i = close + 2;
           continue;
         }

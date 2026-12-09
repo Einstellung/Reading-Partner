@@ -41,7 +41,7 @@ export function PhonePopup(props: {
       role="menu"
       aria-label={props.label}
       className={cn(
-        "absolute z-7 flex items-center rounded-xl bg-neutral-800 px-1 text-neutral-50 shadow-[0_6px_22px_rgba(0,0,0,0.22)]",
+        "absolute z-7 flex items-center rounded-xl border border-border bg-popover px-1 text-popover-foreground shadow-overlay",
         !spot && "invisible",
       )}
       style={spot ? { left: spot.left - frame.left, top: spot.top - frame.top } : { left: 0, top: 0 }}
@@ -58,7 +58,7 @@ export function PopupItem(props: { children: ReactNode; onClick: () => void; des
       role="menuitem"
       className={cn(
         "h-11 cursor-pointer rounded-lg border-0 bg-transparent px-3.5 text-[15px] whitespace-nowrap text-inherit active:bg-current/20",
-        props.destructive && "text-red-300",
+        props.destructive && "text-destructive",
       )}
       onClick={props.onClick}
     >

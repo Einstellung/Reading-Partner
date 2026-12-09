@@ -1,22 +1,17 @@
-// The paper tint: where the choice is kept and how it reaches the page. The
-// palette itself is in styles.css under `[data-tint="paper"]`; all this decides
-// is whether that attribute is on <html>.
+// The app-wide theme: where the choice is kept and how it reaches the page.
+// The palettes are in styles.css under `:root`, `[data-tint="paper"]`, and
+// `[data-tint="dark"]`; all this decides is what `data-tint` value sits on
+// <html>.
 //
-// One switch with one step, applied to the whole app rather than to the reader
-// alone. A tint that stopped at the page would put a cream sheet inside white
-// chrome, which is a harder contrast than the white page it replaced.
-//
-// localStorage rather than settings.json or device.json, for two reasons. It is
-// a per-device view preference like the sidebar's open state (topic-nav.ts), so
-// syncing it would carry a daylight desk's choice onto a phone read at night.
-// And it is read synchronously: device.json is loaded over an async bridge, so a
-// tint that waited for it would paint one white frame at every launch, which is
-// the exact flash this switch exists to remove.
+// Applied to the whole app rather than to the reader alone. localStorage rather
+// than settings.json or device.json because it is a per-device view preference
+// and must be read synchronously before React mounts so frame 0 never flashes
+// white.
+
+export type AppTheme = "default" | "paper" | "dark";
 
 // The contract the reader's page tinting is written against: this attribute,
-// this value, and absent — not a second value — when the tint is off. Anything
-// that wants to style the tinted app selects on `[data-tint="paper"]` and needs
-// no `:not()` for the other case.
+// this value for paper, `"dark"` for dark, and absent when default.
 export const TINT_ATTRIBUTE = "data-tint";
 export const PAPER_TINT = "paper";
 
@@ -28,25 +23,35 @@ export interface TintStore {
   setItem(key: string, value: string): void;
 }
 
-// Off unless the slot holds exactly the on marker. A hand-edited or half-written
-// value reads as off rather than on: the app's own palette is the one every
-// screenshot and every colour decision was made against, and an unreadable
-// storage must not silently move the whole app off it.
-export function readPaperTint(store: TintStore | null): boolean {
+export function readAppTheme(store: TintStore | null): AppTheme {
   try {
-    return store?.getItem(PAPER_TINT_KEY) === "1";
+    const val = store?.getItem(PAPER_TINT_KEY);
+    if (val === "1") return "paper";
+    if (val === "dark") return "dark";
+    return "default";
   } catch {
     // A storage that throws on read is a storage that is not there.
-    return false;
+    return "default";
   }
 }
 
-export function writePaperTint(store: TintStore | null, on: boolean): void {
+export function writeAppTheme(store: TintStore | null, theme: AppTheme): void {
   try {
-    store?.setItem(PAPER_TINT_KEY, on ? "1" : "0");
+    const val = theme === "paper" ? "1" : theme === "dark" ? "dark" : "0";
+    store?.setItem(PAPER_TINT_KEY, val);
   } catch {
     // Full or disabled storage: the choice still holds for this session.
   }
+}
+
+// Off unless the slot holds exactly the on marker. A hand-edited or half-written
+// value reads as off rather than on.
+export function readPaperTint(store: TintStore | null): boolean {
+  return readAppTheme(store) === "paper";
+}
+
+export function writePaperTint(store: TintStore | null, on: boolean): void {
+  writeAppTheme(store, on ? "paper" : "default");
 }
 
 // Only what applying the tint calls, so a test needs no DOM.
@@ -55,10 +60,15 @@ export interface TintRoot {
   removeAttribute(name: string): void;
 }
 
-export function applyPaperTint(root: TintRoot | null, on: boolean): void {
+export function applyAppTheme(root: TintRoot | null, theme: AppTheme): void {
   if (!root) return;
-  if (on) root.setAttribute(TINT_ATTRIBUTE, PAPER_TINT);
+  if (theme === "paper") root.setAttribute(TINT_ATTRIBUTE, PAPER_TINT);
+  else if (theme === "dark") root.setAttribute(TINT_ATTRIBUTE, "dark");
   else root.removeAttribute(TINT_ATTRIBUTE);
+}
+
+export function applyPaperTint(root: TintRoot | null, on: boolean): void {
+  applyAppTheme(root, on ? "paper" : "default");
 }
 
 // Absent or throwing in a webview that disallows storage, in which case the tint
@@ -71,11 +81,15 @@ export function browserTintStore(win: Window): TintStore | null {
   }
 }
 
+export function initAppTheme(win: Window): AppTheme {
+  const theme = readAppTheme(browserTintStore(win));
+  applyAppTheme(win.document?.documentElement ?? null, theme);
+  return theme;
+}
+
 // The whole startup path: read the stored choice and put it on <html>. Called
 // from main.tsx before React mounts, so the first frame the user sees is already
-// the right colour.
+// the right colour (applies "paper" or "dark", or clears the attribute for default).
 export function initPaperTint(win: Window): boolean {
-  const on = readPaperTint(browserTintStore(win));
-  applyPaperTint(win.document?.documentElement ?? null, on);
-  return on;
+  return initAppTheme(win) === "paper";
 }
