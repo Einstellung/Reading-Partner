@@ -1,11 +1,13 @@
 // The reader bar while a conversation fills the page under it: a close button
-// on the left (or the way back to the lesson for an aside), no sidebar key,
-// no reading tools, no book-level entry, no "More" and no delete.
+// on the left (or the way back to the lesson for an aside), the highlight and
+// AI pens in the middle (without navlock), no sidebar key, no book-level entry,
+// no "More" and no delete.
 //
 // Run: bun test.
 import { afterEach, expect, test } from "bun:test";
 import { useDom } from "../../../support/dom";
 import type { ReaderBarConversation } from "../../../../src/ui/components/reader/ReaderTopBar";
+import type { LevelGate } from "../../../../src/reading/turn/call-state";
 
 const { cleanup, fireEvent, render } = await useDom();
 // After the window: the overflow menu and the delete's dialog are Radix portals
@@ -13,7 +15,7 @@ const { cleanup, fireEvent, render } = await useDom();
 const { default: ReaderTopBar } = await import("../../../../src/ui/components/reader/ReaderTopBar");
 afterEach(cleanup);
 
-function bar(conversation: ReaderBarConversation | null) {
+function bar(conversation: ReaderBarConversation | null, gate: LevelGate = { aiPen: null, bookThread: null }) {
   return render(
     <ReaderTopBar
       view={{ current: null }}
@@ -27,7 +29,7 @@ function bar(conversation: ReaderBarConversation | null) {
       tool={{ type: "none", color: "#ffd400" }}
       onToolChange={() => {}}
       onOpenBookThread={() => {}}
-      gate={{ aiPen: null, bookThread: null }}
+      gate={gate}
       onOpenSettings={() => {}}
       settingsAlert={false}
       companionShown
@@ -51,20 +53,29 @@ test("over the page the bar carries the reading tools and no conversation doors"
   expect(dot).not.toBeNull();
 });
 
-test("over a conversation the bar carries its close control only", () => {
+test("over a conversation the bar keeps Highlight and AI pen with Close on the left", () => {
   let closed = 0;
   const root = bar({ onClose: () => { closed++; } });
-  expect(labels(root)).toEqual(["Close"]);
+  expect(labels(root)).toEqual(["Close", "Highlight", "AI pen"]);
   const button = root.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
   fireEvent.click(button);
   expect(closed).toBe(1);
 });
 
-test("an aside carries only its way back to the lesson", () => {
+test("an aside carries its way back and keeps Highlight live even when AI pen is gated", () => {
   const back: true[] = [];
-  const root = bar({ back: { label: "Back to the lesson", onClick: () => void back.push(true) } });
-  expect(labels(root)).toEqual(["Back to the lesson"]);
-  const button = root.querySelector<HTMLButtonElement>('button[aria-label="Back to the lesson"]')!;
-  fireEvent.click(button);
+  const root = bar(
+    { back: { label: "Back to the lesson", onClick: () => void back.push(true) } },
+    { aiPen: "One level deep", bookThread: null },
+  );
+  const btns = [...root.querySelectorAll("button")];
+  expect(btns.map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Back to the lesson",
+    "Highlight",
+    "AI pen: One level deep",
+  ]);
+  expect(btns[1].disabled).toBe(false);
+  expect(btns[2].disabled).toBe(true);
+  fireEvent.click(btns[0]);
   expect(back).toEqual([true]);
 });

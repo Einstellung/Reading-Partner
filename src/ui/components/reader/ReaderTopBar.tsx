@@ -3,9 +3,10 @@
 // the Update pill, then one capsule with the call controls, AI entry and
 // "More" on the right. The page
 // number is not here: it is the footer line of the reader's left panel (Sidebar).
-// While a conversation fills the page under it, the bar is that conversation's:
-// a close key (or the way back to its lesson for an aside) on the left, the call
-// controls on the right, and none of the reading tools or the sidebar toggle.
+// While a conversation fills the page under it, the bar keeps the close key
+// (or the way back to its lesson for an aside) on the left, the highlight and
+// AI pens in the tool capsule so replies stay markable, and the call controls
+// on the right, without the sidebar toggle, book-level entry or "More".
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
@@ -77,6 +78,12 @@ export default function ReaderTopBar(props: {
   const omit = useMemo(
     () => rackOmits(hasTouchInput(typeof window === "undefined" ? undefined : window)),
     [],
+  );
+  // Conversations keep highlight and AI pens on replies while omitting navlock,
+  // which only applies to turning pages in a book.
+  const toolOmit = useMemo<readonly ToolType[]>(
+    () => (conversation ? (omit.includes("navlock") ? omit : [...omit, "navlock"]) : omit),
+    [conversation, omit],
   );
   const BOOK_THREAD = t("reader.top.learnBook");
 
@@ -201,7 +208,6 @@ export default function ReaderTopBar(props: {
 
         {/* CENTER: the tool capsule. Leave the middle clear for Lumen; the
             tools can scroll on narrow bars. */}
-        {!conversation && (
         <div className={cn("relative flex min-w-0 flex-1 items-center justify-start overflow-x-auto", !props.companionShown && "sm:justify-center")}>
           <div data-chrome-flip="" className={BAR_GROUP}>
             <PenToolbar
@@ -209,11 +215,10 @@ export default function ReaderTopBar(props: {
               tool={props.tool}
               onToolChange={props.onToolChange}
               disabled={gate.aiPen === null ? undefined : { ai: gate.aiPen }}
-              omit={omit}
+              omit={toolOmit}
             />
           </div>
         </div>
-        )}
       </div>
 
       <div data-chrome-flip="" className="relative ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">

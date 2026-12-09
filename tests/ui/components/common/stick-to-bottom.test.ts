@@ -521,9 +521,10 @@ test("a row held in view stays there while the content settles, until the reader
 	stop();
 });
 
-// After the opening, nothing that arrives moves the list: new content below the
-// visible area turns "new content below" on (the transcript's down-arrow), and
-// the reader moves the list by hand or by tapping the arrow.
+// After the opening, a pinned list continues following streamed replies and
+// live voice turns to the bottom until the reader scrolls or drags upward; once
+// unpinned, new content below turns the down-arrow on and keeps the reader's
+// offset intact.
 
 function bindArrow(host: ReturnType<typeof makeHost>, memory: Pick<StickOptions, "restore" | "remember"> = {}) {
 	let notify = () => {};
@@ -551,17 +552,7 @@ function bindArrow(host: ReturnType<typeof makeHost>, memory: Pick<StickOptions,
 	};
 }
 
-test("growth while the list is still opening follows it and shows no arrow", () => {
-	const host = makeHost(1000, 300);
-	const { stop, contentChanged, below } = bindArrow(host);
-	host.grow(400);
-	contentChanged();
-	expect(host.scrollTop).toBe(bottomOf(host));
-	expect(below()).toBe(false);
-	stop();
-});
-
-test("a reply growing below a reader at the bottom leaves the list where it is and shows the arrow", () => {
+test("growth while pinned follows to the bottom and shows no arrow", () => {
 	const host = makeHost(1000, 300);
 	const { stop, contentChanged, below } = bindArrow(host);
 	host.flush();
@@ -570,8 +561,8 @@ test("a reply growing below a reader at the bottom leaves the list where it is a
 		host.grow(by);
 		contentChanged();
 	}
-	expect(host.scrollTop).toBe(700);
-	expect(below()).toBe(true);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 	stop();
 });
 
@@ -587,9 +578,10 @@ test("growth while the reader is scrolled up shows the arrow and keeps their pla
 	stop();
 });
 
-test("even a small newly clipped area turns on the arrow", () => {
+test("even a small newly clipped area while unpinned turns on the arrow", () => {
 	const host = makeHost(1000, 300);
 	const { stop, contentChanged, notices } = bindArrow(host);
+	host.scrollTo(500);
 	releaseOpening(LIST);
 	host.grow(20);
 	contentChanged();
@@ -597,10 +589,11 @@ test("even a small newly clipped area turns on the arrow", () => {
 	stop();
 });
 
-test("reaching the bottom by hand clears the arrow, and later growth brings it back", () => {
+test("reaching the bottom by hand re-pins the list and clears the arrow", () => {
 	const host = makeHost(1000, 300);
-	const { stop, contentChanged, below, notices } = bindArrow(host);
+	const { stop, contentChanged, below } = bindArrow(host);
 	releaseOpening(LIST);
+	host.scrollTo(200);
 	host.grow(500);
 	contentChanged();
 	expect(below()).toBe(true);
@@ -608,14 +601,12 @@ test("reaching the bottom by hand clears the arrow, and later growth brings it b
 	expect(below()).toBe(false);
 	host.grow(200);
 	contentChanged();
-	expect(host.scrollTop).toBe(1200);
-	expect(below()).toBe(true);
-	// Told only when it changes.
-	expect(notices()).toEqual([true, false, true]);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 	stop();
 });
 
-test("tapping the arrow goes to the bottom and clears it, without pinning the list", () => {
+test("tapping the arrow goes to the bottom, clears it, and resumes auto-follow", () => {
 	const host = makeHost(1000, 300);
 	const { stop, contentChanged, below } = bindArrow(host);
 	host.scrollTo(100);
@@ -627,15 +618,15 @@ test("tapping the arrow goes to the bottom and clears it, without pinning the li
 	expect(host.scrollTop).toBe(bottomOf(host));
 	expect(below()).toBe(false);
 	host.flush();
-	// The next reply grows past the edge: the arrow again, not a follow.
+	// Subsequent streamed growth follows to the bottom.
 	host.grow(300);
 	contentChanged();
-	expect(host.scrollTop).toBe(1200);
-	expect(below()).toBe(true);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 	stop();
 });
 
-test("a conversation opened at a row shows the arrow when something arrives below it", () => {
+test("a conversation opened at a row stays there and shows the arrow when new content arrives below", () => {
 	const host = makeHost(1000, 300);
 	const { stop, contentChanged, below } = bindArrow(host);
 	const row = { parentElement: LIST } as unknown as Element;
@@ -647,7 +638,7 @@ test("a conversation opened at a row shows the arrow when something arrives belo
 	host.grow(100);
 	contentChanged();
 	expect(below()).toBe(false);
-	// The reply arrives.
+	// The reply arrives; hold was unpinned so it keeps 300 and shows the arrow.
 	releaseOpening(LIST);
 	host.grow(400);
 	contentChanged();
@@ -656,51 +647,48 @@ test("a conversation opened at a row shows the arrow when something arrives belo
 	stop();
 });
 
-test("sending at the bottom appends the message and reply without scrolling", () => {
+test("sending at the bottom keeps following incoming replies without showing the arrow", () => {
 	const host = makeHost(2000, 500);
 	const { stop, contentChanged, below } = bindArrow(host);
 	host.flush();
-	releaseOpening(LIST);
+	jumpToLatest(LIST, false);
 	host.grow(100);
 	contentChanged();
-	expect(host.scrollTop).toBe(1500);
-	expect(below()).toBe(true);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 
 	host.grow(300);
 	contentChanged();
-	expect(host.scrollTop).toBe(1500);
-	expect(below()).toBe(true);
-	jumpToLatest(LIST, false);
 	expect(host.scrollTop).toBe(bottomOf(host));
 	expect(below()).toBe(false);
 	stop();
 });
 
-test("sending after scrolling up leaves the visible history in place", () => {
+test("sending after scrolling up snaps to the bottom via jumpToLatest and follows the reply", () => {
 	const host = makeHost(2000, 500);
 	const { stop, contentChanged, below } = bindArrow(host);
 	host.scrollTo(250);
 	expect(below()).toBe(false);
-	releaseOpening(LIST);
+	jumpToLatest(LIST, false);
 	host.grow(100);
 	contentChanged();
-	expect(host.scrollTop).toBe(250);
-	expect(below()).toBe(true);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 	stop();
 });
 
-test("the first message overflowing an empty conversation stays at the top", () => {
+test("the first message overflowing an empty conversation follows to the bottom", () => {
 	const host = makeHost(500, 500);
 	const { stop, contentChanged, below } = bindArrow(host);
 	releaseOpening(LIST);
 	host.grow(1000);
 	contentChanged();
-	expect(host.scrollTop).toBe(0);
-	expect(below()).toBe(true);
+	expect(host.scrollTop).toBe(bottomOf(host));
+	expect(below()).toBe(false);
 	stop();
 });
 
-test("live voice arrivals below the reader's view show the arrow without scrolling", () => {
+test("live voice arrivals follow to the bottom while pinned and stop when scrolled up", () => {
 	const host = makeHost(2000, 500);
 	const { stop, contentChanged, below } = bindArrow(host);
 	host.flush();
@@ -708,42 +696,53 @@ test("live voice arrivals below the reader's view show the arrow without scrolli
 	for (const by of [65, 30, 100]) {
 		host.grow(by);
 		contentChanged();
-		expect(host.scrollTop).toBe(1500);
+		expect(host.scrollTop).toBe(bottomOf(host));
 	}
+	expect(below()).toBe(false);
+
+	// Reader scrolls up mid-voice-stream: further turns stay at their offset.
+	host.scrollTo(600);
+	host.grow(80);
+	contentChanged();
+	expect(host.scrollTop).toBe(600);
 	expect(below()).toBe(true);
 	stop();
 });
 
-test("an open list resizes for the keyboard and keeps its scroll offset", () => {
+test("an open pinned list resizes for the keyboard and stays at the bottom", () => {
 	const host = makeHost(3000, 700);
 	const { stop, hostResized, below } = bindArrow(host);
 	host.flush();
 	releaseOpening(LIST);
 	host.clientHeight = 337;
 	hostResized();
-	expect(host.scrollTop).toBe(2300);
+	expect(host.scrollTop).toBe(bottomOf(host));
 	expect(below()).toBe(false);
 	stop();
 });
 
-test("new overflow records the old scroll offset for reopening", () => {
+test("reopening records scrolled-up offset vs pinned bottom correctly", () => {
 	const host = makeHost(2000, 500);
 	const memory = makeMemory();
 	const { stop, contentChanged } = bindArrow(host, memory.seams);
 	host.flush();
 	releaseOpening(LIST);
+	host.scrollTo(600);
 	host.grow(125);
 	contentChanged();
-	expect(memory.saved()).toEqual({ top: 1500, stuck: false });
+	expect(memory.saved()).toEqual({ top: 600, stuck: false });
 	stop();
 
 	const reopened = makeHost(2125, 500);
 	const binding = bindRemembered(reopened, memory);
-	expect(reopened.scrollTop).toBe(1500);
+	expect(reopened.scrollTop).toBe(600);
+	reopened.grow(200);
+	binding.contentChanged();
+	expect(reopened.scrollTop).toBe(600);
 	binding.stop();
 });
 
-test("once released, a container that shrinks under a reader scrolled up keeps their offset", () => {
+test("once unpinned, a container that shrinks keeps the reader's scroll offset", () => {
 	const host = makeHost(3000, 700);
 	const { stop, hostResized } = bindArrow(host);
 	host.scrollTo(900);
@@ -752,4 +751,56 @@ test("once released, a container that shrinks under a reader scrolled up keeps t
 	hostResized();
 	expect(host.scrollTop).toBe(900);
 	stop();
+});
+
+test("upward wheel or touch drag immediately stops auto-scroll even inside the threshold", () => {
+	const { outer, list } = column();
+	let scHeight = 1000;
+	let top = 0;
+	Object.defineProperty(outer, "scrollHeight", { get: () => scHeight, configurable: true });
+	Object.defineProperty(outer, "clientHeight", { get: () => 300, configurable: true });
+	Object.defineProperty(outer, "scrollTop", {
+		get: () => top,
+		set: (next: number) => {
+			top = Math.max(0, Math.min(next, scHeight - 300));
+		},
+		configurable: true,
+	});
+	sized(list, 1000, 1000);
+	let notify = () => {};
+	const stop = stickToBottom(list, {
+		observeContent: (_el, onChange) => {
+			notify = onChange;
+			return () => {};
+		},
+	});
+	expect(top).toBe(700);
+
+	// Upward wheel (deltaY < 0) with tiny scroll (< 40px threshold) still unpins.
+	const wheelUp = new Event("wheel", { bubbles: true }) as WheelEvent & { deltaY: number };
+	Object.defineProperty(wheelUp, "deltaY", { value: -12 });
+	outer.dispatchEvent(wheelUp);
+	top = 690;
+	outer.dispatchEvent(new Event("scroll"));
+	scHeight += 200;
+	notify();
+	expect(top).toBe(690);
+
+	// Re-pin with jumpToLatest, then break pin via downward finger drag (viewport up).
+	jumpToLatest(list, false);
+	expect(top).toBe(900);
+	const ts = new Event("touchstart") as TouchEvent & { touches: Array<{ clientY: number }> };
+	Object.defineProperty(ts, "touches", { value: [{ clientY: 200 }] });
+	outer.dispatchEvent(ts);
+	const tm = new Event("touchmove") as TouchEvent & { touches: Array<{ clientY: number }> };
+	Object.defineProperty(tm, "touches", { value: [{ clientY: 220 }] });
+	outer.dispatchEvent(tm);
+	top = 890;
+	outer.dispatchEvent(new Event("scroll"));
+	scHeight += 200;
+	notify();
+	expect(top).toBe(890);
+
+	stop();
+	outer.remove();
 });

@@ -1,8 +1,9 @@
 // The message list for the call UI (CallBubble, CallView). Tailwind-only.
 //
 // Opening places the list on its newest message or at a remembered position.
-// Once open, sending, streaming replies, and new live call turns keep that
-// position. The down-arrow appears when new content extends below the view.
+// While pinned to the bottom, streaming replies and new live call turns follow
+// automatically until the reader scrolls or drags upward; scrolling back down,
+// tapping the down-arrow, or sending a new message re-pins the list.
 //
 // The `lg` size sets its type and the space around it off `--chat-scale`, read
 // as a variable with a default so nothing here imports the zoom; `sm` is the
@@ -18,7 +19,7 @@ import { Markdown } from '../markdown/Markdown';
 import { useFlickerProbe } from '../common/useFlickerProbe';
 import { scrollMemory } from '../common/scroll-memory';
 import { jumpToLatest, releaseOpening, stickToBottom } from '../common/stick-to-bottom';
-import { conversationChanged, type ListSnapshot } from './list-change';
+import { conversationChanged, userSentMessage, type ListSnapshot } from './list-change';
 import { copyText } from '../common/clipboard';
 import type { ThreadMessage } from './types';
 import type { CompressedImage } from '../../../ai/image-utils';
@@ -463,14 +464,18 @@ export function MessageList({
 		});
 	}, [stickKey, historyPending]);
 
-	// Once the conversation changes, new rows and growing replies keep the scroll
-	// position where it is. The late answer to a turn already in history can
-	// still settle as part of opening the conversation.
+	// Sending a message snaps back to the bottom and re-pins to follow the
+	// incoming reply; other changes release any initial row hold while keeping
+	// sticky follow active if already at the bottom.
 	const seen = useRef<ListSnapshot | null>(null);
 	useLayoutEffect(() => {
 		const list = listRef.current;
-		if (list && !historyPending && conversationChanged(seen.current, stickKey, messages)) {
-			releaseOpening(list);
+		if (list && !historyPending) {
+			if (userSentMessage(seen.current, stickKey, messages)) {
+				jumpToLatest(list, false);
+			} else if (conversationChanged(seen.current, stickKey, messages)) {
+				releaseOpening(list);
+			}
 		}
 		seen.current = historyPending ? null : { key: stickKey, rows: messages };
 	}, [messages, stickKey, historyPending]);
