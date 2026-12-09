@@ -13,10 +13,11 @@
 // anywhere else Lumen's own conversation at the door, a full page on the iPad
 // and the desktop and the whole screen on the phone.
 //
-// The call key becomes a pill with hang-up and microphone controls stacked
-// outside the reader bar; inside it they stand side by side with the expand
-// key as plain icons. The pill under his head carries his name only. The
-// reader bar draws his head alone, with neither the pill nor the box's case.
+// The call key becomes a pill with hang-up and microphone controls (stacked on
+// the phone, horizontal on iPad and desktop); inside the reader bar they stand
+// side by side with the expand/shrink key as plain icons. The pill under his
+// head carries his name only. The reader bar draws his head alone, with
+// neither the pill nor the box's case.
 //
 // The call key grows the head in place into a haloed circle on the phone and
 // on the wide shell's sheet; in the reader bar it grows him by a quarter in a
@@ -436,7 +437,7 @@ export function LumenTop({
 	// at every pointer; in the reader bar the keys join the bar's capsule.
 	const keyGroup = asPhone ? BAR_GROUP_TOUCH : BAR_GROUP;
 	const keySize = inBar ? "icon" : asPhone ? "icon-touch" : "icon";
-	const sizeKeyButton = (expanded: boolean) => (
+	const sizeKey = (expanded: boolean) => (
 		<Button
 			type="button"
 			variant="ghost"
@@ -453,8 +454,6 @@ export function LumenTop({
 			{expanded ? <IconShrink size={16} /> : <IconExpand size={16} />}
 		</Button>
 	);
-	const sizeKey = (expanded: boolean, inCapsule = false) =>
-		inCapsule ? sizeKeyButton(expanded) : <span className={keyGroup}>{sizeKeyButton(expanded)}</span>;
 
 	const closeKey = !wideFull && dismissConversation && (
 		<div
@@ -507,8 +506,8 @@ export function LumenTop({
 			)}
 			style={inBar ? undefined : { top: rowKeyTop, right: `calc(${SAFE_RIGHT} + ${PHONE_KEY_EDGE_PX}px + ${SHEET_INSET})` }}
 		>
-			<div data-lumen="capsule" className={cn(inBar ? "flex items-center gap-0.5" : keyGroup, live && !inBar && "flex-col")}>
-				{inBar && canExpand && sizeKey(false, true)}
+			<div data-lumen="capsule" className={cn(inBar ? "flex items-center gap-0.5" : keyGroup, live && asPhone && "flex-col")}>
+				{(canShrink || canExpand) && sizeKey(canShrink)}
 				{live ? (
 					<>
 						<Button type="button" variant="ghost" size={keySize} aria-label={t("shell.companion.hangUp")} title={t("shell.companion.hangUp")} onClick={endCall} data-lumen="end" className={cn(CALL_BUTTON, "text-destructive")}>
@@ -527,7 +526,6 @@ export function LumenTop({
 						>
 							{muted ? <IconMicOff size={18} /> : <IconMic size={18} />}
 						</Button>
-						{canExpand && doorOpen && sizeKey(false, true)}
 						{asPhone && (
 							<Button
 								type="button"
@@ -814,16 +812,6 @@ export function LumenTop({
 			)}
 			{closeKey}
 			{homeSlots && homeLumen(homeSlots)}
-
-			{(canShrink || (canExpand && !inBar && !doorOpen)) && (
-				<div
-					data-shell-flip={wideFull ? undefined : ""}
-					className={cn("fixed", keyHidden && "invisible", OVERLAY_Z.floatingTop)}
-					style={{ top: `calc(${SAFE_TOP} + ${rowTop}px + ${SHEET_INSET})`, left: wideFull ? `calc(${SAFE_LEFT} + ${PHONE_KEY_EDGE_PX}px)` : `calc(${sidebarEdge(`calc(${SAFE_LEFT} + 50px)`)} + ${PHONE_KEY_EDGE_PX}px)` }}
-				>
-					{sizeKey(canShrink)}
-				</div>
-			)}
 
 			{inBar ? readerCallTarget && createPortal(callControls, readerCallTarget) : callControls}
 		</div>

@@ -20,28 +20,34 @@ export default function ChatPipCard({ lastMessage, onClick, onHangUp }: ChatPipC
 			role="button"
 			tabIndex={0}
 			onClick={onClick}
+			onKeyDown={(e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					onClick();
+				}
+			}}
 			title="Back to conversation"
-			className="group box-border flex w-60 items-start gap-2 rounded-xl border border-black/10 bg-popover p-3 shadow-[0_6px_24px_rgba(0,0,0,0.16)] hover:border-black/20 hover:shadow-[0_10px_32px_rgba(0,0,0,0.22)]"
+			className="group box-border flex w-60 cursor-pointer items-start gap-2 rounded-2xl border border-border-soft bg-card p-3 shadow-raised transition-colors can-hover:hover:bg-muted/50 active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>
 			<span className="mt-0.5 shrink-0 text-accent-line">
 				<IconSparkle size={16} />
 			</span>
-			<span className="line-clamp-2 flex-1 text-[12px] leading-snug text-neutral-600">
+			<span className="line-clamp-2 flex-1 text-xs leading-snug text-muted-foreground">
 				{lastMessage ?? 'AI call ongoing'}
 			</span>
 			<Button
 				type="button"
 				variant="ghost"
-				size={null}
+				size="icon-sm"
 				aria-label={t('chat.call.close')}
 				title={t('chat.call.close')}
 				onClick={(e) => {
 					e.stopPropagation();
 					onHangUp();
 				}}
-				className="-mr-1 -mt-1 h-5 w-5 shrink-0 rounded-full text-neutral-400 can-hover:hover:text-neutral-600 coarse:h-9 coarse:w-9"
+				className="-mr-1.5 -mt-1.5 h-7 w-7 shrink-0 rounded-full text-faint-foreground can-hover:hover:bg-muted can-hover:hover:text-foreground coarse:h-11 coarse:w-11"
 			>
-				<IconClose size={11} />
+				<IconClose size={13} />
 			</Button>
 		</div>
 	);

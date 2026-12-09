@@ -244,11 +244,11 @@ export default function CallView({
 					<ChapterFocusBar {...chapterFocus} />
 				</div>
 			)}
-			{/* The card can expand into the space to the right of the scaled
-			    conversation, with a 0.75rem gap on each side. Otherwise it fits
-			    inside this header as a compact return control. */}
+			{/* The card docks into the right rail on wide screens so the transcript
+			    keeps its top edge, and stays in grid flow on narrower screens so
+			    the header expands cleanly above the transcript. */}
 			{cornerCard && (
-				<div className="pointer-events-none absolute right-3 top-1 z-10 @container/reading-pip flex h-12 w-[max(12rem,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem))] max-w-[calc(50%-1rem)] items-center justify-end sm:right-4 sm:max-w-[calc(25%-1rem)]">
+				<div className="pointer-events-none col-start-2 row-start-1 flex min-w-0 justify-end sm:col-start-3 min-[1200px]:absolute min-[1200px]:right-4 min-[1200px]:top-1 min-[1200px]:z-10 min-[1200px]:w-[min(15rem,max(12rem,calc((100%-48rem*var(--chat-scale,1))/2-1.5rem)))]">
 					{cornerCard}
 				</div>
 			)}

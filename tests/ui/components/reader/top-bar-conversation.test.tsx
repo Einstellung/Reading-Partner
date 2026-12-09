@@ -1,6 +1,6 @@
-// The reader bar while a conversation fills the page under it: one way back
-// on the left, the delete on the right, no sidebar key, no reading tools, no
-// book-level entry and no "More".
+// The reader bar while a conversation fills the page under it: a close button
+// on the left (or the way back to the lesson for an aside), no sidebar key,
+// no reading tools, no book-level entry, no "More" and no delete.
 //
 // Run: bun test.
 import { afterEach, expect, test } from "bun:test";
@@ -51,17 +51,20 @@ test("over the page the bar carries the reading tools and no conversation doors"
   expect(dot).not.toBeNull();
 });
 
-test("over a conversation the bar carries its way back and its delete only", () => {
-  const back: true[] = [];
-  const root = bar({ back: { label: "Back to reading", detail: "p.37", onClick: () => void back.push(true) }, onDelete: () => {} });
-  expect(labels(root)).toEqual(["Back to reading", "Delete conversation"]);
-  const button = root.querySelector<HTMLButtonElement>('button[aria-label="Back to reading"]')!;
-  expect(button.textContent).toContain("p.37");
+test("over a conversation the bar carries its close control only", () => {
+  let closed = 0;
+  const root = bar({ onClose: () => { closed++; } });
+  expect(labels(root)).toEqual(["Close"]);
+  const button = root.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
   fireEvent.click(button);
-  expect(back).toEqual([true]);
+  expect(closed).toBe(1);
 });
 
-test("a conversation with nothing to delete gets no trash", () => {
-  const root = bar({ back: { label: "Back to the lesson", onClick: () => {} } });
+test("an aside carries only its way back to the lesson", () => {
+  const back: true[] = [];
+  const root = bar({ back: { label: "Back to the lesson", onClick: () => void back.push(true) } });
   expect(labels(root)).toEqual(["Back to the lesson"]);
+  const button = root.querySelector<HTMLButtonElement>('button[aria-label="Back to the lesson"]')!;
+  fireEvent.click(button);
+  expect(back).toEqual([true]);
 });

@@ -203,10 +203,6 @@ function toDisplayMessages(msgs: ThreadMessage[]): CallMessage[] {
 // pens. The strip the bar floats over is the lesson's ground.
 const LESSON_COVER_CLASS = "absolute inset-0 bg-chat-surface pt-14";
 
-// The corner cards over the reader (the reading card over a lesson, the lesson
-// card over the page) stand below the bar, so its right capsule stays clear.
-const READER_CORNER_CARD_CLASS = "absolute right-3 top-16";
-
 export default function App() {
   const t = useT();
   // The reader pane's DOM container: anchor fallbacks measure against it, and
@@ -571,7 +567,6 @@ export default function App() {
     captureHangup,
     close: closeCall,
     current: currentCall,
-    deleteOpenThread,
     discardStagedImages,
     dismissOnPaneTouch,
     dropThread,
@@ -1272,8 +1267,7 @@ export default function App() {
   // The floating top bar's coming and going; it stays up while a conversation
   // has the window, where there is no page under it to read.
   const lessonCovers = call?.view === "chat-main";
-  // The corner cards stand over the cover and the page, below the bar.
-  const readerCornerCard = `${READER_CORNER_CARD_CLASS} z-50`;
+  // The corner card over the page sits below the bar while it is shown and glides up when the bar hides.
   const readerChrome = useReaderChrome(readerPaneRef, readerBarRef, !!title && !lessonCovers, {
     toolType,
     pageIndex: stats?.pageIndex ?? null,
@@ -1283,6 +1277,7 @@ export default function App() {
       `${popup ? 1 : 0}:${selectedAnnId ?? ""}:${call?.view ?? ""}:${quoteHlActive ? 1 : 0}:${stats?.pageIndex ?? ""}`,
   });
   const revealReaderChrome = readerChrome.reveal;
+  const readerCornerCard = `absolute right-3 z-50 motion-safe:transition-[top] motion-safe:duration-200 ${readerChrome.shown ? "top-16" : "top-3"}`;
 
   // Escape closes whatever is topmost (ui/components/reader/escape.ts; the call
   // by the same path as the hang-up button); Ctrl/Cmd+\ toggles the sidebar.
@@ -1660,21 +1655,9 @@ export default function App() {
                 callControlsRef={setReaderCallTarget}
                 conversation={
                   call?.view === "chat-main"
-                    ? {
-                        // An aside's way out is its lesson; any other conversation's
-                        // is the page, at its mark (the corner card's two steps).
-                        back: call.aside && asideBack
-                          ? { label: t("phone.lesson.backToLesson"), onClick: asideBack }
-                          : {
-                              label: t("chat.call.backToReading"),
-                              detail: stats?.pageLabel ? t("chat.call.pageBadge", { page: stats.pageLabel }) : null,
-                              onClick: () => {
-                                onPositionClick();
-                                swapToReading();
-                              },
-                            },
-                        ...(call.aside ? {} : { onDelete: deleteOpenThread }),
-                      }
+                    ? call.aside && asideBack
+                      ? { back: { label: t("phone.lesson.backToLesson"), onClick: asideBack } }
+                      : { onClose: endCall }
                     : null
                 }
                 onOpenBookThread={openBookThread}
@@ -1819,7 +1802,6 @@ export default function App() {
             onSend={sendCallMessage}
             onExpand={showChatMain}
             onClose={endCall}
-            onDelete={deleteOpenThread}
             pendingImages={pendingImages}
             onRemoveImage={removePendingImage}
             hint={imageHint}
@@ -1883,9 +1865,10 @@ export default function App() {
               focusComposerRef={chatBox.focusComposerRef}
               revealLatest={chatBox.revealLatest}
               cornerCard={(() => {
-                // Only page marks belong in a preview of the reading position.
+                // Only page marks with an excerpt get the reading preview card.
                 const anchoring = annsRef.current.get(call.annotationId);
                 const excerpt = (isPageMark(anchoring) ? markExcerpt(anchoring) : "") || null;
+                if (!excerpt) return undefined;
                 return (
                   <ReadingPipCard
                     title={title ?? ""}
@@ -1897,11 +1880,9 @@ export default function App() {
                       ) : undefined
                     }
                     body={
-                      excerpt ? (
-                        <span className="line-clamp-3 text-[12px] italic leading-snug text-faint-foreground">
-                          “{excerpt}”
-                        </span>
-                      ) : undefined
+                      <span className="line-clamp-2 text-[12px] italic leading-snug text-faint-foreground min-[1200px]:line-clamp-3">
+                        “{excerpt}”
+                      </span>
                     }
                     onClick={() => {
                       onPositionClick();
@@ -1912,7 +1893,6 @@ export default function App() {
               })()}
               onSend={sendCallMessage}
               onHangUp={endCall}
-              onDelete={deleteOpenThread}
               pendingImages={pendingImages}
               onRemoveImage={removePendingImage}
               composerRef={companionComposerRef}

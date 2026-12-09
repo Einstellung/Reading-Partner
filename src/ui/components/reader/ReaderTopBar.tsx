@@ -4,8 +4,8 @@
 // "More" on the right. The page
 // number is not here: it is the footer line of the reader's left panel (Sidebar).
 // While a conversation fills the page under it, the bar is that conversation's:
-// one way back to the page on the left, the call controls and the delete on
-// the right, and none of the reading tools or the sidebar toggle.
+// a close key (or the way back to its lesson for an aside) on the left, the call
+// controls on the right, and none of the reading tools or the sidebar toggle.
 // The bar owns the overflow menu's contents; every other control reports up to
 // App.
 
@@ -18,6 +18,7 @@ import type { ToolType } from "./types";
 import {
   IconBookSparkle,
   IconChevronLeft,
+  IconClose,
   IconFitWidth,
   IconGear,
   IconPagedLayout,
@@ -30,7 +31,6 @@ import { zoomResetLabel } from "./reader-zoom-keys";
 import PenToolbar from "./PenToolbar";
 import { hasTouchInput, rackOmits } from "./reader-tool";
 import { Button } from "../ui/button";
-import DeleteThreadButton from "../chat/call/DeleteThreadButton";
 import { BackButton } from "../common/BackButton";
 import { toggleReaderPanel } from "./reader-panel-transition";
 import { shellOriginLabelKey } from "../base/shell-origin";
@@ -38,10 +38,10 @@ import { BAR_CONTROL, BAR_CONTROL_ON, BAR_GROUP, BAR_ICON } from "../base/chrome
 
 // The conversation on the page under the bar (App's chat-main view).
 export interface ReaderBarConversation {
-  // The one way out: back to the page, or for an aside back to its lesson.
-  back: { label: string; detail?: string | null; onClick: () => void };
-  // Absent = this conversation offers no delete.
-  onDelete?: () => void;
+  // An aside's way back to its lesson.
+  back?: { label: string; detail?: string | null; onClick: () => void };
+  // Close a conversation back to the book without leaving a corner card.
+  onClose?: () => void;
 }
 
 export default function ReaderTopBar(props: {
@@ -152,20 +152,33 @@ export default function ReaderTopBar(props: {
               </Button>
             )}
             {conversation ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(BAR_CONTROL, "w-auto gap-1 pr-3 pl-1.5 text-[13px] coarse:w-auto coarse:min-w-11")}
-                title={conversation.back.label}
-                aria-label={conversation.back.label}
-                onClick={conversation.back.onClick}
-              >
-                <IconChevronLeft size={BAR_ICON} />
-                <span>{conversation.back.label}</span>
-                {conversation.back.detail && (
-                  <span className="text-faint-foreground [font-variant-numeric:tabular-nums]">{conversation.back.detail}</span>
-                )}
-              </Button>
+              conversation.back ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(BAR_CONTROL, "w-auto gap-1 pr-3 pl-1.5 text-[13px] coarse:w-auto coarse:min-w-11")}
+                  title={conversation.back.label}
+                  aria-label={conversation.back.label}
+                  onClick={conversation.back.onClick}
+                >
+                  <IconChevronLeft size={BAR_ICON} />
+                  <span>{conversation.back.label}</span>
+                  {conversation.back.detail && (
+                    <span className="text-faint-foreground [font-variant-numeric:tabular-nums]">{conversation.back.detail}</span>
+                  )}
+                </Button>
+              ) : conversation.onClose ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={BAR_CONTROL}
+                  title={t("chat.call.close")}
+                  aria-label={t("chat.call.close")}
+                  onClick={conversation.onClose}
+                >
+                  <IconClose size={BAR_ICON} />
+                </Button>
+              ) : null
             ) : (
               // The way out, named for the screen the book was opened from
               // (base/shell-origin.ts); the chevron alone on a phone, where
@@ -207,14 +220,12 @@ export default function ReaderTopBar(props: {
         {props.update && <div className={cn(BAR_GROUP, "empty:hidden")}>{props.update}</div>}
         {/* RIGHT: one capsule. Lumen's call controls first (portalled in from
             companion/LumenTop.tsx, drawn as this capsule's controls), then the
-            AI entry and More, or the conversation's delete. */}
+            AI entry and More; a conversation keeps only the call controls. */}
         <div className={cn(BAR_GROUP, "[&:not(:has(button))]:hidden")}>
           {props.callControlsRef && (
             <div ref={props.callControlsRef} className="flex empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
           )}
-          {conversation ? (
-            conversation.onDelete && <DeleteThreadButton onDelete={conversation.onDelete} bar />
-          ) : (
+          {!conversation && (
             <>
               <Button
                 variant="ghost"

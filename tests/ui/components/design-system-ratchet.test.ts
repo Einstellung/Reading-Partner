@@ -211,7 +211,6 @@ const RATCHET_CEILINGS: Record<string, RatchetCeiling> = {
   "ui/components/chat/ReadingHereQuote.tsx": { neutral: 2 },
   "ui/components/chat/call/CallBubble.tsx": { neutral: 4, arbitraryShadow: 1, sizeNull: 2 },
   "ui/components/chat/call/CallView.tsx": { neutral: 2, arbitraryShadow: 2 },
-  "ui/components/chat/call/ChatPipCard.tsx": { neutral: 3, arbitraryShadow: 2, sizeNull: 1 },
   "ui/components/chat/call/DeleteThreadButton.tsx": { neutral: 1, arbitraryShadow: 1 },
   "ui/components/chat/call/LessonChips.tsx": { arbitraryShadow: 1 },
   "ui/components/chat/call/call-layout.ts": { bareZ: 1 },

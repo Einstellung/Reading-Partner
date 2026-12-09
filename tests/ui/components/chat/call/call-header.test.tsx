@@ -16,6 +16,8 @@ import { useDom } from "../../../../support/dom";
 // component is imported after the window is up rather than at the top.
 const { cleanup, fireEvent, render } = await useDom();
 const { default: CallView } = await import("../../../../../src/ui/components/chat/call/CallView");
+const { default: ReadingPipCard } = await import("../../../../../src/ui/components/chat/call/ReadingPipCard");
+const { default: ChatPipCard } = await import("../../../../../src/ui/components/chat/call/ChatPipCard");
 afterEach(cleanup);
 
 type CallViewProps = Parameters<typeof CallView>[0];
@@ -103,4 +105,39 @@ test("a conversation under the host's bar leaves its doors to the bar and keeps 
 
   cleanup();
   expect(draw({ hostBar: true }).querySelector("[data-call-header]")).toBeNull();
+});
+
+test("ReadingPipCard always shows its excerpt body without hiding behind container queries", () => {
+  let opened = 0;
+  const { container } = render(
+    createElement(ReadingPipCard, {
+      title: "Frankenstein",
+      badge: createElement("span", null, "p. 12"),
+      body: createElement("span", null, "A highlighted passage"),
+      onClick: () => { opened++; },
+    }),
+  );
+  const body = [...container.querySelectorAll("span")].find((s) => s.textContent === "A highlighted passage");
+  expect(body).toBeTruthy();
+  expect(container.querySelector(".hidden")).toBeNull();
+  fireEvent.click(container.querySelector("button")!);
+  expect(opened).toBe(1);
+});
+
+test("ChatPipCard opens the conversation on click and closes without bubbling", () => {
+  let opened = 0;
+  let hungUp = 0;
+  const { container } = render(
+    createElement(ChatPipCard, {
+      lastMessage: "Let us look closely at this paragraph",
+      onClick: () => { opened++; },
+      onHangUp: () => { hungUp++; },
+    }),
+  );
+  const close = container.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+  fireEvent.click(close);
+  expect(hungUp).toBe(1);
+  expect(opened).toBe(0);
+  fireEvent.click(container.querySelector('[role="button"]')!);
+  expect(opened).toBe(1);
 });

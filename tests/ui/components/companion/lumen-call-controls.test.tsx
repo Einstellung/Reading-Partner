@@ -138,8 +138,14 @@ test("the door has one close key and closing it keeps the voice call running", a
 	rerender(<LumenTop shell="desktop" shown />);
 	await openDoor();
 	await act(async () => { expect(requestCall(async () => voice)).toBe(true); });
+	const capsule = () => container.querySelector('[data-lumen="capsule"]')!;
+	expect(capsule().className).not.toContain("flex-col");
 	fireEvent.click(key("expand"));
 	expect(Boolean(key("close"))).toBe(false);
+	expect(capsule().contains(key("shrink"))).toBe(true);
+	fireEvent.click(key("shrink"));
+	expect(Boolean(key("close"))).toBe(true);
+	fireEvent.click(key("expand"));
 	fireEvent.keyDown(window, { key: "Escape" });
 	expect(Boolean(key("close"))).toBe(true);
 	fireEvent.click(key("close"));
