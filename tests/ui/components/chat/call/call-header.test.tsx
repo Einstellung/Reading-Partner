@@ -14,7 +14,7 @@ import { useDom } from "../../../../support/dom";
 // react-dom has to be evaluated with a window in scope (tests/support/dom.ts),
 // and CallView reaches it through the delete control's AlertDialog, so the
 // component is imported after the window is up rather than at the top.
-const { cleanup, fireEvent, render } = await useDom();
+const { act, cleanup, fireEvent, render } = await useDom();
 const { default: CallView } = await import("../../../../../src/ui/components/chat/call/CallView");
 const { default: ReadingPipCard } = await import("../../../../../src/ui/components/chat/call/ReadingPipCard");
 const { default: ChatPipCard } = await import("../../../../../src/ui/components/chat/call/ChatPipCard");
@@ -107,20 +107,28 @@ test("a conversation under the host's bar leaves its doors to the bar and keeps 
   expect(draw({ hostBar: true }).querySelector("[data-call-header]")).toBeNull();
 });
 
-test("ReadingPipCard always shows its excerpt body without hiding behind container queries", () => {
+test("ReadingPipCard renders only the highlighted excerpt and supports LaTeX formulas", async () => {
+  await import("../../../../../src/ui/components/markdown/CoverMath");
   let opened = 0;
   const { container } = render(
     createElement(ReadingPipCard, {
-      title: "Frankenstein",
-      badge: createElement("span", null, "p. 12"),
-      body: createElement("span", null, "A highlighted passage"),
+      title: "Frankenstein · p. 12",
+      excerpt: "Energy obeys $E = mc^2$ and \\[a^2 + b^2 = c^2\\]",
       onClick: () => { opened++; },
     }),
   );
-  const body = [...container.querySelectorAll("span")].find((s) => s.textContent === "A highlighted passage");
-  expect(body).toBeTruthy();
-  expect(container.querySelector(".hidden")).toBeNull();
-  fireEvent.click(container.querySelector("button")!);
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  const btn = container.querySelector("button")!;
+  expect(btn.getAttribute("aria-label")).toBe("Back to reading");
+  expect(btn.getAttribute("title")).toBe("Back to reading · Frankenstein · p. 12");
+  expect(container.textContent).not.toContain("Frankenstein");
+  expect(container.textContent).not.toContain("p. 12");
+  expect(container.textContent).not.toContain("Back to reading");
+  expect(container.querySelectorAll(".katex").length).toBe(2);
+  expect(container.innerHTML).not.toContain("#cc0000");
+  fireEvent.click(btn);
   expect(opened).toBe(1);
 });
 

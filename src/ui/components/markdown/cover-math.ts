@@ -5,10 +5,15 @@
 
 import katex from "katex";
 
-export function inlineTex(tex: string): string | null {
+export function inlineTex(tex: string, display = false): string | null {
   try {
-    return katex.renderToString(tex, { displayMode: false, throwOnError: true, trust: false });
+    return katex.renderToString(tex, { displayMode: false, throwOnError: true, trust: false, strict: false });
   } catch {
-    return null;
+    if (!display) return null;
+    try {
+      return katex.renderToString(tex, { displayMode: true, throwOnError: true, trust: false, strict: false });
+    } catch {
+      return null;
+    }
   }
 }

@@ -1869,21 +1869,11 @@ export default function App() {
                 const anchoring = annsRef.current.get(call.annotationId);
                 const excerpt = (isPageMark(anchoring) ? markExcerpt(anchoring) : "") || null;
                 if (!excerpt) return undefined;
+                const context = [title, stats?.pageLabel ? t("chat.call.pageBadge", { page: stats.pageLabel }) : ""].filter(Boolean).join(" · ");
                 return (
                   <ReadingPipCard
-                    title={title ?? ""}
-                    badge={
-                      stats?.pageLabel ? (
-                        <span className="shrink-0 text-[11px] text-faint-foreground">
-                          {t("chat.call.pageBadge", { page: stats.pageLabel })}
-                        </span>
-                      ) : undefined
-                    }
-                    body={
-                      <span className="line-clamp-2 text-[12px] italic leading-snug text-faint-foreground min-[1200px]:line-clamp-3">
-                        “{excerpt}”
-                      </span>
-                    }
+                    excerpt={excerpt}
+                    title={context}
                     onClick={() => {
                       onPositionClick();
                       swapToReading();
