@@ -1544,7 +1544,11 @@ export default function App() {
         KeyboardShell: the iPad's first keyboard scrolls the whole document up
         by its height (docs/pitfall/443); the shell moves back into view without
         changing size, so neither reader beside the chat is laid out again. */}
-    <KeyboardShell className={`relative flex flex-col h-full p-safe${inReader ? "" : " bg-shell-ground"}`}>
+    <KeyboardShell
+      className={`relative flex flex-col h-full p-safe${
+        inReader ? (call?.view === "chat-main" ? " bg-chat-surface" : "") : " bg-shell-ground"
+      }`}
+    >
       <main className="relative flex-1 min-h-0 flex">
         {!inReader && (
           <AppSidebar

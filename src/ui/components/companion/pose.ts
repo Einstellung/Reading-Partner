@@ -318,3 +318,108 @@ export function narrateMouthMix(open: number): number {
   const t = (open - NARRATE_OPEN_FROM) / (NARRATE_OPEN_FULL - NARRATE_OPEN_FROM);
   return t * t * (3 - 2 * t);
 }
+
+// --- pose motion -----------------------------------------------------------
+
+/** Per-frame transform and light motion for a drawn pose, keeping every pose alive. */
+export interface PoseMotion {
+  scaleX: number;
+  scaleY: number;
+  /** Fractions of the figure's own box. */
+  shiftX: number;
+  shiftY: number;
+  tiltDeg: number;
+  glow: number;
+  poolOpacity: number;
+  poolScaleX: number;
+}
+
+/**
+ * Organic per-pose motion (breathing, pondering tilt, typing rhythm, reading
+ * sway, and narrating speech bounce). Pure math in wall-clock time so a frame
+ * loop writes CSS custom properties with zero React re-renders.
+ */
+export function poseMotion(
+  pose: Pose,
+  tMs: number,
+  level = 0,
+  bounceY = 1,
+  reduced = false,
+): PoseMotion {
+  const t = Number.isFinite(tMs) ? tMs : 0;
+  const lvl = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
+  const damp = reduced ? 0.1 : 1;
+  const wave = (periodMs: number) => Math.sin((2 * Math.PI * t) / periodMs);
+  const swell = (periodMs: number) => (1 - Math.cos((2 * Math.PI * t) / periodMs)) / 2;
+
+  switch (pose) {
+    case "think": {
+      const breath = swell(3834.5);
+      const tilt = wave(5234.5);
+      const bob = wave(3834.5);
+      const squash = (breath - 0.5) * 0.032 * damp;
+      const glow = Math.min(1, 0.42 + breath * 0.14 * damp);
+      return {
+        scaleX: 1 + squash,
+        scaleY: 1 - squash,
+        shiftX: wave(6434.5) * 0.008 * damp,
+        shiftY: -bob * 0.01 * damp,
+        tiltDeg: tilt * 2.1 * damp,
+        glow,
+        poolOpacity: 0.3 + glow * 0.42,
+        poolScaleX: 1 + breath * 0.04 * damp,
+      };
+    }
+    case "type": {
+      const breath = swell(3434.5);
+      const tap = wave(410) * 0.55 + wave(670) * 0.45;
+      const keyTilt = wave(1650) * 0.7 + wave(790) * 0.3;
+      const squash = ((breath - 0.5) * 0.022 + tap * 0.014) * damp;
+      const glow = Math.min(1, 0.44 + breath * 0.1 * damp + Math.abs(tap) * 0.06 * damp);
+      return {
+        scaleX: 1 + squash,
+        scaleY: 1 - squash,
+        shiftX: wave(2900) * 0.006 * damp,
+        shiftY: (Math.abs(tap) * 0.009 - breath * 0.006) * damp,
+        tiltDeg: keyTilt * 1.5 * damp,
+        glow,
+        poolOpacity: 0.3 + glow * 0.42,
+        poolScaleX: 1 + (breath * 0.035 + Math.abs(tap) * 0.02) * damp,
+      };
+    }
+    case "read": {
+      const breath = swell(4134.5);
+      const scan = wave(5834.5);
+      const bob = wave(4134.5);
+      const squash = (breath - 0.5) * 0.028 * damp;
+      const glow = Math.min(1, 0.4 + breath * 0.1 * damp);
+      return {
+        scaleX: 1 + squash,
+        scaleY: 1 - squash,
+        shiftX: scan * 0.006 * damp,
+        shiftY: -bob * 0.007 * damp,
+        tiltDeg: scan * 1.5 * damp,
+        glow,
+        poolOpacity: 0.3 + glow * 0.42,
+        poolScaleX: 1 + breath * 0.03 * damp,
+      };
+    }
+    case "narrate": {
+      const breath = swell(3634.5);
+      const sway = wave(4834.5);
+      const voiceLift = lvl * 0.022 * damp;
+      const squash = (breath - 0.5) * 0.024 * damp;
+      const glow = Math.min(1, 0.46 + lvl * 0.34 + breath * 0.08 * damp);
+      return {
+        scaleX: 1 + squash + voiceLift * 0.5,
+        scaleY: (1 - squash + voiceLift) * (reduced ? 1 : bounceY),
+        shiftX: sway * 0.007 * damp,
+        shiftY: (-breath * 0.008 - lvl * 0.006) * damp,
+        tiltDeg: (sway * 1.8 + lvl * 0.9) * damp,
+        glow,
+        poolOpacity: 0.3 + glow * 0.42,
+        poolScaleX: 1 + breath * 0.03 * damp + lvl * 0.05,
+      };
+    }
+  }
+}

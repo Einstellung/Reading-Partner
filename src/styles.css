@@ -1051,6 +1051,14 @@
   padding-bottom: max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-bottom));
 }
 
+/* Inside a `p-safe` shell that already pads by env(safe-area-inset-bottom):
+   keeps a small clearance above the home indicator on iOS/iPadOS without
+   stacking another full padding on top of it, while preserving the full gap on
+   desktop where the bottom inset is 0. */
+@utility pb-after-safe-* {
+  padding-bottom: max(0.25rem, calc(var(--spacing) * --value(integer) - env(safe-area-inset-bottom)));
+}
+
 @utility pl-safe-* {
   padding-left: max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-left));
 }

@@ -34,9 +34,8 @@ const BLINK_EVERY_MS = 5_500;
 const BLINK_MS = 240;
 const PEEK_LOOPS = [
 	"[&_[data-companion]]:[--companion-eye:var(--home-lumen-eye)]",
-	"motion-safe:[&[data-blink]_[data-companion]]:animate-[home-lumen-blink_240ms_ease-in-out]",
-	"motion-safe:can-hover:group-hover/hero-book:[&_[data-companion]]:animate-[home-lumen-breathe_2.6s_cubic-bezier(0.32,0.72,0,1)_infinite]",
-	"motion-safe:can-hover:group-hover/hero-book:[&[data-blink]_[data-companion]]:animate-[home-lumen-blink_240ms_ease-in-out,home-lumen-breathe_2.6s_cubic-bezier(0.32,0.72,0,1)_infinite]",
+	"motion-safe:[&_[data-companion]]:animate-[home-lumen-breathe_3.4s_cubic-bezier(0.32,0.72,0,1)_infinite]",
+	"motion-safe:[&[data-blink]_[data-companion]]:animate-[home-lumen-blink_240ms_ease-in-out,home-lumen-breathe_3.4s_cubic-bezier(0.32,0.72,0,1)_infinite]",
 ];
 
 export function HomeLumen({

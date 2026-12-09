@@ -89,8 +89,9 @@ test("a stroke on a reply is passed on whole", () => {
 // The way back to reading lands on the conversation's mark. A conversation
 // anchored on a mark drawn on a reply is anchored on no page: the engine has
 // never heard of that mark, and the words under it are the AI's own.
-test("the way back to reading is only ever about the page", () => {
+test("the reading corner card is only ever about the page", () => {
   expect(decl("onPositionClick")).toContain(
     "if (!isPageMark(annsRef.current.get(c.annotationId))) return;",
   );
+  expect(app).toContain('isPageMark(anchoring) ? markExcerpt(anchoring) : ""');
 });

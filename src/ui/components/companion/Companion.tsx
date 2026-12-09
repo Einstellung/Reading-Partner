@@ -106,9 +106,11 @@ import {
 	narrateMouthMix,
 	narratePatch,
 	pictureShown,
+	poseMotion,
 	poseRect,
 	type MouthShape,
 	type Picture,
+	type Pose,
 	type WorkKind,
 } from "./pose";
 import { usePose } from "./use-pose";
@@ -221,6 +223,13 @@ const LIVE_MOUTH_INK: MouthInk = { stroke: "#152a86", fill: "#152a86", strokeAlp
 // layer, and only when the text would change: most frames between words
 // write nothing.
 const NARRATE_PROPERTIES = ["--companion-mouth-mix", "--companion-mouth-open"] as const;
+const POSE_PROPERTIES = [
+	"--companion-pose-sx",
+	"--companion-pose-sy",
+	"--companion-pose-x",
+	"--companion-pose-y",
+	"--companion-pose-tilt",
+] as const;
 function putProperty(target: HTMLElement, name: string, value: number): void {
 	const text = value.toFixed(3);
 	if (target.style.getPropertyValue(name) !== text) target.style.setProperty(name, text);
@@ -295,10 +304,13 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 }, ref) {
 	const phase = useHeldPhase(handle.phase);
 	const pose = usePose(actFor(phase, attention), work, narrating);
-	// Once a pose has come all the way in, the live body under it is not drawn:
-	// its frame loop stops until the pose leaves (docs/companion/66 "姿势").
-	// Narrating keeps the loop for the mouth alone.
+	// Once a pose has come all the way in, the live figure underneath stops
+	// writing its own face/tuft transforms, while the loop keeps driving the
+	// pose layer's breathing/sway/typing motion and the desk light pool.
 	const coveredRef = useRef(false);
+	const poseRef = useRef<Pose | null>(pose);
+	poseRef.current = pose;
+	const poseLayerRef = useRef<HTMLSpanElement>(null);
 	const narratingRef = useRef(false);
 	const narrateRef = useRef<HTMLSpanElement>(null);
 	const syncRef = useRef<() => void>(() => {});
@@ -310,6 +322,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 		}
 		if (pose === null) {
 			coveredRef.current = false;
+			for (const name of POSE_PROPERTIES) poseLayerRef.current?.style.removeProperty(name);
 			syncRef.current();
 			return;
 		}
@@ -354,6 +367,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 		// loop wrote taken off, back to those defaults.
 		if (still) {
 			for (const name of LOOP_PROPERTIES) el.style.removeProperty(name);
+			for (const name of POSE_PROPERTIES) poseLayerRef.current?.style.removeProperty(name);
 			return;
 		}
 
@@ -446,8 +460,26 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 				putProperty(narrate, "--companion-mouth-mix", narrateMouthMix(open));
 				putProperty(narrate, "--companion-mouth-open", open);
 			}
-			// Under a pose the rest of the body is not drawn, and not written.
-			if (coveredRef.current) return;
+			// Keep every drawn pose alive with its own breathing, sway, typing
+			// rhythm, or speaking bounce, synced with the desk light pool.
+			const activePose = poseRef.current;
+			const poseLayer = poseLayerRef.current;
+			if (activePose && poseLayer) {
+				const pm = poseMotion(activePose, now, levelRef.current, bounceScaleY(now - bounceAt, reduced), reduced);
+				poseLayer.style.setProperty("--companion-pose-sx", pm.scaleX.toFixed(4));
+				poseLayer.style.setProperty("--companion-pose-sy", pm.scaleY.toFixed(4));
+				poseLayer.style.setProperty("--companion-pose-x", `${(pm.shiftX * 100).toFixed(3)}%`);
+				poseLayer.style.setProperty("--companion-pose-y", `${(pm.shiftY * 100).toFixed(3)}%`);
+				poseLayer.style.setProperty("--companion-pose-tilt", `${pm.tiltDeg.toFixed(3)}deg`);
+				if (coveredRef.current) {
+					el.style.setProperty("--companion-glow", pm.glow.toFixed(4));
+					el.style.setProperty("--companion-pool", pm.poolOpacity.toFixed(4));
+					el.style.setProperty("--companion-pool-x", pm.poolScaleX.toFixed(4));
+					return;
+				}
+			} else if (coveredRef.current) {
+				return;
+			}
 
 			blink = stepBlink(blink, now, Math.random);
 
@@ -546,8 +578,7 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 		let visible = !document.hidden;
 		let onScreen = true;
 		const sync = () => {
-			const mouthOnly = narratingRef.current && !reduced;
-			const shouldRun = visible && onScreen && (!coveredRef.current || mouthOnly);
+			const shouldRun = visible && onScreen;
 			if (shouldRun && frame === 0) {
 				last = -1;
 				frame = requestAnimationFrame(draw);
@@ -702,54 +733,60 @@ export const Companion = forwardRef<HTMLButtonElement, CompanionProps>(function 
 					<CompanionFace />
 				</span>
 				{/* The poses, over the live figure, which fades out under the one
-				    that is in. They stand still: the pool and the halo go on
-				    under them, and the eyes hold where they were drawn. */}
-				{POSES.map(({ picture, src, box }) => {
-					const shown = pictureShown(picture, pose);
-					return (
+				    that is in. Wrapped in one animated layer so breathing, sway,
+				    typing bounce, and the narrating mouth move together in lockstep. */}
+				<span
+					ref={poseLayerRef}
+					data-companion-pose-layer=""
+					className="pointer-events-none absolute inset-0 block [--companion-pose-sx:1] [--companion-pose-sy:1] [--companion-pose-tilt:0deg] [--companion-pose-x:0%] [--companion-pose-y:0%] [transform-origin:50%_86%] translate-x-(--companion-pose-x) translate-y-(--companion-pose-y) rotate-(--companion-pose-tilt) [scale:var(--companion-pose-sx)_var(--companion-pose-sy)] motion-reduce:rotate-0"
+				>
+					{POSES.map(({ picture, src, box }) => {
+						const shown = pictureShown(picture, pose);
+						return (
+							<img
+								key={picture}
+								src={src}
+								alt=""
+								draggable={false}
+								decoding="async"
+								data-companion-pose={picture}
+								data-shown={shown ? "" : undefined}
+								className={cn("absolute block max-w-none select-none transition-opacity", shown ? POSE_FADE_IN : POSE_FADE_OUT)}
+								style={box}
+							/>
+						);
+					})}
+					{/* Narrating, over the reading picture, which stays: the skin
+					    where the painted smile was, and the live mouth on it. Its two
+					    mouth numbers are written here by the loop, over these
+					    defaults, which are the smile. */}
+					<span
+						ref={narrateRef}
+						data-companion-pose="narrate"
+						data-shown={pose === "narrate" ? "" : undefined}
+						className={cn(
+							"absolute inset-0 block transition-opacity [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0]",
+							pose === "narrate" ? POSE_FADE_IN : POSE_FADE_OUT,
+						)}
+					>
 						<img
-							key={picture}
-							src={src}
+							src={poseNarrateUrl}
 							alt=""
 							draggable={false}
 							decoding="async"
-							data-companion-pose={picture}
-							data-shown={shown ? "" : undefined}
-							className={cn("absolute block max-w-none select-none transition-opacity", shown ? POSE_FADE_IN : POSE_FADE_OUT)}
-							style={box}
+							className="absolute block max-w-none select-none"
+							style={NARRATE_PATCH_STYLE}
 						/>
-					);
-				})}
-				{/* Narrating, over the reading picture, which stays: the skin
-				    where the painted smile was, and the live mouth on it. Its two
-				    mouth numbers are written here by the loop, over these
-				    defaults, which are the smile. */}
-				<span
-					ref={narrateRef}
-					data-companion-pose="narrate"
-					data-shown={pose === "narrate" ? "" : undefined}
-					className={cn(
-						"absolute inset-0 block transition-opacity [--companion-mouth-curve:1] [--companion-mouth-mix:0] [--companion-mouth-open:0]",
-						pose === "narrate" ? POSE_FADE_IN : POSE_FADE_OUT,
-					)}
-				>
-					<img
-						src={poseNarrateUrl}
-						alt=""
-						draggable={false}
-						decoding="async"
-						className="absolute block max-w-none select-none"
-						style={NARRATE_PATCH_STYLE}
-					/>
-					<svg viewBox={`0 0 ${BOX} ${BOX}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-						<defs>
-							<linearGradient id="companion-narrate-open" x1={0} x2={0} y1={0} y2={1}>
-								<stop offset={0} stopColor={NARRATE_INK.openTop} />
-								<stop offset={1} stopColor={NARRATE_INK.openBottom} />
-							</linearGradient>
-						</defs>
-						<Mouth shape={NARRATE_SHAPE} ink={NARRATE_MOUTH_INK} smile={false} />
-					</svg>
+						<svg viewBox={`0 0 ${BOX} ${BOX}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+							<defs>
+								<linearGradient id="companion-narrate-open" x1={0} x2={0} y1={0} y2={1}>
+									<stop offset={0} stopColor={NARRATE_INK.openTop} />
+									<stop offset={1} stopColor={NARRATE_INK.openBottom} />
+								</linearGradient>
+							</defs>
+							<Mouth shape={NARRATE_SHAPE} ink={NARRATE_MOUTH_INK} smile={false} />
+						</svg>
+					</span>
 				</span>
 			</span>
 			{overlay}

@@ -409,6 +409,21 @@ test("a pose crossfades over the live figure, holds through a gap, and speaking 
 	expect(liveFigure(view.container).className).toContain("opacity-100");
 });
 
+test("drawn poses keep animating their pose layer over frames", () => {
+	const s = session("thinking");
+	const { container } = render(<Companion handle={s.handle} attention="work" work="type" />);
+	const layer = container.querySelector("[data-companion-pose-layer]") as HTMLElement;
+	expect(layer).toBeTruthy();
+	frame(0);
+	const tilt0 = layer.style.getPropertyValue("--companion-pose-tilt");
+	const sy0 = layer.style.getPropertyValue("--companion-pose-sy");
+	expect(tilt0).toMatch(/deg$/);
+	expect(Number.isFinite(Number(sy0))).toBe(true);
+	for (let i = 1; i <= 40; i++) frame(i * 25);
+	expect(layer.style.getPropertyValue("--companion-pose-tilt")).not.toBe(tilt0);
+	expect(layer.style.getPropertyValue("--companion-pose-sy")).not.toBe(sy0);
+});
+
 // The case (docs/68). Beside an open book the breath loop never starts, so the
 // reach has to bring a frame loop of its own — and hand the body back upright
 // when the case is down.

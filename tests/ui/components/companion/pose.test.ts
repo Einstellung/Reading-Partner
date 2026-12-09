@@ -26,6 +26,7 @@ import {
 	narrateMouthMix,
 	narratePatch,
 	pictureShown,
+	poseMotion,
 	type Picture,
 	type Pose,
 } from "../../../../src/ui/components/companion/pose";
@@ -238,4 +239,25 @@ test("the narrating mouth is the smile between words and opens on a syllable", (
 		expect(mix).toBeGreaterThanOrEqual(last);
 		last = mix;
 	}
+});
+
+test("every drawn pose produces live motion that moves over time and damps under reduced motion", () => {
+	const poses: Pose[] = ["think", "type", "read", "narrate"];
+	for (const pose of poses) {
+		const a = poseMotion(pose, 0, 0.2, 1, false);
+		const b = poseMotion(pose, 900, 0.2, 1, false);
+		const c = poseMotion(pose, 1800, 0.2, 1, false);
+		expect(Math.abs(a.tiltDeg - b.tiltDeg) + Math.abs(b.tiltDeg - c.tiltDeg)).toBeGreaterThan(0.2);
+		expect(Math.abs(a.scaleY - b.scaleY) + Math.abs(b.scaleY - c.scaleY)).toBeGreaterThan(0.005);
+
+		// Reduced motion damps tilt and squash to a tenth.
+		const fullMax = Math.max(...[0, 500, 1000, 1500, 2000].map((t) => Math.abs(poseMotion(pose, t, 0, 1, false).tiltDeg)));
+		const redMax = Math.max(...[0, 500, 1000, 1500, 2000].map((t) => Math.abs(poseMotion(pose, t, 0, 1, true).tiltDeg)));
+		expect(redMax).toBeLessThan(fullMax * 0.2);
+	}
+	// Narrating carries the sentence bounce and voice-reactive glow.
+	const quiet = poseMotion("narrate", 400, 0, 1, false);
+	const loud = poseMotion("narrate", 400, 0.9, 0.95, false);
+	expect(loud.glow).toBeGreaterThan(quiet.glow);
+	expect(loud.scaleY).not.toBeCloseTo(quiet.scaleY, 3);
 });

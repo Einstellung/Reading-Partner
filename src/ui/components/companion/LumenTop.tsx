@@ -571,7 +571,7 @@ export function LumenTop({
 			attention={call.attention}
 			work={call.work}
 			narrating={call.narrating}
-			still={(inReader && !live) || atHome}
+			still={atHome}
 			label={live ? t("shell.companion.inCall", { name: companionName }) : t("shell.companion.tapToChat", { name: companionName })}
 			aria-haspopup={asPhone && live ? undefined : "dialog"}
 			aria-expanded={asPhone ? (live || pageUp || phoneCallScreen) : pageUp}

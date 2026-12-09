@@ -536,7 +536,7 @@ export function MessageList({
 				    transcript's own scroller, above the composer and moving with the
 				    keyboard shell — and centred on the column. It pulls back over
 				    the list's gap so it adds no space of its own. */}
-				{arrowRoom && <div aria-hidden className="h-11 shrink-0" />}
+				{arrowRoom && <div aria-hidden className="h-2 shrink-0" />}
 				<div className={'pointer-events-none sticky bottom-0 z-10 h-0 shrink-0 ' + gapPull(size)}>
 					{below && (
 						<Button
