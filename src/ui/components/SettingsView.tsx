@@ -1,8 +1,7 @@
 // Settings: a page of the content area, with the sidebar still beside it and
-// the Settings row at its foot lit (docs/51). What each of the four tabs holds
-// is argued in settings/AccountPanel, settings/FeaturesPanel,
-// settings/OptionalPanel and settings/ExperimentsPanel; this file is the page,
-// the sub-nav, and the footer.
+// the Settings row at its foot lit (docs/51). What each of the three tabs holds
+// is argued in settings/AccountPanel, settings/FeaturesPanel and
+// settings/OptionalPanel; this file is the page, the sub-nav, and the footer.
 //
 // The page is the scaffold every top-level page wears (base/PageScaffold.tsx,
 // docs/ui/1023): the title and the sub-nav stand still and only the panel
@@ -25,13 +24,10 @@ import { LICENSE_NAME, readAppVersion, UNPACKAGED_VERSION } from "../../platform
 import { type Settings } from "../../platform/app/settings";
 import { type DeviceSettings } from "../../platform/app/device";
 import { useT } from "../../i18n";
-import { IconFlask, IconPlug, IconSliders, IconSparkle } from "./base/icons";
+import { IconPlug, IconSliders, IconSparkle } from "./base/icons";
 import AccountPanel from "./settings/AccountPanel";
 import FeaturesPanel from "./settings/FeaturesPanel";
 import OptionalPanel from "./settings/OptionalPanel";
-import ExperimentsPanel from "./settings/ExperimentsPanel";
-import { currentPlatform } from "../../platform/app/platform";
-import { experimentsFor } from "../../platform/experiments/registry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { ListRow } from "./ui/list-row";
 import PageScaffold, { PAGE_NAV_LIST, type PageScaffoldProps } from "./base/PageScaffold";
@@ -49,19 +45,13 @@ export interface SettingsBodyProps {
 // The panels are a reading column, narrower than the page's.
 const PANEL = "max-w-[660px]";
 
-// Experiments is the fifth, and only where this platform has an entry for it
-// (platform/experiments/registry.ts).
-const BASE_TABS = ["account", "features", "optional"] as const;
-type Tab = (typeof BASE_TABS)[number] | "experiments";
+const TABS = ["account", "features", "optional"] as const;
+type Tab = (typeof TABS)[number];
 const TAB_ICONS: Record<Tab, (p: { size?: number }) => JSX.Element> = {
   account: IconSparkle,
   features: IconSliders,
   optional: IconPlug,
-  experiments: IconFlask,
 };
-function settingsTabs(platform: string): readonly Tab[] {
-  return experimentsFor(platform).length > 0 ? [...BASE_TABS, "experiments"] : BASE_TABS;
-}
 
 export default function SettingsView(props: SettingsBodyProps) {
   return <SettingsPage {...props} className="animate-screen-in" />;
@@ -77,7 +67,6 @@ export function SettingsPage({
   ...page
 }: SettingsBodyProps & Pick<PageScaffoldProps, "className" | "style" | "actions" | "bar" | "renderTitle">) {
   const t = useT();
-  const tabs = settingsTabs(currentPlatform());
   return (
     <Tabs defaultValue="account" orientation="vertical" className="contents">
       <PageScaffold
@@ -86,7 +75,7 @@ export function SettingsPage({
         title={t("settings.title")}
         nav={
           <TabsList className={PAGE_NAV_LIST}>
-            {tabs.map((tab) => {
+            {TABS.map((tab) => {
               const Icon = TAB_ICONS[tab];
               return (
                 // ListRow outside, so its classes reach the trigger through
@@ -105,7 +94,6 @@ export function SettingsPage({
         contentClassName={PANEL}
       >
         <SettingsPanels
-          tabs={tabs}
           settings={settings}
           onSettingsChange={onSettingsChange}
           device={device}
@@ -118,23 +106,21 @@ export function SettingsPage({
 
 // The panels without the page, in their own tab root: what a test renders.
 export function SettingsBody(props: SettingsBodyProps) {
-  const tabs = settingsTabs(currentPlatform());
   return (
     <Tabs defaultValue="account" orientation="vertical" className="contents">
-      <SettingsPanels tabs={tabs} {...props} />
+      <SettingsPanels {...props} />
     </Tabs>
   );
 }
 
-// The four (or five) panels, and the version line under them: it belongs to
+// The three panels, and the version line under them: it belongs to
 // the column it follows.
 function SettingsPanels({
-  tabs,
   settings,
   onSettingsChange,
   device,
   onDeviceChange,
-}: SettingsBodyProps & { tabs: readonly Tab[] }) {
+}: SettingsBodyProps) {
   return (
     <>
       <TabsContent value="account">
@@ -151,11 +137,6 @@ function SettingsPanels({
       <TabsContent value="optional">
         <OptionalPanel settings={settings} onSettingsChange={onSettingsChange} />
       </TabsContent>
-      {tabs.includes("experiments") && (
-        <TabsContent value="experiments">
-          <ExperimentsPanel />
-        </TabsContent>
-      )}
 
       <VersionLine />
     </>

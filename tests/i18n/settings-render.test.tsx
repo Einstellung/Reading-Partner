@@ -29,15 +29,20 @@ function render(): string {
   );
 }
 
-test("the settings body follows the current locale", () => {
+test("the settings body follows the current locale and has three tabs without Experiments", () => {
   setLocale("en");
   const en = render();
   expect(en).toContain("AI &amp; sync");
+  expect(en).toContain("Features");
+  expect(en).toContain("Optional");
   expect(en).toContain("Providers");
+  expect(en).not.toMatch(/role="tab"[^>]*>.*?Experiments/);
 
   setLocale("zh-CN");
   const zh = render();
   expect(zh).toContain("AI 与同步");
+  expect(zh).toContain("功能");
+  expect(zh).toContain("可选");
   expect(zh).toContain("服务商");
   expect(zh).not.toContain("Providers");
 });

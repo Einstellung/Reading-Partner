@@ -4,11 +4,14 @@
 
 import { hasAutostart } from "../../../platform/app/autostart";
 import type { DeviceSettings } from "../../../platform/app/device";
+import { currentPlatform } from "../../../platform/app/platform";
 import { AI_LANGUAGE_OPTIONS, type AiLanguage, type Settings } from "../../../platform/app/settings";
+import { experimentsFor } from "../../../platform/experiments/registry";
 import { useT } from "../../../i18n";
 import { setAppTheme, useAppTheme } from "../base/usePaperTint";
 import type { AppTheme } from "../base/paper-tint";
 import CompanionNameField from "./CompanionNameField";
+import ExperimentsPanel from "./ExperimentsPanel";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import AutostartCard from "./AutostartCard";
 import { CARD_ROW_INLINE, ROW_HINT, ROW_TITLE } from "./cardStyles";
@@ -31,6 +34,7 @@ export default function FeaturesPanel({
   // beside the other switches that belong to this machine.
   const appTheme = useAppTheme();
   const t = useT();
+  const hasExperiments = experimentsFor(currentPlatform()).length > 0;
   // The languages are named in themselves, as a language picker does; only
   // "auto" is a sentence and needs translating.
   const languageChoices = AI_LANGUAGE_OPTIONS.map((o) => ({
@@ -80,6 +84,12 @@ export default function FeaturesPanel({
       <SettingsSection title={t("settings.features.reading")} grouped>
         <CompanionNameField settings={settings} onSettingsChange={onSettingsChange} flat />
       </SettingsSection>
+
+      {hasExperiments && (
+        <SettingsSection title={t("settings.tab.experiments")}>
+          <ExperimentsPanel />
+        </SettingsSection>
+      )}
 
       {/* Nothing here syncs, and none of it exists on a phone. */}
       {device && hasAutostart() && (

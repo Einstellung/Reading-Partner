@@ -12,7 +12,7 @@ export default function ExperimentsPanel() {
   const list = experimentsFor(currentPlatform());
   return (
     <>
-      <p className="mt-0 mb-6 px-1 text-[13px] leading-relaxed text-muted-foreground">
+      <p className="m-0 px-1 text-[13px] leading-relaxed text-muted-foreground">
         {t("settings.experiments.intro")}
       </p>
       <div className={CARD_GROUP}>
