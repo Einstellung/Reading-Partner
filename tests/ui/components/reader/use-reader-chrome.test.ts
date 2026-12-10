@@ -41,8 +41,9 @@ test("Tab always brings it, so the keyboard can reach it", () => {
   expect(nextChromeShown(false, { kind: "tab" }, touch)).toBe(true);
 });
 
-test("the band passes presses through and fades away when hidden", () => {
+test("the band passes presses through, clears the top safe area, and fades away when hidden", () => {
   expect(readerChromeClass(true)).toContain("pointer-events-none");
+  expect(readerChromeClass(true)).toContain("top-safe");
   expect(readerChromeClass(true)).toContain("opacity-100");
   expect(readerChromeClass(false)).toContain("opacity-0");
   expect(readerChromeClass(false)).toContain("motion-reduce:transition-none");

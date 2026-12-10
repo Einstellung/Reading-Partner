@@ -46,6 +46,7 @@ import { hasNativeSpeech } from "../../../platform/app/platform";
 import { subscribeVoiceCapability } from "../../../platform/app/voice-capability";
 import { IconClose, IconCollapseDiagonal, IconExpand, IconExpandDiagonal, IconMic, IconMicOff, IconPhone, IconShrink } from "../base/icons";
 import { BAR_CONTROL, BAR_GROUP, BAR_GROUP_TOUCH, BAR_ICON } from "../base/chrome";
+import { inertWhen } from "../base/presence";
 import { SHEET_INSET } from "../base/shell-sheet";
 import { COLUMN_CENTRE, sidebarEdge } from "../base/sidebar-edge";
 import { useCompanionName } from "../base/use-companion-name";
@@ -138,7 +139,7 @@ export function LumenTop({
 	callBook = null,
 	readerChatPage,
 	readerVoiceConversation,
-	readerControlsVisible = false,
+	readerControlsVisible,
 	readerCallTarget,
 	onReaderChatTap,
 	onOpenDocument,
@@ -399,7 +400,8 @@ export function LumenTop({
 	const inBar = form === "bar";
 	const portraitLayout = wideFull ? wideCallLayout(keyboard?.covered) : undefined;
 	const overSheet = sheet && !wideFull && !phoneCallScreen && !pageUp;
-	const phoneHead = { inReader: readerBar, readerWants: readerWants || readerControlsVisible, live: live || phoneCallScreen };
+	const phoneHead = { inReader: readerBar, readerWants: readerWants || Boolean(readerControlsVisible), live: live || phoneCallScreen };
+	const barHeadHidden = inBar && readerControlsVisible === false && !live && !pageUp;
 	const hidden = overSheet || stoodDown || ((wideFull || circleLive) && keyboard?.cramped) || (asPhone && !phoneHeadShown(phoneHead));
 	const keyHidden = overSheet || stoodDown || (asPhone && !phoneHeadShown(phoneHead));
 	const headSize = inBar ? COMPACT_HEAD_PX : PHONE_TOUCH_PX;
@@ -773,8 +775,19 @@ export function LumenTop({
 					)}
 					style={{ ...figureStyle, top: wideFull ? "var(--call-portrait-top)" : `calc(${SAFE_TOP} + ${headTop}px + ${SHEET_INSET})`, ...columnAxis }}
 				>
-					{/* On Today he is in the hero instead (HomeLumen.tsx); the notices stay. */}
-					<div className={cn("flex flex-col items-center", TOP_FADE, atHome && TOP_AWAY)}>
+					{/* On Today he is in the hero instead (HomeLumen.tsx); over a book he fades with the reader bar. */}
+					<div
+						aria-hidden={barHeadHidden || undefined}
+						{...inertWhen(barHeadHidden)}
+						className={cn(
+							"flex flex-col items-center",
+							inBar
+								? "transition-[opacity,translate] duration-base ease-standard motion-reduce:transition-none"
+								: TOP_FADE,
+							atHome && TOP_AWAY,
+							barHeadHidden && "-translate-y-2 opacity-0",
+						)}
+					>
 						<div className="relative">
 							<div className="relative motion-safe:transition-[width,height] motion-safe:duration-300" style={{ width: headWidth, height: headHeight }}>
 								{/* In the bar a call grows him a quarter in a small halo, over the bar and off the text. */}

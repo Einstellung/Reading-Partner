@@ -145,7 +145,7 @@ export default function Sidebar({
 			    the flow entirely so the page gets the width back. */}
 			<aside
 				className={
-					`absolute left-0 top-0 z-30 flex h-full flex-col border-r border-border-soft bg-background shadow-overlay [will-change:transform] transition-transform duration-slow ease-standard motion-reduce:transition-none ${PANEL_WIDTH_CLASS} lg:static lg:z-0 lg:flex-none lg:shadow-none lg:transition-none lg:[will-change:auto] ` +
+					`absolute left-0 top-0 z-30 flex h-full flex-col border-r border-border-soft bg-background pt-safe pb-safe pl-safe shadow-overlay [will-change:transform] transition-transform duration-slow ease-standard motion-reduce:transition-none ${PANEL_WIDTH_CLASS} lg:static lg:z-0 lg:flex-none lg:shadow-none lg:transition-none lg:[will-change:auto] ` +
 					(open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:hidden")
 				}
 				data-reader-panel=""

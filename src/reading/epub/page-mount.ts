@@ -20,7 +20,7 @@ import {
   BODY_WIDTH,
   PAGE_HEIGHT,
   PAGE_PAD_X,
-  PAGE_PAD_Y,
+  PAGE_PAD_TOP,
   PAGE_WIDTH,
 } from "./page-geometry";
 import type { SpineDocument } from "./file/parse";
@@ -37,7 +37,7 @@ export const BASELINE_CSS = `
 .rp-clip {
   position: absolute;
   left: ${PAGE_PAD_X}px;
-  top: ${PAGE_PAD_Y}px;
+  top: ${PAGE_PAD_TOP}px;
   width: ${BODY_WIDTH}px;
   height: ${BODY_HEIGHT}px;
   overflow: hidden;

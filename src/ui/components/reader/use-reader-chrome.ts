@@ -328,7 +328,7 @@ export function useReaderChrome(
 // the book and its pens; the shell owns that scale.
 export function readerChromeClass(shown: boolean, layer = "z-10"): string {
   return (
-    `pointer-events-none absolute inset-x-0 top-0 ${layer} flex h-14 items-center gap-1.5 px-2 sm:gap-2 sm:px-3 ` +
+    `pointer-events-none absolute inset-x-0 top-safe ${layer} flex h-14 items-center gap-1.5 pl-safe-2 pr-safe-2 sm:gap-2 sm:pl-safe-3 sm:pr-safe-3 ` +
     "transition-[opacity,translate] duration-base ease-standard motion-reduce:transition-none " +
     (shown ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0")
   );

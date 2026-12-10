@@ -51,16 +51,38 @@ import { PAGE_WASH_GROUP_STYLE, PAGE_WASH_STYLE } from "../../../src/reading/eng
 import { buildEpub, prose } from "./fixture";
 
 describe("the paper", () => {
-  test("US Letter at 96 dpi, with the text block inside it", () => {
+  test("portrait-proportioned sheet at 816×1120, with the text block inside it", () => {
     expect(PAGE_GEOMETRY.width).toBe(816);
-    expect(PAGE_GEOMETRY.height).toBe(1056);
+    expect(PAGE_GEOMETRY.height).toBe(1120);
+    expect(PAGE_GEOMETRY.padX).toBe(48);
+    expect(PAGE_GEOMETRY.padTop).toBe(80);
+    expect(PAGE_GEOMETRY.padBottom).toBe(48);
     expect(BODY_WIDTH).toBe(PAGE_GEOMETRY.width - 2 * PAGE_GEOMETRY.padX);
-    expect(BODY_HEIGHT).toBe(PAGE_GEOMETRY.height - 2 * PAGE_GEOMETRY.padY);
+    expect(BODY_HEIGHT).toBe(PAGE_GEOMETRY.height - PAGE_GEOMETRY.padTop - PAGE_GEOMETRY.padBottom);
+    // The text block holds a whole number of lines, so no part-line gap sits at its foot.
+    expect(BODY_HEIGHT / (PAGE_GEOMETRY.fontSize * PAGE_GEOMETRY.lineHeight)).toBeCloseTo(40, 6);
     expect(sameGeometry({ ...PAGE_GEOMETRY })).toBe(true);
     expect(sameGeometry({ ...PAGE_GEOMETRY, fontSize: 17 })).toBe(false);
     expect(sameGeometry(undefined)).toBe(false);
-    // The sheet the first paged release cut on is not this one.
+    // Older sheets (6x9 and US Letter) are not this one and trigger recutting.
     expect(sameGeometry({ ...PAGE_GEOMETRY, width: 576, height: 864 })).toBe(false);
+    expect(sameGeometry({ ...PAGE_GEOMETRY, height: 1056, padTop: 56, padBottom: 56 })).toBe(false);
+    expect(sameGeometry({ ...PAGE_GEOMETRY, padTop: 64, padBottom: 64 })).toBe(false);
+  });
+
+  test("a table from before the margins could differ names one padY for both", () => {
+    const legacy = { width: 816, height: 1056, padX: 48, padY: 56, fontSize: 16, lineHeight: 1.55, fonts: "noto-serif-1" };
+    expect(readStoredGeometry(legacy)).toEqual({
+      width: 816,
+      height: 1056,
+      padX: 48,
+      padTop: 56,
+      padBottom: 56,
+      fontSize: 16,
+      lineHeight: 1.55,
+      fonts: "noto-serif-1",
+    });
+    expect(sameGeometry(readStoredGeometry(legacy) ?? undefined)).toBe(false);
   });
 
   test("a sheet a table names is read back whether or not it is ours", () => {
@@ -96,7 +118,7 @@ describe("zoom", () => {
 
   test("the fits are the PDF side's rule over this page", () => {
     expect(fitZoom("fit-width", { clientWidth: 1632, clientHeight: 500 })).toBe(2);
-    expect(fitZoom("fit-page", { clientWidth: 1632, clientHeight: 1056 })).toBe(1);
+    expect(fitZoom("fit-page", { clientWidth: 1632, clientHeight: PAGE_GEOMETRY.height })).toBe(1);
     expect(fitZoom("fit-page", { clientWidth: 408, clientHeight: 2000 })).toBe(0.5);
     expect(fitZoom("fit-width", { clientWidth: 0, clientHeight: 0 })).toBe(1);
   });
@@ -364,7 +386,7 @@ describe("the one migration", () => {
     const book = parseEpub(buildEpub({ docs: [{ name: "c1.xhtml", body: prose(20, 300) }] }));
     // The old sheet cut longer pages; the new one cuts shorter ones.
     const before = await paginate(book, characterRuler(900));
-    const previous = { ...before, geometry: { ...before.geometry, width: 576, height: 864 } };
+    const previous = { ...before, geometry: { ...before.geometry, width: 576, height: 864, padX: 48, padTop: 56, padBottom: 56 } };
     const table = await paginate(book, characterRuler(400));
     expect(previous.blocks.length).toBeGreaterThan(2);
 
@@ -388,7 +410,14 @@ describe("the one migration", () => {
     // The stroke sorts where it was drawn, not at the new page's own start.
     expect(moved.sortIndex).toBe(makeEpubSortIndex(0, was.charOffset));
     // The old text block's two corners are the new one's two corners.
-    expect(moved.position.paths).toEqual([[48, 56, 768, 1000]]);
+    expect(moved.position.paths).toEqual([
+      [
+        PAGE_GEOMETRY.padX,
+        PAGE_GEOMETRY.padTop,
+        PAGE_GEOMETRY.width - PAGE_GEOMETRY.padX,
+        PAGE_GEOMETRY.height - PAGE_GEOMETRY.padBottom,
+      ],
+    ]);
     // Without the old table there is nothing to move ink by.
     expect(remapEpubAnnotations([ink], book, table).changed).toBe(false);
   });

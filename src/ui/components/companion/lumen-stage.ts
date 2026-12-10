@@ -70,7 +70,12 @@ export function canExpandWideCall(live: boolean, stage: WideStage, form: WideFor
 }
 
 export const COMPACT_HEAD_PX = 28;
-export const BAR_HEIGHT_PX = 44;
+/**
+ * The reader bar's band: `h-14` in reader/use-reader-chrome.ts readerChromeClass.
+ * The capsules are centred in it, so the head is too; at 44 the head sat 6px
+ * above the capsules' centre line.
+ */
+export const BAR_HEIGHT_PX = 56;
 export const BAR_HEAD_TOP_PX = (BAR_HEIGHT_PX - COMPACT_HEAD_PX) / 2;
 export const AVATAR_PX = 36;
 

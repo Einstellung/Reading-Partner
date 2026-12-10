@@ -18,7 +18,7 @@ import {
   BODY_WIDTH,
   PAGE_HEIGHT,
   PAGE_PAD_X,
-  PAGE_PAD_Y,
+  PAGE_PAD_TOP,
   PAGE_WIDTH,
   type PageGeometry,
 } from "./page-geometry";
@@ -45,9 +45,9 @@ export interface Box {
 /** The text block: what the sheet actually shows of the laid-out columns. */
 export const BODY_BOX: Box = Object.freeze({
   left: PAGE_PAD_X,
-  top: PAGE_PAD_Y,
+  top: PAGE_PAD_TOP,
   right: PAGE_PAD_X + BODY_WIDTH,
-  bottom: PAGE_PAD_Y + BODY_HEIGHT,
+  bottom: PAGE_PAD_TOP + BODY_HEIGHT,
 });
 
 /** The whole sheet, which is as far as ink may go. */
@@ -290,11 +290,11 @@ function round(n: number): number {
  */
 export function scaleInkPath(from: PageGeometry, to: PageGeometry, flat: readonly number[]): number[] {
   const kx = (to.width - 2 * to.padX) / (from.width - 2 * from.padX);
-  const ky = (to.height - 2 * to.padY) / (from.height - 2 * from.padY);
+  const ky = (to.height - to.padTop - to.padBottom) / (from.height - from.padTop - from.padBottom);
   const out: number[] = [];
   for (let i = 0; i + 1 < flat.length; i += 2) {
     const x = Math.min(to.width, Math.max(0, to.padX + (flat[i] - from.padX) * kx));
-    const y = Math.min(to.height, Math.max(0, to.padY + (flat[i + 1] - from.padY) * ky));
+    const y = Math.min(to.height, Math.max(0, to.padTop + (flat[i + 1] - from.padTop) * ky));
     out.push(round(x), round(y));
   }
   return out;

@@ -81,6 +81,35 @@ import { hrefFragment, resolveZipPath } from "../../../workshop/bindery/zip";
 // Sheets kept mounted beyond the visible ones, each side.
 const MOUNT_MARGIN = 1;
 
+// What the desk is painted with in each layout. The column is sheets on a desk.
+// The flip is one page per screen, and a sliver of desk above and below it (or
+// beside it, on a screen of another shape) reads as letterboxing rather than as
+// a desk; so there the desk is painted as the paper itself: the sheet's white
+// with the paper tint multiplied in, the same arithmetic the sheet's own wash
+// does (engine/page-wash.ts), and the sheets lose their edge (placeCard).
+export function deskStyle(layout: ReadingLayout): {
+  backgroundColor: string;
+  backgroundImage: string;
+  backgroundBlendMode: string;
+} {
+  if (layout !== "paged") {
+    return { backgroundColor: PAGE_FRAME.background, backgroundImage: "none", backgroundBlendMode: "normal" };
+  }
+  const wash = "var(--page-wash, transparent)";
+  return {
+    backgroundColor: PAGE_FRAME.pageBackground,
+    backgroundImage: `linear-gradient(${wash}, ${wash})`,
+    backgroundBlendMode: "multiply",
+  };
+}
+
+function applyDeskStyle(el: HTMLElement, layout: ReadingLayout): void {
+  const s = deskStyle(layout);
+  el.style.backgroundColor = s.backgroundColor;
+  el.style.backgroundImage = s.backgroundImage;
+  el.style.backgroundBlendMode = s.backgroundBlendMode;
+}
+
 export interface EpubReaderCallbacks {
   onChangeViewState(state: ViewState): void;
   onChangeViewStats(stats: ViewStats): void;
@@ -229,11 +258,14 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
   // start showing another without ever leaving the document.
   function placeCard(card: PageCard, i: number, m: DeskMetrics): void {
     card.setScale(scale);
+    // The flip is one sheet the size of the screen (deskStyle): no edge.
+    card.el.style.boxShadow = layout === "paged" ? "none" : PAGE_FRAME.pageEdge;
     card.el.style.left = `${i * m.pitchX + m.cardLeft}px`;
     card.el.style.top = `${(layout === "vertical" ? i * m.pitchY + PAGE_GAP / 2 : 0) + m.cardTop}px`;
   }
 
   function applyGeometry(): void {
+    applyDeskStyle(scroller, layout);
     scale = zoomScale(zoom, layout, viewport());
     const m = deskMetrics(layout, scale, viewport());
     if (layout === "vertical") {

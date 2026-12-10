@@ -153,3 +153,31 @@ test("the door has one close key and closing it keeps the voice call running", a
 	expect(Boolean(key("end"))).toBe(true);
 	fireEvent.click(key("end"));
 });
+
+test("in the desktop/iPad reader bar, Lumen hides with the top chrome unless a call or lesson is open", async () => {
+	const target = document.createElement("div");
+	document.body.appendChild(target);
+	try {
+		const { container, rerender } = render(
+			<LumenTop shell="desktop" shown inReader openBookId="book" readerControlsVisible={false} readerCallTarget={target} />,
+		);
+		const headWrap = () => container.querySelector('[data-lumen="head"]')?.closest("[aria-hidden], .flex-col") as HTMLElement;
+		expect(headWrap().getAttribute("aria-hidden")).toBe("true");
+		expect(headWrap().className).toContain("opacity-0");
+
+		rerender(<LumenTop shell="desktop" shown inReader openBookId="book" readerControlsVisible readerCallTarget={target} />);
+		expect(headWrap().getAttribute("aria-hidden")).toBeNull();
+		expect(headWrap().className).not.toContain("opacity-0");
+
+		rerender(<LumenTop shell="desktop" shown inReader openBookId="book" readerControlsVisible={false} readerChatPage="lesson" readerCallTarget={target} />);
+		expect(headWrap().getAttribute("aria-hidden")).toBeNull();
+
+		rerender(<LumenTop shell="desktop" shown inReader openBookId="book" readerControlsVisible={false} readerCallTarget={target} />);
+		expect(headWrap().getAttribute("aria-hidden")).toBe("true");
+		await act(async () => { expect(requestCall(async () => voice)).toBe(true); });
+		expect(headWrap().getAttribute("aria-hidden")).toBeNull();
+		fireEvent.click(target.querySelector<HTMLButtonElement>('[data-lumen="end"]')!);
+	} finally {
+		target.remove();
+	}
+});

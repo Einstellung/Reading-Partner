@@ -66,6 +66,7 @@ import { readerChromeClass, useReaderChrome } from "./ui/components/reader/use-r
 import { toggleReaderPanel } from "./ui/components/reader/reader-panel-transition";
 import { overlayLayerOpen } from "./ui/components/base/overlay-layer";
 import { inertWhen } from "./ui/components/base/presence";
+import { measureSafeAreaInsets } from "./ui/components/base/safe-area";
 import {
   beginBookOpen,
   closeBookToCover,
@@ -201,7 +202,10 @@ function toDisplayMessages(msgs: ThreadMessage[]): CallMessage[] {
 // The lesson over the book, under the reader's bar, which stays above the
 // lesson (use-reader-chrome.ts, overLesson) as the way back to the page and its
 // pens. The strip the bar floats over is the lesson's ground.
-const LESSON_COVER_CLASS = "absolute inset-0 bg-chat-surface pt-14";
+// Full-window lesson stage over the book. The reader shell runs full-bleed
+// without outer p-safe, so the cover clears the top-safe h-14 bar and carries
+// its own safe-area padding (matching CallView's pb-after-safe-6).
+const LESSON_COVER_CLASS = "absolute inset-0 bg-chat-surface pt-safe-offset-14 pr-safe pb-safe pl-safe";
 
 export default function App() {
   const t = useT();
@@ -1190,7 +1194,7 @@ export default function App() {
         pageIndex: stats ? stats.pageIndex : null,
         pageLabel: stats?.pageLabel ?? null,
         fulltext: currentFulltextRef.current,
-        topInset: 56, // the floating top bar's band (reader/use-reader-chrome.ts, h-14)
+        topInset: measureSafeAreaInsets().top + 56, // status bar + floating top bar's band (reader/use-reader-chrome.ts, h-14)
         topPassage: viewRef.current ? viewRef.current.topPassage : null,
         pane: document.querySelector("[data-reader-pane]"),
         stage: () => document.querySelector("[data-lesson-stage]"),
@@ -1277,7 +1281,7 @@ export default function App() {
       `${popup ? 1 : 0}:${selectedAnnId ?? ""}:${call?.view ?? ""}:${quoteHlActive ? 1 : 0}:${stats?.pageIndex ?? ""}`,
   });
   const revealReaderChrome = readerChrome.reveal;
-  const readerCornerCard = `absolute right-3 z-50 motion-safe:transition-[top] motion-safe:duration-200 ${readerChrome.shown ? "top-16" : "top-3"}`;
+  const readerCornerCard = `absolute right-3 z-50 motion-safe:transition-[top] motion-safe:duration-200 ${readerChrome.shown ? "top-safe-offset-16" : "top-safe-offset-3"}`;
 
   // Escape closes whatever is topmost (ui/components/reader/escape.ts; the call
   // by the same path as the hang-up button); Ctrl/Cmd+\ toggles the sidebar.
@@ -1533,15 +1537,16 @@ export default function App() {
     <PrepSlugContext.Provider value={citationSourcesValue}>
     <FigureContext.Provider value={figureHost}>
     <QuoteCheckContext.Provider value={verifyQuote}>
-    {/* p-safe: the insets (iPad, viewport-fit=cover). box-sizing:border-box
-        keeps the padding inside the full-height shell. Fixed overlays are not
-        covered by it and pad themselves — see docs/pitfall/74.
+    {/* p-safe: the insets off the book (iPad, viewport-fit=cover). Inside the
+        reader the page runs full-bleed behind the status bar and home
+        indicator, and the floating bar, sidebar and lesson cover clear the
+        safe area themselves (docs/pitfall/74).
         KeyboardShell: the iPad's first keyboard scrolls the whole document up
         by its height (docs/pitfall/443); the shell moves back into view without
         changing size, so neither reader beside the chat is laid out again. */}
     <KeyboardShell
-      className={`relative flex flex-col h-full p-safe${
-        inReader ? (call?.view === "chat-main" ? " bg-chat-surface" : "") : " bg-shell-ground"
+      className={`relative flex flex-col h-full${
+        inReader ? (call?.view === "chat-main" ? " bg-chat-surface" : "") : " p-safe bg-shell-ground"
       }`}
     >
       <main className="relative flex-1 min-h-0 flex">
@@ -1978,6 +1983,7 @@ export default function App() {
         inReader={inReader}
         readerChatPage={readerVoiceThread && !readerSettings && !showGuidance ? (isBookLesson(call) ? "lesson" : "thread") : undefined}
         readerVoiceConversation={readerSettings || showGuidance ? undefined : readerVoiceConversation}
+        readerControlsVisible={readerChrome.shown}
         readerCallTarget={readerCallTarget}
         onReaderChatTap={chatBox.tap}
         openBookId={readerSettings ? null : bookIdRef.current}

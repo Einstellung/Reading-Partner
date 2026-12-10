@@ -43,7 +43,8 @@ import {
   PAGE_GEOMETRY,
   PAGE_HEIGHT,
   PAGE_PAD_X,
-  PAGE_PAD_Y,
+  PAGE_PAD_TOP,
+  PAGE_PAD_BOTTOM,
   PAGE_WIDTH,
 } from "../../../src/reading/epub/page-geometry";
 import { parseEpub } from "../../../src/reading/epub/file/parse";
@@ -136,7 +137,8 @@ describe("a mark is clipped to the text block, not to the sheet", () => {
 
   test("the body box is the page's margins, and ink may use the whole sheet", () => {
     expect(BODY_BOX.left).toBe(PAGE_PAD_X);
-    expect(BODY_BOX.top).toBe(PAGE_PAD_Y);
+    expect(BODY_BOX.top).toBe(PAGE_PAD_TOP);
+    expect(BODY_BOX.bottom).toBe(PAGE_HEIGHT - PAGE_PAD_BOTTOM);
     expect(PAGE_BOX).toEqual({ left: 0, top: 0, right: PAGE_WIDTH, bottom: PAGE_HEIGHT });
     expect(clampPoint({ x: -40, y: PAGE_HEIGHT + 90 })).toEqual({ x: 0, y: PAGE_HEIGHT });
   });
@@ -148,7 +150,8 @@ const SIX_BY_NINE = {
   width: 576,
   height: 864,
   padX: 48,
-  padY: 56,
+  padTop: 56,
+  padBottom: 56,
   fontSize: 16,
   lineHeight: 1.55,
   fonts: "noto-serif-1",
@@ -156,20 +159,20 @@ const SIX_BY_NINE = {
 
 describe("ink carried from one sheet to another", () => {
   test("the corners of the old text block land on the corners of the new one", () => {
-    const oldTopLeft = [SIX_BY_NINE.padX, SIX_BY_NINE.padY];
-    const oldBottomRight = [SIX_BY_NINE.width - SIX_BY_NINE.padX, SIX_BY_NINE.height - SIX_BY_NINE.padY];
+    const oldTopLeft = [SIX_BY_NINE.padX, SIX_BY_NINE.padTop];
+    const oldBottomRight = [SIX_BY_NINE.width - SIX_BY_NINE.padX, SIX_BY_NINE.height - SIX_BY_NINE.padBottom];
     const moved = scaleInkPath(SIX_BY_NINE, PAGE_GEOMETRY, [...oldTopLeft, ...oldBottomRight]);
-    expect(moved).toEqual([PAGE_PAD_X, PAGE_PAD_Y, PAGE_WIDTH - PAGE_PAD_X, PAGE_HEIGHT - PAGE_PAD_Y]);
+    expect(moved).toEqual([PAGE_PAD_X, PAGE_PAD_TOP, PAGE_WIDTH - PAGE_PAD_X, PAGE_HEIGHT - PAGE_PAD_BOTTOM]);
   });
 
   test("a stroke keeps where it sat in the block, proportionally", () => {
     // A quarter across and a half down the old block is a quarter across and a
     // half down the new one, whatever the two blocks measure.
     const x = SIX_BY_NINE.padX + (SIX_BY_NINE.width - 2 * SIX_BY_NINE.padX) * 0.25;
-    const y = SIX_BY_NINE.padY + (SIX_BY_NINE.height - 2 * SIX_BY_NINE.padY) * 0.5;
+    const y = SIX_BY_NINE.padTop + (SIX_BY_NINE.height - SIX_BY_NINE.padTop - SIX_BY_NINE.padBottom) * 0.5;
     const [mx, my] = scaleInkPath(SIX_BY_NINE, PAGE_GEOMETRY, [x, y]);
     expect((mx - PAGE_PAD_X) / (PAGE_WIDTH - 2 * PAGE_PAD_X)).toBeCloseTo(0.25, 6);
-    expect((my - PAGE_PAD_Y) / (PAGE_HEIGHT - 2 * PAGE_PAD_Y)).toBeCloseTo(0.5, 6);
+    expect((my - PAGE_PAD_TOP) / (PAGE_HEIGHT - PAGE_PAD_TOP - PAGE_PAD_BOTTOM)).toBeCloseTo(0.5, 6);
   });
 
   test("a stroke that ran off the sheet is held on it, and the same paper is a no-op", () => {

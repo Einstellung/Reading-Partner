@@ -1,16 +1,20 @@
 // The paper an EPUB is set on (docs/64). A page is a sheet of fixed CSS pixels,
-// US Letter at 96 dpi, with a fixed text block inside it and a fixed base type
-// size. The book's own stylesheet is laid over this baseline. There is one
-// sheet and the reader cannot choose it: a page number that depends on a
-// setting is a page number two devices disagree about, and [p.N] strings have
-// already left the app.
+// with a fixed text block inside it and a fixed base type size. The book's own
+// stylesheet is laid over this baseline. There is one sheet and the reader
+// cannot choose it: a page number that depends on a setting is a page number
+// two devices disagree about, and [p.N] strings have already left the app.
 //
-// Letter rather than the 6x9 the first release cut. The margins and the type
-// are fixed, so the sheet decides the line: 6x9 gives 65 characters, Letter
-// about 90. Fitted to an iPad's width a 6x9 sheet is blown up until 16px type
-// reads as 24 and the line still holds those 65 characters; Letter fits at
-// roughly the type's own size. A book cut on the old sheet is cut again the
-// next time it is opened (pagination-store.ts, book-cache.ts).
+// Width stays 8.5 in at 96 dpi (816px, ~90 characters per line) so fitted to a
+// portrait iPad 16px type reads near its own size; height is lengthened gently
+// from US Letter (1056px) to 1120px. The vertical margins are not equal: 80px
+// above the text block and 48px below (BODY_HEIGHT = 992px, an exact 40 lines
+// at 16px × 1.55). On a full-bleed portrait iPad (820x1180 / 834x1194) the
+// first line starts around ~108pt, some 32-36pt under the floating top bar's
+// capsules (~30-74pt), so the open bar never crowds line 1 and a pen can start
+// on it; the smaller foot keeps the block from sinking toward the home
+// indicator. A book cut on an older sheet (6x9, Letter, or an earlier version
+// of this one) is cut again the next time it is opened (pagination-store.ts,
+// book-cache.ts).
 //
 // Zoom is what zoom is on a PDF: the sheet scaled as a whole. The steps and the
 // two fits are the PDF side's (reading/engine/layout-modes.ts) applied to this
@@ -19,15 +23,16 @@
 import { LAYOUT_SETTINGS, type ReadingLayout, type ZoomLock } from "../engine/layout-modes";
 import { fitScale } from "../engine/layout-settle";
 
-/** CSS pixels per inch: what a CSS inch is, and what the sheet is sized in. */
+/** CSS pixels per inch: what a CSS inch is, and what the sheet width is sized in. */
 const DPI = 96;
 
 export const PAGE_WIDTH = 8.5 * DPI; // 816
-export const PAGE_HEIGHT = 11 * DPI; // 1056
+export const PAGE_HEIGHT = 1120;
 export const PAGE_PAD_X = 48;
-export const PAGE_PAD_Y = 56;
+export const PAGE_PAD_TOP = 80;
+export const PAGE_PAD_BOTTOM = 48;
 export const BODY_WIDTH = PAGE_WIDTH - 2 * PAGE_PAD_X; // 720
-export const BODY_HEIGHT = PAGE_HEIGHT - 2 * PAGE_PAD_Y; // 944
+export const BODY_HEIGHT = PAGE_HEIGHT - PAGE_PAD_TOP - PAGE_PAD_BOTTOM; // 992
 export const BASE_FONT_PX = 16;
 export const BASE_LINE_HEIGHT = 1.55;
 
@@ -40,7 +45,8 @@ export interface PageGeometry {
   width: number;
   height: number;
   padX: number;
-  padY: number;
+  padTop: number;
+  padBottom: number;
   fontSize: number;
   lineHeight: number;
   fonts: string;
@@ -50,7 +56,8 @@ export const PAGE_GEOMETRY: PageGeometry = Object.freeze({
   width: PAGE_WIDTH,
   height: PAGE_HEIGHT,
   padX: PAGE_PAD_X,
-  padY: PAGE_PAD_Y,
+  padTop: PAGE_PAD_TOP,
+  padBottom: PAGE_PAD_BOTTOM,
   fontSize: BASE_FONT_PX,
   lineHeight: BASE_LINE_HEIGHT,
   fonts: READING_FONTS,
@@ -62,7 +69,8 @@ export function sameGeometry(a: PageGeometry | undefined, b: PageGeometry = PAGE
     a.width === b.width &&
     a.height === b.height &&
     a.padX === b.padX &&
-    a.padY === b.padY &&
+    a.padTop === b.padTop &&
+    a.padBottom === b.padBottom &&
     a.fontSize === b.fontSize &&
     a.lineHeight === b.lineHeight &&
     a.fonts === b.fonts
@@ -76,7 +84,8 @@ export function sameGeometry(a: PageGeometry | undefined, b: PageGeometry = PAGE
  * paper it was on, which is what an ink stroke has to be moved off when the
  * answer to the first question is no (migrate.ts). Null for a record that is
  * not a sheet at all — a table from before the field existed, or one whose
- * numbers make no page.
+ * numbers make no page. A sheet from before the top and bottom margins could
+ * differ names one `padY` for both.
  */
 export function readStoredGeometry(raw: unknown): PageGeometry | null {
   if (!raw || typeof raw !== "object") return null;
@@ -92,17 +101,20 @@ export function readStoredGeometry(raw: unknown): PageGeometry | null {
   const width = size("width");
   const height = size("height");
   const padX = pad("padX");
-  const padY = pad("padY");
+  const legacyPadY = pad("padY");
+  const padTop = pad("padTop") ?? legacyPadY;
+  const padBottom = pad("padBottom") ?? legacyPadY;
   const fontSize = size("fontSize");
   const lineHeight = size("lineHeight");
-  if (width === null || height === null || padX === null || padY === null) return null;
+  if (width === null || height === null || padX === null || padTop === null || padBottom === null) return null;
   if (fontSize === null || lineHeight === null) return null;
-  if (width - 2 * padX <= 0 || height - 2 * padY <= 0) return null;
+  if (width - 2 * padX <= 0 || height - padTop - padBottom <= 0) return null;
   return {
     width,
     height,
     padX,
-    padY,
+    padTop,
+    padBottom,
     fontSize,
     lineHeight,
     fonts: typeof g.fonts === "string" ? g.fonts : "",
