@@ -92,11 +92,13 @@ export default function CoverBand({
   revision = 0,
   fallback = null,
   titlePlace = "head",
+  aspect = COVER_ASPECT,
 }: {
   tiles: CoverTile[];
   revision?: number;
   fallback?: string | null;
   titlePlace?: CoverTitlePlace;
+  aspect?: number;
 }) {
   const { covers, markFailed } = useCovers(
     tiles.map((t) => t.file),
@@ -113,7 +115,7 @@ export default function CoverBand({
     return (
       <span
         className="block w-full border border-dashed border-border bg-page"
-        style={{ aspectRatio: COVER_ASPECT }}
+        style={{ aspectRatio: aspect }}
       />
     );
   }
@@ -126,7 +128,7 @@ export default function CoverBand({
       className={COVER_BOX}
       data-cover-count={tiles.length}
       style={{
-        aspectRatio: COVER_ASPECT,
+        aspectRatio: aspect,
         gridTemplateColumns: template.columns,
         gridTemplateRows: template.rows,
       }}
@@ -140,7 +142,7 @@ export default function CoverBand({
           <span
             key={path}
             data-cover-path={path}
-            className="relative block overflow-hidden"
+            className="relative block h-full w-full min-h-0 min-w-0 overflow-hidden"
             data-cover-column={tile.column}
             data-cover-row={tile.row}
             style={tileStyle(tile)}

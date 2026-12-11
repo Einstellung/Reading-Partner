@@ -87,7 +87,7 @@ export function HomeHero({
           <button
             type="button"
             className={cn(
-              "relative z-10 block w-full cursor-pointer overflow-hidden rounded-l-[5px] bg-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&>span]:h-full [&>span]:border-0",
+              "relative z-10 block w-full appearance-none cursor-pointer overflow-hidden rounded-l-[5px] bg-card p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&>span]:absolute [&>span]:inset-0 [&>span]:h-full [&>span]:border-0",
               // The spine is a shallow edge across the image or the typeset cover.
               "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_rgb(255_254_250/0.35),inset_7px_0_10px_-6px_rgb(0_0_0/0.1)]",
               COVER_SHAPE,
@@ -101,7 +101,7 @@ export function HomeHero({
             onPointerCancel={endTouchPress}
             onLostPointerCapture={endTouchPress}
           >
-            <CoverBand tiles={singleCoverTile(book.file)} titlePlace="foot" />
+            <CoverBand tiles={singleCoverTile(book.file)} titlePlace="foot" aspect={19 / 29} />
           </button>
         ) : (
           <span

@@ -10,12 +10,44 @@ export interface Rect {
   height: number;
 }
 
+// The single-book shelf card aspect (shelf/topic-shelf.ts COVER_ASPECT).
+export const SHELF_COVER_ASPECT = 3 / 4;
+
 // The transform (origin 0 0) that draws a layer laid out at `layout` over the
 // box `at`.
 export function placeOver(layout: Rect, at: Rect): string {
   const sx = at.width / layout.width;
   const sy = at.height / layout.height;
   return `translate(${at.left - layout.left}px, ${at.top - layout.top}px) scale(${sx}, ${sy})`;
+}
+
+// The full uncropped rectangle that `object-cover object-top` (50% 0%) draws for
+// an artwork of true `aspect` (width / height) inside `box`.
+export function coverArtBox(box: Rect, aspect: number): Rect {
+  if (!(box.width > 0) || !(box.height > 0)) return box;
+  const boxAspect = box.width / box.height;
+  const a = aspect > 0 && Number.isFinite(aspect) ? aspect : boxAspect;
+  if (a <= boxAspect) {
+    return { left: box.left, top: box.top, width: box.width, height: box.width / a };
+  }
+  const width = box.height * a;
+  return { left: box.left + (box.width - width) / 2, top: box.top, width, height: box.height };
+}
+
+// Inside an outer clipping layer laid out at `layout` (`overflow: hidden`,
+// `transform-origin: 0 0`) that is currently transformed onto `clipAt` via
+// `placeOver(layout, clipAt)`, the inner wrapper's `transform`
+// (`transform-origin: 0 0`) so a child filling `layout` is drawn on screen at
+// `artAt`.
+export function placeWithin(layout: Rect, clipAt: Rect, artAt: Rect): string {
+  if (!(layout.width > 0) || !(layout.height > 0) || !(clipAt.width > 0) || !(clipAt.height > 0)) {
+    return "none";
+  }
+  const tx = ((artAt.left - clipAt.left) * layout.width) / clipAt.width;
+  const ty = ((artAt.top - clipAt.top) * layout.height) / clipAt.height;
+  const sx = artAt.width / clipAt.width;
+  const sy = artAt.height / clipAt.height;
+  return `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})`;
 }
 
 export function intersect(a: Rect, b: Rect): Rect | null {

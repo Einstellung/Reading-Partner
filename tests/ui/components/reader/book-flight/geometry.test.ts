@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 
 import {
+  coverArtBox,
   coverHost,
   coverOnPaper,
   onScreen,
   paperTarget,
   placeOver,
+  placeWithin,
   predictPaper,
   rectsClose,
   type Rect,
@@ -83,4 +85,57 @@ test("at another window size the prediction is a centred sheet of the cover's as
   const narrow = predictPaper({ width: 393, height: 852 }, 0.75, null, 24);
   expect(narrow.width).toBeCloseTo(345);
   expect(narrow.left).toBeCloseTo(24);
+});
+
+test("coverArtBox recovers the full uncropped artwork rect for object-cover object-top", () => {
+  const cell34: Rect = { left: 100, top: 200, width: 219, height: 292 };
+  // Tall cover (1125x1724) inside a 3:4 cell keeps its width and top, expanding downward.
+  const tallAspect = 1125 / 1724;
+  const tall = coverArtBox(cell34, tallAspect);
+  expect(tall.left).toBe(100);
+  expect(tall.top).toBe(200);
+  expect(tall.width).toBe(219);
+  expect(tall.height).toBeCloseTo(219 / tallAspect);
+
+  // Wide cover (4:3) inside a 19:29 hero box keeps its height and centres horizontally.
+  const heroBox: Rect = { left: 84, top: 144, width: 190, height: 290 };
+  const wide = coverArtBox(heroBox, 4 / 3);
+  expect(wide.top).toBe(144);
+  expect(wide.height).toBe(290);
+  expect(wide.width).toBeCloseTo(290 * (4 / 3));
+  expect(wide.left).toBeCloseTo(84 - (wide.width - 190) / 2);
+
+  // Matching aspect returns the box unchanged.
+  expect(coverArtBox(cell34, 3 / 4)).toEqual(cell34);
+});
+
+test("placeWithin composes with placeOver to map a layout box onto the uncropped art rect", () => {
+  const layout: Rect = { left: 100, top: 60, width: 500, height: 766 };
+  const clipAt: Rect = { left: 85, top: 287, width: 219, height: 292 };
+  const artAt = coverArtBox(clipAt, 1125 / 1724);
+
+  const outer = placeOver(layout, clipAt);
+  const inner = placeWithin(layout, clipAt, artAt);
+  const parse = (t: string) => {
+    const m = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+), ([-\d.]+)\)/.exec(t)!;
+    return { tx: Number(m[1]), ty: Number(m[2]), sx: Number(m[3]), sy: Number(m[4]) };
+  };
+  const o = parse(outer);
+  const i = parse(inner);
+
+  // Composed transform from layout-local (x, y) -> viewport:
+  // x_screen = layout.left + o.tx + o.sx * (i.tx + i.sx * x)
+  // y_screen = layout.top + o.ty + o.sy * (i.ty + i.sy * y)
+  const map = (x: number, y: number) => ({
+    x: layout.left + o.tx + o.sx * (i.tx + i.sx * x),
+    y: layout.top + o.ty + o.sy * (i.ty + i.sy * y),
+  });
+  const tl = map(0, 0);
+  const br = map(layout.width, layout.height);
+  expect(tl.x).toBeCloseTo(artAt.left, 4);
+  expect(tl.y).toBeCloseTo(artAt.top, 4);
+  expect(br.x).toBeCloseTo(artAt.left + artAt.width, 4);
+  expect(br.y).toBeCloseTo(artAt.top + artAt.height, 4);
+
+  expect(placeWithin(layout, clipAt, clipAt)).toBe("translate(0px, 0px) scale(1, 1)");
 });

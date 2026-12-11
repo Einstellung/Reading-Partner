@@ -25,7 +25,19 @@
 // a short dip through the frame's colour.
 import { flushSync } from "react-dom";
 import { claimFirstScreen } from "../first-screen";
-import { coverHost, coverOnPaper, onScreen, paperTarget, placeOver, predictPaper, rectsClose, type Rect } from "./geometry";
+import {
+  SHELF_COVER_ASPECT,
+  coverArtBox,
+  coverHost,
+  coverOnPaper,
+  onScreen,
+  paperTarget,
+  placeOver,
+  placeWithin,
+  predictPaper,
+  rectsClose,
+  type Rect,
+} from "./geometry";
 import {
   CLOSE_MS,
   CONTENT_OUT_SHARE,
@@ -144,11 +156,28 @@ function writeLastPaper(win: Window, landed: Landed): void {
 
 // ---- The cover ----------------------------------------------------------
 
-function coverCell(doc: Document, path: string): HTMLElement | null {
+function coverCell(doc: Document, path: string, mode: "open" | "close" = "open"): HTMLElement | null {
+  const matches: HTMLElement[] = [];
   for (const el of doc.querySelectorAll<HTMLElement>(`[${COVER_PATH_ATTRIBUTE}]`)) {
-    if (el.getAttribute(COVER_PATH_ATTRIBUTE) === path && el.getClientRects().length > 0) return el;
+    if (el.getAttribute(COVER_PATH_ATTRIBUTE) === path && el.getClientRects().length > 0) matches.push(el);
   }
-  return null;
+  if (!matches.length) return null;
+  const isSingleCover = (el: HTMLElement) => el.parentElement?.getAttribute("data-cover-count") === "1";
+  const vp = viewportOf(doc);
+  const visible = (el: HTMLElement) => onScreen(rectOf(el), vp);
+  if (mode === "close") {
+    return (
+      matches.find((el) => visible(el) && isSingleCover(el)) ??
+      matches.find(isSingleCover) ??
+      matches.find(visible) ??
+      matches[0]
+    );
+  }
+  return (
+    matches.find((el) => visible(el) && isSingleCover(el)) ??
+    matches.find(visible) ??
+    matches[0]
+  );
 }
 
 const TRANSFORM_PROPS = ["transform", "translate", "rotate", "scale"] as const;
@@ -186,10 +215,11 @@ function measureCover(doc: Document, cell: HTMLElement): { host: HTMLElement; bo
     : { host: cell, box: cellBox };
 }
 
-// A copy of what flies, with its own transforms off, laid out at the size it
-// has on the shelf and scaled to its layer (fitArt), so a typeset title sized
-// in container units reads the same in flight as on the shelf.
-function copyArt(host: HTMLElement, box: Rect): HTMLElement {
+// A copy of what flies, with its own transforms off, laid out at the full
+// uncropped art size (`artBox`) and scaled to its layer (fitArt), so a typeset
+// title sized in container units reads the same in flight as on the shelf and
+// cropped shelf edges reveal cleanly during the flight.
+function copyArt(host: HTMLElement, artBox: Rect): HTMLElement {
   const copy = host.cloneNode(true) as HTMLElement;
   copy.removeAttribute("id");
   for (const p of FLAT_PROPS) copy.style.setProperty(p, "none", "important");
@@ -199,17 +229,21 @@ function copyArt(host: HTMLElement, box: Rect): HTMLElement {
     inset: "0",
     width: "100%",
     height: "100%",
+    "aspect-ratio": "auto",
     margin: "0",
     visibility: "visible",
   });
+  for (const band of copy.querySelectorAll<HTMLElement>("[data-cover-count]")) {
+    setStyle(band, { "aspect-ratio": "auto", width: "100%", height: "100%" });
+  }
   const art = host.ownerDocument.createElement("div");
   art.setAttribute(STILL_ATTRIBUTE, "");
   setStyle(art, {
     position: "absolute",
     left: "0",
     top: "0",
-    width: `${box.width}px`,
-    height: `${box.height}px`,
+    width: `${artBox.width}px`,
+    height: `${artBox.height}px`,
     "transform-origin": "0 0",
     "pointer-events": "none",
   });
@@ -224,6 +258,18 @@ function fitArt(art: HTMLElement, layout: Rect): void {
 
 function aspectOf(r: Rect): number {
   return r.height > 0 ? r.width / r.height : 1;
+}
+
+function coverAspect(cell: HTMLElement, box: Rect): number {
+  const img = cell.querySelector<HTMLImageElement>("img");
+  if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    return img.naturalWidth / img.naturalHeight;
+  }
+  const count = cell.parentElement?.getAttribute("data-cover-count");
+  if (count !== null && count !== undefined && count !== "1") {
+    return SHELF_COVER_ASPECT;
+  }
+  return aspectOf(box);
 }
 
 // ---- The page -------------------------------------------------------------
@@ -336,6 +382,20 @@ function scrimLayer(doc: Document, parent: HTMLElement, colour: string): HTMLEle
   return el;
 }
 
+function unclipLayer(doc: Document, parent: HTMLElement): HTMLElement {
+  const el = doc.createElement("div");
+  setStyle(el, {
+    position: "absolute",
+    inset: "0",
+    "transform-origin": "0 0",
+    "will-change": "transform",
+    "backface-visibility": "hidden",
+    "pointer-events": "none",
+  });
+  parent.appendChild(el);
+  return el;
+}
+
 // Lay a layer out at `layout` and move it between there and the box `at`:
 // in, from `at` onto its layout; out, from its layout onto `at`.
 function fly(el: HTMLElement, layout: Rect, at: Rect, way: "in" | "out", ms: number): Animation {
@@ -343,6 +403,28 @@ function fly(el: HTMLElement, layout: Rect, at: Rect, way: "in" | "out", ms: num
   const there = { transform: placeOver(layout, at) };
   const here = { transform: "none" };
   return el.animate(way === "in" ? [there, here] : [here, there], { duration: ms, easing: EASE, fill: "both" });
+}
+
+function flyCover(
+  cover: HTMLElement,
+  unclip: HTMLElement,
+  art: HTMLElement,
+  layout: Rect,
+  clipAt: Rect,
+  artAt: Rect,
+  way: "in" | "out",
+  ms: number,
+): [Animation, Animation] {
+  placeLayer(cover, layout);
+  fitArt(art, layout);
+  const coverThere = { transform: placeOver(layout, clipAt) };
+  const unclipThere = { transform: placeWithin(layout, clipAt, artAt) };
+  const here = { transform: "none" };
+  const opts: KeyframeAnimationOptions = { duration: ms, easing: EASE, fill: "both" };
+  return [
+    cover.animate(way === "in" ? [coverThere, here] : [here, coverThere], opts),
+    unclip.animate(way === "in" ? [unclipThere, here] : [here, unclipThere], opts),
+  ];
 }
 
 function fade(el: HTMLElement, from: number, to: number, ms: number, delay = 0, easing = "linear"): Animation {
@@ -449,8 +531,9 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
   finishActive();
   const win = doc.defaultView;
   const { host, box } = measureCover(doc, cell);
-  const art = copyArt(host, box);
-  const aspect = aspectOf(box);
+  const aspect = coverAspect(cell, box);
+  const artBox = coverArtBox(box, aspect);
+  const art = copyArt(host, artBox);
   covers.set(path, { art, aspect });
   const paperColour = pageColour(doc);
 
@@ -461,8 +544,10 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
   const paper = layer(doc, top, box, paperColour);
   paper.style.setProperty("opacity", "0");
   const cover = layer(doc, top, box);
+  cover.style.setProperty("overflow", "hidden");
+  const unclip = unclipLayer(doc, cover);
   fitArt(art, box);
-  cover.appendChild(art);
+  unclip.appendChild(art);
   for (const el of [paper, scrim]) el.style.setProperty("transition", "background-color 120ms linear");
   const scrimIn = fade(scrim, 0, 1, OPEN_MS * SCRIM_SHARE, 0, EASE);
   scrimIn.currentTime = FIRST_FRAME_MS;
@@ -516,13 +601,10 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
   // that box is elsewhere, the cover glides onto it first.
   const aimed = predictPaper(viewportOf(doc), aspect, readLastPaper(win));
   const aimedCover = coverOnPaper(aimed, aspect);
-  fitArt(art, aimedCover);
-  const moves = [
-    fly(paper, aimed, box, "in", OPEN_MS),
-    fly(cover, aimedCover, box, "in", OPEN_MS),
-    fadeEarly(paper, 0, 1, OPEN_MS, PAPER_IN_SHARE),
-  ];
-  for (const a of moves) a.currentTime = FIRST_FRAME_MS;
+  let paperMove = fly(paper, aimed, box, "in", OPEN_MS);
+  let [coverMove, unclipMove] = flyCover(cover, unclip, art, aimedCover, box, artBox, "in", OPEN_MS);
+  const paperFade = fadeEarly(paper, 0, 1, OPEN_MS, PAPER_IN_SHARE);
+  for (const a of [paperMove, coverMove, unclipMove, paperFade]) a.currentTime = FIRST_FRAME_MS;
   let landsAt = win.performance.now() + OPEN_MS - FIRST_FRAME_MS;
   let moved = false;
   let settled: Rect | null | undefined;
@@ -542,11 +624,12 @@ export function beginBookOpen(path: string | null, { doc = globalThis.document }
     const ms = Math.max(CORRECT_MS, landsAt - win.performance.now());
     const paperNow = rectOf(paper);
     const coverNow = rectOf(cover);
-    moves[0].cancel();
-    moves[1].cancel();
-    fitArt(art, onPaper);
-    fly(paper, target, paperNow, "in", ms);
-    fly(cover, onPaper, coverNow, "in", ms);
+    const artNow = rectOf(art);
+    paperMove.cancel();
+    coverMove.cancel();
+    unclipMove.cancel();
+    paperMove = fly(paper, target, paperNow, "in", ms);
+    [coverMove, unclipMove] = flyCover(cover, unclip, art, onPaper, coverNow, artNow, "in", ms);
     win.clearTimeout(landing);
     moved = false;
     landsAt = win.performance.now() + ms;
@@ -657,8 +740,10 @@ export function closeBookToCover(
   const paper = layer(doc, top, page.paper, page.paperColour);
   const onPaper = coverOnPaper(page.paper, memory.aspect);
   const cover = layer(doc, top, onPaper);
+  cover.style.setProperty("overflow", "hidden");
+  const unclip = unclipLayer(doc, cover);
   fitArt(memory.art, onPaper);
-  cover.appendChild(memory.art);
+  unclip.appendChild(memory.art);
   // The page dissolves into its paper, and the cover comes up on it.
   const outMs = CLOSE_MS * CONTENT_OUT_SHARE;
   const scrimIn = fade(scrim, 0, 1, outMs);
@@ -701,9 +786,10 @@ export function closeBookToCover(
     host = shot.host;
     host.style.setProperty("visibility", "hidden");
     const ms = CLOSE_MS - outMs;
+    const artTarget = coverArtBox(shot.box, memory.aspect);
     const moves = [
       fly(paper, page.paper, shot.box, "out", ms),
-      fly(cover, onPaper, shot.box, "out", ms),
+      ...flyCover(cover, unclip, memory.art, onPaper, shot.box, artTarget, "out", ms),
       fade(scrim, 1, 0, ms, 0, EASE),
     ];
     void Promise.all(moves.map((a) => a.finished)).then(finish, finish);
@@ -717,7 +803,7 @@ export function closeBookToCover(
     let tries = 0;
     const look = () => {
       if (over) return;
-      const cell = coverCell(doc, path);
+      const cell = coverCell(doc, path, "close");
       if (cell || ++tries > CELL_WAIT_FRAMES) land(cell);
       else win.requestAnimationFrame(look);
     };
