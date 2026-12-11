@@ -19,7 +19,6 @@
 // so the underline is a door into it from the start; closing it with nothing
 // asked takes both away again.
 
-import { resolveBookThread } from "../../../../reading/session/book-thread";
 import { callPreviews } from "../../../../soul/voice/live/call-transcript";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../../i18n";
@@ -30,14 +29,12 @@ import type { Annotation, ViewStats } from "../../../../platform/app/reader-cont
 import type { Settings } from "../../../../platform/app/settings";
 import type { Topic } from "../../../../platform/app/topics";
 import type { FlowReaderView } from "../../../../reading/epub/flow/flow-contract";
-import type { TopPassage } from "../../../../platform/app/reader-contract";
 import { findFigureById, renderFigure, type Figure, type FiguresIndex } from "../../../../reading/figures";
 import { bookTextNotice, bookTextState } from "../../../../reading/intents";
 import type { Citation } from "../../../../reading/prep";
 import type { PrepPipeline } from "../../../../reading/prep/papers/pipeline";
 import { lessonDot, seenReplyTs, type LessonDot } from "../../../../reading/session/lesson-dot";
-import { latestReadingHere } from "../../../../reading/session/reading-here";
-import { enterLesson } from "../../chat/call/enter-lesson";
+import { enterBookLesson, resolveBookThread } from "../../../../reading/session/lesson-entry";
 import { createThread, getThread, loadThreads } from "../../../../platform/app/threads";
 import {
   citationLogDetail,
@@ -88,8 +85,6 @@ export interface BookLessonArgs {
   marksRef: { readonly current: readonly Annotation[] };
   removeMark(id: string): void;
   gate: ViewGate<FlowReaderView>;
-  // The column's reading of the top of the screen, while it is up.
-  topPassage(): TopPassage | null;
   // A conversation to open over the page once the book is up: a box card followed.
   openThreadId?: string;
 }
@@ -155,10 +150,6 @@ export function useBookLesson(args: BookLessonArgs) {
     failureInline: true,
     removeMark,
     settingsRef: args.settingsRef,
-    // The lesson entered from the page quizzes, as the iPad's does
-    // (platform/app/context.ts); the page is on this screen, so it is not the
-    // phone PDF lesson's "phone".
-    form: "lesson",
     toDisplay: (msgs) => msgs.map(rehydrateMessage),
     newRow: (row) => row,
     cards: { id: nextCardId },
@@ -220,36 +211,16 @@ export function useBookLesson(args: BookLessonArgs) {
   // Learn: the book's thread, read from its file on every press
   // (book-thread.ts), or the book's call already open behind the page. A
   // passage's conversation in the slot is not the lesson: Learn replaces it.
-  //
-  // It brings the passage at the top of the page in with it, the way the iPad's
-  // book button does (ui/components/chat/call/enter-lesson.ts); a second press
-  // without reading on reopens the lesson and adds nothing.
-  const statsRef = useRef(args.stats);
-  statsRef.current = args.stats;
   const learn = useCallback(() => {
     const id = bookIdRef.current;
     if (!id) return;
-    const stats = statsRef.current;
-    return enterLesson(
+    return enterBookLesson(
+      { bookId: id, cancelled: () => bookIdRef.current !== id },
       {
-        bookId: id,
-        pageIndex: stats ? stats.pageIndex : null,
-        pageLabel: stats?.pageLabel ?? null,
-        fulltext: fulltextRef.current,
-        topInset: 0,
-        topPassage: args.topPassage(),
-        pane: null,
-        stage: () => document.querySelector("[data-lesson-stage]"),
-        cancelled: () => bookIdRef.current !== id,
-      },
-      {
-        openBookCall: () => {
-          const c = sessionRef.current.current();
-          return isBookLesson(c) ? c : null;
-        },
+        resolveBookThread,
+        hasOpenBookCall: () => isBookLesson(sessionRef.current.current()),
         showOpenCall: showChat,
-        reopenThread: (thread, bring) => reopenThread(thread, { view: "chat-main", anchor: { x: 0, y: 0 } }, bring),
-        send: (text, extra) => sessionRef.current.send(text, extra),
+        openThread: (thread) => reopenThread(thread, { view: "chat-main", anchor: { x: 0, y: 0 } }),
         unreadable: () => pushToast("warn", t("phone.bookLessonHook.threadsUnreadable")),
       },
     );
@@ -388,9 +359,6 @@ export function useBookLesson(args: BookLessonArgs) {
     retry: lesson.retry,
     streaming: call ? replyStreaming(call.messages) : false,
     focus: focus ? { ...focus, onClear: clearFocus } : null,
-    // Where the reader last brought the lesson in from the page: the focus line
-    // says that when there is one.
-    here: call?.isBook ? latestReadingHere(call.messages) : null,
     note: bookTextNotice(bookTextState(fulltext, pending)),
     onCitation,
     figureHost,

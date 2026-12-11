@@ -60,12 +60,9 @@ export interface ReadingContext {
   aside?: { from: "chat" | "mark" };
   // Which shell the turn was taken in. Absent is the desk and the iPad, where
   // the reader has the pages in front of them; "phone" is the lesson (docs/74),
-  // where there is no page on screen at all. "lesson" is the same lesson on a
-  // reader that does draw the page — the book's thread on the iPad, the desk
-  // and the phone's EPUB, entered from the page (reading/session/lesson-entry.ts):
-  // it quizzes the way the phone does and keeps the page. It changes the
-  // teaching discipline and nothing else about the assembly.
-  form?: "phone" | "lesson";
+  // where there is no page on screen at all. It changes the teaching discipline
+  // and nothing else about the assembly.
+  form?: "phone";
   aiLanguage?: AiLanguage;
 
   // --- the stable half, in cache order (docs/09) ---
@@ -155,11 +152,10 @@ function booklistLine(m: BooklistItem): string {
 // "what is an attention head" deserves the long answer inside a marked passage,
 // and "how many pages is chapter 3" deserves one line at book level.
 //
-// `quiz` is the lesson (docs/74), on the phone or entered from the page: every
-// stop ends on a question. `phone` is the lesson on a phone: the reader opened
-// a PDF that the phone will not render, so there is no page beside the answer —
-// the words are the whole of it, which is the figure rule below.
-function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): string[] {
+// `phone` is the lesson on a phone (docs/74): the reader opened a PDF that the
+// phone will not render, so there is no page beside the answer — the words are
+// the whole of it. Two things follow, and they follow only here.
+function teachingRules(bookLevel: boolean, phone: boolean): string[] {
   const lines = [
     "How to answer:",
     bookLevel
@@ -169,9 +165,8 @@ function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): strin
     "  line. Neither the door they came in by nor the size of what you were handed",
     "  decides this.",
     "- Teach one step at a time. While they are learning something new, an answer",
-    "  makes one point, with at most one small worked example, and stops there; a",
-    "  short check question is fine. A point that needs more steps is built over",
-    "  several turns, not in one answer.",
+    "  makes one point, with at most one small worked example, and stops there. A",
+    "  point that needs more steps is built over several turns, not in one answer.",
     "- When they say they don't understand, go shorter: find the one idea they are",
     "  missing and explain only that, not everything again.",
     "- Follow the book's own structure when you walk through it; it is the syllabus.",
@@ -180,9 +175,9 @@ function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): strin
     "  answer.",
     "- Build on what this conversation already set up. When the reader is stuck on",
     "  something an earlier answer here gave an example for, explain it with that",
-    "  same example, not a new one. If your last answer ended on a question they",
-    "  have not answered, pick it up — work it through as the explanation — rather",
-    "  than dropping it.",
+    "  same example, not a new one; if they say they don't follow and your last",
+    "  answer ended on a question they have not answered, work it through as the",
+    "  explanation, and if they ask about something else, drop it.",
   ];
   if (bookLevel) {
     // The teaching discipline that follows from the premise stated above: they
@@ -201,7 +196,7 @@ function teachingRules(bookLevel: boolean, quiz: boolean, phone: boolean): strin
     // which is what was dropped in 2026-08-19 and is still dropped everywhere
     // the reader has the book in front of them.
     lines.push(
-      ...(quiz
+      ...(phone
         ? [
             "- End each stop with one real question about what you just taught — one that",
             "  they can only answer if they followed it. Ask it and stop; wait for the",
@@ -277,7 +272,6 @@ function citationRules(citePaperSlugs: boolean): string[] {
 export function buildSystemPrompt(ctx: ReadingContext): string {
   const bookLevel = ctx.bookLevel === true;
   const phone = ctx.form === "phone";
-  const quiz = phone || ctx.form === "lesson";
   const blocks: string[] = [];
   const push = (text: string | null | undefined): void => {
     const t = (text ?? "").trim();
@@ -317,7 +311,7 @@ export function buildSystemPrompt(ctx: ReadingContext): string {
     ).join("\n"),
   );
   push(
-    [...teachingRules(bookLevel, quiz, phone), ...citationRules(ctx.citePaperSlugs === true)].join("\n"),
+    [...teachingRules(bookLevel, phone), ...citationRules(ctx.citePaperSlugs === true)].join("\n"),
   );
 
   const toolList = toolLines(ctx.toolNames ?? []);

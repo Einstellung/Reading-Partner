@@ -66,7 +66,6 @@ import { readerChromeClass, useReaderChrome } from "./ui/components/reader/use-r
 import { toggleReaderPanel } from "./ui/components/reader/reader-panel-transition";
 import { overlayLayerOpen } from "./ui/components/base/overlay-layer";
 import { inertWhen } from "./ui/components/base/presence";
-import { measureSafeAreaInsets } from "./ui/components/base/safe-area";
 import {
   beginBookOpen,
   closeBookToCover,
@@ -93,11 +92,7 @@ import { asideReturnable } from "./reading/aside";
 import { markExcerpt } from "./reading/turn/reopen";
 import { asideIntents, bookTextNotice, bookTextState, openingIntents } from "./reading/intents";
 import type { ReadingTurnContext } from "./reading/desk";
-import { registerLessonDoor } from "./reading/session/lesson-entry";
-import { latestReadingHere } from "./reading/session/reading-here";
-import { enterLesson } from "./ui/components/chat/call/enter-lesson";
-import LessonChips from "./ui/components/chat/call/LessonChips";
-import { readingHereFocus } from "./ui/components/chat/call/lesson-focus";
+import { enterBookLesson, registerLessonDoor, resolveBookThread } from "./reading/session/lesson-entry";
 import { closeBook } from "./reading/session/close-book";
 import { useCall } from "./reading/session/use-call";
 import { readingTurnContext } from "./reading/session/turn-context";
@@ -613,10 +608,6 @@ export default function App() {
     pushToast,
     removeMark: removeAnnotation,
     settingsRef,
-    // The book's thread is the lesson entered from the page, which quizzes
-    // (platform/app/context.ts); a mark's conversation is not bookLevel and is
-    // untouched by it.
-    form: "lesson",
     toDisplay: toDisplayMessages,
     newRow: (row) => row,
     // The card channel. Card parts are this layer's, so the session is handed
@@ -1184,40 +1175,26 @@ export default function App() {
     // a document nobody has marked (docs/09). Fire-and-forget and off the
     // conversation's path: the lecture never waits for prepared material.
     onEntryPrepTrigger();
-    // The lesson, with the passage at the top of the page brought in
-    // (ui/components/chat/call/enter-lesson.ts). Lumen pressed over the page
+    // The book-level classroom: opens the book's persistent thread without
+    // scraping or sending a passage off the page. Lumen pressed over the page
     // comes here too (registerLessonDoor below).
-    const stats = statsRef.current;
-    return enterLesson(
+    return enterBookLesson(
+      { bookId, cancelled: () => bookIdRef.current !== bookId },
       {
-        bookId,
-        pageIndex: stats ? stats.pageIndex : null,
-        pageLabel: stats?.pageLabel ?? null,
-        fulltext: currentFulltextRef.current,
-        topInset: measureSafeAreaInsets().top + 56, // status bar + floating top bar's band (reader/use-reader-chrome.ts, h-14)
-        topPassage: viewRef.current ? viewRef.current.topPassage : null,
-        pane: document.querySelector("[data-reader-pane]"),
-        stage: () => document.querySelector("[data-lesson-stage]"),
-        cancelled: () => bookIdRef.current !== bookId,
-      },
-      {
-        openBookCall: () => {
-          const c = currentCall();
-          return isBookLesson(c) ? c : null;
-        },
+        resolveBookThread,
+        hasOpenBookCall: () => isBookLesson(currentCall()),
         showOpenCall: () => {
           setPopup(null);
           showChatMain();
         },
-        reopenThread: (thread, bring) => {
+        openThread: (thread) => {
           setPopup(null);
-          reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } }, bring);
+          reopenThreadCall(thread, { view: "chat-main", anchor: { x: 0, y: 0 } });
         },
-        send: sendCallMessage,
         unreadable: () => pushToast("warn", t("shell.toast.conversationsUnloadable")),
       },
     );
-  }, [reopenThreadCall, pushToast, onEntryPrepTrigger, t, currentCall, showChatMain, sendCallMessage]);
+  }, [reopenThreadCall, pushToast, onEntryPrepTrigger, t, currentCall, showChatMain]);
 
   const closeReader = useCallback(() => {
     closeBookToCover(openingGate.current(), () => closeBook(readerShell, bookIdRef.current, docIdRef.current));
@@ -1381,7 +1358,7 @@ export default function App() {
   const readerVoiceThread = visibleReaderVoiceConversation(
     call,
     { bookId: bookIdRef.current, docId: docIdRef.current },
-    !!focusChapter || !!(call && latestReadingHere(call.messages)),
+    !!focusChapter,
   );
   const readerVoiceConversation = call && readerVoiceThread ? {
     ...readerVoiceThread,
@@ -1863,7 +1840,7 @@ export default function App() {
         {/* chat-main: chat takes the whole window over the still-mounted reader
             (z-cover, reading state kept), reading shrinks to the corner card. */}
         {call?.view === "chat-main" && (
-          <div className={`${LESSON_COVER_CLASS} z-40`} data-lesson-stage>
+          <div className={`${LESSON_COVER_CLASS} z-40`}>
             <CallView
               messages={chatBox.messages}
               voiceThread={readerVoiceThread}
@@ -1897,13 +1874,10 @@ export default function App() {
               onCardAction={onCardAction}
               chapterFocus={
                 // A side conversation has no chapter of its own — it reads the
-                // one its parent is parked on. The lesson says where the
-                // reader last brought it in from the page, when they have.
+                // one its parent is parked on.
                 call.aside
                   ? null
-                  : call.isBook && latestReadingHere(call.messages)
-                    ? { chapter: readingHereFocus(latestReadingHere(call.messages)!), preparing: sidebarBusy }
-                    : {
+                  : {
                       // The chapter as the book names it: `number` is parsed
                       // out of the title, so the title already carries it.
                       // Absent when the conversation has not settled on one,
@@ -1944,9 +1918,6 @@ export default function App() {
               voice={callVoice}
               stickKey={call.threadId}
               hostBar
-              // The lesson's two standing chips (docs/74), on the book's
-              // thread and not on an aside off it.
-              footer={call.isBook && !call.aside ? <LessonChips onSend={sendCallMessage} /> : undefined}
             />
           </div>
         )}

@@ -193,7 +193,6 @@ export default function PhoneReader(props: {
     marksRef,
     removeMark,
     gate,
-    topPassage: () => viewRef.current?.topPassage ?? null,
   });
   // Lumen pressed over the page is Learn (reading/session/lesson-entry.ts).
   const { learn } = lesson;
@@ -316,7 +315,7 @@ export default function PhoneReader(props: {
   const sendInBook = lesson.sendInBook;
   useEffect(() => registerPhoneVoiceThread(bookId, sendInBook), [bookId, sendInBook]);
   const conversationId = lesson.onScreen ? call?.threadId : undefined;
-  const conversationKind = call?.aside ? "aside" : call?.isBook ? (lesson.here || lesson.focus ? "lesson" : "book") : "mark";
+  const conversationKind = call?.aside ? "aside" : call?.isBook ? (lesson.focus ? "lesson" : "book") : "mark";
   const voiceCallRef = useRef(call);
   voiceCallRef.current = call;
   const { onVoiceConversation } = props;

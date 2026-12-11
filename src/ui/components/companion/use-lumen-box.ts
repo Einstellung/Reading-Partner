@@ -66,7 +66,7 @@ export function useLumenBox({
         break;
       case "open-lesson":
         if (openLessonDoor(box.items.length ? (result) => {
-          if (result === "brought" || result === "reopened") setPending({ bookId, box, opening: true });
+          if (result === "reopened") setPending({ bookId, box, opening: true });
         } : undefined)) break;
         // A reader that has not opened yet uses the door until its lesson is available.
         openDoor();

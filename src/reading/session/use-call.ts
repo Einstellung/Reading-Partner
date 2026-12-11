@@ -150,21 +150,11 @@ export interface CallHost<M extends CallRow, I extends StagedImage> extends Call
   // Deleting a conversation takes its anchoring AI-pen mark with it, through the
   // shell's one deletion path so the file, the map and sync stay in agreement.
   removeMark(annotationId: string): void;
-  // The teaching discipline of this surface's turns (platform/app/context.ts).
-  // "lesson": the book's thread is the lesson entered from the page, which
-  // quizzes. Absent = the desk's.
-  form?: "lesson";
 }
 
 // What a reader's line can carry besides its text.
 export interface SendExtra {
   readingHere?: ReadingHere;
-}
-
-// A passage to send into a conversation once it is open (reopenThread).
-export interface Bring {
-  text: string;
-  readingHere: ReadingHere;
 }
 
 // A conversation about to be opened: everything but the rows, which come from
@@ -196,12 +186,10 @@ export interface CallController<M extends CallRow, I extends StagedImage> {
   openThread(call: OpeningCall<M>, stored: ThreadMessage[]): void;
   // Open a conversation that already exists, as itself. The record says which
   // of the three kinds it is and what it is anchored on (reading/reopen.ts);
-  // the door only says where on screen it opens.
-  // `bring` is a reader's line sent into it as soon as both it and the call are
-  // up: the passage a lesson entry brought (reading/session/lesson-entry.ts),
-  // which may still be being read off the page when the door opens. Null sends
-  // nothing.
-  reopenThread(thread: Thread, at: ReopenAt, bring?: { text: string; readingHere?: ReadingHere } | Promise<Bring | null>): void;
+  // the door only says where on screen it opens. `initialSend` sends a line
+  // into the conversation once React has drawn it (used when a voice call logs
+  // into a book thread that was not open yet).
+  reopenThread(thread: Thread, at: ReopenAt, initialSend?: { text: string }): void;
   /** Start keeping an aside once the reader speaks into it. */
   ensureAsideRecord(call: CallState<M>): void;
   // Step out of the book-level conversation into a side one on a span of one of
@@ -324,21 +312,16 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // the file has not caught up yet (writeAsideReceipt); keyed by thread and
   // dropped with the thread.
   const firstAskRef = useRef(new Map<string, string>());
+  const pendingSendRef = useRef<{ threadId: string; text: string } | null>(null);
 
-  // A passage on its way into a conversation being opened (reopenThread's
-  // `bring`): whichever of the two arrives second sends it. `opened` is the call
-  // having been drawn; a call that was drawn and then left drops the passage.
-  const bringRef = useRef<{ threadId: string; bring: { text: string; readingHere?: ReadingHere } | null; opened: boolean } | null>(null);
   useEffect(() => {
     callViewRef.current = call?.view ?? "none";
     callRef.current = call;
-    const pending = bringRef.current;
-    if (pending && call?.threadId === pending.threadId) {
-      if (pending.bring) {
-        bringRef.current = null;
-        sendRef.current(pending.bring.text, { readingHere: pending.bring.readingHere });
-      } else pending.opened = true;
-    } else if (pending?.opened) bringRef.current = null;
+    const pendingSend = pendingSendRef.current;
+    if (pendingSend) {
+      pendingSendRef.current = null;
+      if (call?.threadId === pendingSend.threadId) sendRef.current(pendingSend.text);
+    }
     // The composer shows the open conversation's own staging, and nothing when
     // no call is open. This runs on every call change, so switching threads and
     // hanging up both land here; the store hands back the same list identity
@@ -807,7 +790,6 @@ export function useCall<M extends CallRow, I extends StagedImage>(
         distillAnnotations,
         onSupplement: () => shapes.current.onSupplement?.(),
         onSupplementGone: (hash) => shapes.current.onSupplementGone?.(hash),
-        ...(shapes.current.form ? { form: shapes.current.form } : {}),
         signal: controller.signal,
       });
       if (!turn || controller.signal.aborted) {
@@ -1034,28 +1016,9 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // a mark on a reply, a trace row, a receipt chip, the top bar's blackboard.
   // None of them decides what the conversation is — the record does.
   const reopenThread = useCallback(
-    (thread: Thread, at: ReopenAt, bring?: { text: string; readingHere?: ReadingHere } | Promise<Bring | null>) => {
+    (thread: Thread, at: ReopenAt, initialSend?: { text: string }) => {
       const opening = reopenCall(thread, markExcerpt(annsRef.current.get(thread.annotationId)), at.parentView);
-      // Sent once the call is up (the effect that settles callRef): send reads
-      // the open call, and this one is not open until React has drawn it.
-      const entry = bring ? { threadId: thread.id, bring: null as { text: string; readingHere?: ReadingHere } | null, opened: false } : null;
-      bringRef.current = entry;
-      if (entry) {
-        void Promise.resolve(bring).then(
-          (b) => {
-            if (bringRef.current !== entry) return;
-            if (!b) bringRef.current = null;
-            else if (!entry.opened) entry.bring = b;
-            else {
-              bringRef.current = null;
-              if (callRef.current?.threadId === entry.threadId) sendRef.current(b.text, { readingHere: b.readingHere });
-            }
-          },
-          () => {
-            if (bringRef.current === entry) bringRef.current = null;
-          },
-        );
-      }
+      pendingSendRef.current = initialSend ? { threadId: thread.id, text: initialSend.text } : null;
       openThread({ ...opening, view: at.view, anchor: at.anchor }, thread.messages);
     },
     [annsRef, openThread],
