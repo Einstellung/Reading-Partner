@@ -22,6 +22,7 @@ import {
   QuoteCheckContext,
 } from "../../markdown/Markdown";
 import { PHONE_ROW_PX } from "../../companion/phone-row";
+import { BLEED_STYLE, SAFE_BOTTOM } from "../reader/safe-frame";
 import { useReaderChatBox, type ReaderBoxBinding } from "../../companion/use-chat-box";
 import { Button } from "../../ui/button";
 import type { BookLesson } from "./use-book-lesson";
@@ -76,11 +77,17 @@ export default function PhoneBookLesson(props: {
     <PrepSlugContext.Provider value={lesson.sources}>
     <FigureContext.Provider value={lesson.figureHost}>
     <QuoteCheckContext.Provider value={lesson.quoteCheck}>
-      <div className="absolute inset-0 z-10 bg-black/25" data-testid="lesson-scrim" onClick={lesson.back} />
+      <div className="absolute z-10 bg-black/25" style={BLEED_STYLE} data-testid="lesson-scrim" onClick={lesson.back} />
       <div
-        className="absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-chat-surface shadow-[0_-8px_30px_rgba(0,0,0,0.14)]"
+        className="absolute inset-x-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-chat-surface shadow-[0_-8px_30px_rgba(0,0,0,0.14)]"
         // Clear of Lumen's row above it; his call circle or card stands over it (companion/phone-row.ts).
-        style={{ height: `min(85%, calc(100% - ${PHONE_ROW_PX}px))` }}
+        // The sheet's paper runs on under the home indicator and pads itself by
+        // it, as the shell's p-safe did when the sheet stopped above it.
+        style={{
+          height: `calc(min(85%, 100% - ${PHONE_ROW_PX}px) + ${SAFE_BOTTOM})`,
+          bottom: `calc(-1 * ${SAFE_BOTTOM})`,
+          paddingBottom: SAFE_BOTTOM,
+        }}
         aria-label={t("phone.bookLesson.ariaLabel")}
       >
         <CallView

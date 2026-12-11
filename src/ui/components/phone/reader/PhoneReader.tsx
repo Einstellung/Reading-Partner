@@ -37,6 +37,7 @@ import {
   type FlowDisplay,
 } from "../../../../reading/epub/flow/flow-display";
 import { EDGE_ZONE } from "../gesture/edge-back-gesture";
+import { SAFE_FRAME_STYLE } from "./safe-frame";
 import { pageMarks } from "../../../../platform/app/reader-contract";
 import { browserPrefStore } from "../../base/pref-store";
 import { followThemeUntilChosen, hasStoredDisplay } from "./initial-display";
@@ -355,7 +356,6 @@ export default function PhoneReader(props: {
         column's: the dark one redefines the tokens the bars and the sheets are
         drawn from (styles.css), and the other three leave them alone. */}
     <div
-      ref={screenRef}
       // data-book-frame: the page a cover flies to and back from
       // (reader/book-flight/flight.ts), as the desktop's reading frame is.
       className="absolute inset-0 overflow-hidden bg-background"
@@ -368,6 +368,10 @@ export default function PhoneReader(props: {
       // place and its layout, so a citation can be found and marked in it.
       aria-hidden={lesson.onScreen || undefined}
     >
+      {/* The paper runs full-bleed behind the notch and the home indicator,
+          as the iPad's page does; everything that is read or pressed stands in
+          the safe frame, which is where the shell's p-safe used to put it. */}
+      <div ref={screenRef} className="absolute" style={SAFE_FRAME_STYLE}>
       {/* The paged view leaves a strip at the foot for the page line; the
           scrolled column runs under it. */}
       <div
@@ -525,16 +529,19 @@ export default function PhoneReader(props: {
         onOpenChange={(open) => setPanel(open ? "display" : null)}
         onChange={changeDisplay}
       />
+      </div>
     </div>
 
     {lesson.onScreen && (
-      <PhoneBookLesson
-        bookId={bookId}
-        title={name}
-        lesson={lesson}
-        quote={quote}
-        boxTapRef={props.boxTapRef}
-      />
+      <div className="absolute" style={SAFE_FRAME_STYLE}>
+        <PhoneBookLesson
+          bookId={bookId}
+          title={name}
+          lesson={lesson}
+          quote={quote}
+          boxTapRef={props.boxTapRef}
+        />
+      </div>
     )}
     </div>
   );

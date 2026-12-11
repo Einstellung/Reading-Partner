@@ -347,8 +347,11 @@ export default function PhoneApp({
     // the screen. Only ever visible while a gesture or its animation is running.
     <KeyboardShell className="relative h-full overflow-hidden bg-muted-soft">
       {/* p-safe: the notch and the home indicator (viewport-fit=cover). Fixed
-          overlays are not covered by it and pad themselves — docs/pitfall/74. */}
-      <div ref={surfaceRef} className="flex h-full flex-col bg-background p-safe">
+          overlays are not covered by it and pad themselves — docs/pitfall/74.
+          Not over a book: the page runs full-bleed behind them, as on the
+          iPad, and the reader keeps its own controls inside the insets
+          (phone/reader/safe-frame.ts). */}
+      <div ref={surfaceRef} className={cn("flex h-full flex-col bg-background", !inReader && "p-safe")}>
         {/* No shell header: every screen carries its own top bar, and a second
             one above them would cost a phone a line of reading height for
             nothing. */}
