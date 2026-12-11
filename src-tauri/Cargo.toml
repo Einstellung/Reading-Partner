@@ -1,6 +1,6 @@
 [package]
 name = "reading-partner"
-version = "0.30.12"
+version = "0.30.13"
 description = "AI reading partner"
 authors = ["Reading-Partner"]
 edition = "2021"
