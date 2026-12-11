@@ -38,6 +38,7 @@ import { markupSelectionHandler, type MarkupSelectionState } from "./markup-sele
 import { PAGE_FRAME } from "./page-frame";
 import { PAGE_WASH_GROUP_STYLE, PAGE_WASH_STYLE } from "./page-wash";
 import { attachTouchRouter } from "./gesture/attach-touch";
+import { attachWheelTurn } from "./gesture/wheel-turn";
 import { attachWheelZoom } from "./gesture/wheel-zoom";
 import { perfMark, wireEngine } from "./wire-engine";
 import { FINGER_PAGE_ATTR } from "./pdf-select";
@@ -272,6 +273,43 @@ function WheelZoomInput({ documentId }: { documentId: string }): ReactNode {
       detach?.();
     };
   }, [documentId, vpRef, zoom]);
+  return null;
+}
+
+// Trackpad / mouse-wheel page turning in paged (horizontal flip) mode, so a
+// desktop user who turns on Paged flip can flip with vertical or horizontal
+// wheel gestures (wheel-turn.ts). Inert in vertical mode or while zoomed in.
+function WheelTurnInput({ ctx }: { ctx: React.MutableRefObject<PagedGestureCtx> }): ReactNode {
+  const vpRef = useViewportElement();
+  useEffect(() => {
+    let raf = 0;
+    let detach: (() => void) | null = null;
+    const waitForViewport = () => {
+      const el = vpRef?.current;
+      if (el) {
+        detach = attachWheelTurn(el, {
+          isPaged: () => ctx.current.paged,
+          isZoomedIn: () => ctx.current.zoomedIn,
+          turn: (dir) => {
+            const s = ctx.current.scroll;
+            if (!s) return;
+            const cur = s.getCurrentPage();
+            const total = s.getTotalPages();
+            const next = Math.min(Math.max(cur + (dir === "next" ? 1 : -1), 1), total);
+            if (next !== cur) ctx.current.turnToPage?.(next);
+          },
+        });
+        return;
+      }
+      raf = requestAnimationFrame(waitForViewport);
+    };
+
+    waitForViewport();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      detach?.();
+    };
+  }, [ctx, vpRef]);
   return null;
 }
 
@@ -540,16 +578,19 @@ export default function EmbedPdfView(props: EmbedPdfViewProps): ReactNode {
               </ZoomGestureWrapper>
               <TouchInputRouter documentId={activeDocumentId} ctx={pagedRef} />
               <WheelZoomInput documentId={activeDocumentId} />
+              <WheelTurnInput ctx={pagedRef} />
             </Viewport>
           )
         }
       </EmbedPDF>
-      {/* The scroll indicator. Outside the scroll container on purpose: it
-          belongs to the frame, so the rubber band does not carry it off the
+      {/* The scroll indicator for touch-driven scrolling (coarse pointers).
+          Desktop uses the native scrollbar instead so the two never overlap.
+          Outside the scroll container so the rubber band does not carry it off
           screen. Non-interactive and invisible until something scrolls. */}
       <div
         ref={indicatorRef}
         aria-hidden
+        className="hidden coarse:block"
         style={{
           position: "absolute",
           top: 0,

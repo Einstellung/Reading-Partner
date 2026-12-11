@@ -19,12 +19,16 @@ import { PAGINATION_VERSION, acquireEpub, ensurePagination, preparePagination } 
 import { epubFigures } from "../figures/epub";
 import { clearFigureCache, ensureFigures, type FiguresIndex } from "../figures";
 import { seedReadingPosition } from "../reading-position";
+import type { ReadingLayout } from "../engine/layout-modes";
+import { browserLayoutStore, readBookLayout } from "./layout-pref";
 import type { ReaderShell } from "./shell";
 
 // What opening a book reads and starts. An argument, so the sequence can be run
 // on a fake filesystem; App passes nothing and gets the real one.
 export interface BookOpenIo {
   getViewState(bookId: string): Promise<ViewState | null>;
+  // Per-device reading layout (localStorage), never read from synced reading-state.json.
+  getLayout?(bookId: string): ReadingLayout | null;
   loadAnnotations(bookId: string): Promise<Annotation[]>;
   loadThreads(bookId: string): Promise<unknown>;
   // `stale` says the book was just laid out again, so a cache counted in its
@@ -45,6 +49,7 @@ export interface BookOpenIo {
 
 export const bookOpenIo: BookOpenIo = {
   getViewState,
+  getLayout: (bookId) => readBookLayout(browserLayoutStore(), bookId),
   loadAnnotations,
   loadThreads,
   // The full text is the ingest's function (reading/ingest/fulltext.ts): a link
@@ -95,12 +100,19 @@ export function cuttingStatus(done: number, total: number): string {
   return `Rendering… ${Math.min(done, total)}/${total}`;
 }
 
-// The state the reader is mounted with: what was saved, with a layout for a
-// book that never chose one, so it opens in the right mode on the first paint.
-export function openingViewState(saved: ViewState | null, page?: number): ViewState {
+// The state the reader is mounted with: the synced reading position, paired
+// with this device's own layout choice (defaulting to vertical continuous
+// scroll). A synced `layout` from another device (e.g. paged flip on iPad) is
+// ignored so it never traps a desktop trackpad in a horizontal strip.
+export function openingViewState(
+  saved: ViewState | null,
+  page?: number,
+  layout?: ReadingLayout | null,
+): ViewState {
+  const resolvedLayout = layout ?? DEFAULT_LAYOUT;
   const state = saved
-    ? { ...saved, layout: saved.layout ?? DEFAULT_LAYOUT }
-    : ({ pageIndex: 0, scale: "auto", scrollMode: 0, layout: DEFAULT_LAYOUT } as ViewState);
+    ? { ...saved, layout: resolvedLayout }
+    : ({ pageIndex: 0, scale: "auto", scrollMode: 0, layout: resolvedLayout } as ViewState);
   if (page === undefined) return state;
   // The old EPUB fragment or PDF offset belongs to the resumed page.
   const { cfi: _cfi, pageX: _x, pageY: _y, ...rest } = state;
@@ -270,7 +282,7 @@ async function openDocument(
     format,
     buffer,
     annotations: pageMarks(saved),
-    viewState: openingViewState(state, doc.page),
+    viewState: openingViewState(state, doc.page, io.getLayout?.(docId)),
   });
   shell.showTitle(name);
 }

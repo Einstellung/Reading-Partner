@@ -187,7 +187,7 @@ test("the marks that were read are what the pane is mounted with", async () => {
   expect(mounted.map((a) => a.id)).toEqual(["a"]);
 });
 
-test("a book that never chose a layout opens scrolling", () => {
+test("a book opens in this device's layout and ignores a synced layout from another device", () => {
   expect(openingViewState(null)).toEqual({
     pageIndex: 0,
     scale: "auto",
@@ -195,8 +195,13 @@ test("a book that never chose a layout opens scrolling", () => {
     layout: "vertical",
   });
   expect(openingViewState({ pageIndex: 4, scale: "auto", scrollMode: 0 } as ViewState).layout).toBe("vertical");
+  // Synced reading-state.json carrying paged flip from iPad must not trap Mac/PC in a horizontal strip.
   expect(
     openingViewState({ pageIndex: 4, scale: "auto", scrollMode: 0, layout: "paged" } as ViewState).layout,
+  ).toBe("vertical");
+  // Only this device's own layout preference selects paged mode.
+  expect(
+    openingViewState({ pageIndex: 4, scale: "auto", scrollMode: 0 } as ViewState, undefined, "paged").layout,
   ).toBe("paged");
 });
 
@@ -351,7 +356,7 @@ test("the cut says how far it has got, and says nothing it does not know", () =>
 test("an explicit discussion page clears the resumed EPUB fragment and in-page offsets", () => {
   expect(openingViewState({
     pageIndex: 4, scale: 2, scrollMode: 0, layout: "paged", cfi: "old", pageX: 100, pageY: 200,
-  }, 37)).toEqual({
+  }, 37, "paged")).toEqual({
     pageIndex: 36, scale: 2, scrollMode: 0, layout: "paged",
   });
 });

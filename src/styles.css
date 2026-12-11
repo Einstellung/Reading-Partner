@@ -1241,14 +1241,16 @@ html {
   overscroll-behavior-x: none;
 }
 
-/* No visible scrollbars anywhere. iOS already draws none; desktop browsers and
-   the demo frames would otherwise paint a classic gutter beside every scroll
-   region. Scrolling itself is untouched. */
-* {
-  scrollbar-width: none;
-}
-*::-webkit-scrollbar {
-  display: none;
+/* Hide native scrollbars only on touch (coarse-pointer) devices. Desktop keeps
+   native scrollbars so mouse and trackpad users can see and drag them; iOS and
+   iPadOS draw none anyway, and touch-emulated demo frames match. */
+@media (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* The faces an EPUB's pages are set in (docs/64). Shipped in public/fonts so

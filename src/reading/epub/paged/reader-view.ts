@@ -30,6 +30,7 @@ import { LAYOUT_SETTINGS, type ReadingLayout } from "../../engine/layout-modes";
 import { PAGE_FRAME } from "../../engine/page-frame";
 import { attachTouchRouter } from "../../engine/gesture/attach-touch";
 import { attachPinchZoom } from "../../engine/gesture/pinch-zoom";
+import { attachWheelTurn } from "../../engine/gesture/wheel-turn";
 import { attachWheelZoom } from "../../engine/gesture/wheel-zoom";
 import type { PagedGestureCtx } from "../../engine/gesture/context";
 import { acquireEpub, ensurePagination, releaseEpub } from "../book-cache";
@@ -668,6 +669,11 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     currentZoom: () => scale,
     requestZoom: (level, centre) => zoomTo(level, centre),
   });
+  const detachWheelTurn = attachWheelTurn(scroller, {
+    isPaged: () => layout === "paged",
+    isZoomedIn: () => gestures.zoomedIn,
+    turn: (direction) => controller.turn(direction),
+  });
   const detachPinch = attachPinchZoom(scroller, {
     currentScale: () => scale,
     requestScale: (next, centre) => zoomTo(next, centre),
@@ -808,6 +814,7 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
       marks.pointerCancel();
       marks.clearSelection();
       detachPinch();
+      detachWheelTurn();
       detachWheel();
       detachTouch();
       observer.disconnect();

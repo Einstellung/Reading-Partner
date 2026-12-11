@@ -113,6 +113,7 @@ import { BookNotHere, resolveBookSource, topicForOpen } from "./reading/session/
 import { fileSharedBook, watchSharedBooks } from "./reading/session/shared-file";
 import type { ReaderShell } from "./reading/session/shell";
 import { keepReadingPosition } from "./reading/reading-position";
+import { browserLayoutStore, writeBookLayout } from "./reading/session/layout-pref";
 import { Button } from "./ui/components/ui/button";
 import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import LibraryScreen from "./ui/components/library/LibraryScreen";
@@ -516,12 +517,15 @@ export default function App() {
   }, [refreshTopics]);
   useBackgroundServices({ form: "desktop", settingsRef, onShelfPulled });
 
-  // The reader moved. The debounce, the flush on the way out and the failure
-  // that must not be silent (pitfall 09) are all reading-position.ts's.
+  // The reader moved. Layout stays on this device (localStorage) so paged flip
+  // on an iPad never switches a Mac/PC into a horizontal strip; the synced
+  // reading position carries only page/offset/scale/cfi.
   const persist = useCallback((state: ViewState) => {
     const docId = docIdRef.current;
     if (!docId) return;
-    keepReadingPosition(docId, state);
+    if (state.layout) writeBookLayout(browserLayoutStore(), docId, state.layout);
+    const { layout: _layout, ...synced } = state;
+    keepReadingPosition(docId, synced);
   }, []);
 
   // The marks on the book (docs/02): the map every callback reads, the drawer's
