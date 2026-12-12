@@ -464,6 +464,18 @@ test("an update to a row that is not on screen changes nothing", () => {
   expect(reduce(open, { type: "row-updated", threadId: "other", row: ai(2, "because!", { id: "t-mine" }) })).toBe(open);
 });
 
+test("a dictation update keeps the original row's display images", () => {
+  const row: Row = { ...user(1, "ASR"), id: "dictated", images: [{ data: "abc", mediaType: "image/png" }] };
+  const open = call({ messages: [row] });
+  const next = reduce(open, {
+    type: "row-updated",
+    threadId: "t1",
+    row: { ...user(1, "Corrected"), id: "dictated" },
+    preserveImages: true,
+  });
+  expect(next?.messages).toEqual([{ ...row, text: "Corrected" }]);
+});
+
 test("the stop button keeps the half sentence as a finished row", () => {
   const open = call({
     messages: [ai(1, "half a sen", { streaming: true, tools: [{ name: "s", label: "S", state: "running" }] })],

@@ -8,7 +8,7 @@ import { type Message } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { createModels, type MutableModels } from "@earendil-works/pi-ai/models";
 import { fauxProvider, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { durableSqliteSize, openDurableSqlite, removeDurableSqlite } from "../../../../src/platform/app/durable-sqlite";
 import type { AgentTool } from "../../../../src/legion/durable/contract";
@@ -75,6 +75,11 @@ export class ThreadFile {
   append(row: Record<string, unknown> & { ts: number }): void {
     if (this.rows().some((r) => r.ts === row.ts)) return;
     appendFileSync(this.path, `${JSON.stringify(row)}\n`);
+  }
+
+  correct(ts: number, text: string): void {
+    const rows = this.rows().map((row) => row.ts === ts && row.role === "user" ? { ...row, text } : row);
+    writeFileSync(this.path, rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
   }
 
   land(turn: LandedTurn): void {

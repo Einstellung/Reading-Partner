@@ -33,6 +33,8 @@ import type { CallRow } from "../../../reading/turn/call-state";
 import { createPlaceSession, registerOpenSession, withPlaceTurnRows, type PlaceAssembled, type PlaceSession } from "../../../reading/turn/place-session";
 import {
   appendMessage,
+  correctThreadDictation,
+  newThreadMessageId,
   patchThreadMessage,
   setThreadTopic,
 } from "../../../platform/app/threads";
@@ -267,10 +269,19 @@ export function useDoorChat(options: DoorChatOptions = {}): DoorChat {
       const ts = stamp();
       // Into the turn that is running (docs/72); otherwise a turn of its own.
       if (session.say(text, ts)) return;
-      setMessages((prev) => [...prev, { role: "user", text, ts }]);
-      appendMessage(key, threadId, { role: "user", text, ts });
       const wav = extra?.dictationAudio;
-      session.ask(wav ? { ts, audio: { wav, transcript: text } } : undefined);
+      const id = wav ? newThreadMessageId() : undefined;
+      const row = { role: "user" as const, text, ts, ...(id ? { id } : {}) };
+      setMessages((prev) => [...prev, row]);
+      appendMessage(key, threadId, row);
+      session.ask(wav && id ? {
+        ts,
+        audio: {
+          wav,
+          transcript: text,
+          correct: (after) => correctThreadDictation(key, threadId, id, text, after),
+        },
+      } : undefined);
     },
     [key, threadId, setMessages, stamp],
   );

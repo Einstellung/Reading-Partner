@@ -25,10 +25,8 @@ export interface CallRow {
   role: "user" | "ai";
   text: string;
   ts: number;
-  // The stored message's own id (platform/app/threads.ts), on the rows that came
-  // from the file or arrived from outside the view. It is what `row-arrived`
-  // dedupes on; absent on every row the session drew itself and on every message
-  // written before ids existed, which is why that action is the only reader.
+  // The stored message's own id (platform/app/threads.ts), used to match a
+  // file update to the same row. Early messages and transient rows have none.
   id?: string;
   voice?: true;
   insertByTime?: true;
@@ -134,7 +132,7 @@ export type CallAction<M extends CallRow> =
   // A row on screen that came from outside the view was replaced in the file
   // by a later version of it — another device's reply, pulled while it was
   // still being written and pulled again longer (the store's `update`).
-  | { type: "row-updated"; threadId: string; row: M }
+  | { type: "row-updated"; threadId: string; row: M; preserveImages?: boolean }
   // A turn stopped before writing anything, so its row is not a row.
   | { type: "row-dropped"; threadId: string; ts: number }
   // A durable turn's rows after the reader's line at `after`, as its view
@@ -299,7 +297,8 @@ export function callReducer<M extends CallRow>(
       );
       if (i < 0) return state;
       const messages = state.messages.slice();
-      messages[i] = action.row;
+      const images = action.preserveImages ? messages[i]?.images : undefined;
+      messages[i] = images && !action.row.images ? { ...action.row, images } : action.row;
       return { ...state, messages };
     }
     case "row-dropped":

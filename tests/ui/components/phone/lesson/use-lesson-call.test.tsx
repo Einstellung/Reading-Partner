@@ -402,7 +402,7 @@ test("a closed lesson retries a stalled dictated line from its transcript", asyn
   try {
     const view = await mounted();
     const { turn, at } = await ask(view, r, "What is attention?", "first-clip");
-    expect(turn.request.dictationAudio).toEqual({ wav: "first-clip", transcript: "What is attention?" });
+    expect(turn.request.dictationAudio).toEqual({ wav: "first-clip", transcript: "What is attention?", correct: expect.any(Function) });
     expect(tail(r.stored)).not.toHaveProperty("dictationAudio");
     view.unmount();
     await settle(turn, { kind: "stalled", steers: [] });
