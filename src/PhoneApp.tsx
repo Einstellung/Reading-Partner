@@ -448,6 +448,7 @@ export default function PhoneApp({
               // One screen per book: its lesson and its refs belong to the book
               // it was opened on, and leaving the book hangs that lesson up.
               key={openedBook.bookId}
+              readingFocusCovered={showSettings || lumenChatOpen}
               Pane={Pane}
               bookId={openedBook.bookId}
               name={openedBook.name}

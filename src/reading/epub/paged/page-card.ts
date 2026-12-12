@@ -84,6 +84,7 @@ export function createPageCard(owner: Document, resources: PageResources): PageC
   const shadow = el.attachShadow({ mode: "open" });
   let scale = 1;
   let doc: SpineDocument | null = null;
+  let showVersion = 0;
 
   const card: PageCard = {
     el,
@@ -93,6 +94,7 @@ export function createPageCard(owner: Document, resources: PageResources): PageC
     overlay: null,
 
     async show(next, startCfi, ordinal) {
+      const version = ++showVersion;
       if (doc !== next) {
         doc = next;
         card.spine = next.index;
@@ -101,12 +103,13 @@ export function createPageCard(owner: Document, resources: PageResources): PageC
         await card.mounted.ready;
       }
       const m = card.mounted;
-      if (!m) return;
+      if (!m || version !== showVersion) return;
       const column = columnOfCfi(m, startCfi) ?? ordinal;
       m.columns.style.transform = `translateX(${-column * BODY_WIDTH}px)`;
     },
 
     clear() {
+      showVersion++;
       doc = null;
       card.spine = null;
       card.mounted = null;

@@ -155,6 +155,7 @@ function EmbedReaderPaneImpl(props: EmbedReaderPaneProps) {
       },
       highlightQuote: (pageIndex, req) => h.highlightQuote(pageIndex, req),
       topPassage: (opts) => h.topPassage(opts),
+      readingFocus: () => h.readingFocus(),
       clearQuoteHighlight: () => h.clearQuoteHighlight(),
       setTool: (tool?: Tool) => {
         toolChanging.current = true;

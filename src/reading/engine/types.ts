@@ -13,6 +13,7 @@ import type {
   Annotation,
   QuoteRequest,
   ReaderSelection,
+  ReadingFocus,
   ScreenPassage,
   SelectionMarkSpec,
   TopPassageOptions,
@@ -101,6 +102,7 @@ export interface EmbedPdfHandle {
   clearSelection(): void;
   // The paragraph at the top of the viewport (pdf-passage.ts, top-passage.ts).
   topPassage(opts?: TopPassageOptions): Promise<ScreenPassage | null>;
+  readingFocus(): ReadingFocus | null;
   getState(): EmbedViewState;
   // Spike/introspection surface: closes items 3 (coords) and 7 (custom) live.
   _debug: {

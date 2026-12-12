@@ -44,6 +44,7 @@ import { followThemeUntilChosen, hasStoredDisplay } from "./initial-display";
 import { browserTintStore, readAppTheme } from "../../base/paper-tint";
 import { cn } from "../../lib/utils";
 import { useFirstScreenHold } from "../../reader/first-screen";
+import { useReadingFocus } from "../../reader/use-reading-focus";
 import {
   closePhoneBook,
   mergeSavedMarks,
@@ -109,6 +110,7 @@ export default function PhoneReader(props: {
   boxTapRef?: { current: ChatBoxTap | null };
   onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
   io?: PhoneBookIo;
+  readingFocusCovered?: boolean;
   // A conversation to open over the page once the book is up.
   threadId?: string;
   page?: number;
@@ -341,6 +343,7 @@ export default function PhoneReader(props: {
       : null;
 
   const covered = panel !== null || lesson.onScreen;
+  useReadingFocus(!!book && !failed && !covered && !props.readingFocusCovered, columnRef, viewRef, stats);
 
   // Lumen comes up with the bars and the lesson; in a call his circle or card
   // stands over the page, which keeps its place (companion/phone-row.ts).

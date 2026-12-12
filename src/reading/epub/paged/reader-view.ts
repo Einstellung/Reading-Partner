@@ -57,6 +57,8 @@ import {
 import { BODY_BOX, showsThroughBody, visibleRects } from "../mark-geometry";
 import { pickTopPassage, type LineBox } from "../../engine/top-passage";
 import { treeBlocks } from "../top-passage-dom";
+import { intersectBoxes, readingViewport, selectedOnScreen } from "../../engine/reading-focus";
+import { visibleBookExcerpts } from "../reading-focus-dom";
 import { createMarkPainter } from "../mark-draw";
 import { createMarkLayer, type MarkLayer } from "./mark-layer";
 import { createSpineTexts } from "../mark-write";
@@ -163,6 +165,7 @@ interface Slot {
   card: PageCard | null;
   /** Resolves once the card shows its page: mounted, pictures settled, column in place. */
   shown: Promise<void> | null;
+  ready: boolean;
 }
 
 /**
@@ -207,7 +210,7 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     el.style.position = "absolute";
     el.dataset.page = String(i);
     strip.append(el);
-    slots.push({ el, card: null, shown: null });
+    slots.push({ el, card: null, shown: null, ready: false });
   }
 
   // --- state --------------------------------------------------------------
@@ -312,11 +315,15 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     placeCard(card, i, deskMetrics(layout, scale, viewport()));
     const doc = book.docs[block.spine];
     const ordinal = i - firstPageOfSpine(block.spine);
-    slot.shown = card.show(doc, block.cfi, ordinal).then(() => {
+    const shown = card.show(doc, block.cfi, ordinal).then(() => {
       // The sheet is only now showing this page's column, which is the only
       // state the marks' rects can be measured against.
-      if (!destroyed && slots[i].card === card) marks.paint(card, i);
+      if (!destroyed && slot.shown === shown) {
+        slot.ready = true;
+        marks.paint(card, i);
+      }
     });
+    slot.shown = shown;
     return card;
   }
 
@@ -331,6 +338,7 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     cardPool.give(slot.card);
     slot.card = null;
     slot.shown = null;
+    slot.ready = false;
   }
 
   const spineStarts = spineStartsOf(pagination);
@@ -758,6 +766,26 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     saveSelection: (spec) => marks.saveSelection(spec),
     clearSelection: () => marks.clearSelection(),
     topPassage,
+    readingFocus() {
+      if (destroyed) return null;
+      const view = readingViewport(scroller);
+      if (!view) return null;
+      const { first, last } = visibleRange();
+      const excerpts: string[] = [];
+      let shownPage: number | null = null;
+      for (let i = first; i <= last; i++) {
+        const slot = slots[i];
+        const card = slot?.card;
+        if (!slot?.ready || !card?.mounted || !intersectBoxes(card.el.getBoundingClientRect(), view)) continue;
+        if (shownPage === null || i === pageIndex) shownPage = i;
+        const a = card.toViewport({ x: BODY_BOX.left, y: BODY_BOX.top });
+        const b = card.toViewport({ x: BODY_BOX.right, y: BODY_BOX.bottom });
+        const sheet = intersectBoxes(view, { left: a.x, top: a.y, right: b.x, bottom: b.y });
+        if (sheet) excerpts.push(...visibleBookExcerpts(card.mounted.root, sheet));
+      }
+      if (shownPage === null) return null;
+      return { pageIndex: shownPage, selected: selectedOnScreen(marks.selection(), view), excerpts };
+    },
 
     // A pointer the pens take is captured to the desk, not to the pane above
     // it: the touch router listens on the desk in the capture phase, and a

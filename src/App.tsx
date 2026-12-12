@@ -59,6 +59,7 @@ import {
   type FiguresIndex,
 } from "./reading/figures";
 import BookPane from "./ui/components/reader/BookPane";
+import { useReadingFocus } from "./ui/components/reader/use-reading-focus";
 import PhoneSelection from "./ui/components/phone/reader/PhoneSelection";
 import type { ScreenFrame } from "./ui/components/phone/reader/PhonePopup";
 import PrepPanel from "./ui/components/reader/PrepPanel";
@@ -1324,6 +1325,7 @@ export default function App() {
   const sidebarBusy = !!(prepSnap?.running || spineSnap?.running);
 
   const inReader = !!title;
+  useReadingFocus(inReader && viewReady && !!embedDoc && !readerSettings && !lessonCovers, readerPaneRef, viewRef, stats);
   useRecapJobs(inReader ? bookIdRef.current : null, gates.companion);
   // Off the book the pages sit on a sheet beside the sidebar; its inset is
   // published for what stands over it (base/shell-sheet.ts).

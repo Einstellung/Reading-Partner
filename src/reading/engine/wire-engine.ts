@@ -31,6 +31,8 @@ import {
 import { selectionChanged } from "./annotation-selection";
 import { FINGER_PAGE_ATTR, createPdfSelect } from "./pdf-select";
 import { pdfParagraphs, pdfQuoteInView } from "./pdf-passage";
+import { pdfFocusCache, pdfFocusLines, pdfFocusSlices, visiblePdfExcerpts } from "./pdf-reading-focus";
+import { intersectBoxes, readingViewport, selectedOnScreen } from "./reading-focus";
 import { pickTopPassage, type LineBox } from "./top-passage";
 import { pageCenterAlign } from "./gesture/paged-gesture";
 import {
@@ -689,11 +691,15 @@ export async function wireEngine(
   // create can attach the underlying text (EmbedPDF highlights store no text —
   // spike item 6).
   let lastSelectionText = "";
+  let voiceSelection = "";
+  let selectionVersion = 0;
 
   // A click on blank page space dismisses the transient AI-quote overlay.
   selScope.onEmptySpaceClick(() => setQuoteHlRef.current(null));
 
-  selection.onSelectionChange((range) => {
+  selScope.onSelectionChange((range) => {
+    const version = ++selectionVersion;
+    voiceSelection = "";
     if (!range) return;
     // Fire-and-forget: by create time this has usually resolved.
     selScope
@@ -701,6 +707,7 @@ export async function wireEngine(
       .toPromise()
       .then((t) => {
         lastSelectionText = t.join(" ").trim();
+        if (version === selectionVersion) voiceSelection = lastSelectionText;
       })
       .catch(() => {});
   });
@@ -791,8 +798,31 @@ export async function wireEngine(
       layout,
     };
   };
+  const focusCache = pdfFocusCache(async (page) => {
+    const d = doc();
+    const pdfPage = d?.pages[page];
+    if (!d || !pdfPage) return [];
+    const geo = selScope.getState().geometry[page] ?? await engine.getPageGeometry(d, pdfPage).toPromise();
+    const paragraphs = pdfParagraphs(geo);
+    if (!paragraphs.length) return [];
+    const texts = await engine.getTextSlices(d, pdfFocusSlices(paragraphs, page)).toPromise();
+    return pdfFocusLines(paragraphs, texts);
+  });
+  const prepareFocus = () => {
+    try {
+      const metrics = scrollScope.getMetrics().pageVisibilityMetrics;
+      const pages = [...metrics]
+        .filter((m) => m.visiblePercentage > 0)
+        .sort((a, b) => b.visiblePercentage - a.visiblePercentage)
+        .map((m) => m.pageNumber - 1);
+      focusCache.prepare(pages);
+    } catch {
+      // The metrics can precede layout readiness.
+    }
+  };
   const emitState = () => {
     propsRef.current.onViewState?.(currentState());
+    prepareFocus();
   };
   const emitStats = () => {
     const zs = zoomScope.getState();
@@ -1131,6 +1161,35 @@ export async function wireEngine(
         pageIndex: picked.block.page,
         rect: { left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top },
       };
+    },
+    readingFocus() {
+      const root = pagedRef.current.viewport;
+      const view = root && readingViewport(root);
+      if (!root || !view || heldBy || !doc()) return null;
+      const pages = Array.from(root.querySelectorAll<HTMLElement>(`[${FINGER_PAGE_ATTR}]`))
+        .map((el) => ({ page: Number(el.getAttribute(FINGER_PAGE_ATTR)), box: el.getBoundingClientRect() }))
+        .filter(({ page, box }) => (pageSizesRef.current[page]?.width ?? 0) > 0 && intersectBoxes(box, view))
+        .sort((a, b) => a.page - b.page);
+      if (!pages.length) return null;
+      const current = scrollScope.getCurrentPage() - 1;
+      const pageIndex = pages.find(({ page }) => page === current)?.page ?? pages[0].page;
+      const finger = selectedOnScreen(fingerSelect.selection(), view);
+      let selected = finger;
+      const excerpts: string[] = [];
+      for (const { page, box } of pages) {
+        const scale = box.width / pageSizesRef.current[page].width;
+        if (!selected && voiceSelection) {
+          const show = selScope.getHighlightRectsForPage(page).some(({ origin, size }) => intersectBoxes({
+            left: box.left + origin.x * scale,
+            top: box.top + origin.y * scale,
+            right: box.left + (origin.x + size.width) * scale,
+            bottom: box.top + (origin.y + size.height) * scale,
+          }, view));
+          if (show) selected = voiceSelection;
+        }
+        excerpts.push(...visiblePdfExcerpts(focusCache.get(page) ?? [], box, scale, view));
+      }
+      return { pageIndex, selected, excerpts };
     },
     selectAnnotation(id) {
       const pageIndex = pageOf.get(id);

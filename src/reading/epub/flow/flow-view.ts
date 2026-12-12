@@ -15,6 +15,8 @@
 
 import type { Annotation, ViewState, ViewStats } from "../../../platform/app/reader-contract";
 import { passageInTrees } from "../top-passage-dom";
+import { intersectBoxes, readingViewport, selectedOnScreen } from "../../engine/reading-focus";
+import { visibleBookExcerpts } from "../reading-focus-dom";
 import { openExternal } from "../../../platform/app/external-link";
 import { acquireEpub, ensurePagination, releaseEpub } from "../book-cache";
 import { caretAtPoint } from "../caret";
@@ -674,6 +676,19 @@ export async function createFlowReader(opts: FlowReaderOptions): Promise<FlowRea
         return r.bottom > view.top && r.top < view.bottom;
       });
       return passageInTrees(onScreen, null, view, (c) => pageIndexOfCfi(pagination, c), pageIndex);
+    },
+    readingFocus() {
+      if (destroyed) return null;
+      const view = readingViewport(scroller);
+      if (!view) return null;
+      const shown = docs.filter((d) => intersectBoxes(d.host.getBoundingClientRect(), view));
+      if (!shown.length) return null;
+      if (scrollTimer !== null) readPosition();
+      return {
+        pageIndex,
+        selected: selectedOnScreen(marks.selection(), view),
+        excerpts: shown.flatMap((d) => visibleBookExcerpts(d.root, view)),
+      };
     },
     selectMark: (id) => marks.selectMark(id),
     setDisplay: (next) => {

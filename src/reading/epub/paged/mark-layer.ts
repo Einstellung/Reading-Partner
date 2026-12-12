@@ -150,6 +150,7 @@ export interface MarkLayer {
   moveSelectionEnd(end: "start" | "end", clientX: number, clientY: number): void;
   saveSelection(spec: SelectionMarkSpec): Annotation[];
   clearSelection(): void;
+  selection(): ReaderSelection | null;
 }
 
 export function createMarkLayer(host: MarkHost): MarkLayer {
@@ -682,5 +683,6 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
     moveSelectionEnd,
     saveSelection,
     clearSelection: () => textSelect.clear(),
+    selection: report,
   };
 }

@@ -52,6 +52,7 @@ export interface PdfSelectHost {
 export interface PdfSelect extends GestureTextSelect {
   moveEnd(end: "start" | "end", clientX: number, clientY: number): void;
   save(spec: SelectionMarkSpec): Annotation[];
+  selection(): ReaderSelection | null;
 }
 
 interface PagePoint {
@@ -320,6 +321,7 @@ export function createPdfSelect(host: PdfSelectHost): PdfSelect {
       settle();
     },
     save,
+    selection: report,
     moved() {
       if (span && !selecting) host.onSelection(report());
     },
