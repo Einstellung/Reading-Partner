@@ -52,6 +52,12 @@ import Speech
     import AppKit
 #endif
 
+struct StartConversationArgs: Decodable {
+    let locale: String?
+    let contextualStrings: [String]?
+    let captureAudio: Bool?
+}
+
 /// The `conversation` event's payload. One struct for every kind, with the
 /// fields a kind does not carry left nil and so absent on the wire — the
 /// webview reads the fields its kind promises and checks each one before it
@@ -65,6 +71,8 @@ struct ConversationEvent: Encodable {
     let turn: Int
     var text: String? = nil
     var silentMs: Double? = nil
+    /// Present only on `speech-end` when the call opted into turn audio.
+    var audioWavBase64: String? = nil
     var value: Double? = nil
     var running: Bool? = nil
     var reason: String? = nil
@@ -132,6 +140,7 @@ final class ConversationRun {
         let refusal: UInt64
         var endMs: Double?
         var silentMs: Double = 0
+        var audio: ConversationAudio.Clip? = nil
     }
 
     private static let windowSlackMs: Double = 300
@@ -149,6 +158,8 @@ final class ConversationRun {
     private static let stopGraceMs: UInt64 = 5000
 
     private let emit: Emit
+    private let detectorID = UUID()
+    private let audioCapture: ConversationAudio?
 
     // MARK: The recogniser half
 
@@ -210,7 +221,8 @@ final class ConversationRun {
     private let released = Gate()
     private var observers: [NSObjectProtocol] = []
 
-    init(emit: @escaping Emit) {
+    init(captureAudio: Bool = false, emit: @escaping Emit) {
+        audioCapture = captureAudio && !VoiceHarness.shared.isArmed ? ConversationAudio() : nil
         self.emit = emit
     }
 
@@ -278,8 +290,10 @@ final class ConversationRun {
         var turnConfig = TurnDetectConfig()
         if VoiceHarness.shared.vad != "energy" {
             do {
+                let id = detectorID
                 let made = try NeuralFront { db, atMs, audioMs, speech in
-                    SpeechOut.shared.stepTurn(db: db, atMs: atMs, audioMs: audioMs, speech: speech)
+                    SpeechOut.shared.stepTurn(
+                        id: id, db: db, atMs: atMs, audioMs: audioMs, speech: speech)
                 }
                 made.loadSmartTurn()
                 neural = made
@@ -319,6 +333,7 @@ final class ConversationRun {
         // next `speak_begin`.
         SpeechOut.shared.setConversation(
             VoiceTurn(config: turnConfig),
+            id: detectorID,
             verdict: { [weak self] verdict in self?.verdict(verdict) },
             spoken: { [weak self] utterance, reason in
                 self?.spoken(utterance: utterance, reason: reason)
@@ -366,6 +381,10 @@ final class ConversationRun {
             return
         }
         NSLog("RP-CALL stop reason=%@", reason)
+        audioCapture?.close()
+        stateLock.lock()
+        open?.audio = nil
+        stateLock.unlock()
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
             #if os(macOS)
@@ -374,7 +393,7 @@ final class ConversationRun {
         }
         observers = []
 
-        SpeechOut.shared.setConversation(nil, verdict: nil, spoken: nil, envelope: nil)
+        SpeechOut.shared.setConversation(nil, id: detectorID, verdict: nil, spoken: nil)
 
         let wasOpened: Bool
         stopLock.lock()
@@ -512,7 +531,10 @@ final class ConversationRun {
     /// it and the way turn-detect.ts's fixtures were recorded.
     private func consume(_ buffer: AVAudioPCMBuffer) {
         let frames = Int(buffer.frameLength)
-        guard frames > 0, let channels = buffer.floatChannelData else { return }
+        guard frames > 0, let channels = buffer.floatChannelData else {
+            audioCapture?.discontinuity()
+            return
+        }
         let samples = channels[0]
         var sum: Float = 0
         for index in 0..<frames {
@@ -523,14 +545,14 @@ final class ConversationRun {
         let db = rms > 0 ? 20 * log10(rms) : -Double.infinity
         let now = CFAbsoluteTimeGetCurrent()
 
-        feed(buffer)
+        feed(buffer, microphoneSamples: samples, atMs: now * 1000)
         // The end of this buffer on the analyzer's timeline, which is what a
         // result's range is measured on.
         let audioMs = tapSampleRate > 0 ? Double(framesFed) / tapSampleRate * 1000 : 0
         if let neural = neural {
             neural.push(buffer, atMs: now * 1000, audioMs: audioMs)
         } else {
-            SpeechOut.shared.stepTurn(db: db, atMs: now * 1000, audioMs: audioMs)
+            SpeechOut.shared.stepTurn(id: detectorID, db: db, atMs: now * 1000, audioMs: audioMs)
         }
 
         guard now - lastLevelAt >= Self.levelInterval else { return }
@@ -543,18 +565,22 @@ final class ConversationRun {
     /// The conversion every run here does, into the format the analyzer named.
     /// Counts the frames it fed, so `audioMs` above and the results' ranges are
     /// on one clock.
-    private func feed(_ buffer: AVAudioPCMBuffer) {
+    private func feed(_ buffer: AVAudioPCMBuffer, microphoneSamples: UnsafePointer<Float>, atMs: Double) {
         feedLock.lock()
         defer { feedLock.unlock() }
         guard
             let converter = converter,
             let format = analyzerFormat,
             let continuation = inputContinuation
-        else { return }
+        else {
+            audioCapture?.discontinuity()
+            return
+        }
 
         let ratio = format.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 1024
         guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
+            audioCapture?.discontinuity()
             return
         }
 
@@ -570,6 +596,7 @@ final class ConversationRun {
             return buffer
         }
         if status == .error {
+            audioCapture?.discontinuity()
             if !loggedConversionFailure {
                 loggedConversionFailure = true
                 let detail = conversionError.map { DictationError.describe($0) } ?? "no detail"
@@ -577,9 +604,16 @@ final class ConversationRun {
             }
             return
         }
-        guard converted.frameLength > 0 else { return }
+        guard converted.frameLength > 0 else {
+            audioCapture?.discontinuity()
+            return
+        }
         framesFed &+= UInt64(buffer.frameLength)
         continuation.yield(AnalyzerInput(buffer: converted))
+        audioCapture?.append(
+            microphoneSamples, count: Int(buffer.frameLength),
+            stride: buffer.format.isInterleaved ? Int(buffer.format.channelCount) : 1,
+            endingAt: framesFed, sampleRate: buffer.format.sampleRate, atMs: atMs)
     }
 
     // MARK: - Verdicts (on SpeechOut's queue)
@@ -590,6 +624,11 @@ final class ConversationRun {
     private func verdict(_ verdict: TurnVerdict) {
         switch verdict.event {
         case .duck:
+            if verdict.audioCaptureAllowed {
+                audioCapture?.begin(atAudioMs: verdict.audioMs)
+            } else {
+                audioCapture?.discardCandidate(throughAudioMs: verdict.audioMs)
+            }
             stateLock.lock()
             lastDuckMs = verdict.audioMs
             let number = turn
@@ -597,9 +636,13 @@ final class ConversationRun {
             send(ConversationEvent(kind: "speech-duck", turn: number))
 
         case .resume:
+            audioCapture?.discardCandidate(throughAudioMs: verdict.audioMs)
             send(ConversationEvent(kind: "speech-resume", turn: currentTurn()))
 
         case .stop:
+            if !verdict.audioCaptureAllowed {
+                audioCapture?.discardCandidate(throughAudioMs: verdict.audioMs)
+            }
             stateLock.lock()
             // The previous turn still waiting on its finalize is settled with
             // what it has: the user has started the next one, and a turn
@@ -621,6 +664,9 @@ final class ConversationRun {
             send(event)
 
         case .end(let silentMs):
+            let clip = audioCapture?.finish(
+                atAudioMs: verdict.audioMs,
+                lastVoiceAudioMs: verdict.audioCaptureAllowed ? verdict.lastVoiceAudioMs : nil)
             stateLock.lock()
             guard var window = open else {
                 stateLock.unlock()
@@ -628,6 +674,7 @@ final class ConversationRun {
             }
             window.endMs = verdict.audioMs
             window.silentMs = silentMs
+            window.audio = clip
             open = window
             stateLock.unlock()
             let number = window.number
@@ -637,9 +684,15 @@ final class ConversationRun {
                 guard let self = self else { return }
                 await self.forceFinal()
                 VoiceHarness.shared.log("finalized", ["turn": number])
+                guard self.isLive else { return }
+                self.stateLock.lock()
+                let clip = self.open?.number == number ? self.open?.audio : nil
+                self.stateLock.unlock()
+                let wav = clip?.wavBase64()
+                guard self.isLive else { return }
                 self.stateLock.lock()
                 let settled = self.open.flatMap { current in
-                    current.number == number ? self.settleLocked(current) : nil
+                    current.number == number ? self.settleLocked(current, audioWavBase64: wav) : nil
                 }
                 self.stateLock.unlock()
                 if let settled = settled { self.deliver(settled) }
@@ -669,7 +722,8 @@ final class ConversationRun {
                 VoiceHarness.shared.log("smart-turn", row)
                 if complete {
                     SpeechOut.shared.completeTurn(
-                        pausedAtMs: pausedAtMs, atMs: CFAbsoluteTimeGetCurrent() * 1000)
+                        id: self.detectorID, pausedAtMs: pausedAtMs,
+                        atMs: CFAbsoluteTimeGetCurrent() * 1000)
                 }
             }
         }
@@ -730,7 +784,7 @@ final class ConversationRun {
     /// they are on: older ones are the playback leaking back up the microphone
     /// or the room, and a later one — a range the recogniser stretched past the
     /// hangover — cannot be the next turn's, which has not been spoken yet.
-    private func settleLocked(_ window: TurnWindow) -> Settled {
+    private func settleLocked(_ window: TurnWindow, audioWavBase64: String? = nil) -> Settled {
         var parts: [String] = []
         var uncertainSpans: [UncertainSpan] = []
         var dropped = 0
@@ -750,6 +804,7 @@ final class ConversationRun {
         }
         let text = parts.reduce("", Recogniser.joinSpeech)
         closed = window
+        closed?.audio = nil
         open = nil
         return Settled(
             event: ConversationEvent(
@@ -757,6 +812,7 @@ final class ConversationRun {
                 turn: window.number,
                 text: text,
                 silentMs: window.silentMs,
+                audioWavBase64: audioWavBase64,
                 uncertain: uncertainSpans.isEmpty ? nil : uncertainSpans),
             refusal: window.refusal, dropped: dropped)
     }

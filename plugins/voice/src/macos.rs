@@ -195,12 +195,14 @@ impl<R: Runtime> Voice<R> {
         &self,
         locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
+        capture_audio: bool,
     ) -> crate::Result<()> {
         call_swift(
             "start_conversation",
-            &StartDictationArgs {
+            &StartConversationArgs {
                 locale,
                 contextual_strings,
+                capture_audio,
             },
         )
         .await

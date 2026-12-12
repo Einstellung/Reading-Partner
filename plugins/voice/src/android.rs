@@ -138,6 +138,7 @@ impl<R: Runtime> Voice<R> {
         &self,
         _locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
+        _capture_audio: bool,
     ) -> crate::Result<()> {
         let mut files = self.models.engine_files();
         files.moss_nano_dir = self.moss_models.active_dir().map(|p| p.display().to_string());

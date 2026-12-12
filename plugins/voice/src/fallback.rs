@@ -55,6 +55,7 @@ impl<R: Runtime> Voice<R> {
         &self,
         _locale: Option<String>,
         _contextual_strings: Option<Vec<String>>,
+        _capture_audio: bool,
     ) -> crate::Result<()> {
         Err(Error::Unsupported(UNSUPPORTED.to_string()))
     }

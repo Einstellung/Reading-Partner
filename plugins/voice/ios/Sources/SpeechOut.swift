@@ -101,6 +101,10 @@ struct TurnVerdict {
     let atMs: Double
     /// For an `.end`: Smart Turn ended it, not the hangover.
     let completed: Bool
+    /// The microphone window is clear of companion playback.
+    let audioCaptureAllowed: Bool
+    /// Last frame that counted as voice in this turn, on the audio timeline.
+    let lastVoiceAudioMs: Double?
 }
 
 /// One sentence's row in the measurement record. Written on the completion
@@ -198,6 +202,7 @@ final class SpeechOut {
     /// in through `stepTurn`, and everything that touches the machine runs
     /// here in order. Touched on `queue` like every other field here.
     private var turn: VoiceTurn?
+    private var conversationID: UUID?
     /// Where the detector's verdicts go, and where the end of a turn's playback
     /// goes. Both called on `queue`.
     private var onVerdict: ((TurnVerdict) -> Void)?
@@ -237,6 +242,12 @@ final class SpeechOut {
     /// The timer below drives time when the tap has gone quiet.
     private var lastStepMs: Double = 0
     private var lastAudioMs: Double = 0
+    private var lastStepHadAudio = false
+    private var lastVoiceAudioMs: Double?
+    /// Playback at any point from the duck through the end makes the entire
+    /// capture uncertain. The normal transcript and barge-in still proceed.
+    private var audioCaptureAllowed = false
+    private var playbackEndedMs = -Double.infinity
     private var clockTimer: DispatchSourceTimer?
     /// True while a verdict's own `stopLocked` runs, so that `finishLocked`
     /// holds the `spoken` back: the webview has to hear `speech-stop` before
@@ -666,16 +677,23 @@ final class SpeechOut {
     /// would otherwise go on speaking at a quarter volume (docs/33).
     func setConversation(
         _ detector: VoiceTurn?,
+        id: UUID,
         verdict: ((TurnVerdict) -> Void)?,
         spoken: ((UInt64, String) -> Void)?,
         envelope: ((UInt64, Int, Double, [Double]) -> Void)? = nil
     ) {
         queue.sync {
+            if detector == nil && conversationID != id { return }
+            conversationID = detector == nil ? nil : id
             turn = detector
             onVerdict = verdict
             onSpoken = spoken
             onEnvelope = envelope
             refusingSince = 0
+            lastAudioMs = 0
+            lastStepHadAudio = false
+            lastVoiceAudioMs = nil
+            audioCaptureAllowed = false
             clockTimer?.cancel()
             clockTimer = nil
             if detector == nil {
@@ -715,7 +733,8 @@ final class SpeechOut {
             guard let self = self, self.turn != nil else { return }
             let now = CFAbsoluteTimeGetCurrent() * 1000
             guard now - self.lastStepMs >= 500 else { return }
-            self.stepLocked(db: -Double.infinity, atMs: now, audioMs: self.lastAudioMs)
+            self.stepLocked(
+                db: -Double.infinity, atMs: now, audioMs: self.lastAudioMs, hasAudio: false)
         }
         timer.resume()
         clockTimer = timer
@@ -740,28 +759,37 @@ final class SpeechOut {
     ///
     /// On the neural path (NeuralFront.swift) this is one VAD frame rather
     /// than one buffer, with the frame's probability in `speech`.
-    func stepTurn(db: Double, atMs: Double, audioMs: Double, speech: Double = .nan) {
+    func stepTurn(id: UUID, db: Double, atMs: Double, audioMs: Double, speech: Double = .nan) {
         queue.async { [weak self] in
-            self?.stepLocked(db: db, atMs: atMs, audioMs: audioMs, speech: speech)
+            guard let self = self, self.conversationID == id else { return }
+            self.stepLocked(db: db, atMs: atMs, audioMs: audioMs, speech: speech)
         }
     }
 
     /// Smart Turn said the user is done, about the pause the machine announced
     /// at `pausedAtMs`. Ends the turn if that pause still stands; a verdict the
     /// user has already talked over changes nothing.
-    func completeTurn(pausedAtMs: Double, atMs: Double) {
+    func completeTurn(id: UUID, pausedAtMs: Double, atMs: Double) {
         queue.async { [weak self] in
-            guard let self = self,
+            guard let self = self, self.conversationID == id,
                 let event = self.turn?.complete(pausedAtMs: pausedAtMs, atMs: atMs)
             else { return }
             self.actLocked(event, atMs: atMs, audioMs: self.lastAudioMs, completed: true)
         }
     }
 
-    private func stepLocked(db: Double, atMs: Double, audioMs: Double, speech: Double = .nan) {
+    private func stepLocked(
+        db: Double, atMs: Double, audioMs: Double, speech: Double = .nan, hasAudio: Bool = true
+    ) {
         lastStepMs = atMs
         lastAudioMs = audioMs
-        guard let event = turn?.step(db: db, atMs: atMs, speech: speech) else { return }
+        lastStepHadAudio = hasAudio
+        let priorVoice = turn?.state.lastVoiceMs
+        let event = turn?.step(db: db, atMs: atMs, speech: speech)
+        if hasAudio, turn?.state.lastVoiceMs != priorVoice {
+            lastVoiceAudioMs = audioMs
+        }
+        guard let event = event else { return }
         actLocked(event, atMs: atMs, audioMs: audioMs, completed: false)
     }
 
@@ -770,9 +798,11 @@ final class SpeechOut {
         var token: UInt64 = 0
         switch event {
         case .duck:
+            audioCaptureAllowed = !speaking && atMs - playbackEndedMs >= 500
             ducked = true
             applyVolumeLocked()
         case .resume:
+            audioCaptureAllowed = false
             ducked = false
             applyVolumeLocked()
         case .stop:
@@ -796,7 +826,8 @@ final class SpeechOut {
         onVerdict?(
             TurnVerdict(
                 event: event, cut: cut, audioMs: audioMs, refusal: token, atMs: atMs,
-                completed: completed))
+                completed: completed, audioCaptureAllowed: audioCaptureAllowed && lastStepHadAudio,
+                lastVoiceAudioMs: lastVoiceAudioMs))
         if let cut = cut {
             onSpoken?(cut.utterance, "interrupted")
         }
@@ -944,6 +975,7 @@ final class SpeechOut {
 
     private func beginLocked(utterance: UInt64) {
         speaking = true
+        audioCaptureAllowed = false
         self.utterance = utterance
         generation &+= 1
         sawLast = false
@@ -994,7 +1026,8 @@ final class SpeechOut {
     private func finishLocked(reason: String) {
         speaking = false
         AudioFront.shared.releaseSpeaker()
-        turn?.playbackStopped(atMs: CFAbsoluteTimeGetCurrent() * 1000)
+        playbackEndedMs = CFAbsoluteTimeGetCurrent() * 1000
+        turn?.playbackStopped(atMs: playbackEndedMs)
         emit(kind: "level", value: 0, reason: nil)
         emit(kind: "speaking", value: 0, reason: reason)
         if !cutting {

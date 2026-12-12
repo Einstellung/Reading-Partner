@@ -3,6 +3,34 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Arguments shared by the iOS and macOS Swift conversation bridges.
+#[cfg(any(target_os = "ios", target_os = "macos", test))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StartConversationArgs {
+    pub locale: Option<String>,
+    pub contextual_strings: Option<Vec<String>>,
+    pub capture_audio: bool,
+}
+
+#[cfg(test)]
+#[test]
+fn conversation_args_use_apple_bridge_keys() {
+    let args = StartConversationArgs {
+        locale: Some("en-US".to_owned()),
+        contextual_strings: Some(vec!["sample".to_owned()]),
+        capture_audio: true,
+    };
+    assert_eq!(
+        serde_json::to_value(args).unwrap(),
+        serde_json::json!({
+            "locale": "en-US",
+            "contextualStrings": ["sample"],
+            "captureAudio": true,
+        })
+    );
+}
+
 /// Answer to `stop_dictation`. An object rather than a bare string because the
 /// webview reads `res?.transcript ?? ""` — a bare string would degrade to the
 /// empty transcript silently, and the hold would fall back to the streamed text
