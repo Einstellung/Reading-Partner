@@ -37,7 +37,7 @@ import {
   type FlowDisplay,
 } from "../../../../reading/epub/flow/flow-display";
 import { EDGE_ZONE } from "../gesture/edge-back-gesture";
-import { SAFE_FRAME_STYLE } from "./safe-frame";
+import { SAFE_FRAME_STYLE } from "../../base/safe-frame";
 import { pageMarks } from "../../../../platform/app/reader-contract";
 import { browserPrefStore } from "../../base/pref-store";
 import { followThemeUntilChosen, hasStoredDisplay } from "./initial-display";

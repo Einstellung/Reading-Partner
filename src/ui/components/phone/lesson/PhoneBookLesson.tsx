@@ -23,7 +23,7 @@ import {
   QuoteCheckContext,
 } from "../../markdown/Markdown";
 import { PHONE_ROW_PX } from "../../companion/phone-row";
-import { BLEED_STYLE, SAFE_BOTTOM } from "../reader/safe-frame";
+import { BLEED_STYLE, SAFE_BOTTOM } from "../../base/safe-frame";
 import { useReaderChatBox, type ReaderBoxBinding } from "../../companion/use-chat-box";
 import { Button } from "../../ui/button";
 import type { BookLesson } from "./use-book-lesson";
