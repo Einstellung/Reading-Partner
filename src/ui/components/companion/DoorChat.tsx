@@ -382,7 +382,8 @@ export function DoorChat({
 			topRoom={callRoom}
 			focusComposerRef={chatBox.focusComposerRef}
 			revealLatest={chatBox.revealLatest}
-			onSend={(text) => void chat.send(text)}
+			onSend={(text, extra) => void chat.send(text, extra)}
+			allowDictationAudio
 			footer={
 				voiceNote ? (
 					<p role="status" className="m-0 mb-2 px-1 text-[12.5px] text-muted-foreground">

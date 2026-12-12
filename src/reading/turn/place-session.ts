@@ -33,6 +33,7 @@
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { catalogDescribe, landUnseenFailure, type DeviceDurable } from "../../legion/durable/device";
+import type { TurnDictationAudio } from "../../legion/durable/extension";
 import { STALL_MESSAGE } from "../../legion/durable/stall";
 import type { AiSurface } from "../../platform/app/cache-telemetry";
 import {
@@ -52,7 +53,7 @@ import type { PlaceTurnRequest, StallOptions } from "./durable-turn";
 export type PlaceAssembled =
   | {
       kind: "turn";
-      request: Omit<PlaceTurnRequest, "onView" | "describe" | "watches" | "stallMs">;
+      request: Omit<PlaceTurnRequest, "onView" | "describe" | "watches" | "stallMs" | "dictationAudio">;
       /** What the turn had to leave out, shown under the answer and never filed. */
       notice?: string;
     }
@@ -82,9 +83,11 @@ export interface PlaceSessionDeps {
   now?: () => number;
 }
 
+type PlaceDictation = { ts: number; audio: TurnDictationAudio };
+
 export interface PlaceSession {
   /** A turn on the conversation as it stands. */
-  ask(): void;
+  ask(dictation?: PlaceDictation): void;
   /** The reader said `text` at `ts`: into the running turn. False when none is running. */
   say(text: string, ts: number): boolean;
   stop(): void;
@@ -358,14 +361,14 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
       });
   };
 
-  const start = (attempt: number) => {
+  const start = (attempt: number, dictation?: PlaceDictation) => {
     if (live) return;
     const turn = open(deps.lastLine());
     turn.begun = holdStarting(deps.key);
     void (async () => {
       let followed = false;
       try {
-        followed = await assembleAndFollow(turn, attempt);
+        followed = await assembleAndFollow(turn, attempt, dictation);
       } finally {
         if (!followed) turn.begun?.();
       }
@@ -373,7 +376,7 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
   };
 
   /** True when the turn was handed to the runtime (follow), which then says when it has begun. */
-  const assembleAndFollow = async (turn: Live, attempt: number): Promise<boolean> => {
+  const assembleAndFollow = async (turn: Live, attempt: number, dictation?: PlaceDictation): Promise<boolean> => {
     let assembled: PlaceAssembled;
     try {
       assembled = await deps.assemble(turn.controller.signal);
@@ -393,9 +396,13 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
       return false;
     }
     const runtime = await durable;
+    if (turn.settled || turn.controller.signal.aborted) return false;
     const request = { ...assembled.request, describe: catalogDescribe(assembled.request.tools), ...deps.stall };
     turn.again = (onRows) => drivePlaceTurn(runtime, request, onRows);
-    follow(turn, attempt, assembled.notice, turn.again);
+    const audio = dictation?.ts === turn.after && dictation.ts === request.line.ts ? dictation.audio : undefined;
+    follow(turn, attempt, assembled.notice, audio
+      ? (onRows) => drivePlaceTurn(runtime, { ...request, dictationAudio: audio }, onRows)
+      : turn.again);
     return true;
   };
 
@@ -420,7 +427,7 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
   };
 
   const session: PlaceSession = {
-    ask: () => start(0),
+    ask: (dictation) => start(0, dictation),
     say(text, ts) {
       const turn = live;
       if (!turn) return false;

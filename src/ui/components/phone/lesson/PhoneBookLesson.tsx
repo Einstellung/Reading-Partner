@@ -97,6 +97,7 @@ export default function PhoneBookLesson(props: {
           revealLatest={chatBox.revealLatest}
           onCardAction={chatBox.onCardAction}
           onSend={lesson.send}
+          allowDictationAudio
           // No hang-up on this sheet: Done, the page above it and the edge
           // swipe are the way out, and all three leave the call open behind
           // the page.

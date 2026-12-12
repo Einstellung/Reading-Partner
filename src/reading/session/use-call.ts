@@ -14,6 +14,7 @@
 // so it is handed the constructors rather than the types.
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import type { TurnDictationAudio } from "../../legion/durable/extension";
 import { toolLabel } from "../../legion/durable/tool-result";
 import type { CompressedImage } from "../../ai/image-utils";
 import { logEvent } from "../../platform/app/events";
@@ -155,6 +156,7 @@ export interface CallHost<M extends CallRow, I extends StagedImage> extends Call
 // What a reader's line can carry besides its text.
 export interface SendExtra {
   readingHere?: ReadingHere;
+  dictationAudio?: string;
 }
 
 // A conversation about to be opened: everything but the rows, which come from
@@ -203,8 +205,8 @@ export interface CallController<M extends CallRow, I extends StagedImage> {
   // Whether a reply is still being written on that thread. The observation
   // sweeps ask before they read a transcript.
   isAnswering(threadId: string): boolean;
-  // Send what the composer holds, then answer it. `extra` rides on the stored
-  // line: the passage a lesson entry brought (reading-here.ts).
+  // Send what the composer holds, then answer it. The passage a lesson entry
+  // brought rides on the stored line (reading-here.ts). Dictation audio is turn-only.
   send(text: string, extra?: SendExtra): void;
   // Ask again after a turn that failed.
   retry(): void;
@@ -367,7 +369,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // Two lines said in the same millisecond would be one row: every row here is
   // keyed by when it was said, and a steered line is keyed by it twice over
   // (the row, and the queue entry it maps to). Kept strictly increasing.
-  const steerTsRef = useRef(0);
+  const sendTsRef = useRef(0);
   const appendOwn = useCallback(
     (home: string, threadId: string, message: ThreadMessage) =>
       appendMessage(home, threadId, ownRef.current.mint(message)),
@@ -575,6 +577,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
     home: string,
     attempt = 0,
     resumed?: ResumedBookTurn,
+    dictation?: { ts: number; audio: TurnDictationAudio },
   ) => {
     const bookId = bookIdRef.current;
     const docId = docIdRef.current;
@@ -808,6 +811,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
       notice = turn.notice;
       try {
         const durable = await readingDurable();
+        if (controller.signal.aborted) return;
         if (!durable) throw new Error("the turn runtime has not started");
         const { history, line } = splitAssembled(turn.messages);
         // The page window's images ride the reader's line (reading/turn.ts).
@@ -825,6 +829,8 @@ export function useCall<M extends CallRow, I extends StagedImage>(
           {
             origin,
             line: { text: said?.text ?? "", ts: after, ...(content ? { content } : {}) },
+            ...(dictation?.ts === after && dictation.audio.transcript === said?.text
+              ? { dictationAudio: dictation.audio } : {}),
             systemPrompt: turn.systemPrompt,
             history,
             tools: turn.tools,
@@ -1104,7 +1110,10 @@ export function useCall<M extends CallRow, I extends StagedImage>(
       // to steer it, or to start the next one once it has landed.
       const looking = lookingRef.current.get(c.threadId);
       if (looking) {
-        void looking.then(() => sendRef.current(text, extra));
+        void looking.then(() => {
+          const current = callRef.current;
+          if (current?.threadId === c.threadId && homeOf(current) === home) sendRef.current(text, extra);
+        });
         return;
       }
       const pending = pendingRef.current;
@@ -1123,11 +1132,17 @@ export function useCall<M extends CallRow, I extends StagedImage>(
       // staged for the next ordinary send rather than being dropped, and a
       // send that is only images is not one this can carry.
       const live = liveTurnsRef.current.get(c.threadId);
+      const ts = Math.max(Date.now(), sendTsRef.current + 1);
+      sendTsRef.current = ts;
       if (live) {
         if (!trimmed) return;
-        const at = Math.max(Date.now(), steerTsRef.current + 1);
-        steerTsRef.current = at;
-        const row = shapes.current.newRow({ role: "user", text: trimmed, ts: at, queued: true, ...extra });
+        const row = shapes.current.newRow({
+          role: "user",
+          text: trimmed,
+          ts,
+          queued: true,
+          ...(extra?.readingHere ? { readingHere: extra.readingHere } : {}),
+        });
         live.unsent = [...(live.unsent ?? []), row];
         dispatch({ type: "row-appended", threadId: c.threadId, row });
         steerIn(live, row);
@@ -1141,7 +1156,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
       if (c.aside && trimmed && !firstAskRef.current.has(c.threadId)) {
         firstAskRef.current.set(c.threadId, trimmed);
       }
-      const ts = Date.now();
+      const sentBook = bookIdRef.current;
       // Only this conversation's staging goes; another thread's images are still
       // waiting for their own send.
       pending.take(c.threadId);
@@ -1176,10 +1191,12 @@ export function useCall<M extends CallRow, I extends StagedImage>(
           ...(extra?.readingHere ? { readingHere: extra.readingHere } : {}),
         });
         dispatch({ type: "row-appended", threadId: c.threadId, row });
-        runTurn(c.threadId, c.annotationId, home);
+        const wav = sentBook === bookIdRef.current ? extra?.dictationAudio : undefined;
+        const dictation = wav && trimmed ? { ts, audio: { wav, transcript: trimmed } } : undefined;
+        runTurn(c.threadId, c.annotationId, home, 0, undefined, dictation);
       })();
     },
-    [homeOf, ensureAsideRecord, pushToast, runTurn, showPending],
+    [bookIdRef, homeOf, ensureAsideRecord, pushToast, runTurn, showPending],
   );
   sendRef.current = send;
 

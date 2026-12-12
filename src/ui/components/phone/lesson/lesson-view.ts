@@ -16,6 +16,7 @@
 import { t } from "../../../../i18n";
 import type { TableChapter } from "../../../../reading/chapters/table";
 import type { CardActionHandler } from "../../chat/chatParts";
+import type { ComposerSendExtra } from "../../chat/Composer";
 import type { ThreadMessage } from "../../chat/types";
 import type { ReaderBoxBinding } from "../../companion/use-chat-box";
 import type { ReaderVoiceConversation } from "../../companion/voice-destination";
@@ -72,7 +73,7 @@ export interface LessonViewProps extends ReaderBoxBinding {
   onVoiceConversation?: (conversation: ReaderVoiceConversation | undefined) => void;
   ensureVoiceThread?: () => void;
   streaming: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string, extra?: ComposerSendExtra) => void;
   onStop?: () => void;
   // One line where the focus line goes, while the paper is being fetched and
   // read (reading/lesson/status.ts). Null once there is nothing to report.

@@ -17,6 +17,7 @@ import { listenToThread, withArrivedRow, withUpdatedRow } from "../../companion/
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "../../../../i18n";
+import type { TurnDictationAudio } from "../../../../legion/durable/extension";
 import { toolLabel } from "../../../../legion/durable/tool-result";
 import {
   appendMessage,
@@ -56,6 +57,7 @@ import { readingDurable, setBookWatching } from "../../../../reading/turn/durabl
 import { buildReadingTurn } from "../../../../reading/turn/turn";
 import { gateSteers } from "../../../../reading/turn/steer-gate";
 import { rehydrateMessage } from "../../chat/chatParts";
+import type { ComposerSendExtra } from "../../chat/Composer";
 import type { ThreadMessage } from "../../chat/types";
 import type { LessonFocus } from "./lesson-view";
 
@@ -147,7 +149,7 @@ export interface LessonCall {
   chapters: TableChapter[] | null;
   focus: LessonFocus | null;
   taught: ReadonlySet<number>;
-  send: (text: string) => void;
+  send: (text: string, extra?: ComposerSendExtra) => void;
   stop: () => void;
   // Re-read the rows off the thread file. What this view missed while it was
   // not on screen: the line an aside left on the lesson (use-lesson-aside.ts).
@@ -223,7 +225,9 @@ export function useLessonCall(book: LessonBook): LessonCall {
   // runTurn calls itself: lines the reader said that no run took open the
   // turn that answers them, and a stalled turn is asked again. Through a ref
   // rather than the binding, which does not exist yet inside its own body.
-  const runTurnRef = useRef<((attempt?: number, resumed?: ResumedBookTurn) => void) | null>(null);
+  const runTurnRef = useRef<
+    ((attempt?: number, resumed?: ResumedBookTurn, dictation?: { ts: number; audio: TurnDictationAudio }) => void) | null
+  >(null);
   // The thread was just opened and the runtime has not yet said whether a turn
   // is in flight on it; a line said meanwhile waits for the answer (send).
   const lookingRef = useRef<Promise<void> | null>(null);
@@ -236,7 +240,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
   // restart, the one recovery resumed (docs/soul/87, "被杀之后"). It is
   // followed instead of assembled, and is the lesson's turn from there on.
   const runTurn = useCallback(
-    (attempt = 0, resumed?: ResumedBookTurn) => {
+    (attempt = 0, resumed?: ResumedBookTurn, dictation?: { ts: number; audio: TurnDictationAudio }) => {
       const s = settingsRef.current;
       const ft = fulltextRef.current;
       const id = threadIdRef.current;
@@ -461,6 +465,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
           }
           notice = turn.notice;
           const durable = await readingDurable();
+          if (controller.signal.aborted) return;
           if (!durable) throw new Error("the turn runtime has not started");
           const { history } = splitAssembled(turn.messages);
           const byName = new Map(turn.tools.map((tool) => [tool.name, tool]));
@@ -469,28 +474,33 @@ export function useLessonCall(book: LessonBook): LessonCall {
             ...(turn.origin?.place === "book" ? turn.origin : { place: "book" as const, bookId, threadId: id }),
             home: bookId,
           };
-          live.again = (rows) => driveBookTurn(
+          const request = {
+            origin,
+            line: { text: said?.text ?? "", ts: after },
+            systemPrompt: turn.systemPrompt,
+            history,
+            tools: turn.tools,
+            model: { provider: providerId, modelId },
+            ...(thinkingLevel ? { thinkingLevel } : {}),
+            describe: (name: string, args: unknown) => {
+              const tool = byName.get(name);
+              if (!tool) return { label: name };
+              return {
+                label: toolLabel(tool, args as Record<string, unknown>),
+                ...(tool.quiet ? { quiet: true as const } : {}),
+              };
+            },
+          };
+          live.again = (rows) => driveBookTurn(durable, request, rows);
+          const driven = await driveBookTurn(
             durable,
             {
-              origin,
-              line: { text: said?.text ?? "", ts: after },
-              systemPrompt: turn.systemPrompt,
-              history,
-              tools: turn.tools,
-              model: { provider: providerId, modelId },
-              ...(thinkingLevel ? { thinkingLevel } : {}),
-              describe: (name, args) => {
-                const tool = byName.get(name);
-                if (!tool) return { label: name };
-                return {
-                  label: toolLabel(tool, args as Record<string, unknown>),
-                  ...(tool.quiet ? { quiet: true as const } : {}),
-                };
-              },
+              ...request,
+              ...(dictation?.ts === after && dictation.audio.transcript === said?.text
+                ? { dictationAudio: dictation.audio } : {}),
             },
-            rows,
+            onRows,
           );
-          const driven = await live.again(onRows);
           live.begun?.();
           await hold(driven);
         } catch (e) {
@@ -505,7 +515,7 @@ export function useLessonCall(book: LessonBook): LessonCall {
   runTurnRef.current = runTurn;
 
   const send = useCallback(
-    (text: string) => {
+    (text: string, extra?: ComposerSendExtra) => {
       const trimmed = text.trim();
       const id = threadIdRef.current;
       if (!trimmed || !id || !fulltextRef.current) return;
@@ -513,7 +523,9 @@ export function useLessonCall(book: LessonBook): LessonCall {
       // or to start the next one once it has landed.
       const looking = lookingRef.current;
       if (looking) {
-        void looking.then(() => sendRef.current(text));
+        void looking.then(() => {
+          if (threadIdRef.current === id) sendRef.current(text, extra);
+        });
         return;
       }
       // Said while the answer is still being written: not a second turn but a
@@ -534,7 +546,8 @@ export function useLessonCall(book: LessonBook): LessonCall {
       setMessages((rows) => [...rows, { role: "user", text: trimmed, ts }]);
       // A lesson being resumed stops being one the moment it moves.
       setResumed(false);
-      runTurnRef.current?.();
+      const wav = extra?.dictationAudio;
+      runTurnRef.current?.(0, undefined, wav ? { ts, audio: { wav, transcript: trimmed } } : undefined);
     },
     [bookId, stamp],
   );
@@ -700,6 +713,8 @@ export function useLessonCall(book: LessonBook): LessonCall {
 
     return () => {
       cancelled = true;
+      threadIdRef.current = "";
+      lookingRef.current = null;
       unlisten?.();
     };
   }, [asideThreadId, bookId, setMessages]);
