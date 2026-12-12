@@ -9,6 +9,7 @@
 // conversation of its own, so a fresh id each run.
 
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
+import { LiveDoc, type ConversationId } from "@earendil-works/pi-durable";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +18,7 @@ import { createAppModels } from "../../../src/ai/durable-models";
 import * as providersModule from "../../../src/ai/providers";
 import type { ProviderId } from "../../../src/ai/providers";
 import { runBackgroundTurnOn } from "../../../src/legion/durable/background";
-import { startTurn, steerTurn, type TurnRequest } from "../../../src/legion/durable/turn";
+import { startTurn, steerTurn, stopTurn, textOf, type TurnRequest } from "../../../src/legion/durable/turn";
 import { deferred, openTestRuntime, readerTurn, type TestRuntime } from "./support/runtime";
 
 const root = () => mkdtempSync(join(tmpdir(), "durable-session-id-"));
@@ -52,25 +53,32 @@ function completionsTool(name: string, args: Record<string, string>): string {
 }
 
 function codexText(text: string): string {
+  return sse(codexTextEvents([text]));
+}
+
+function codexTextEvents(deltas: string[]) {
+  const text = deltas.join("");
   const item = { type: "message", id: "m1", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] };
-  return sse([
+  return [
     { type: "response.created", response: { id: "r1" } },
     { type: "response.output_item.added", output_index: 0, item: { ...item, status: "in_progress", content: [] } },
-    { type: "response.output_text.delta", output_index: 0, content_index: 0, delta: text },
+    ...deltas.map((delta) => ({ type: "response.output_text.delta", output_index: 0, content_index: 0, delta })),
     { type: "response.output_item.done", output_index: 0, item },
     {
       type: "response.completed",
       response: { id: "r1", status: "completed", usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2, input_tokens_details: { cached_tokens: 0 } } },
     },
-  ]);
+  ];
 }
 
-function codexTool(): string {
+function codexTool(transcript?: string): string {
   const call = { type: "function_call", id: "fc_1", call_id: "call_1", name: "lookup", arguments: '{"query":"tides"}' };
+  const start = transcript ? codexTextEvents([`<heard>${transcript}</heard>`]).slice(0, -1)
+    : [{ type: "response.created", response: { id: "r1" } }];
   return sse([
-    { type: "response.created", response: { id: "r1" } },
-    { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
-    { type: "response.output_item.done", output_index: 0, item: call },
+    ...start,
+    { type: "response.output_item.added", output_index: transcript ? 1 : 0, item: { ...call, arguments: "" } },
+    { type: "response.output_item.done", output_index: transcript ? 1 : 0, item: call },
     { type: "response.completed", response: { id: "r1", status: "completed" } },
   ]);
 }
@@ -219,7 +227,9 @@ const users = (sent: Sent) => (sent.body.input as { role?: string; content?: unk
   .filter((item) => item.role === "user").map((item) => item.content);
 
 test("Astra sends only the current question as audio through tool rounds, keeping history, notes and images", async () => {
-  const sent = network("openai", [codexTool(), codexText("The moon."), codexText("Again.")]);
+  const actual = "What causes the tides?";
+  const literal = "<heard>this is part of the typed answer</heard>\nAgain.";
+  const sent = network("openai", [codexTool(actual), codexText("<heard></heard>\nThe moon."), codexText(literal)]);
   const dir = root();
   const t = await runtime(dir);
   t.file.append({ role: "user", ts: 100, text: speech.transcript });
@@ -231,7 +241,11 @@ test("Astra sends only the current question as audio through tool rounds, keepin
     { type: "image", data: "aW1hZ2U=", mimeType: "image/png" },
   ];
   const astra = { model: { provider: "openai", modelId: providersModule.GPT_63_ASTRA } };
-  await turn(t, speech.transcript, 1000, { ...astra, content, dictationAudio: speech });
+  await turn(t, speech.transcript, 1000, {
+    ...astra,
+    content,
+    dictationAudio: { ...speech, correct: (text: string) => t.file.correct(1000, text) },
+  });
   await turn(t, "And again?", 2000, astra);
 
   expect(sent).toHaveLength(3);
@@ -241,13 +255,121 @@ test("Astra sends only the current question as audio through tool rounds, keepin
       { type: "input_text", text: "Page context" },
       { type: "input_image", detail: "auto", image_url: "data:image/png;base64,aW1hZ2U=" },
     ]]);
+    expect(JSON.stringify(request.body)).toContain("Transcribe only the current user's speech");
   }
   expect(JSON.stringify(sent[1]?.body)).toContain("function_call_output");
-  expect(users(sent[2]!)).toEqual([[textPart], [textPart], [{ type: "input_text", text: "And again?" }]]);
-  expect(t.file.rows().find((row) => row.ts === 1000)?.text).toBe(speech.transcript);
+  expect(JSON.stringify(sent[1]?.body)).not.toContain(actual);
+  expect(JSON.stringify(sent[2]?.body)).not.toContain("<heard>");
+  expect(users(sent[2]!)).toEqual([[textPart], [{ type: "input_text", text: actual }], [{ type: "input_text", text: "And again?" }]]);
+  expect(t.file.rows().find((row) => row.ts === 1000)?.text).toBe(actual);
+  expect(t.file.rows().slice(-3).map((row) => row.text)).toEqual(["The moon.", "And again?", literal]);
   for (const filename of readdirSync(join(dir, "durable"))) {
     expect(readFileSync(join(dir, "durable", filename)).includes(speech.wav)).toBe(false);
   }
+});
+
+function controlledReply() {
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  let canceled = false;
+  const response = new Response(new ReadableStream<Uint8Array>({
+    start: (controller) => { stream = controller; },
+    cancel: () => { canceled = true; },
+  }), {
+    headers: { "content-type": "text/event-stream" },
+  });
+  return {
+    response,
+    send: (events: unknown[]) => stream.enqueue(new TextEncoder().encode(sse(events))),
+    close: () => { if (!canceled) stream.close(); },
+  };
+}
+
+async function waitForPartial(t: TestRuntime, id: ConversationId, matches: (text: string) => boolean) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const live = await t.runtime.harness.snapshot(LiveDoc, id, ctx);
+    if (live?.generation?.message && matches(textOf(live.generation.message))) return;
+    await Bun.sleep(15);
+  }
+  throw new Error("Astra did not publish the expected partial");
+}
+
+test("Astra keeps split transcript metadata out of the durable partial and final answer on a single request", async () => {
+  const reply = controlledReply();
+  const sent = network("openai-api", [reply.response]);
+  const dir = root();
+  const t = await runtime(dir);
+  const actual = "Why do tides happen?";
+  const events = codexTextEvents(["<hea", `rd>${actual}</he`, "ard>\nThe", " moon."]);
+  const corrected: string[] = [];
+  const astra = { model: { provider: "openai-api", modelId: providersModule.GPT_63_ASTRA } };
+  const started = await startTurn(t.runtime, readerTurn(t, speech.transcript, 1000, {
+    ...astra,
+    dictationAudio: { ...speech, correct: (text: string) => corrected.push(text) },
+  }), ctx);
+
+  try {
+    reply.send(events.slice(0, 4));
+    await waitForPartial(t, started.conversation.id, (text) => text === "");
+    reply.send(events.slice(4, 5));
+    await waitForPartial(t, started.conversation.id, (text) => text === "The");
+    expect(corrected).toEqual([]);
+    expect(t.file.rows()).toEqual([{ role: "user", ts: 1000, text: speech.transcript }]);
+    reply.send(events.slice(5));
+  } finally {
+    reply.close();
+  }
+
+  expect(await started.settled).toMatchObject({ status: "done", landed: true });
+  expect(corrected).toEqual([actual]);
+  expect(t.file.rows().filter((row) => row.role === "assistant").map((row) => row.text)).toEqual(["The moon."]);
+  expect(sent).toHaveLength(1);
+  expect(users(sent[0]!)).toEqual([[audioPart]]);
+  expect(JSON.stringify(sent[0]?.body)).not.toContain(speech.transcript);
+  const view = await started.conversation.context(ctx);
+  expect(view.messages.filter((message) => message.role === "assistant").map(textOf)).toEqual(["The moon."]);
+  for (const filename of readdirSync(join(dir, "durable"))) {
+    const bytes = readFileSync(join(dir, "durable", filename));
+    expect(bytes.includes(actual)).toBe(false);
+    expect(bytes.includes("<heard>")).toBe(false);
+  }
+});
+
+test("stopping an Astra answer after it heard the line leaves ASR in place", async () => {
+  const reply = controlledReply();
+  const sent = network("openai-api", [reply.response]);
+  const t = await runtime();
+  const corrected: string[] = [];
+  const events = codexTextEvents(["<heard>Corrected line</heard>\nThe moon."]);
+  const started = await startTurn(t.runtime, readerTurn(t, speech.transcript, 1000, {
+    model: { provider: "openai-api", modelId: providersModule.GPT_63_ASTRA },
+    dictationAudio: { ...speech, correct: (text: string) => corrected.push(text) },
+  }), ctx);
+  try {
+    reply.send(events.slice(0, 3));
+    await waitForPartial(t, started.conversation.id, (text) => text === "The moon.");
+    await stopTurn(t.runtime, started.conversation, ctx);
+  } finally {
+    reply.close();
+  }
+  expect(await started.settled).toMatchObject({ status: "unanswered" });
+  expect(corrected).toEqual([]);
+  expect(t.file.rows().some((row) => row.role === "user" && row.text === speech.transcript)).toBe(true);
+  expect(sent).toHaveLength(1);
+});
+
+test("a failed Astra tool continuation does not apply a correction from its earlier round", async () => {
+  const failure = Response.json({ error: { message: "Rejected" } }, { status: 400 });
+  const sent = network("openai-api", [codexTool("Corrected line"), failure]);
+  const t = await runtime();
+  const corrected: string[] = [];
+  const started = await startTurn(t.runtime, readerTurn(t, speech.transcript, 1000, {
+    model: { provider: "openai-api", modelId: providersModule.GPT_63_ASTRA },
+    dictationAudio: { ...speech, correct: (text: string) => corrected.push(text) },
+  }), ctx);
+  expect(await started.settled).toMatchObject({ status: "unanswered" });
+  expect(corrected).toEqual([]);
+  expect(t.file.rows()[0]?.text).toBe(speech.transcript);
+  expect(sent).toHaveLength(2);
 });
 
 test("an identical steer and another thread stay text on Astra, and another model gets text", async () => {

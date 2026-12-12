@@ -21,9 +21,11 @@ import type { TurnDictationAudio } from "../../../../legion/durable/extension";
 import { toolLabel } from "../../../../legion/durable/tool-result";
 import {
   appendMessage,
+  correctThreadDictation,
   getBookThread,
   getThread,
   loadThreads,
+  newThreadMessageId,
 } from "../../../../platform/app/threads";
 import { loadSettings, toReasoning, type Settings } from "../../../../platform/app/settings";
 import type { Fulltext } from "../../../../fulltext/types";
@@ -542,12 +544,21 @@ export function useLessonCall(book: LessonBook): LessonCall {
       // The first question is what writes an aside down (LessonBook).
       ensureRef.current?.();
       const ts = stamp();
-      appendMessage(bookId, id, { role: "user", text: trimmed, ts });
-      setMessages((rows) => [...rows, { role: "user", text: trimmed, ts }]);
+      const wav = extra?.dictationAudio;
+      const messageId = wav ? newThreadMessageId() : undefined;
+      const row = { role: "user" as const, text: trimmed, ts, ...(messageId ? { id: messageId } : {}) };
+      appendMessage(bookId, id, row);
+      setMessages((rows) => withArrivedRow(rows, row));
       // A lesson being resumed stops being one the moment it moves.
       setResumed(false);
-      const wav = extra?.dictationAudio;
-      runTurnRef.current?.(0, undefined, wav ? { ts, audio: { wav, transcript: trimmed } } : undefined);
+      runTurnRef.current?.(0, undefined, wav && messageId ? {
+        ts,
+        audio: {
+          wav,
+          transcript: trimmed,
+          correct: (after) => correctThreadDictation(bookId, id, messageId, trimmed, after),
+        },
+      } : undefined);
     },
     [bookId, stamp],
   );

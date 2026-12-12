@@ -47,6 +47,7 @@ import {
   type WriterTimer,
 } from "./debounced-writer";
 import { reportStoreError } from "./store-errors";
+import { markVoiceCorrection } from "./voice-correction";
 
 // A durable message part (the persisted projection of the UI's ChatPart, in
 // src/ui/components/chat/chatParts.ts). Only durable parts reach disk: text, a
@@ -390,6 +391,7 @@ export interface ThreadStore {
   removeTree: (bookId: string, threadId: string) => string[];
   append: (bookId: string, threadId: string, message: ThreadMessage) => Thread | undefined;
   patch: (bookId: string, threadId: string, stamp: number | string, patch: Partial<ThreadMessage>) => void;
+  correctDictation: (bookId: string, threadId: string, id: string, before: string, after: string) => void;
   removeMessage: (bookId: string, threadId: string, ts: number) => void;
   setFocusChapter: (bookId: string, threadId: string, chapter: number | null) => void;
   setTopic: (bookId: string, threadId: string, topicId: string | null) => void;
@@ -886,6 +888,24 @@ export function createThreadStore(io: ThreadIo): ThreadStore {
     return gone;
   }
 
+  // Merge a patch into the message identified by id or timestamp. The card
+  // actions use this to record later state, and dictation replaces only text.
+  function patch(bookId: string, threadId: string, stamp: number | string, fields: Partial<ThreadMessage>): void {
+    const entry = cache.get(bookId);
+    const thread = entry?.threads[threadId];
+    if (!entry || !thread) return;
+    const i = thread.messages.findIndex((m) => typeof stamp === "string" ? m.id === stamp : m.ts === stamp);
+    if (i < 0) return;
+    const message = { ...thread.messages[i], ...fields };
+    thread.messages[i] = message;
+    entry.gen++;
+    owe(entry, threadId, message);
+    schedule(bookId);
+    if (message.voice || (message.role === "user" && fields.text !== undefined)) {
+      io.onAppend?.({ key: bookId, threadId, message, update: true });
+    }
+  }
+
   return {
     load: (bookId) => load(bookId),
     peek,
@@ -1006,21 +1026,13 @@ export function createThreadStore(io: ThreadIo): ThreadStore {
       }
       return thread;
     },
-    // Merge a patch into the stored message identified by `ts` (used to record a
-    // card's later state, e.g. a confirm card flipping to "added"). No-op when
-    // the thread or message is gone.
-    patch: (bookId, threadId, stamp, patch) => {
-      const entry = cache.get(bookId);
-      const thread = entry?.threads[threadId];
-      if (!entry || !thread) return;
-      const i = thread.messages.findIndex((m) => typeof stamp === "string" ? m.id === stamp : m.ts === stamp);
-      if (i < 0) return;
-      const message = { ...thread.messages[i], ...patch };
-      thread.messages[i] = message;
-      entry.gen++;
-      owe(entry, threadId, message);
-      schedule(bookId);
-      if (message.voice) io.onAppend?.({ key: bookId, threadId, message, update: true });
+    patch,
+    correctDictation: (bookId, threadId, id, before, after) => {
+      if (after === before) return;
+      const message = cache.get(bookId)?.threads[threadId]?.messages.find((row) => row.id === id);
+      if (message?.role !== "user" || message.text !== before) return;
+      markVoiceCorrection(before, after);
+      patch(bookId, threadId, id, { text: after });
     },
     // Take one message out of a conversation, found by its stamp as patch finds
     // it. Only for a row that stands for something now gone — an aside's
@@ -1162,6 +1174,16 @@ export const patchThreadMessage = (
   stamp: number | string,
   patch: Partial<ThreadMessage>,
 ): void => store.patch(bookId, threadId, stamp, patch);
+
+/** Replace the matching provisional dictation while it still says what ASR saved. */
+export const correctThreadDictation = (
+  bookId: string,
+  threadId: string,
+  id: string,
+  before: string,
+  after: string,
+): void => store.correctDictation(bookId, threadId, id, before, after);
+
 export const removeThreadMessage = (bookId: string, threadId: string, ts: number): void =>
   store.removeMessage(bookId, threadId, ts);
 export const setThreadFocusChapter = (

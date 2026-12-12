@@ -25,7 +25,8 @@ import {
   type TaskRuntime,
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
-import { GPT_63_ASTRA } from "../../ai/providers";
+import { isAstraAudioModel, registerSpokenReply } from "../../ai/durable-spoken-reply";
+import { SPOKEN_REPLY_INSTRUCTION } from "../../ai/voice/spoken-reply";
 import { fitRoundToBudget, type BudgetPurpose } from "../../budget";
 import { REFUSE_MIDTURN, REFUSE_ROUNDS } from "./contract";
 import { childState, SubagentDoc, type SubagentState } from "./child";
@@ -135,7 +136,11 @@ export type RequestNotice = (about: {
 
 /** The reader's line as the model gets it: text, or text and the page window's images. */
 export type TurnContent = string | (TextContent | ImageContent)[];
-export type TurnDictationAudio = { wav: string; transcript: string };
+export type TurnDictationAudio = {
+  wav: string;
+  transcript: string;
+  correct?: (text: string) => void;
+};
 /** The bell a turn answers (soul/bell.ts): found again after a restart so it is not answered twice. */
 export type TurnBell = { id: string; runId?: string };
 /** `turn` is the turn log's id (turn-log.ts); a turn started before it was kept has none. */
@@ -211,9 +216,11 @@ interface SpokenLine {
   suffix: string;
   generation?: HookApi["taskId"];
   sent?: boolean;
+  corrected?: string;
+  correct?: (text: string) => void;
 }
 
-function withSpokenLine(payload: unknown, line: SpokenLine): { payload: unknown } | undefined {
+function withSpokenLine(payload: unknown, line: SpokenLine): { payload: object } | undefined {
   if (!payload || typeof payload !== "object" || !("input" in payload) || !Array.isArray(payload.input)) return;
   let index = payload.input.length - 1;
   while (index >= 0 && payload.input[index]?.role !== "user") index--;
@@ -226,6 +233,12 @@ function withSpokenLine(payload: unknown, line: SpokenLine): { payload: unknown 
   if (line.suffix) content.splice(part + 1, 0, { type: "input_text", text: line.suffix });
   const input = [...payload.input];
   input[index] = { ...user, content };
+  const system = input[0];
+  if ((system?.role === "system" || system?.role === "developer") && typeof system.content === "string") {
+    input[0] = { ...system, content: `${system.content}\n\n${SPOKEN_REPLY_INSTRUCTION}` };
+  } else {
+    input.unshift({ role: "developer", content: SPOKEN_REPLY_INSTRUCTION });
+  }
   return { payload: { ...payload, input } };
 }
 
@@ -259,7 +272,13 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
     const text = firstText(content);
     if (!audio.wav || !audio.transcript || !text ||
       (text !== audio.transcript && !text.startsWith(`${audio.transcript}\n\n`))) return;
-    const line = { turn, wav: audio.wav, text, suffix: text.slice(audio.transcript.length) };
+    const line: SpokenLine = {
+      turn,
+      wav: audio.wav,
+      text,
+      suffix: text.slice(audio.transcript.length),
+      ...(audio.correct ? { correct: audio.correct } : {}),
+    };
     spokenByConversation.set(conversationId, line);
     return () => {
       if (spokenByConversation.get(conversationId) === line) spokenByConversation.delete(conversationId);
@@ -299,7 +318,14 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
           result = await runtime.memo("landing", await deps.land(task, runtime, record, context), context);
         }
         const settled = result;
+        const spoken = spokenByConversation.get(task.conversationId);
         await runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: settled } }), context);
+        // A tool round may have heard the line even if the run later fails or
+        // is stopped. Keep the local transcript until the turn has answered.
+        if (record.status === "done" && settled.status === "done" && settled.landed &&
+          spoken?.turn === task.input.turn && spoken?.corrected) {
+          spoken.correct?.(spoken.corrected);
+        }
         deps.settled?.(task.conversationId, settled, task.input.startedAt, task.input.turn);
       },
     },
@@ -365,16 +391,18 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
 
   const beforeProviderRequest = async (request: { model: Model<Api>; payload: unknown }, api: HookApi, context: Context) => {
     const { model, payload } = request;
-    if (model.id !== GPT_63_ASTRA || !(
-      (model.provider === "openai-codex" && model.api === "openai-codex-responses") ||
-      (model.provider === "openai-api" && model.api === "openai-responses")
-    )) return;
+    if (!isAstraAudioModel(model)) return;
     const spoken = spokenByConversation.get(api.conversationId);
     if (!spoken || spoken.generation !== api.taskId) return;
     const desk = await api.snapshot(DeskDoc, api.conversationId, context);
     if (desk?.turn !== spoken.turn) return;
     const replaced = withSpokenLine(payload, spoken);
-    if (replaced) spoken.sent = true;
+    if (replaced) {
+      spoken.sent = true;
+      registerSpokenReply(replaced.payload, (text) => {
+        spoken.corrected ??= text;
+      });
+    }
     return replaced;
   };
 

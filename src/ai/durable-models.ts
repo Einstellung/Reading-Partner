@@ -7,17 +7,23 @@
 // watch counts as the connection being alive.
 
 import { createModels, type MutableModels, type Provider } from "@earendil-works/pi-ai/models";
+import type { Api, StreamFunction, StreamOptions } from "@earendil-works/pi-ai";
 import type { ProviderId } from ".";
+import { isAstraAudioModel, streamWithSpokenReply } from "./durable-spoken-reply";
 import { tappingBytes } from "./provider-bytes";
 import { DEFAULT_MAX_RETRIES, providers, resolveApiKey, transportFor } from "./providers";
 
 function appProvider(id: ProviderId, provider: Provider): Provider {
   const transport = transportFor(id);
   const extra = { maxRetries: DEFAULT_MAX_RETRIES, ...(transport ? { transport } : {}) };
-  const stream: Provider["stream"] = (model, context, options) =>
-    provider.stream(model, context, tappingBytes({ ...options, ...extra }) as typeof options);
-  const streamSimple: Provider["streamSimple"] = (model, context, options) =>
-    provider.streamSimple(model, context, tappingBytes({ ...options, ...extra }) as typeof options);
+  const wrap = <Options extends StreamOptions>(send: StreamFunction<Api, Options>): StreamFunction<Api, Options> =>
+    (model, context, options) => {
+      const prepared = tappingBytes({ ...options, ...extra }) as Options;
+      const request = (requestOptions: Options) => send(model, context, requestOptions);
+      return isAstraAudioModel(model) ? streamWithSpokenReply(model, prepared, request) : request(prepared);
+    };
+  const stream = wrap(provider.stream.bind(provider));
+  const streamSimple = wrap(provider.streamSimple.bind(provider));
   const auth: Provider["auth"] = {
     apiKey: {
       name: `${provider.name} API key`,

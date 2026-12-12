@@ -300,7 +300,7 @@ test("a stalled turn is asked again once, and a second stall is shown as a failu
   const r = rig();
   try {
     const view = await mounted(r, { dictationAudio: "first-clip" });
-    expect(r.book.last().request.dictationAudio).toEqual({ wav: "first-clip", transcript: "why this?" });
+    expect(r.book.last().request.dictationAudio).toEqual({ wav: "first-clip", transcript: "why this?", correct: expect.any(Function) });
     expect(r.stored[0]).not.toHaveProperty("dictationAudio");
     expect(rows(view)[0]).not.toHaveProperty("dictationAudio");
     await settle(() => r.book.last().end({ kind: "stalled", steers: [] }));

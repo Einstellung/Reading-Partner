@@ -16,8 +16,10 @@ import { beforeEach, expect, test } from "bun:test";
 import {
   createThreadStore,
   type Thread,
+  type ThreadAppend,
   type ThreadStore,
 } from "../src/platform/app/threads";
+import { isVoiceCorrection } from "../src/platform/app/voice-correction";
 
 const files = new Map<string, string>();
 let reads = 0;
@@ -45,6 +47,7 @@ let clock = 0;
 let nextTimerId = 1;
 let tasks: Task[] = [];
 let errors: unknown[] = [];
+let announcements: { append: ThreadAppend; correctionMarked: boolean }[] = [];
 
 let store: ThreadStore;
 
@@ -64,6 +67,7 @@ beforeEach(() => {
   corrupt = [];
   exitFlush = null;
   errors = [];
+  announcements = [];
   store = createThreadStore({
     read: async (file) => {
       await Promise.resolve();
@@ -102,6 +106,10 @@ beforeEach(() => {
     },
     onError: (e) => errors.push(e),
     onCorrupt: (report) => corrupt.push(report),
+    onAppend: (append) => announcements.push({
+      append,
+      correctionMarked: isVoiceCorrection("ASR spelling", append.message.text),
+    }),
     timer: {
       schedule: (fn, ms) => {
         const id = nextTimerId++;
@@ -116,6 +124,34 @@ beforeEach(() => {
       exitFlush = onExit;
     },
   });
+});
+
+test("dictation corrects the stored user message in place and publishes its marked update", async () => {
+  await store.load("book1");
+  const first = store.create("book1", "", "first");
+  const other = store.create("book1", "", "other");
+  const message = { role: "user" as const, ts: 1, id: "line", text: "ASR spelling", images: ["1-0.png"] };
+  store.append("book1", first.id, message);
+  store.append("book1", first.id, { role: "user", ts: 2, id: "edited", text: "Reader edit" });
+  store.append("book1", other.id, message);
+  announcements = [];
+
+  store.correctDictation("book1", first.id, "missing", "ASR spelling", "Corrected spelling");
+  store.correctDictation("book1", first.id, "edited", "ASR spelling", "Corrected spelling");
+  store.correctDictation("book1", first.id, "line", "ASR spelling", "ASR spelling");
+  expect(announcements).toEqual([]);
+  store.correctDictation("book1", first.id, "line", "ASR spelling", "Corrected spelling");
+  store.correctDictation("book1", first.id, "line", "ASR spelling", "Another answer");
+
+  const corrected = { ...message, text: "Corrected spelling" };
+  expect(announcements).toEqual([{
+    append: { key: "book1", threadId: first.id, message: corrected, update: true },
+    correctionMarked: true,
+  }]);
+  await store.flush();
+  const written = JSON.parse(files.get(FILE)!).threads;
+  expect(written[first.id].messages).toEqual([corrected, { role: "user", ts: 2, id: "edited", text: "Reader edit" }]);
+  expect(written[other.id].messages).toEqual([message]);
 });
 
 function settle(): Promise<void> {

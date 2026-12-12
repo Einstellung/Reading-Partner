@@ -22,9 +22,11 @@ import type { Annotation } from "../../platform/app/reader-contract";
 import { toReasoning, type Settings } from "../../platform/app/settings";
 import {
   appendMessage,
+  correctThreadDictation,
   createAsideThread,
   deleteThreadTree,
   getThread,
+  newThreadMessageId,
   onThreadMessage,
   patchThreadMessage,
   setThreadFocusChapter,
@@ -398,8 +400,11 @@ export function useCall<M extends CallRow, I extends StagedImage>(
         const row = shapes.current.toDisplay([message])[0];
         if (!row) return;
         // A later version of a row already drawn replaces it in place.
-        const type = append.update ? "row-updated" : "row-arrived";
-        dispatch({ type, threadId: append.threadId, row });
+        if (append.update) {
+          dispatch({ type: "row-updated", threadId: append.threadId, row, preserveImages: !!message.images?.length });
+        } else {
+          dispatch({ type: "row-arrived", threadId: append.threadId, row });
+        }
       }),
     [homeOf],
   );
@@ -1174,11 +1179,14 @@ export function useCall<M extends CallRow, I extends StagedImage>(
             return;
           }
         }
+        const wav = sentBook === bookIdRef.current ? extra?.dictationAudio : undefined;
+        const id = wav && trimmed ? newThreadMessageId() : undefined;
         // Persist filenames; display the base64 we already have in hand.
         const persistMsg: ThreadMessage = {
           role: "user",
           text: trimmed,
           ts,
+          ...(id ? { id } : {}),
           ...(imageNames.length ? { images: imageNames } : {}),
           ...(extra?.readingHere ? { readingHere: extra.readingHere } : {}),
         };
@@ -1187,12 +1195,19 @@ export function useCall<M extends CallRow, I extends StagedImage>(
           role: "user",
           text: trimmed,
           ts,
+          ...(id ? { id } : {}),
           ...(images.length ? { images } : {}),
           ...(extra?.readingHere ? { readingHere: extra.readingHere } : {}),
         });
         dispatch({ type: "row-appended", threadId: c.threadId, row });
-        const wav = sentBook === bookIdRef.current ? extra?.dictationAudio : undefined;
-        const dictation = wav && trimmed ? { ts, audio: { wav, transcript: trimmed } } : undefined;
+        const dictation: { ts: number; audio: TurnDictationAudio } | undefined = wav && id ? {
+          ts,
+          audio: {
+            wav,
+            transcript: trimmed,
+            correct: (after) => correctThreadDictation(home, c.threadId, id, trimmed, after),
+          },
+        } : undefined;
         runTurn(c.threadId, c.annotationId, home, 0, undefined, dictation);
       })();
     },
