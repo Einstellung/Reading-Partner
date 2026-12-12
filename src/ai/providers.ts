@@ -189,10 +189,26 @@ export interface StreamChatOptions {
 	onError(message: string, assistant?: StreamOutcome): void;
 }
 
+export const GPT_63_ASTRA = "gpt-6.3-astra";
+
+// Keep both OpenAI paths selectable until pi includes this model. Inherit the
+// Astra metadata for each endpoint so it keeps its own transport and reasoning
+// settings. Use pi's entry as soon as the catalog supplies it.
+function withAstra63(provider: Provider): Provider {
+	const models = provider.getModels();
+	if (models.some((model) => model.id === GPT_63_ASTRA)) return provider;
+	const previous = models.find((model) => model.id === "gpt-6.2-astra");
+	if (!previous) return provider;
+	const astra = { ...previous, id: GPT_63_ASTRA, name: "GPT-6.3 Astra" };
+	const chatModels = [...models, astra];
+	const allModels = [...(provider.getAllModels?.() ?? models), astra];
+	return { ...provider, getModels: () => chatModels, getAllModels: () => allModels };
+}
+
 // pi 0.99 renamed openai-codex to "OpenAI Codex (legacy)" because its own
 // openai provider gained ChatGPT sign-in. This app still signs in through the
 // Codex backend, so the settings label stays what it was.
-const openaiCodex: Provider = { ...openaiCodexProvider(), name: "OpenAI Codex" };
+const openaiCodex: Provider = { ...withAstra63(openaiCodexProvider()), name: "OpenAI Codex" };
 
 const anthropic = anthropicProvider();
 
@@ -210,7 +226,7 @@ const anthropicApiKey: Provider = createProvider({
 	api: anthropicMessagesApi(),
 });
 
-const openaiPlatform = openaiProvider();
+const openaiPlatform = withAstra63(openaiProvider());
 
 // The durable registry reserves "openai" for the ChatGPT sign-in. The platform
 // catalog has its own app id, but pi's Responses client uses its native id to

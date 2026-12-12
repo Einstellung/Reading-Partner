@@ -42,6 +42,7 @@ import {
   type VoiceSessionConfig,
   type VoiceSessionSnapshot,
   type VoiceTurn,
+  type VoiceTurnInput,
 } from "./voice-session";
 import { aiDisabledReply } from "../../platform/ai-access/state";
 import { aiLanguageName } from "../../platform/app/settings";
@@ -88,7 +89,7 @@ export interface VoiceCallModel {
    * resolves when the turn ended on its own and rejects when it failed; once
    * `signal` aborts, however it settles is dropped.
    */
-  ask(req: {
+  ask(req: VoiceTurnInput & {
     turn: number;
     text: string;
     onDelta: (chunk: string) => void;
@@ -123,6 +124,10 @@ export interface VoiceCallDeps {
   transcript: VoiceCallTranscript;
   /** The note the opening turn is asked with. */
   kickoff?: string;
+  /** Sample the reader's visible context when a native endpoint arrives. */
+  readingFocus?: () => string | null;
+  /** Whether this call still accepts native audio clips. */
+  acceptAudio?: () => boolean;
   /**
    * A front that also takes the floor on its own (docs/companion/136): it sees
    * every event and every effect, and starts program turns through `bind`.
@@ -293,14 +298,14 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     for (const cb of envelopeListeners) cb(e);
   }
 
-  function startAsk(turn: number, text: string): void {
+  function startAsk({ type: _effect, ...input }: Extract<SessionEffect, { type: "ask" }>): void {
+    const { turn } = input;
     const controller = new AbortController();
     asks.set(turn, controller);
     const live = () => asks.get(turn) === controller;
     void deps.model
       .ask({
-        turn,
-        text,
+        ...input,
         signal: controller.signal,
         onDelta: (chunk) => {
           if (live()) feed(() => session.delta(turn, chunk));
@@ -344,7 +349,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       case "ask":
         // Not awaited: the turn streams alongside the rest of the effects,
         // which is what the `thinking` orb behind it is for.
-        startAsk(e.turn, e.text);
+        startAsk(e);
         break;
       case "abort":
         asks.get(e.turn)?.abort();
@@ -467,7 +472,15 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       return;
     }
     const userEnded = e?.kind === "speech-end" && Number.isInteger(e.turn) && speechText(e.text) !== null;
-    if (userEnded) lastSpeechEnd = Math.max(lastSpeechEnd, e.turn);
+    if (userEnded) {
+      if (e.turn <= lastSpeechEnd) return;
+      lastSpeechEnd = e.turn;
+    }
+    const readingFocus = userEnded ? deps.readingFocus?.() ?? undefined : undefined;
+    if (e?.kind === "speech-end" && "audioWavBase64" in e && !deps.acceptAudio?.()) {
+      const { audioWavBase64: _discarded, ...end } = e;
+      e = end;
+    }
     // Straight through, off the queue: the orb reads levels on an animation
     // frame and a level that waited behind a speak_push is a level too late.
     if (e?.kind === "level") {
@@ -487,7 +500,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     deps.front?.event(e);
     if (e?.kind === "state" && e.running === false) emitEnvelope(null);
     enqueue(async () => {
-      await perform(session.event(e));
+      await perform(session.event(e, readingFocus));
       if (userEnded) {
         userHypotheses.delete(e.turn);
         deps.transcript.clear?.(e.turn, "user");

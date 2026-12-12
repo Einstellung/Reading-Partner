@@ -82,6 +82,12 @@ test("start passes locale and contextualStrings under exactly those keys", async
   expect(b.calls[0].args).toEqual({ locale: "zh-CN", contextualStrings: ["注意力"] });
 });
 
+test("start sends the native WAV opt-in when requested", async () => {
+  const b = bridge();
+  await createNativeConversation({ captureAudio: true }, b.it).start(() => {});
+  expect(b.calls[0].args?.captureAudio).toBe(true);
+});
+
 test("a start that fails drops the listener rather than leaking one", async () => {
   const b = bridge({ "plugin:voice|start_conversation": new Error("no microphone") });
   const call = createNativeConversation({}, b.it);

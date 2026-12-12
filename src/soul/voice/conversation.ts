@@ -2,7 +2,8 @@
 // M-voice-3). The microphone stays open while the companion speaks, so the
 // native half decides who is talking on the audio thread — turn-detect.ts
 // transliterated, or iOS 26's own SpeechDetector, whichever the probe settles
-// on — and announces the verdicts here. The webview never sees a frame.
+// on — and announces the verdicts here. A caller may opt in to receiving a
+// completed user utterance as WAV alongside its transcript.
 //
 // The voice is the soul's (docs/71), on whatever desk it speaks over.
 //
@@ -14,7 +15,7 @@
 // number — without the webview holding `undefined` and throwing inside a
 // callback nobody catches.
 //
-//   plugin:voice|start_conversation   { locale?, contextualStrings? }
+//   plugin:voice|start_conversation   { locale?, contextualStrings?, captureAudio? }
 //   plugin:voice|stop_conversation    -> —
 //   plugin:voice|set_speech_volume    { value }        0..1
 //   plugin:voice|speak_begin          -> utterance number
@@ -118,7 +119,14 @@ export type ConversationEvent =
   | { kind: "speech-partial"; turn: number; text: string }
   // The user stopped talking: this is their turn, as the recognizer had it at
   // the moment the hangover expired. `silentMs` is the measured gap.
-  | { kind: "speech-end"; turn: number; text: string; silentMs: number; uncertain?: UncertainSpan[] }
+  | {
+      kind: "speech-end";
+      turn: number;
+      text: string;
+      silentMs: number;
+      uncertain?: UncertainSpan[];
+      audioWavBase64?: string;
+    }
   // A stretch the recognizer settled after the turn had already been answered.
   // `range` is what says which turn it belongs to — a final can arrive a second
   // after the turn it completes was sent to the model.
@@ -355,6 +363,8 @@ export interface ConversationOptions {
   locale?: string;
   /** Proper names to bias recognition towards. */
   contextualStrings?: string[];
+  /** Include the utterance's raw WAV as base64 at its confirmed endpoint. */
+  captureAudio?: boolean;
 }
 
 // The commands and the one subscription as parameters rather than imports, for
@@ -406,6 +416,7 @@ class NativeConversation implements ConversationSource {
       await this.bridge.invoke<void>(START_CONVERSATION, {
         locale: this.options.locale,
         contextualStrings: this.options.contextualStrings,
+        ...(this.options.captureAudio ? { captureAudio: true } : {}),
       });
     } catch (e) {
       this.drop();

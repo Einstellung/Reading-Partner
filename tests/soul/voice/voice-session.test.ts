@@ -35,6 +35,62 @@ afterEach(resetNativeCall);
 const REPLY = "好的，今天有三条要闻，第一条是这个。第二条明天再说。";
 const CUT = { utterance: 1, sentence: 1, charOffset: 4, playedMs: 2100 };
 
+test("an audio-only endpoint asks once and the late transcript only records", () => {
+  const session = createVoiceSession();
+  const audioWavBase64 = "UklGRmF1ZGlv";
+  const endpoint = { kind: "speech-end", turn: 1, text: "", silentMs: 500, audioWavBase64 } as const;
+  expect(session.event(endpoint, "Page one")).toEqual([
+    { type: "ask", turn: 1, text: "", audio: [{ audioWavBase64 }], readingFocus: "Page one" },
+    { type: "orb", phase: "thinking" },
+  ]);
+  session.done(1);
+  expect(session.event(endpoint, "Page two")).toEqual([]);
+  const final = { kind: "final", turn: 1, text: "Tell me about it.", range: { startMs: 0, endMs: 100 } } as const;
+  expect(session.event(final)).toEqual([
+    { type: "record", entry: { role: "user", turn: 1, text: "Tell me about it.", interrupted: false } },
+  ]);
+});
+
+test("continued speech folds both recordings and keeps the original reading focus", () => {
+  const session = createVoiceSession();
+  const first = "UklGRmZpcnN0";
+  const second = "UklGRnNlY29uZA==";
+  session.event({ kind: "speech-end", turn: 1, text: "", silentMs: 500, audioWavBase64: first }, "Page one");
+  session.event({ kind: "speech-stop", turn: 2, cut: CUT });
+  const effects = session.event({ kind: "speech-end", turn: 2, text: "What does it mean?", silentMs: 500, audioWavBase64: second }, "Page two");
+  expect(effects.filter(({ type }) => type === "abort" || type === "ask")).toEqual([
+    { type: "abort", turn: 1 },
+    {
+      type: "ask", turn: 1, text: "What does it mean?", partialTranscript: true,
+      audio: [{ audioWavBase64: first }, { audioWavBase64: second }], readingFocus: "Page one",
+    },
+  ]);
+});
+
+test("a folded turn keeps the first clause as text when its audio is missing", () => {
+  const session = createVoiceSession();
+  const audioWavBase64 = "UklGRnNlY29uZA==";
+  session.event({ kind: "speech-end", turn: 1, text: "The first clause.", silentMs: 500 });
+  session.event({ kind: "speech-stop", turn: 2, cut: CUT });
+  const effects = session.event({ kind: "speech-end", turn: 2, text: "The second one.", silentMs: 500, audioWavBase64 });
+  expect(effects.find(({ type }) => type === "ask")).toEqual({
+    type: "ask",
+    turn: 1,
+    text: "The first clause. The second one.",
+    audio: [{ text: "The first clause." }, { audioWavBase64 }],
+  });
+});
+
+test("a newer level event cannot reassign an endpoint's recording to a different turn", () => {
+  const session = createVoiceSession();
+  session.event({ kind: "level", turn: 2, value: 0.1 });
+  const audioWavBase64 = "UklGRmZpcnN0";
+  const effects = session.event({ kind: "speech-end", turn: 1, text: "First.", silentMs: 500, audioWavBase64 });
+  expect(effects.find(({ type }) => type === "ask")).toEqual({
+    type: "ask", turn: 1, text: "First.", audio: [{ audioWavBase64 }],
+  });
+});
+
 interface Call {
   command: string;
   args?: Record<string, unknown>;

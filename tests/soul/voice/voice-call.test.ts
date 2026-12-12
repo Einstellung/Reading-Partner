@@ -19,10 +19,12 @@ import {
   voiceOpeningKickoff,
   createVoiceCall,
   type VoiceCall,
+  type VoiceCallDeps,
   type VoiceCallModel,
   type VoiceCallTranscript,
 } from "../../../src/soul/voice/voice-call";
-import { INTERRUPTED_MARK, type VoiceTurn } from "../../../src/soul/voice/voice-session";
+import { INTERRUPTED_MARK, type VoiceTurn, type VoiceTurnInput } from "../../../src/soul/voice/voice-session";
+import { armVoiceTrace, disarmVoiceTrace, traceModel, traceSource, type TraceMark } from "../../../src/soul/voice/harness/trace";
 import type { TurnActivity } from "../../../src/ai/turn-view/activity";
 
 // Three sentences as the splitter cuts them (a fullwidth comma is a boundary),
@@ -41,7 +43,7 @@ const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 class Harness {
   readonly calls: Call[] = [];
-  readonly asked: { turn: number; text: string }[] = [];
+  readonly asked: ({ turn: number; text: string } & VoiceTurnInput)[] = [];
   readonly transcript: VoiceTurn[] = [];
   readonly levels: number[] = [];
   readonly epochs: number[] = [];
@@ -63,7 +65,7 @@ class Harness {
     }
   >();
 
-  constructor() {
+  constructor(options?: Pick<VoiceCallDeps, "readingFocus" | "acceptAudio">) {
     const bridge: ConversationSource = {
       start: async (onEvent) => {
         this.calls.push({ command: "start" });
@@ -95,8 +97,8 @@ class Harness {
     };
 
     const model: VoiceCallModel = {
-      ask: ({ turn, text, onDelta, onActivity, signal }) => {
-        this.asked.push({ turn, text });
+      ask: ({ turn, text, onDelta, onActivity, signal, ...input }) => {
+        this.asked.push({ turn, text, ...input });
         return new Promise<void>((resolve, reject) => {
           this.runs.set(turn, {
             onDelta,
@@ -122,7 +124,7 @@ class Harness {
       },
     };
 
-    this.call = createVoiceCall({ bridge, model, transcript });
+    this.call = createVoiceCall({ bridge: traceSource(bridge), model: traceModel(model), transcript, ...options });
     this.call.subscribeLevel((v) => this.levels.push(v));
     this.call.subscribeActivity((e) => this.activity.push(e));
   }
@@ -205,6 +207,46 @@ class Harness {
     return this.transcript.find((t) => t.turn === turn && t.role === role);
   }
 }
+
+test("the endpoint captures the visible page immediately and keeps raw audio out of the trace and history", async () => {
+  let focus = "The first page";
+  let capture = true;
+  const marks: TraceMark[] = [];
+  armVoiceTrace({ mark: (mark) => marks.push(mark) });
+  try {
+    const h = new Harness({ readingFocus: () => focus, acceptAudio: () => capture });
+    await h.open();
+    const audioWavBase64 = "UklGRmZpcnN0";
+    const first = h.emit({ kind: "speech-end", turn: 1, text: "What does this mean?", silentMs: 500, audioWavBase64 });
+    focus = "The next page";
+    await first;
+    expect(h.asked.at(-1)).toEqual({
+      turn: 1, text: "What does this mean?", readingFocus: "The first page", audio: [{ audioWavBase64 }],
+    });
+    expect(h.entry(1, "user")).toEqual({
+      turn: 1, role: "user", text: "What does this mean?", interrupted: false,
+    });
+    capture = false;
+    await h.emit({ kind: "speech-end", turn: 2, text: "Now this?", silentMs: 500, audioWavBase64 });
+    expect(h.asked.at(-1)).toEqual({ turn: 2, text: "Now this?", readingFocus: "The next page" });
+    expect(JSON.stringify(marks)).not.toContain(audioWavBase64);
+    await h.call.stop();
+  } finally {
+    disarmVoiceTrace();
+  }
+});
+
+test("a turn with late ASR keeps the focus from its speech endpoint", async () => {
+  let focus = "The first page";
+  const h = new Harness({ readingFocus: () => focus });
+  await h.open();
+  await h.finish(KICKOFF_TURN);
+  await h.userSaid(1, "");
+  focus = "The next page";
+  await h.emit({ kind: "final", turn: 1, text: "What does this mean?", range: { startMs: 0, endMs: 100 } });
+  expect(h.asked.at(-1)).toEqual({ turn: 1, text: "What does this mean?", readingFocus: "The first page" });
+  await h.call.stop();
+});
 
 // --- the opening line -------------------------------------------------------
 

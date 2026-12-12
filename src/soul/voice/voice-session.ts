@@ -58,6 +58,17 @@ export interface VoiceTurn {
   interrupted: boolean;
 }
 
+/** A clause of the current utterance. Text is used when its recording is missing. */
+export type VoiceInputPart = { audioWavBase64: string } | { text: string };
+
+/** Context carried from the endpoint to its request, outside the transcript. */
+export interface VoiceTurnInput {
+  readingFocus?: string;
+  audio?: readonly VoiceInputPart[];
+  /** At least one clause of a merged audio turn has no ASR text. */
+  partialTranscript?: true;
+}
+
 /**
  * What the caller has to do. Perform them in order.
  *
@@ -68,7 +79,7 @@ export interface VoiceTurn {
 export type SessionEffect =
   // Start a model turn for the user's text. The caller assembles the history
   // and hands the stream back through delta/done/failed with this same `turn`.
-  | { type: "ask"; turn: number; text: string }
+  | ({ type: "ask"; turn: number; text: string } & VoiceTurnInput)
   // Abort that model turn.
   | { type: "abort"; turn: number }
   | { type: "speak-begin"; turn: number }
@@ -116,7 +127,7 @@ export interface VoiceSessionSnapshot {
 
 export interface VoiceSession {
   /** A verdict, a level or a state change from the native call. */
-  event(e: ConversationEvent): SessionEffect[];
+  event(e: ConversationEvent, readingFocus?: string): SessionEffect[];
   /** A chunk of the model's answer to `turn`. */
   delta(turn: number, chunk: string): SessionEffect[];
   /** That model turn ended on its own. */
@@ -162,6 +173,10 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
   // Everything that arrives for the later turn lands on the earlier one.
   const folded = new Map<number, number>();
   const home = (t: number): number => folded.get(t) ?? t;
+  let lastEndpoint = -1;
+  let awaitingFinal: { turn: number; readingFocus?: string } | null = null;
+  // Kept only while the reader can still continue this same utterance.
+  let mergeInput: VoiceTurnInput = {};
 
   // The companion's turn being assembled. `splitter` holds the raw text as well
   // as the sentences, which is what the truncation is cut out of.
@@ -193,6 +208,7 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
   let heldDone = false;
 
   function clearSpeech(): void {
+    mergeInput = {};
     pendingCut = false;
     heldBack = [];
     heldDone = false;
@@ -285,6 +301,7 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
   function speak(sentences: SourcedSentence[], out: SessionEffect[]): void {
     for (const s of sentences) {
       if (!began) {
+        mergeInput = {};
         began = true;
         out.push({ type: "speak-begin", turn: speakingTurn });
       }
@@ -320,21 +337,22 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
     if (drained) finish(out);
   }
 
-  function ask(text: string, out: SessionEffect[], as: number = turn): void {
+  function ask(text: string, out: SessionEffect[], as = turn, input: VoiceTurnInput = {}): void {
     heard.set(as, text);
-    out.push({ type: "record", entry: { role: "user", turn: as, text, interrupted: false } });
+    if (text) out.push({ type: "record", entry: { role: "user", turn: as, text, interrupted: false } });
     asked = as;
+    mergeInput = input;
     speakingTurn = as;
     splitter = createSourcedSplitter();
     spoken = [];
     began = false;
     closed = false;
-    out.push({ type: "ask", turn: as, text });
+    out.push({ type: "ask", turn: as, text, ...input });
     go("thinking", out);
   }
 
   return {
-    event(e: ConversationEvent): SessionEffect[] {
+    event(e: ConversationEvent, readingFocus?: string): SessionEffect[] {
       const out: SessionEffect[] = [];
       if (typeof e?.turn === "number" && e.turn > turn) turn = e.turn;
 
@@ -348,6 +366,7 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
           // The call went away: whatever was in flight goes with it, and what
           // the user did hear is kept rather than lost.
           if (asked !== null || began) cut(null, out);
+          awaitingFinal = null;
           // Turned down and dropped. The player outlives the call, so a
           // reconnect after a route change would go on speaking at a quarter
           // volume for the rest of the session.
@@ -400,8 +419,13 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
           // cannot read, and acting on it would tear down a live turn on the
           // strength of a field that was not there.
           const said = speechText(e.text);
-          if (said === null) return out;
+          const endpoint = e.turn;
+          if (said === null || !Number.isInteger(endpoint) || endpoint <= lastEndpoint) return out;
+          lastEndpoint = endpoint;
           const text = said.trim();
+          const wav = e.audioWavBase64;
+          const audio = typeof wav === "string" && wav.startsWith("UklGR") ? [{ audioWavBase64: wav }] : undefined;
+          awaitingFinal = null;
           // A turn that is still live at this point never got a `speech-stop`
           // — the native side heard the user out without confirming a barge-in.
           // It still has to go, and it goes marked: the user talked over it,
@@ -411,10 +435,11 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
             ducked = false;
             volume(config.fullVolume, out);
           }
-          if (!text) {
+          if (!text && !audio) {
             // Nothing was said, so nothing in flight is given up for it
             // (docs/companion/136 一期): a reply held back by a stop goes on.
-            heard.set(turn, "");
+            heard.set(endpoint, "");
+            awaitingFinal = { turn: endpoint, readingFocus };
             if (pendingCut) {
               release(out);
               return out;
@@ -437,15 +462,28 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
           // aborted and the whole is asked again under the earlier turn, which
           // replaces its line in the transcript instead of adding a second.
           const before = asked !== null && asked > 0 && pendingCut && !began ? heard.get(asked) : undefined;
-          if (before && asked !== null) {
+          if (before !== undefined && asked !== null) {
             const into = asked;
+            const priorAudio = mergeInput.audio;
+            const mergedAudio = priorAudio || audio
+              ? [...(priorAudio ?? [{ text: before }]), ...(audio ?? [{ text }])]
+              : undefined;
+            const partialTranscript = mergedAudio && (mergeInput.partialTranscript || !before || !text);
+            const focus = mergeInput.readingFocus ?? readingFocus;
             cut(null, out);
-            folded.set(turn, into);
-            ask(joinSpeech(before, text), out, into);
+            folded.set(endpoint, into);
+            ask(joinSpeech(before, text), out, into, {
+              ...(mergedAudio ? { audio: mergedAudio } : {}),
+              ...(partialTranscript ? { partialTranscript: true } : {}),
+              ...(focus ? { readingFocus: focus } : {}),
+            });
             return out;
           }
           if (asked !== null || began) cut(null, out);
-          ask(text, out);
+          ask(text, out, endpoint, {
+            ...(audio ? { audio } : {}),
+            ...(readingFocus ? { readingFocus } : {}),
+          });
           return out;
         }
 
@@ -462,8 +500,10 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
           heard.set(at, whole);
           // Unless the turn was never sent, because there was nothing to send
           // when it ended. Then this is not a repair, it is the question.
-          if (said === "" && at === home(turn) && asked === null && !began) {
-            ask(whole, out, at);
+          if (said === "" && awaitingFinal?.turn === at && at === home(turn) && asked === null && !began) {
+            const focus = awaitingFinal.readingFocus;
+            awaitingFinal = null;
+            ask(whole, out, at, focus ? { readingFocus: focus } : {});
             return out;
           }
           out.push({

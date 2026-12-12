@@ -135,6 +135,24 @@ async function ask(front: ReturnType<typeof setup>["front"], turn: number, text 
   return { said: deltas.join(""), activity };
 }
 
+test("the spoken request keeps past text and the captured reading focus beside the newest input", async () => {
+  const h = setup(async () => {});
+  const older = "Earlier reader line";
+  const text = "ASR for this utterance";
+  const parts = [{ audioWavBase64: "UklGRmZpcnN0" }];
+  h.front.transcript.record({ role: "user", turn: 1, text: older, interrupted: false });
+  h.front.transcript.record({ role: "user", turn: 2, text, interrupted: false });
+  await h.front.model.ask({
+    turn: 2, text, audio: parts, readingFocus: "Passage from page three",
+    onDelta: () => {}, onActivity: () => {}, signal: new AbortController().signal,
+  });
+  const [request] = h.requests;
+  expect(request?.system).toContain("Passage from page three");
+  expect(request?.messages).toEqual([{ role: "user", text: `${older}\n${text}` }]);
+  expect(request?.audio).toEqual({ history: [{ role: "user", text: older }], parts, hasTranscript: true });
+  expect(JSON.stringify(h.written)).not.toContain(parts[0]?.audioWavBase64);
+});
+
 test("a sentence and a delegate in one reply: the sentence is spoken, the run sent, nothing more", async () => {
   const h = setup(async (req) => {
     req.onSent();

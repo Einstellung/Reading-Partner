@@ -103,12 +103,14 @@ export function frontSystemPrompt(
   rows: readonly FrontListRow[],
   name: string = DEFAULT_COMPANION_NAME,
   attached?: string,
+  readingFocus?: string,
 ): string {
   const where = clip(place, FRONT_PLACE_CAP);
   return [
     frontFixedPrompt(name),
     `Where this call is held:\n${attached ? `${where}\n${clip(attached, FRONT_ATTACHED_CAP)}` : where}`,
     `The numbered list (what this call handed off):\n${listText(rows)}`,
+    ...(readingFocus ? [`What the reader was looking at during this utterance:\n${clip(readingFocus, FRONT_ATTACHED_CAP)}`] : []),
   ].join("\n\n");
 }
 
@@ -153,7 +155,7 @@ export function frontMessages(lines: readonly CallLine[], budget: number): Front
 }
 
 /** Everything one front call is sent: within FRONT_TOKEN_CAP, the fixed part first. */
-export function frontRequest(ctx: FrontContext): { system: string; messages: FrontMessage[] } {
-  const system = frontSystemPrompt(ctx.place, ctx.list, ctx.name, ctx.attached);
+export function frontRequest(ctx: FrontContext, readingFocus?: string): { system: string; messages: FrontMessage[] } {
+  const system = frontSystemPrompt(ctx.place, ctx.list, ctx.name, ctx.attached, readingFocus);
   return { system, messages: frontMessages(ctx.lines, FRONT_TOKEN_CAP - estimateTokens(system)) };
 }

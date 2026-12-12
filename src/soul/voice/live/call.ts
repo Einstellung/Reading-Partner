@@ -9,6 +9,7 @@
 // starts — and everything else is one wiring.
 
 import { companionNameOf, loadSettings } from "../../../platform/app/settings";
+import { currentPlatform } from "../../../platform/app/platform";
 import { appendMessage, flushThreads, patchThreadMessage } from "../../../platform/app/threads";
 import type { BoxOrigin } from "../../../box";
 import { appRunner } from "../../../legion/runner/runner";
@@ -19,13 +20,14 @@ import { createCascadeFront, type FrontCard } from "../front/cascade";
 import { frontFixedPrompt } from "../front/context";
 import { nativeFiller } from "../front/filler";
 import { logMarks } from "../front/marks";
-import { liveFrontModel } from "../front/model";
+import { frontRoute, liveFrontModel, supportsFrontAudio } from "../front/model";
 import { nativeConversation, type ConversationSource } from "../conversation";
 import { mergeContextualStrings, withLowConfidenceRepair } from "../glossary-repair";
 import { createVoiceCall, voiceOpeningKickoff, type VoiceCall } from "../voice-call";
 import { harnessLocale, traceModel, traceSource, voiceTrace } from "../harness/trace";
 import { callTranscriptWriter, clearCallPreview, showCallPreview, type CallThread } from "./call-transcript";
 import { callExtra, openCall } from "./call-host";
+import { snapshotReadingFocus } from "./reading-focus";
 
 /** Nothing to hold a call with: no plugin, so no microphone and no player. */
 export const NO_VOICE_CALL = "This device cannot hold a voice call.";
@@ -104,7 +106,10 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   // The silent bench's script names the recogniser's language for its run.
   const locale = harnessLocale() ?? settings.dictationLocale;
   const baseTerms = mergeContextualStrings(spec.contextualStrings, callExtra()?.glossary?.(), [name]);
-  const rawBridge = nativeConversation({ locale, contextualStrings: baseTerms });
+  const host = currentPlatform();
+  const route = frontRoute(settings);
+  let captureAudio = (host === "ios" || host === "macos") && !!route && supportsFrontAudio(route.providerId, route.modelId);
+  const rawBridge = nativeConversation({ locale, contextualStrings: baseTerms, captureAudio });
   if (!rawBridge) return null;
   const bridge = withGlossaryRepair(rawBridge, () =>
     mergeContextualStrings(baseTerms, callExtra()?.glossary?.()),
@@ -134,7 +139,7 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   });
   const filler = nativeFiller();
   const front = createCascadeFront({
-    model: liveFrontModel(callId),
+    model: liveFrontModel(callId, () => { captureAudio = false; }),
     backend: back,
     place,
     name,
@@ -172,6 +177,8 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
     },
     front,
     kickoff: (spec.kickoff ?? voiceOpeningKickoff)(locale),
+    readingFocus: snapshotReadingFocus,
+    acceptAudio: () => captureAudio,
   });
   const runner = appRunner();
   const report = () => {

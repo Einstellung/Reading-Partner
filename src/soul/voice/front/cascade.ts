@@ -22,7 +22,7 @@ import type { AgentTool } from "../../../legion/durable/contract";
 import { aiDisabledReply } from "../../../platform/ai-access/state";
 import { errMsg } from "../../../platform/std/errors";
 import type { CallBack } from "./backend";
-import { frontRequest } from "./context";
+import { estimateTokens, FRONT_TOKEN_CAP, frontMessages, frontRequest } from "./context";
 import type { CallLine, FrontCall, FrontContext, FrontListRow, FrontNote, HeardUpTo, VoiceFront } from "./contract";
 import { ackLine, fillerLine, type FillerPort } from "./filler";
 import { frontMarks, monotonicNow, type MarkSink } from "./marks";
@@ -390,10 +390,19 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
 
   async function answer(req: Parameters<VoiceCallModel["ask"]>[0]): Promise<void> {
     const { turn } = req;
-    const ctx = context();
-    const { system, messages } = frontRequest(ctx instanceof Promise ? await ctx : ctx);
-    // The opening line is asked with a note the driver never records.
-    if (messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", text: req.text });
+    const userLine = lineAt.get(`${turn}:user`);
+    const atAsk = context();
+    const ctx = atAsk instanceof Promise ? await atAsk : atAsk;
+    const { system, messages } = frontRequest(ctx, req.readingFocus);
+    // The greeting and an audio input with no ASR text have no recorded line.
+    if (userLine === undefined || messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", text: req.text });
+    const audio = req.audio ? {
+      parts: req.audio,
+      // The current transcript may have been joined with an older reader
+      // line by frontMessages. Remove only the current one before joining.
+      history: frontMessages(ctx.lines.filter((_, index) => index !== userLine), FRONT_TOKEN_CAP - estimateTokens(system)),
+      hasTranscript: Boolean(req.text) && !req.partialTranscript,
+    } : undefined;
     const hintSpans = uncertainByTurn.get(turn);
     const hint = hintSpans ? formatUncertainHint(hintSpans) : null;
     if (hint) {
@@ -413,6 +422,7 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
     const asked = request(turn, {
       system,
       messages,
+      ...(audio ? { audio } : {}),
       tools: offered,
       signal: req.signal,
       onSent: () => marks.mark(turn, "request-sent"),
