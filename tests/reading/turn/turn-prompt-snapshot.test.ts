@@ -100,7 +100,7 @@ const savedArticle: SavedArticle = {
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-5",
+  defaultModelId: "claude-sonnet-4-6",
 };
 
 const figures: Figure[] = [{ id: "1", page: 2, caption: "Inline cache layout", source: { kind: "pdf" as const, bbox: null } }];

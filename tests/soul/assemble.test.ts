@@ -31,7 +31,7 @@ import type { BoxOrigin } from "../../src/box";
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-5",
+  defaultModelId: "claude-sonnet-4-6",
 };
 
 function env(over: Partial<DeskEnv> = {}): DeskEnv {

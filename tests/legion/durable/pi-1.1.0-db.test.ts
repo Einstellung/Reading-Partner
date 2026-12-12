@@ -1,8 +1,8 @@
 // A device database written by pi-durable 1.1.0, opened by this build. The
 // fixture is one settled reader turn with a lookup round (fixtures/pi-1.1.0,
-// written by the app at pi 1.1.0 and VACUUMed to one file). pi-durable 1.4
-// migrates the file to schema 2 on open, which 1.3 and earlier cannot read
-// back: there is no downgrade.
+// written by the app at pi 1.1.0 and VACUUMed to one file). pi-durable 1.8
+// introduced schema 3, which stores indexed strings as plain text. Older
+// versions cannot reopen the migrated file.
 
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-ai/providers/faux";
@@ -56,5 +56,5 @@ test("a 1.1.0 database migrates on open, keeps its conversation and runs the nex
   ]);
 
   await t.runtime.harness.close(ctx);
-  expect(schemaVersion(join(root, "durable", DB))).toBe(2);
+  expect(schemaVersion(join(root, "durable", DB))).toBe(3);
 });
