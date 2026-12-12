@@ -137,7 +137,7 @@ function savedArticle(): SavedArticle {
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-5",
+  defaultModelId: "claude-sonnet-4-6",
 };
 
 function input(over: Partial<Parameters<typeof buildReadingTurn>[0]> = {}) {

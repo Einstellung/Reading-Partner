@@ -35,7 +35,7 @@ import { appToolCatalog } from "../../../src/ui/components/common/durable-catalo
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-5",
+  defaultModelId: "claude-sonnet-4-6",
 };
 // The smallest window a user can pick, for the ladder.
 const small: Settings = { ...settings, defaultModelId: "claude-opus-4-5" };
