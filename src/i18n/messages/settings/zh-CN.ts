@@ -156,4 +156,7 @@ export default {
   "experiments.intro": "还没做完的功能。每一项默认关，在这台设备上打开才出现。关掉只是不显示，不删任何数据，再打开全部回来。",
   "experiments.companion.name": "{name}",
   "experiments.companion.summary": "右下角的伙伴：长按说话或打字、贴链接给它、它交回东西的盒子。",
+  "experiments.audiobook.name": "讲书厅（30 分钟听书）",
+  "experiments.audiobook.summary":
+    "针对社科与整理类 EPUB 书籍，配合动态论点黑板做 30 分钟精讲，支持随时插话追问并收拢为句旁批注。",
 } satisfies Translation<typeof en>;

@@ -5,6 +5,12 @@ import { emitHostEvent, onDemoFileWrite, putFile, readFile } from "./host";
 import { SCENARIO_PARTS, assembleScenario, pickScenarioName, type Scenario } from "./scenario";
 import { seedFiles } from "./seed";
 import { threadFileKey } from "../platform/app/threads";
+import { registerAudiobookDemoHandlers } from "../reading/audiobook";
+import {
+  answerTradeWarsDemoQa,
+  createTradeWarsDemoLecture,
+  TRADE_WARS_BOOK_TITLE,
+} from "./audiobook-fixture/trade-wars-lecture";
 
 const SCENARIO_KEY = "demo.scenario";
 
@@ -105,6 +111,19 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
 
   const { installDemoAi } = await import("./ai");
   installDemoAi(scenario.replies);
+  registerAudiobookDemoHandlers({
+    async createLecture(input) {
+      return input.bookTitle === TRADE_WARS_BOOK_TITLE || chosen === "audiobook"
+        ? createTradeWarsDemoLecture(input.bookId)
+        : null;
+    },
+    async answerQa(input) {
+      return answerTradeWarsDemoQa(input.question, input.act.index);
+    },
+    async summarizeQa(input) {
+      return answerTradeWarsDemoQa(input.question, 0).summary;
+    },
+  });
   const { installDemoVoice } = await import("./voice");
   installDemoVoice(scenario.voice);
   const { installDemoUpdate, wantsDemoUpdate } = await import("./update");

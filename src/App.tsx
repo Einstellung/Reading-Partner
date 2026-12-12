@@ -75,6 +75,8 @@ import {
 import { useFirstScreenHold } from "./ui/components/reader/first-screen";
 import { createOpeningGate } from "./ui/components/reader/opening-gate";
 import ReaderTopBar from "./ui/components/reader/ReaderTopBar";
+import { AudiobookStage, useAudiobookController } from "./ui/components/audiobook";
+import { IconHeadphones } from "./ui/components/audiobook/icons";
 import { useReaderZoomKeys } from "./ui/components/reader/reader-zoom-keys";
 import { escapeTarget } from "./ui/components/reader/escape";
 import { readerTool } from "./ui/components/reader/reader-tool";
@@ -356,6 +358,8 @@ export default function App() {
   // the companion. Off hides it; nothing behind it is stopped.
   const gates = useExperimentGates();
   const companionShown = gates.companion;
+  const isEpub = embedDoc?.format === "epub";
+  const audiobookEnabled = gates.audiobook && isEpub;
   // The box's open items, drawn as cards in the book's lesson after the passage
   // brought in (companion/box-timeline.ts withLessonBoxCards).
   const lessonBox = useBoxItems();
@@ -565,6 +569,23 @@ export default function App() {
   // And for opening a book from the shelf, which a receipt in the conversation
   // may point at: the shelf is read further down than onCardAction is written.
   const openBookRef = useRef<(bookId: string) => Promise<void>>(async () => {});
+  const audiobook = useAudiobookController({
+    enabled: gates.audiobook,
+    isEpub,
+    bookId: bookIdRef.current,
+    bookTitle: title ?? docNameRef.current ?? "",
+    onNavigatePage: (page) => {
+      void (async () => {
+        if (docIdRef.current && bookIdRef.current && docIdRef.current !== bookIdRef.current) {
+          await backToBook();
+        }
+        viewRef.current?.navigate({ pageIndex: Math.max(0, page - 1) });
+      })();
+    },
+    onToast: pushToast,
+  });
+  const audiobookDeskRef = useRef(audiobook.deskConfig);
+  audiobookDeskRef.current = audiobook.deskConfig;
   const {
     call,
     captureHangup,
@@ -597,6 +618,7 @@ export default function App() {
     bookIdRef,
     docIdRef,
     supplementsRef,
+    audiobookRef: audiobookDeskRef,
     onSupplement: () => void refreshSupplements(),
     onSupplementGone: (hash) => {
       // The document is about to be deleted: if it is the one on screen, the
@@ -1646,6 +1668,7 @@ export default function App() {
                       : { onClose: endCall }
                     : null
                 }
+                {...(audiobookEnabled ? { onOpenAudiobook: () => audiobook.openLecture() } : {})}
                 onOpenBookThread={openBookThread}
                 onOpenSettings={openSettings}
                 settingsAlert={syncReport.alert !== "none"}
@@ -1920,6 +1943,25 @@ export default function App() {
               intents={callIntents}
               emptyNote={callNote}
               voice={callVoice}
+              footer={
+                isBookLesson(call) && !call.aside && audiobookEnabled ? (
+                  <div className="mb-2 flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="chip-capsule"
+                      data-audiobook-trigger="lesson-chip"
+                      onClick={() => audiobook.openLecture()}
+                    >
+                      <IconHeadphones size={15} />
+                      <span>
+                        {audiobook.hasLecture
+                          ? t("reader.audiobook.resumeChip", { act: audiobook.actIndex + 1, total: audiobook.totalActs })
+                          : t("reader.audiobook.lessonChip")}
+                      </span>
+                    </Button>
+                  </div>
+                ) : undefined
+              }
               stickKey={call.threadId}
               hostBar
             />
@@ -1937,6 +1979,7 @@ export default function App() {
           </div>
         )}
 
+        {audiobook.stageProps.open && <AudiobookStage {...audiobook.stageProps} />}
       </main>
 
       <Toast toasts={toasts} onDismiss={dismissToast} />

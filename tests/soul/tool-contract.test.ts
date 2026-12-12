@@ -35,6 +35,7 @@ import { buildCitationTools } from "../../src/reading/papers/citation-tool";
 import { buildPaperSearchTools } from "../../src/reading/papers/search-tool";
 import { buildRetellTools } from "../../src/reading/retell/tools";
 import { buildArrangeTools } from "../../src/reading/talk/tools";
+import { buildAudiobookTools } from "../../src/reading/audiobook/tool";
 import { buildReadPageTool } from "../../src/sources/read-page-tool";
 import { subagentTool } from "../../src/legion/subagent/tool";
 import { buildTakeLinkTool } from "../../src/reading/ingest/take-link-tool";
@@ -212,6 +213,11 @@ const ROSTER: { where: string; tools: AgentTool[]; names: string[]; safe?: strin
     where: "legion/codemode",
     tools: [buildCodemodeTool([])],
     names: ["run_code"], safe: ["run_code"],
+  },
+  {
+    where: "reading/audiobook",
+    tools: buildAudiobookTools({ enabled: true, isEpub: true, onStartLecture: () => {} }),
+    names: ["start_book_lecture"],
   },
 ];
 

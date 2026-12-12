@@ -164,4 +164,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "Sala de palestras (audiolivro de 30 min)",
+  "experiments.audiobook.summary":
+    "Uma apresentação guiada de 30 minutos sobre livros de não ficção em EPUB, com um quadro que exibe os argumentos em tempo real e narração sincronizada frase a frase. Você pode interromper para fazer perguntas e fixar as perguntas e respostas como notas ao lado da frase correspondente.",
 } satisfies Translation<typeof en>;

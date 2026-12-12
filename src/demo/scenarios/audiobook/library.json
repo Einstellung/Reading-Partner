@@ -1,0 +1,16 @@
+{
+  "topics": [
+    {
+      "name": "经济",
+      "books": [
+        { "key": "trade-wars-class-wars.epub", "title": "贸易战就是阶级战", "format": "epub", "typesetCover": true, "addedMinutesAgo": 720, "openedMinutesAgo": 15 }
+      ]
+    },
+    {
+      "name": "Classics",
+      "books": [
+        { "key": "frankenstein.epub", "title": "Frankenstein", "format": "epub", "typesetCover": true, "addedMinutesAgo": 20160, "openedMinutesAgo": 45 }
+      ]
+    }
+  ]
+}

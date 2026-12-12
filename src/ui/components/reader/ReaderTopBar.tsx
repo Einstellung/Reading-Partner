@@ -16,6 +16,7 @@ import type { ViewInstance, ViewStats } from "../../../platform/app/reader-contr
 import type { LevelGate } from "../../../reading/turn/call-state";
 import { useT } from "../../../i18n";
 import type { ToolType } from "./types";
+import { IconHeadphones } from "../audiobook/icons";
 import {
   IconBookSparkle,
   IconChevronLeft,
@@ -57,6 +58,8 @@ export default function ReaderTopBar(props: {
   status: string;
   tool: { type: ToolType; color: string };
   onToolChange: (tool: { type: ToolType; color: string }) => void;
+  onOpenAudiobook?: () => void;
+  audiobookOpen?: boolean;
   onOpenBookThread: () => void;
   // Which of the two controls that open a level are dim right now, and why
   // (reading/call-state.ts). Null on a field means that one is live.
@@ -225,13 +228,27 @@ export default function ReaderTopBar(props: {
         {props.update && <div className={cn(BAR_GROUP, "empty:hidden")}>{props.update}</div>}
         {/* RIGHT: one capsule. Lumen's call controls first (portalled in from
             companion/LumenTop.tsx, drawn as this capsule's controls), then the
-            AI entry and More; a conversation keeps only the call controls. */}
+            audiobook, AI entry and More; a conversation keeps only the call controls. */}
         <div className={cn(BAR_GROUP, "[&:not(:has(button))]:hidden")}>
           {props.callControlsRef && (
             <div ref={props.callControlsRef} className="flex empty:hidden [body:has([data-slot=dialog-full-screen-content][data-state=open])_&]:invisible" />
           )}
           {!conversation && (
             <>
+              {props.onOpenAudiobook && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(BAR_CONTROL, "w-auto gap-1 px-2.5 text-caption font-medium coarse:w-auto")}
+                  data-audiobook-trigger="topbar"
+                  title={t("reader.audiobook.open")}
+                  aria-label={t("reader.audiobook.open")}
+                  onClick={props.onOpenAudiobook}
+                >
+                  <IconHeadphones size={BAR_ICON} />
+                  <span>{t("reader.audiobook.open")}</span>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"

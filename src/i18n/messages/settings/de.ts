@@ -163,4 +163,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "Hörsaal (30 Minuten Hörbuch)",
+  "experiments.audiobook.summary":
+    "Ein 30-minütiger geführter Vortrag zu EPUB-Sachbüchern mit einer Tafel, auf der die Argumente live erscheinen, und einer satzgenauen Vertonung. Du kannst jederzeit nachfragen und die Antworten als Notizen am jeweiligen Satz anheften.",
 } satisfies Translation<typeof en>;

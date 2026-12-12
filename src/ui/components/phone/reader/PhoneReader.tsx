@@ -54,6 +54,8 @@ import {
 } from "../../../../reading/session/open-epub";
 import { AI_PEN_COLOR } from "../../../../reading/session/use-marks";
 import type { Settings } from "../../../../platform/app/settings";
+import { AudiobookStage } from "../../audiobook/AudiobookStage";
+import { useAudiobookController } from "../../audiobook/use-audiobook-controller";
 import { createViewGate } from "../lesson/epub-lesson";
 import PhoneBookLesson from "../lesson/PhoneBookLesson";
 import { deletePhoneMark, markThreadId, type MarkDeleteIo } from "./delete-mark";
@@ -100,6 +102,7 @@ export default function PhoneReader(props: {
   topic: LessonTopic | null;
   settingsRef: { readonly current: Settings };
   pushToast(kind: "warn" | "error" | "info", message: string): void;
+  audiobookEnabled?: boolean;
   // Open another book in this reader's place: a study's other version (docs/info/91 「版本」).
   onSwitchBook?: (bookId: string, name: string) => void;
   // The lesson is drawn over the reader rather than pushed on the stack, so the
@@ -150,7 +153,7 @@ export default function PhoneReader(props: {
   const marksRef = useRef<readonly Annotation[]>([]);
   // The last position the pane reported, for the write on the way out.
   const lastStateRef = useRef<ViewState | null>(null);
-  // Holds a citation's jump until the column can take it (epub-lesson.ts).
+  // Holds page jumps until the column can take them (epub-lesson.ts).
   const gate = useMemo(() => createViewGate<FlowReaderView>(), []);
   // The pane reports in by clearing the status line (onInitialized below); a
   // book that could not be drawn says so at once.
@@ -179,6 +182,19 @@ export default function PhoneReader(props: {
     [bookId, setMarks],
   );
 
+  const audiobook = useAudiobookController({
+    enabled: Boolean(props.audiobookEnabled),
+    isEpub: Boolean(book),
+    bookId: book ? bookId : null,
+    bookTitle: name,
+    onNavigatePage: (page) => {
+      gate.run((view) => view.goToPage(Math.max(0, page - 1)));
+    },
+    onToast: props.pushToast,
+  });
+  const audiobookDeskRef = useRef(audiobook.deskConfig);
+  audiobookDeskRef.current = audiobook.deskConfig;
+
   // Above the open/close effect below, so leaving the book hangs the lesson up
   // before the reader lets the book go (use-book-lesson.ts).
   const lesson = useBookLesson({
@@ -186,6 +202,7 @@ export default function PhoneReader(props: {
     name,
     topic: props.topic,
     settingsRef: props.settingsRef,
+    audiobookRef: audiobookDeskRef,
     pushToast: props.pushToast,
     ...(props.onOverlayChange ? { onOverlayChange: props.onOverlayChange } : {}),
     ...(props.threadId ? { openThreadId: props.threadId } : {}),
@@ -487,6 +504,7 @@ export default function PhoneReader(props: {
         onOutline={() => openPanel("contents")}
         onDisplay={() => openPanel("display")}
         {...(book ? { onLearn: lesson.learn } : {})}
+        {...(props.audiobookEnabled && book ? { onAudiobook: () => audiobook.openLecture() } : {})}
         learnDot={lesson.dot}
         covered={covered}
         lumenRow={lumen.atTop}
@@ -540,9 +558,21 @@ export default function PhoneReader(props: {
           lesson={lesson}
           quote={quote}
           boxTapRef={props.boxTapRef}
+          {...(props.audiobookEnabled && book ? {
+            audiobookChip: {
+              label: audiobook.hasLecture
+                ? t("reader.audiobook.resumeChip", { act: audiobook.actIndex + 1, total: audiobook.totalActs })
+                : t("reader.audiobook.lessonChip"),
+              onOpen: () => {
+                lesson.back();
+                audiobook.openLecture();
+              },
+            },
+          } : {})}
         />
       </div>
     )}
+    <AudiobookStage {...audiobook.stageProps} />
     </div>
   );
 }

@@ -161,4 +161,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "강의실(30분 오디오북)",
+  "experiments.audiobook.summary":
+    "논픽션 EPUB 도서를 30분 동안 해설합니다. 칠판에 논점이 실시간으로 표시되고, 음성은 문장 단위로 동기화됩니다. 듣는 중 언제든 질문하고, 질문과 답변을 해당 문장 옆에 메모로 고정할 수 있습니다.",
 } satisfies Translation<typeof en>;

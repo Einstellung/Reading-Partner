@@ -38,6 +38,7 @@ import { buildBackgroundStatusTool } from "../../../legion/status/tool";
 import { buildWebSearchTool } from "../../../websearch/tool";
 import { buildDrawPictureTool } from "../../../pictures/tool";
 import { buildRenderVisualTool } from "../../../visuals/tool";
+import { buildAudiobookTools } from "../../../reading/audiobook/tool";
 import { buildCodemodeTool } from "../../../legion/codemode";
 import { buildEditTools } from "../../../housekeeper/write";
 import type { AgentTool } from "../../../legion/durable/contract";
@@ -86,6 +87,7 @@ export function appToolCatalog(): AgentTool[] {
     buildCodemodeTool([]),
     // edit_data and undo_edit, mounted beside it (docs/platform/687).
     ...buildEditTools([], { initiator: {} }),
+    ...buildAudiobookTools({ enabled: true, isEpub: true, onStartLecture: () => {} }),
   ];
   const byName = new Map<string, AgentTool>();
   for (const tool of tools) if (!byName.has(tool.name)) byName.set(tool.name, tool);

@@ -2,10 +2,10 @@
 // of the page brings both, and a turn, a scroll or another tap puts them away.
 //
 // The top bar is the way back, the book, and where the reader is in it, as
-// frosted capsules floating over the page like the iPad's. The bottom bar is the three things a reader reaches for: the Outline panel
-// (outline, marks and prep), the Display sheet, and Learn, which opens the
-// book's lesson (docs/77). There is no pen rack: marking starts from a hold on
-// the words.
+// frosted capsules floating over the page like the iPad's. The bottom bar
+// opens the Outline panel (outline, marks and prep), the Display sheet, the
+// book's lesson (docs/77), and the audiobook when enabled. There is no pen
+// rack: marking starts from a hold on the words.
 //
 // With the bars away nothing is drawn over the text but a dot at the top right
 // when Learn has a reply waiting; the page line shows only in the top bar.
@@ -17,6 +17,7 @@
 import { useT } from "../../../../i18n";
 import type { ViewStats } from "../../../../platform/app/reader-contract";
 import type { LessonDot } from "../../../../reading/session/lesson-dot";
+import { IconHeadphones } from "../../audiobook/icons";
 import { IconBookSparkle, IconChevronLeft, IconOutline, IconTextSize } from "../../base/icons";
 import { inertWhen, useArmedWhenShown } from "../../base/presence";
 import { useComposerSlot } from "../../chat/call/composer-slot";
@@ -38,6 +39,7 @@ export default function PhoneReaderBar(props: {
   onDisplay: () => void;
   // Learn. Absent until the book is open: the lesson reads the book's bytes.
   onLearn?: () => void;
+  onAudiobook?: () => void;
   // The lesson left open behind the page: a reply being written, or one that
   // finished while the reader was on the page (lesson-dot.ts).
   learnDot: LessonDot;
@@ -54,6 +56,7 @@ export default function PhoneReaderBar(props: {
   const t = useT();
   const pageText = readerPageText(props.stats, t);
   const bookThread = t("phone.readerBar.learnThisBook");
+  const audiobookLabel = t("reader.audiobook.open");
   const dotWords: Record<Exclude<LessonDot, null>, string> = {
     writing: t("phone.readerBar.dotWriting"),
     unseen: t("phone.readerBar.dotUnseen"),
@@ -144,6 +147,21 @@ export default function PhoneReaderBar(props: {
             </span>
           </span>
         )}
+        {!keyOnly && !props.lumenRow && props.onAudiobook && (
+          <span className={cn(BAR_GROUP, !armed && "pointer-events-none")}>
+            <Button
+              variant="ghost"
+              size="icon"
+              data-audiobook-trigger="phone-topbar"
+              className={cn(BAR_CONTROL, "w-auto gap-1 px-2.5 text-caption font-medium coarse:w-auto", !armed && "pointer-events-none")}
+              aria-label={audiobookLabel}
+              onClick={props.onAudiobook}
+            >
+              <IconHeadphones size={16} />
+              <span>{audiobookLabel}</span>
+            </Button>
+          </span>
+        )}
       </header>
 
       <nav
@@ -153,7 +171,8 @@ export default function PhoneReaderBar(props: {
         aria-hidden={hidden || undefined}
         className={cn(
           CHROME_SURFACE,
-          "absolute inset-x-3 bottom-3 z-5 mx-auto grid max-w-xs grid-cols-3 px-2 py-1 transition-[translate,opacity] duration-[240ms] ease-out motion-reduce:transition-none",
+          "absolute inset-x-3 bottom-3 z-5 mx-auto grid px-2 py-1 transition-[translate,opacity] duration-[240ms] ease-out motion-reduce:transition-none",
+          props.onAudiobook ? "grid-cols-4 max-w-sm" : "grid-cols-3 max-w-xs",
           hidden && "pointer-events-none translate-y-[calc(100%+0.75rem)] opacity-0",
         )}
       >
@@ -181,6 +200,16 @@ export default function PhoneReaderBar(props: {
             />
           )}
         </BarTool>
+        {props.onAudiobook && (
+          <BarTool
+            label={audiobookLabel}
+            title={audiobookLabel}
+            ariaLabel={audiobookLabel}
+            onClick={props.onAudiobook}
+          >
+            <IconHeadphones size={18} />
+          </BarTool>
+        )}
       </nav>
     </>
   );

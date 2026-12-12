@@ -168,4 +168,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "Лекторий (аудиокнига за 30 минут)",
+  "experiments.audiobook.summary":
+    "30-минутная лекция по нехудожественной книге в формате EPUB. Аргументы появляются на доске в реальном времени, а озвучка синхронизируется с текстом по предложениям. Можно прервать лекцию, задать вопрос и закрепить вопрос с ответом как заметку у нужного предложения.",
 } satisfies Translation<typeof en>;

@@ -18,5 +18,6 @@ export function useExperiment(id: ExperimentId): boolean {
 /** Enabled experiments, for the shells, which hand them down as plain booleans. */
 export function useExperimentGates(): ExperimentGates {
   const companion = useExperiment("companion");
-  return useMemo(() => ({ companion }), [companion]);
+  const audiobook = useExperiment("audiobook");
+  return useMemo(() => ({ companion, audiobook }), [companion, audiobook]);
 }

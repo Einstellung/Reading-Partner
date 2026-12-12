@@ -250,6 +250,7 @@ const LAYER: Record<string, Layer> = {
   "visuals/precheck": "domain",
   "visuals/guide": "domain",
   reading: "domain",
+  "reading/audiobook": "domain",
   "reading/chapters": "domain",
   // A reading turn's own corner: the desk assembly's tool set and history
   // (turn.ts), giving an answer back inside the book it was asked in
@@ -345,6 +346,7 @@ const LAYER: Record<string, Layer> = {
 
   ui: "ui",
   "ui/components": "ui",
+  "ui/components/audiobook": "ui",
   "ui/components/base": "ui",
   "ui/components/chat": "ui",
   "ui/components/chat/call": "ui",
@@ -383,6 +385,7 @@ const LAYER: Record<string, Layer> = {
   // The demo mode (docs/platform/726): a fake host and scenario data booted in
   // place of the device, from main.tsx.
   demo: "entry",
+  "demo/audiobook-fixture": "entry",
 };
 
 // What each layer may import. Same-layer imports are always allowed; a directory

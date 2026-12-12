@@ -1,0 +1,72 @@
+// Public surface of the progressive EPUB audiobook lecture domain
+// (`src/reading/audiobook`).
+
+export {
+  AUDIOBOOK_LECTURE_VERSION,
+  normalizeAudiobookLecture,
+  type AudiobookAct,
+  type AudiobookActStatus,
+  type AudiobookBoardCard,
+  type AudiobookCardKind,
+  type AudiobookChainCard,
+  type AudiobookChainStep,
+  type AudiobookComparisonColumn,
+  type AudiobookCursor,
+  type AudiobookEvidenceCard,
+  type AudiobookLecture,
+  type AudiobookPinnedQa,
+  type AudiobookQaTurn,
+  type AudiobookSentence,
+  type AudiobookThesisCard,
+} from "./types";
+
+export {
+  appendPinnedQa,
+  audiobookBookIdOf,
+  audiobookFile,
+  deleteAudiobookLecture,
+  loadAudiobookLecture,
+  saveAudiobookLecture,
+  toggleSentenceStar,
+  updateAudiobookCursor,
+} from "./store";
+
+export {
+  generateAudiobookLecture,
+  startAudiobookGeneration,
+  type AudiobookGenerationInput,
+  type AudiobookGeneratorDeps,
+} from "./generator";
+
+export {
+  askAudiobookQuestion,
+  registerAudiobookDemoHandlers,
+  summarizeQaForPin,
+  type AudiobookDemoHandlers,
+  type AudiobookPinInput,
+  type AudiobookQaDeps,
+  type AudiobookQuestionInput,
+} from "./qa";
+
+export {
+  AudiobookPlayer,
+  createCadenceSpeaker,
+  createDefaultSpeakSentence,
+  estimateSpeechDurationMs,
+  type AudiobookPlaybackRate,
+  type AudiobookPlayerOptions,
+  type AudiobookPlayerSnapshot,
+  type SpeakSentence,
+} from "./player";
+
+export {
+  AUDIOBOOK_TOOL_PROMPT,
+  START_AUDIOBOOK_TOOL,
+  buildAudiobookTools,
+} from "./tool";
+
+export {
+  classifyAudiobookUtterance,
+  normalizeUtterance,
+  type AudiobookVoiceIntent,
+} from "./voice-intent";
