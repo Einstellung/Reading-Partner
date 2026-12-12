@@ -7,7 +7,7 @@
 // landing step and the refusal path are handed in when the Harness opens.
 
 import { awaitWithContext, type Context } from "@earendil-works/chord/context";
-import type { AssistantMessage, ImageContent, Message, TextContent, Tool } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, ImageContent, Message, Model, TextContent, Tool } from "@earendil-works/pi-ai";
 import {
   AgentDoc,
   defineDoc,
@@ -25,6 +25,7 @@ import {
   type TaskRuntime,
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
+import { GPT_63_ASTRA } from "../../ai/providers";
 import { fitRoundToBudget, type BudgetPurpose } from "../../budget";
 import { REFUSE_MIDTURN, REFUSE_ROUNDS } from "./contract";
 import { childState, SubagentDoc, type SubagentState } from "./child";
@@ -134,6 +135,7 @@ export type RequestNotice = (about: {
 
 /** The reader's line as the model gets it: text, or text and the page window's images. */
 export type TurnContent = string | (TextContent | ImageContent)[];
+export type TurnDictationAudio = { wav: string; transcript: string };
 /** The bell a turn answers (soul/bell.ts): found again after a restart so it is not answered twice. */
 export type TurnBell = { id: string; runId?: string };
 /** `turn` is the turn log's id (turn-log.ts); a turn started before it was kept has none. */
@@ -198,6 +200,35 @@ function textOf(message: Message): string {
   return content.map((part: { type?: string; text?: string }) => (part.type === "text" ? (part.text ?? "") : "")).join("");
 }
 
+function firstText(content: TurnContent): string | undefined {
+  return typeof content === "string" ? content : content.find((part) => part.type === "text")?.text;
+}
+
+interface SpokenLine {
+  turn: string;
+  wav: string;
+  text: string;
+  suffix: string;
+  generation?: HookApi["taskId"];
+  sent?: boolean;
+}
+
+function withSpokenLine(payload: unknown, line: SpokenLine): { payload: unknown } | undefined {
+  if (!payload || typeof payload !== "object" || !("input" in payload) || !Array.isArray(payload.input)) return;
+  let index = payload.input.length - 1;
+  while (index >= 0 && payload.input[index]?.role !== "user") index--;
+  const user = payload.input[index];
+  if (!Array.isArray(user?.content)) return;
+  const part = user.content.findIndex((item: { type?: string } | null) => item?.type === "input_text");
+  if (user.content[part]?.text !== line.text) return;
+  const content = [...user.content];
+  content[part] = { type: "input_audio", audio_url: `data:audio/wav;base64,${line.wav}` };
+  if (line.suffix) content.splice(part + 1, 0, { type: "input_text", text: line.suffix });
+  const input = [...payload.input];
+  input[index] = { ...user, content };
+  return { payload: { ...payload, input } };
+}
+
 
 /** Hold the request until the abort `refuse` asked for cancels this context. */
 function refused(deps: ExtensionDeps, api: HookApi, message: string, context: Context): Promise<never> {
@@ -220,6 +251,19 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
   const stubsByTurn = new Map<ConversationId, Map<string, Message>>();
   // The round of the request each conversation sent last, for its response's usage line.
   const rounds = new Map<ConversationId, number>();
+  // The turn task and reader's file keep the transcript. Only the Responses
+  // request can see this clip, and only while the originating turn is live.
+  const spokenByConversation = new Map<ConversationId, SpokenLine>();
+  const registerSpokenLine = (conversationId: ConversationId, turn: string, content: TurnContent, audio: TurnDictationAudio) => {
+    const text = firstText(content);
+    if (!audio.wav || !audio.transcript || !text ||
+      (text !== audio.transcript && !text.startsWith(`${audio.transcript}\n\n`))) return;
+    const line = { turn, wav: audio.wav, text, suffix: text.slice(audio.transcript.length) };
+    spokenByConversation.set(conversationId, line);
+    return () => {
+      if (spokenByConversation.get(conversationId) === line) spokenByConversation.delete(conversationId);
+    };
+  };
 
   const turn = defineTask<TurnInput, TurnCheckpoint, TurnResult>({
     name: "rp.turn",
@@ -291,6 +335,15 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
     const run = request.messages
       .filter((m) => m.role !== "system")
       .map((m) => (m.role === "toolResult" ? (stubs.get(m.toolCallId) ?? m) : m));
+    const spoken = spokenByConversation.get(api.conversationId);
+    if (spoken && spoken.turn === desk.turn) {
+      const [first, ...later] = run;
+      // The originating user entry still leads the run through tool rounds.
+      // A steer adds another user entry, which then becomes the latest line.
+      spoken.generation = first?.role === "user" && firstText(first.content) === spoken.text &&
+        !later.some((message) => message.role === "user") ? api.taskId : undefined;
+      spoken.sent = false;
+    }
     const round = run.filter((m) => m.role === "assistant").length + 1;
     rounds.set(api.conversationId, round);
     const agent = await api.snapshot(AgentDoc, api.conversationId, context);
@@ -307,6 +360,21 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
     const model = agent?.model ? api.models.getModel(agent.model.provider, agent.model.modelId) : undefined;
     if (!model) return { messages: [...system, ...messages] };
     return fitted(api, agent, system, messages, stubs, desk.purpose, context);
+  };
+
+  const beforeProviderRequest = async (request: { model: Model<Api>; payload: unknown }, api: HookApi, context: Context) => {
+    const { model, payload } = request;
+    if (model.id !== GPT_63_ASTRA || !(
+      (model.provider === "openai-codex" && model.api === "openai-codex-responses") ||
+      (model.provider === "openai-api" && model.api === "openai-responses")
+    )) return;
+    const spoken = spokenByConversation.get(api.conversationId);
+    if (!spoken || spoken.generation !== api.taskId) return;
+    const desk = await api.snapshot(DeskDoc, api.conversationId, context);
+    if (desk?.turn !== spoken.turn) return;
+    const replaced = withSpokenLine(payload, spoken);
+    if (replaced) spoken.sent = true;
+    return replaced;
   };
 
   // Size the request against the window; a round that does not fit is refused.
@@ -358,6 +426,12 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
   };
 
   const afterResponse = async (message: AssistantMessage, api: HookApi, context: Context) => {
+    const spoken = spokenByConversation.get(api.conversationId);
+    if (spoken && spoken.generation === api.taskId && spoken.sent && message.stopReason === "error") {
+      // A rejected input can appear in the provider's error. The turn records
+      // a plain failure, and the existing Retry action uses the transcript.
+      message.errorMessage = "Astra audio request failed";
+    }
     const origin = (await api.snapshot(ThreadDoc, api.conversationId, context))?.origin;
     const child = origin ? undefined : childState(await api.snapshot(SubagentDoc, api.conversationId, context));
     if (origin ? !deps.recordResponse : !child || !deps.recordChildResponse) return;
@@ -375,12 +449,12 @@ export function durableExtension(deps: ExtensionDeps): DurableExtension {
     name: "rp",
     tools: [...deps.registrations.values()],
     sections,
-    hooks: [hook(GenerationTask, { beforeRequest, afterResponse })],
+    hooks: [hook(GenerationTask, { beforeRequest, beforeProviderRequest, afterResponse })],
     tasks: [turn],
   });
   const forgetStubs = (conversationId: ConversationId) => {
     stubsByTurn.delete(conversationId);
     rounds.delete(conversationId);
   };
-  return { extension, turnTask: turn, forgetStubs };
+  return { extension, turnTask: turn, forgetStubs, registerSpokenLine };
 }

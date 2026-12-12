@@ -40,6 +40,8 @@ import {
   type ResponseRecorder,
   type ThreadOrigin,
   type TurnCheckpoint,
+  type TurnContent,
+  type TurnDictationAudio,
   type TurnInput,
   type TurnResult,
   type ChildResponseRecorder,
@@ -141,6 +143,7 @@ export interface DurableRuntime {
   takeRefusal(conversationId: ConversationId): string | undefined;
   now(): number;
   forgetStubs(conversationId: ConversationId): void;
+  registerSpokenLine(conversationId: ConversationId, turn: string, content: TurnContent, audio: TurnDictationAudio): (() => void) | undefined;
   /** The thread's conversation, created with its `rp.thread` on first use in this generation. */
   conversationFor(key: string, origin: ThreadOrigin, context: Context): Promise<Conversation>;
   /** Swap generations when the database is over the threshold; true when it did. */
@@ -187,7 +190,7 @@ export async function openDurable(options: DurableOptions): Promise<DurableRunti
     }
   };
 
-  const { extension, turnTask, forgetStubs } = durableExtension({
+  const { extension, turnTask, forgetStubs, registerSpokenLine } = durableExtension({
     sectionKeys: options.sectionKeys,
     readHistory: options.readHistory,
     ...(options.recordResponse ? { recordResponse: options.recordResponse } : {}),
@@ -327,6 +330,7 @@ export async function openDurable(options: DurableOptions): Promise<DurableRunti
     takeRefusal,
     now,
     forgetStubs,
+    registerSpokenLine,
     conversationFor(key, origin, context) {
       let pending = conversations.get(key);
       if (!pending) {

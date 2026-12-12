@@ -10,15 +10,15 @@
 
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAppModels } from "../../../src/ai/durable-models";
 import * as providersModule from "../../../src/ai/providers";
 import type { ProviderId } from "../../../src/ai/providers";
 import { runBackgroundTurnOn } from "../../../src/legion/durable/background";
-import { startTurn } from "../../../src/legion/durable/turn";
-import { openTestRuntime, readerTurn, type TestRuntime } from "./support/runtime";
+import { startTurn, steerTurn, type TurnRequest } from "../../../src/legion/durable/turn";
+import { deferred, openTestRuntime, readerTurn, type TestRuntime } from "./support/runtime";
 
 const root = () => mkdtempSync(join(tmpdir(), "durable-session-id-"));
 
@@ -65,11 +65,21 @@ function codexText(text: string): string {
   ]);
 }
 
+function codexTool(): string {
+  const call = { type: "function_call", id: "fc_1", call_id: "call_1", name: "lookup", arguments: '{"query":"tides"}' };
+  return sse([
+    { type: "response.created", response: { id: "r1" } },
+    { type: "response.output_item.added", output_index: 0, item: { ...call, arguments: "" } },
+    { type: "response.output_item.done", output_index: 0, item: call },
+    { type: "response.completed", response: { id: "r1", status: "completed" } },
+  ]);
+}
+
 // A fake JWT carrying the ChatGPT account claim the Codex provider reads.
 const CODEX_TOKEN = `x.${btoa(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "acct" } }))}.y`;
 
 /** Fake the network: every model request is recorded, and answered by the next body in `replies`. */
-function network(provider: ProviderId, replies: string[]): Sent[] {
+function network(provider: ProviderId, replies: (string | Response)[]): Sent[] {
   spyOn(providersModule, "resolveApiKey").mockResolvedValue(provider === "openai" ? CODEX_TOKEN : "test-key");
   const sent: Sent[] = [];
   spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -83,7 +93,9 @@ function network(provider: ProviderId, replies: string[]): Sent[] {
     sent.push({ url: request.url, headers, body: text ? JSON.parse(text) : {} });
     const reply = replies.shift();
     if (reply === undefined) throw new Error(`no reply left for ${request.url}`);
-    return new Response(reply, { status: 200, headers: { "content-type": "text/event-stream" } });
+    return typeof reply === "string"
+      ? new Response(reply, { status: 200, headers: { "content-type": "text/event-stream" } })
+      : reply;
   }) as typeof fetch);
   return sent;
 }
@@ -198,6 +210,90 @@ test("a Codex turn carries the session as session-id and prompt_cache_key, the s
   expect(ids[0]).toBeTruthy();
   expect(ids[1]).toBe(ids[0]);
   expect(sent.map((s) => s.body.prompt_cache_key)).toEqual(ids);
+});
+
+const speech = { transcript: "What moves the tides?", wav: "UklGRmZpeHR1cmU=" };
+const audioPart = { type: "input_audio", audio_url: `data:audio/wav;base64,${speech.wav}` };
+const textPart = { type: "input_text", text: speech.transcript };
+const users = (sent: Sent) => (sent.body.input as { role?: string; content?: unknown }[])
+  .filter((item) => item.role === "user").map((item) => item.content);
+
+test("Astra sends only the current question as audio through tool rounds, keeping history, notes and images", async () => {
+  const sent = network("openai", [codexTool(), codexText("The moon."), codexText("Again.")]);
+  const dir = root();
+  const t = await runtime(dir);
+  t.file.append({ role: "user", ts: 100, text: speech.transcript });
+  t.file.append({ role: "assistant", ts: 101, text: "An earlier answer." });
+  const note = "\n\n[App note about the attached material.]";
+  const content: TurnRequest["content"] = [
+    { type: "text", text: speech.transcript + note },
+    { type: "text", text: "Page context" },
+    { type: "image", data: "aW1hZ2U=", mimeType: "image/png" },
+  ];
+  const astra = { model: { provider: "openai", modelId: providersModule.GPT_63_ASTRA } };
+  await turn(t, speech.transcript, 1000, { ...astra, content, dictationAudio: speech });
+  await turn(t, "And again?", 2000, astra);
+
+  expect(sent).toHaveLength(3);
+  for (const request of sent.slice(0, 2)) {
+    expect(users(request)).toEqual([[textPart], [audioPart,
+      { type: "input_text", text: note },
+      { type: "input_text", text: "Page context" },
+      { type: "input_image", detail: "auto", image_url: "data:image/png;base64,aW1hZ2U=" },
+    ]]);
+  }
+  expect(JSON.stringify(sent[1]?.body)).toContain("function_call_output");
+  expect(users(sent[2]!)).toEqual([[textPart], [textPart], [{ type: "input_text", text: "And again?" }]]);
+  expect(t.file.rows().find((row) => row.ts === 1000)?.text).toBe(speech.transcript);
+  for (const filename of readdirSync(join(dir, "durable"))) {
+    expect(readFileSync(join(dir, "durable", filename)).includes(speech.wav)).toBe(false);
+  }
+});
+
+test("an identical steer and another thread stay text on Astra, and another model gets text", async () => {
+  const sent = network("openai", [codexTool(), codexText("Elsewhere."), codexText("The moon."), codexText("Again.")]);
+  const ready = deferred();
+  const releaseTool = deferred();
+  const t = await openTestRuntime({ root: root(), responses: [], models: createAppModels(), desk: {
+    lookup: async () => {
+      ready.resolve();
+      await releaseTool.promise;
+      return "text of tides";
+    },
+  } });
+  open.push(t);
+  const astra = { model: { provider: "openai", modelId: providersModule.GPT_63_ASTRA } };
+  const started = await startTurn(t.runtime, readerTurn(t, speech.transcript, 1000, { ...astra, dictationAudio: speech }), ctx);
+  try {
+    await ready.promise;
+    await turn(t, speech.transcript, 1500, { ...astra, ...thread("other") });
+    expect(await steerTurn(t.runtime, started.conversation, speech.transcript, 2000, ctx)).toBe(true);
+  } finally {
+    releaseTool.resolve();
+  }
+  await started.settled;
+  await turn(t, speech.transcript, 3000, {
+    model: { provider: "openai", modelId: "gpt-6.2-astra" }, ...thread("other"), dictationAudio: speech,
+  });
+
+  expect(sent).toHaveLength(4);
+  expect(users(sent[0]!)).toEqual([[audioPart]]);
+  expect(users(sent[1]!)).toEqual([[textPart], [textPart]]);
+  expect(users(sent[2]!)).toEqual([[textPart], [textPart], [textPart]]);
+  expect(JSON.stringify(sent[3]?.body)).not.toContain(speech.wav);
+});
+
+test("an OpenAI API audio rejection keeps the raw input out of the failure and a new turn uses the transcript", async () => {
+  const rejection = Response.json({ error: { message: `Unsupported input_audio ${speech.wav}` } }, { status: 400 });
+  const sent = network("openai-api", [rejection, codexText("The moon.")]);
+  const t = await runtime();
+  const astra = { model: { provider: "openai-api", modelId: providersModule.GPT_63_ASTRA } };
+  const failed = await startTurn(t.runtime, readerTurn(t, speech.transcript, 1000, { ...astra, dictationAudio: speech }), ctx);
+  expect(await failed.settled).toMatchObject({ status: "unanswered", detail: "Astra audio request failed" });
+  await turn(t, speech.transcript, 1000, astra);
+  expect(sent).toHaveLength(2);
+  expect(users(sent[0]!)).toEqual([[audioPart]]);
+  expect(users(sent[1]!)).toEqual([[textPart]]);
 });
 
 // --- providers that take none -----------------------------------------------------

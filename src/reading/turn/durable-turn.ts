@@ -19,7 +19,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import { LiveDoc, type Conversation, type ModelRef } from "@earendil-works/pi-durable";
-import type { ThreadOrigin, TurnBell, TurnContent, TurnResult } from "../../legion/durable/extension";
+import type { ThreadOrigin, TurnBell, TurnContent, TurnDictationAudio, TurnResult } from "../../legion/durable/extension";
 import { TURN_SECTION, type DeviceDurable } from "../../legion/durable/device";
 import type { AiSurface } from "../../platform/app/cache-telemetry";
 import {
@@ -55,6 +55,7 @@ export interface BookTurnRequest {
    * carries images. For a bell's turn it is the bell, in no file, and `ts` is absent.
    */
   line: { text: string; ts?: number; content?: TurnContent };
+  dictationAudio?: TurnDictationAudio;
   bell?: TurnBell;
   telemetry?: BookTelemetry;
   systemPrompt: string;
@@ -244,6 +245,7 @@ export interface PlaceTurnRequest {
   surface: AiSurface;
   /** The reader's line, already in the conversation file at `ts`; for a bell's turn the bell, with no `ts`. */
   line: { text: string; ts?: number; content?: TurnContent };
+  dictationAudio?: TurnDictationAudio;
   bell?: TurnBell;
   systemPrompt: string;
   tools: readonly AgentTool[];
@@ -269,6 +271,7 @@ export async function runPlaceTurn(durable: DeviceDurable, request: PlaceTurnReq
       key,
       origin: request.origin,
       content: request.line.content ?? request.line.text,
+      ...(request.dictationAudio ? { dictationAudio: request.dictationAudio } : {}),
       sections: { [TURN_SECTION]: request.systemPrompt },
       tools: request.tools.map((tool) => tool.name).filter((name) => runtime.registrations.has(name)),
       model: request.model,
@@ -335,6 +338,7 @@ export async function runBookTurn(durable: ReadingDurable, request: BookTurnRequ
       conversation: request.origin.threadId,
       surface: request.telemetry?.surface ?? "reading",
       line: request.line,
+      ...(request.dictationAudio ? { dictationAudio: request.dictationAudio } : {}),
       ...(request.bell ? { bell: request.bell } : {}),
       systemPrompt: request.systemPrompt,
       tools: request.tools,
