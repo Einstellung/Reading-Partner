@@ -22,7 +22,7 @@
        so a freshly generated src-tauri/gen/apple/Info.plist will not show
        them. -->
   <key>NSMicrophoneUsageDescription</key>
-  <string>Reading Partner uses the microphone when you hold the bar to talk. Your speech is transcribed on this iPhone and never uploaded.</string>
+  <string>Reading Partner uses the microphone for voice calls and dictation. Speech is transcribed on your device. Audio may be sent to OpenAI when you use GPT-6.3 Astra for calls or voice questions.</string>
   <!-- The formats the reader can open, so Files and the share sheet offer this
        app for one. Both UTIs are declared by the system, so there is no
        UTImportedTypeDeclarations to go with them: importing a type the system
