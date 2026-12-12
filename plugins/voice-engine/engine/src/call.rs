@@ -38,7 +38,8 @@ use std::sync::{mpsc, Arc, Condvar, Mutex, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use voice_wire::{ConversationEvent, SpeechCut, SpeechEnqueued, SpeechEvent, SpeechPosition};
+use base64::prelude::{BASE64_STANDARD, Engine as _};
+use voice_wire::{AudioWavBase64, ConversationEvent, SpeechCut, SpeechEnqueued, SpeechEvent, SpeechPosition};
 
 use crate::host::{AudioHost, Clock, HostControl};
 use crate::playback::{Effect, Playback, ENVELOPE_WINDOW_MS};
@@ -75,6 +76,12 @@ const TICK: Duration = Duration::from_millis(250);
 /// Audio kept behind a quiet call, and how far it may grow before a trim.
 const IDLE_KEEP: u64 = vad::RATE as u64;
 const TRIM_SLACK: u64 = 5 * vad::RATE as u64;
+const MAX_CAPTURE_SAMPLES: u64 = 30 * vad::RATE as u64;
+const FRAME_MS: f64 = FRAME as f64 * 1000.0 / RATE;
+/// A late AudioRecord callback may carry samples from before playback stopped.
+/// Leave room for input buffering, the track's flush and acoustic echo.
+const PLAYBACK_TAIL_MS: f64 = 500.0;
+const CAPTURE_GAP_MS: f64 = 4.0 * FRAME_MS;
 
 /// A frame's speech probability (Silero, or a fake).
 pub trait Vad: Send {
@@ -253,6 +260,8 @@ struct Ending {
     waiter: Option<Waiter>,
     /// Its audio, when its job was held back behind an earlier turn's.
     pcm: Option<Vec<f32>>,
+    /// The eligible part of the ASR slice for this turn.
+    captured: Option<Vec<f32>>,
     in_flight: bool,
     /// Events sent after its `end`, out once its `speech-end` is.
     after: Vec<ConversationEvent>,
@@ -273,10 +282,66 @@ struct Call {
     job: Option<(u64, Waiter)>,
     deferred: Option<(u64, Vec<f32>)>,
     ending: VecDeque<Ending>,
+    capture: Option<TurnCapture>,
+}
+
+/// State for opt-in audio, indexed in the same samples as ASR's history.
+#[derive(Default)]
+struct TurnCapture {
+    last_frame_ms: Option<f64>,
+    sample_end: u64,
+    /// Exclude frames near playback, capture gaps, or a failed VAD read.
+    unsafe_through: u64,
+    /// Keep preroll within this turn even when the previous ASR is still running.
+    previous_end: u64,
+    start: Option<u64>,
+    pcm: Option<Vec<f32>>,
+}
+
+impl TurnCapture {
+    fn observe(&mut self, end: u64, at_ms: Option<f64>, playback_safe: bool) {
+        self.sample_end = end;
+        let contiguous = at_ms.is_some_and(|at| {
+            self.last_frame_ms.map_or(true, |last| at >= last && at - last <= CAPTURE_GAP_MS)
+        });
+        self.last_frame_ms = at_ms;
+        if !playback_safe || !contiguous {
+            self.unsafe_through = end;
+            self.clear();
+        }
+    }
+
+    fn begin(&mut self, asr_start: u64) {
+        let start = asr_start.max(self.previous_end);
+        self.start = (start >= self.unsafe_through && start < self.sample_end).then_some(start);
+    }
+
+    fn copy_asr_pcm(&mut self, asr_start: u64, pcm: &[f32]) {
+        self.pcm = self.start.and_then(|start| {
+            let len = self.sample_end - start;
+            if !(1..=MAX_CAPTURE_SAMPLES).contains(&len) {
+                return None;
+            }
+            let offset = start.checked_sub(asr_start)? as usize;
+            pcm.get(offset..).filter(|samples| samples.len() == len as usize).map(<[f32]>::to_vec)
+        });
+    }
+
+    fn clear(&mut self) {
+        self.start = None;
+        self.pcm = None;
+    }
+
+    fn finish(&mut self) -> Option<Vec<f32>> {
+        self.previous_end = self.sample_end;
+        self.start = None;
+        self.pcm.take()
+    }
 }
 
 struct State {
     playback: Playback,
+    playback_stopped_ms: f64,
     call: Option<Call>,
     next_call: u64,
     audio: Audio,
@@ -349,6 +414,7 @@ impl Engine {
             front: Mutex::new(Front { vad: None, pending: Vec::new(), audio: Vec::new(), base: 0, total: 0 }),
             state: Mutex::new(State {
                 playback: Playback::new(),
+                playback_stopped_ms: f64::NEG_INFINITY,
                 call: None,
                 next_call: 1,
                 audio: Audio::Closed,
@@ -378,7 +444,7 @@ impl Engine {
     /// A failure is `state failed` and the error (`NOT_DOWNLOADED` for a
     /// missing file), which the main process refuses `start_conversation`
     /// with, as ConversationRun's start does.
-    pub fn open(&self, paths: &ModelPaths, threads: Threads, contextual_strings: &[String]) -> Result<(), String> {
+    pub fn open(&self, paths: &ModelPaths, threads: Threads, contextual_strings: &[String], capture_audio: bool) -> Result<(), String> {
         self.shared.end_call("released");
         if !paths.missing().is_empty() {
             return Err(self.fail(NOT_DOWNLOADED));
@@ -393,7 +459,7 @@ impl Engine {
         };
         if let Some(recogniser) = existing_recogniser {
             recogniser.set_context(contextual_strings);
-            return self.shared.begin_call();
+            return self.shared.begin_call(capture_audio);
         }
         let vad = vad::Silero::load(&paths.silero).map_err(|e| self.fail(&e))?;
         let end = smart_turn::SmartTurn::load(&paths.smart_turn, threads.smart_turn).map_err(|e| self.fail(&e))?;
@@ -407,15 +473,15 @@ impl Engine {
         }
         self.shared.install(Listeners { vad: Box::new(vad), end_of_turn: Box::new(end), recogniser });
         self.shared.state.lock().unwrap().loaded = Some(paths.clone());
-        self.shared.begin_call()
+        self.shared.begin_call(capture_audio)
     }
 
     /// Start a call on models given here rather than loaded from files.
-    pub fn open_with(&self, models: Listeners) -> Result<(), String> {
+    pub fn open_with(&self, models: Listeners, capture_audio: bool) -> Result<(), String> {
         self.shared.end_call("released");
         self.shared.install(models);
         self.shared.state.lock().unwrap().loaded = None;
-        self.shared.begin_call()
+        self.shared.begin_call(capture_audio)
     }
 
     /// `Close`: hang up and let the microphone go; the models stay.
@@ -683,19 +749,20 @@ fn settler(weak: Weak<Shared>) {
         if st.shutdown {
             return;
         }
-        let Some((call, number, waiter)) = take_settle(&mut st) else {
+        let Some((call, number, waiter, captured)) = take_settle(&mut st) else {
             st = sh.settle.wait(st).unwrap();
             continue;
         };
         drop(st);
         let result = waiter();
+        let wav = captured.as_deref().map(wav_base64);
         st = sh.state.lock().unwrap();
-        sh.settled(&mut st, call, number, result);
+        sh.settled(&mut st, call, number, result, wav);
     }
 }
 
 /// The front ending turn's job, submitted now if it was held back.
-fn take_settle(st: &mut State) -> Option<(u64, u64, Waiter)> {
+fn take_settle(st: &mut State) -> Option<(u64, u64, Waiter, Option<Vec<f32>>)> {
     let call = st.call.as_mut()?;
     let front = call.ending.front_mut()?;
     if front.in_flight {
@@ -707,7 +774,29 @@ fn take_settle(st: &mut State) -> Option<(u64, u64, Waiter)> {
         (None, Some(pcm)) => call.recogniser.submit(pcm),
         (None, None) => Box::new(|| Ok(Some(String::new()))),
     };
-    Some((call.id, front.number, waiter))
+    Some((call.id, front.number, waiter, front.captured.take()))
+}
+
+fn wav_base64(pcm: &[f32]) -> AudioWavBase64 {
+    let data_bytes = pcm.len() as u32 * 2;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+    wav.extend_from_slice(&vad::RATE.to_le_bytes());
+    wav.extend_from_slice(&(vad::RATE * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+    for &sample in pcm {
+        // Undo capture()'s PCM16 normalization exactly.
+        wav.extend_from_slice(&((sample * 32768.0) as i16).to_le_bytes());
+    }
+    AudioWavBase64(BASE64_STANDARD.encode(wav))
 }
 
 fn level_value(db: f64) -> f64 {
@@ -748,6 +837,7 @@ impl Shared {
                     }
                 }
                 Effect::Stopped => {
+                    st.playback_stopped_ms = now_ms;
                     if let Some(c) = st.call.as_mut() {
                         c.turn.playback_stopped(now_ms);
                     }
@@ -837,7 +927,7 @@ impl Shared {
         }
     }
 
-    fn begin_call(&self) -> Result<(), String> {
+    fn begin_call(&self, capture_audio: bool) -> Result<(), String> {
         self.end_call("released");
         let mut front = self.front.lock().unwrap();
         let mut st = self.state.lock().unwrap();
@@ -869,6 +959,7 @@ impl Shared {
             job: None,
             deferred: None,
             ending: VecDeque::new(),
+            capture: capture_audio.then(TurnCapture::default),
         });
         self.sync_audio(&mut st);
         let mut e = ConversationEvent::new("state", 0);
@@ -947,6 +1038,11 @@ impl Shared {
         let st = &mut *guard;
         let Some(call) = st.call.as_mut() else { return };
         let end = front.total;
+        if let Some(capture) = &mut call.capture {
+            let at = at_ms - FRAME_MS;
+            let playback_safe = !st.playback.is_speaking() && at >= st.playback_stopped_ms + PLAYBACK_TAIL_MS;
+            capture.observe(end, frame_db.filter(|_| speech.is_finite()).map(|_| at_ms), playback_safe);
+        }
         call.last_step_ms = at_ms;
         let event = call.turn.step_speech(db, at_ms, speech);
         let snap = call.turn.snapshot();
@@ -956,6 +1052,9 @@ impl Shared {
         if let Some(open) = &call.open {
             if loud {
                 call.asr_submitted = false;
+                if let Some(capture) = &mut call.capture {
+                    capture.pcm = None;
+                }
                 if call.deferred.as_ref().is_some_and(|d| d.0 == open.number) {
                     call.deferred = None;
                 }
@@ -965,7 +1064,11 @@ impl Shared {
                 }
             } else if !call.asr_submitted && at_ms - snap.last_voice_ms >= ASR_ONSET_SILENCE_MS {
                 call.asr_submitted = true;
-                let pcm = front.slice(open.start.saturating_sub(ASR_PREROLL), end);
+                let start = open.start.saturating_sub(ASR_PREROLL);
+                let pcm = front.slice(start, end);
+                if let Some(capture) = &mut call.capture {
+                    capture.copy_asr_pcm(start.max(front.base), &pcm);
+                }
                 if call.ending.is_empty() {
                     call.job = Some((open.number, call.recogniser.submit(pcm)));
                 } else {
@@ -986,7 +1089,18 @@ impl Shared {
 
         let call = st.call.as_mut().unwrap();
         match event {
-            Some(TurnEvent::Duck) => call.duck_start = end.saturating_sub(FRAME as u64),
+            Some(TurnEvent::Duck) => {
+                call.duck_start = end.saturating_sub(FRAME as u64);
+                if let Some(capture) = &mut call.capture {
+                    capture.begin(call.duck_start.saturating_sub(ASR_PREROLL));
+                }
+            }
+            Some(TurnEvent::Resume) => {
+                if let Some(capture) = &mut call.capture {
+                    capture.previous_end = end;
+                    capture.clear();
+                }
+            }
             Some(TurnEvent::Pause { .. }) => {
                 if let Some(open) = &call.open {
                     let audio = front.slice(open.start.saturating_sub(SMART_TURN_PREROLL), end);
@@ -1070,6 +1184,7 @@ impl Shared {
                     refusal: open.refusal,
                     waiter,
                     pcm,
+                    captured: call.capture.as_mut().and_then(TurnCapture::finish),
                     in_flight: false,
                     after: Vec::new(),
                 });
@@ -1092,7 +1207,7 @@ impl Shared {
     }
 
     /// The front ending turn's text is in: its `speech-end`, then what was held.
-    fn settled(&self, st: &mut State, call_id: u64, number: u64, result: Result<Option<String>, String>) {
+    fn settled(&self, st: &mut State, call_id: u64, number: u64, result: Result<Option<String>, String>, wav: Option<AudioWavBase64>) {
         let Some(call) = st.call.as_mut().filter(|c| c.id == call_id) else { return };
         if call.ending.front().map(|e| e.number) != Some(number) {
             return;
@@ -1113,6 +1228,7 @@ impl Shared {
         let mut e = ConversationEvent::new("speech-end", number);
         e.text = Some(text);
         e.silent_ms = Some(ending.silent_ms);
+        e.audio_wav_base64 = wav;
         (self.emit)(Out::Conversation(e));
         for e in ending.after {
             (self.emit)(Out::Conversation(e));

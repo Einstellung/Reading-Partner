@@ -138,7 +138,7 @@ impl<R: Runtime> Voice<R> {
         &self,
         _locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
-        _capture_audio: bool,
+        capture_audio: bool,
     ) -> crate::Result<()> {
         let mut files = self.models.engine_files();
         files.moss_nano_dir = self.moss_models.active_dir().map(|p| p.display().to_string());
@@ -147,6 +147,7 @@ impl<R: Runtime> Voice<R> {
                 files,
                 Threads::default(),
                 contextual_strings.unwrap_or_default(),
+                capture_audio,
             )
             .await
             .map_err(Error::Speech)?;

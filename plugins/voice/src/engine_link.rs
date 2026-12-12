@@ -364,6 +364,7 @@ impl EngineLink {
         files: ModelFiles,
         threads: Threads,
         contextual_strings: Vec<String>,
+        capture_audio: bool,
     ) -> std::result::Result<(), String> {
         let conn = match self.conn_async().await {
             Ok(conn) => conn,
@@ -380,7 +381,7 @@ impl EngineLink {
             call.holding = true;
             call.live = false;
         }
-        let reply = match conn.request(|id| ToEngine::Open { id, files, threads, contextual_strings }, None) {
+        let reply = match conn.request(|id| ToEngine::Open { id, files, threads, contextual_strings, capture_audio }, None) {
             Ok(rx) => wait(rx).await,
             Err(e) => Err(e),
         };
