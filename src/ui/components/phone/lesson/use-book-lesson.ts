@@ -85,6 +85,9 @@ export interface BookLessonArgs {
   marksRef: { readonly current: readonly Annotation[] };
   removeMark(id: string): void;
   gate: ViewGate<FlowReaderView>;
+  audiobookRef?: {
+    readonly current: { enabled: boolean; isEpub: boolean; onStartLecture: (focus?: string) => unknown } | null;
+  };
   // A conversation to open over the page once the book is up: a box card followed.
   openThreadId?: string;
 }
@@ -150,6 +153,7 @@ export function useBookLesson(args: BookLessonArgs) {
     failureInline: true,
     removeMark,
     settingsRef: args.settingsRef,
+    ...(args.audiobookRef ? { audiobookRef: args.audiobookRef } : {}),
     toDisplay: (msgs) => msgs.map(rehydrateMessage),
     newRow: (row) => row,
     cards: { id: nextCardId },

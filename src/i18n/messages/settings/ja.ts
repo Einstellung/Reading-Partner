@@ -163,4 +163,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "講義室（30分オーディオブック）",
+  "experiments.audiobook.summary":
+    "ノンフィクションのEPUB書籍を30分で解説します。論点がリアルタイムで更新される黒板を見ながら、文ごとに同期した音声を聞けます。いつでも途中で質問でき、やり取りは該当する文の横に注釈として留められます。",
 } satisfies Translation<typeof en>;

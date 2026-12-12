@@ -130,12 +130,19 @@ export interface RenderedPage extends PageWindowImage {
 
 export type PageRenderFn = (page: number, widthPx: number) => Promise<RenderedPage | null>;
 
+export interface BookAudiobookConfig {
+  enabled: boolean;
+  isEpub: boolean;
+  onStartLecture: (focus?: string) => unknown;
+}
+
 // The open book, as the desk takes it. Everything about this turn that is the
 // book's own; the settings, the topic, the thread and the abort signal are the
 // turn's and arrive in the DeskEnv.
 export interface BookDeskRef {
   // The open book's content hash: keys its threads, prep notes and figure crops.
   bookId: string;
+  audiobook?: BookAudiobookConfig;
   // The document on screen — the book itself, or one of its supplements the
   // reader opened from the Outline (docs/67 「辅助资料」). Equal to bookId
   // for all of a session spent in the book.
@@ -213,6 +220,7 @@ export function registerReadingDesk(): () => void {
 async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null> {
   const {
     bookId,
+    audiobook,
     docId = bookId,
     viewing = null,
     supplements = [],
@@ -490,6 +498,7 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
     drawing: await liveDrawPictureTools({ bookId, threadId }),
     ...(onSupplement ? { onSupplement } : {}),
     ...(onSupplementGone ? { onSupplementGone } : {}),
+    ...(audiobook ? { audiobook } : {}),
   });
   tools = [...tools, ...sideTools.shelf];
 

@@ -15,7 +15,7 @@ import { createDeviceStore, type DeviceIo, type DeviceSettings } from "../../../
 test("ids are unique", () => {
   const ids = EXPERIMENTS.map((e) => e.id);
   expect(new Set(ids).size).toBe(ids.length);
-  expect(ids).toEqual(["companion"]);
+  expect(ids).toEqual(["companion", "audiobook"]);
 });
 
 test("every name and summary key has English copy", () => {
@@ -30,7 +30,7 @@ test("every name and summary key has English copy", () => {
 
 test("all experiments are offered on every platform", () => {
   for (const platform of ["ios", "android", "macos", "windows", "linux", "unknown"]) {
-    expect(experimentsFor(platform).map((e) => e.id)).toEqual(["companion"]);
+    expect(experimentsFor(platform).map((e) => e.id)).toEqual(["companion", "audiobook"]);
   }
 });
 

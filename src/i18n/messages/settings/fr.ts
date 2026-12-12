@@ -163,4 +163,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "Salle de conférence (livre audio de 30 min)",
+  "experiments.audiobook.summary":
+    "Une présentation guidée de 30 minutes consacrée à des ouvrages de non-fiction au format EPUB, avec un tableau où les arguments s’affichent en direct et une narration synchronisée phrase par phrase. Vous pouvez interrompre la présentation pour poser des questions et épingler les échanges en note à côté de la phrase concernée.",
 } satisfies Translation<typeof en>;

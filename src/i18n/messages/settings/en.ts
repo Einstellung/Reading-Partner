@@ -163,4 +163,7 @@ export default {
   "experiments.companion.name": "{name}",
   "experiments.companion.summary":
     "The companion in the corner: hold it to talk or type, paste links to it, and the box of what it hands back.",
+  "experiments.audiobook.name": "Lecture Hall (30-min Audiobook)",
+  "experiments.audiobook.summary":
+    "A 30-minute guided lecture stage for non-fiction EPUB books with a live argument blackboard, sentence-synced narration, and interrupt-to-pin Q&A notes.",
 } as const;

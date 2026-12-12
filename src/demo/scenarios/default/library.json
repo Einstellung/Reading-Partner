@@ -15,6 +15,12 @@
         { "key": "newton.pdf", "title": "A New Theory about Light and Colors", "format": "pdf", "addedMinutesAgo": 4320, "openedMinutesAgo": 1500 },
         { "key": "huygens-fresnel", "title": "光的波动说：从惠更斯到菲涅耳", "format": "pdf", "addedMinutesAgo": 10080 }
       ]
+    },
+    {
+      "name": "经济",
+      "books": [
+        { "key": "trade-wars-class-wars.epub", "title": "贸易战就是阶级战", "format": "epub", "typesetCover": true, "addedMinutesAgo": 720, "openedMinutesAgo": 15 }
+      ]
     }
   ]
 }

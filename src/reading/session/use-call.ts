@@ -65,6 +65,7 @@ import { threadHome, type ThreadOwner } from "./documents";
 import { createPendingImages, type StagedImage } from "../turn/pending-images";
 import { gateSteers } from "../turn/steer-gate";
 import type { PrepPipeline } from "../prep/papers/pipeline";
+import type { BookAudiobookConfig } from "../desk";
 import {
   backgroundFailureToast,
   buildReadingTurn,
@@ -131,6 +132,7 @@ export interface CallHost<M extends CallRow, I extends StagedImage> extends Call
   currentFulltextRef: HostRef<Promise<Fulltext | null> | null>;
   currentFiguresRef: HostRef<Promise<FiguresIndex | null> | null>;
   bufferRef: HostRef<ArrayBuffer | null>;
+  audiobookRef?: HostRef<BookAudiobookConfig | null>;
   // The lesson-prep pipeline, read live: a tool invoked mid-turn sees the
   // pipeline the reader is on now.
   pipelineRef: HostRef<PrepPipeline | null>;
@@ -780,8 +782,10 @@ export function useCall<M extends CallRow, I extends StagedImage>(
       const figures = (await currentFiguresRef.current)?.figures ?? [];
       const supplements = supplementsRef.current;
       const viewing = supplements.find((one) => one.hash === docId) ?? null;
+      const audiobook = shapes.current.audiobookRef?.current;
       const turn = await buildReadingTurn({
         bookId,
+        ...(audiobook ? { audiobook } : {}),
         docId,
         viewing: viewing ? { title: viewing.title } : null,
         supplements,

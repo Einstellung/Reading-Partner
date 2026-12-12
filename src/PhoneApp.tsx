@@ -456,6 +456,7 @@ export default function PhoneApp({
               path={openedBook.path}
               topic={topics?.find((t) => t.id === openedBook.topicId) ?? null}
               settingsRef={settingsRef}
+              audiobookEnabled={gates.audiobook}
               pushToast={pushToast}
               onOverlayChange={onOverlayChange}
               onBack={goBack}

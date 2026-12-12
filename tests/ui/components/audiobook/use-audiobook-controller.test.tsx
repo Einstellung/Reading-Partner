@@ -1,0 +1,422 @@
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import * as audiobook from "../../../../src/reading/audiobook";
+import {
+  callExtra,
+  callNarrating,
+  resetCallHost,
+  setCallNarrating,
+} from "../../../../src/soul/voice/live/call-host";
+import { useDom } from "../../../support/dom";
+
+const { act, cleanup, fireEvent, render, renderHook, waitFor } = await useDom();
+const { AudiobookStage } = await import("../../../../src/ui/components/audiobook/AudiobookStage");
+const { useAudiobookController } = await import(
+  "../../../../src/ui/components/audiobook/use-audiobook-controller"
+);
+
+const BOOK_ID = "trade-wars-class-wars";
+const BOOK_TITLE = "贸易战就是阶级战";
+const FOCUS = "收入分配";
+const PAGE = 42;
+const QUESTION = "收入分配怎么影响贸易？";
+const ANSWER = "分配影响居民消费，进而影响一国对净出口的依赖。";
+
+function lectureFixture(): audiobook.AudiobookLecture {
+  return {
+    version: 1,
+    bookId: BOOK_ID,
+    bookTitle: BOOK_TITLE,
+    focusPrompt: FOCUS,
+    totalMinutes: 30,
+    createdAt: 1,
+    updatedAt: 1,
+    cursor: { actIndex: 1, sentenceIndex: 1, updatedAt: 1 },
+    pinnedQas: [],
+    acts: [
+      {
+        id: "act-1",
+        index: 0,
+        title: "全球失衡",
+        durationMinutes: 15,
+        status: "ready",
+        cards: [
+          {
+            id: "intro-card",
+            kind: "thesis",
+            title: "全球贸易失衡",
+            thesis: "各国的净出口并不相同。",
+            takeaway: "先看消费和进口需求。",
+          },
+        ],
+        sentences: [
+          { id: "intro", text: "我们从全球贸易失衡讲起。", cardId: "intro-card" },
+          { id: "imports", text: "消费也会影响进口需求。", cardId: "intro-card" },
+        ],
+      },
+      {
+        id: "act-2",
+        index: 1,
+        title: "收入分配",
+        durationMinutes: 15,
+        status: "ready",
+        cards: [
+          {
+            id: "distribution",
+            kind: "thesis",
+            title: "贸易失衡的国内根源",
+            thesis: "收入分配影响国内消费。",
+            takeaway: "从居民消费理解贸易失衡。",
+            pages: [PAGE],
+          },
+        ],
+        sentences: [
+          { id: "lead", text: "下面来讲国内消费。", cardId: "distribution" },
+          {
+            id: "anchor",
+            text: "收入向高储蓄群体集中会压低国内消费。",
+            cardId: "distribution",
+            page: PAGE,
+            starred: false,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+type ControllerArgs = Parameters<typeof useAudiobookController>[0];
+
+function controllerArgs(overrides: Partial<ControllerArgs> = {}): ControllerArgs {
+  return {
+    enabled: true,
+    isEpub: true,
+    bookId: BOOK_ID,
+    bookTitle: BOOK_TITLE,
+    onNavigatePage: mock((_page: number) => {}),
+    ...overrides,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function mountController(initialProps = controllerArgs()) {
+  return renderHook(useAudiobookController, { initialProps });
+}
+
+function mockPlayback() {
+  const speak = mock<audiobook.SpeakSentence>((_text, _rate, signal) =>
+    new Promise<void>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    }),
+  );
+  spyOn(audiobook, "createDefaultSpeakSentence").mockReturnValue(speak);
+  return speak;
+}
+
+beforeEach(resetCallHost);
+
+afterEach(() => {
+  cleanup();
+  resetCallHost();
+  mock.restore();
+});
+
+test.each([
+  ["the experiment is off", { enabled: false }],
+  ["the reader is on a PDF", { isEpub: false }],
+  ["no book is open", { bookId: null }],
+] as const)("does not expose or start a lecture when %s", async (_label, gate) => {
+  const load = spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lectureFixture());
+  const generate = spyOn(audiobook, "startAudiobookGeneration");
+  setCallNarrating(true);
+
+  const { result } = mountController(controllerArgs(gate));
+  await act(async () => { await result.current.openLecture(FOCUS); });
+
+  expect(result.current.deskConfig).toBeNull();
+  expect(result.current.hasLecture).toBe(false);
+  expect(result.current.stageProps).toMatchObject({ open: false, minimized: false, lecture: null });
+  expect(load).not.toHaveBeenCalled();
+  expect(generate).not.toHaveBeenCalled();
+  expect(callExtra()).toBeNull();
+  expect(callNarrating()).toBe(false);
+});
+
+test("loads a cached lecture, plays from the saved cursor, and releases it when the gate closes", async () => {
+  const lecture = lectureFixture();
+  const saved = deferred<audiobook.AudiobookLecture>();
+  const load = spyOn(audiobook, "loadAudiobookLecture").mockReturnValue(saved.promise);
+  const generate = spyOn(audiobook, "startAudiobookGeneration");
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const speak = mockPlayback();
+
+  const args = controllerArgs();
+  const { result, rerender } = mountController(args);
+
+  await waitFor(() => expect(load).toHaveBeenCalledWith(BOOK_ID));
+  expect(result.current.hasLecture).toBe(false);
+  expect(result.current.deskConfig).toMatchObject({ enabled: true, isEpub: true });
+  expect(callExtra()?.tools().map((tool) => tool.name)).toContain(audiobook.START_AUDIOBOOK_TOOL);
+
+  await act(async () => { saved.resolve(lecture); });
+  expect(result.current.hasLecture).toBe(true);
+  expect(result.current.actIndex).toBe(1);
+  expect(result.current.totalActs).toBe(2);
+  expect(result.current.stageProps.lecture?.cursor).toEqual(lecture.cursor);
+  expect(result.current.stageProps.open).toBe(false);
+
+  await act(async () => { await result.current.deskConfig?.onStartLecture(FOCUS); });
+  expect(result.current.stageProps).toMatchObject({ open: true, playing: true });
+  expect(speak).toHaveBeenCalledWith(lecture.acts[1].sentences[1].text, 1, expect.any(AbortSignal));
+  expect(callNarrating()).toBe(true);
+  expect(generate).not.toHaveBeenCalled();
+
+  act(() => result.current.stageProps.onMinimize());
+  expect(result.current.stageProps.minimized).toBe(true);
+  rerender({ ...args, enabled: false });
+
+  expect(result.current.deskConfig).toBeNull();
+  expect(result.current.hasLecture).toBe(false);
+  expect(result.current.stageProps).toMatchObject({ open: false, minimized: false, playing: false });
+  expect(speak.mock.calls[0]?.[2].aborted).toBe(true);
+  expect(callExtra()).toBeNull();
+  expect(callNarrating()).toBe(false);
+});
+
+test("starts playback when the first generated act is ready and preserves a manual pause", async () => {
+  const ready = { ...lectureFixture(), cursor: { actIndex: 0, sentenceIndex: 0, updatedAt: 1 } };
+  const outline: audiobook.AudiobookLecture = {
+    ...ready,
+    acts: ready.acts.map((current) => ({ ...current, status: "pending", cards: [], sentences: [] })),
+  };
+  const firstReady = { ...ready, acts: [ready.acts[0], outline.acts[1]] };
+  const done = deferred<audiobook.AudiobookLecture>();
+  const speak = mockPlayback();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(null);
+  const saveCursor = spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const generate = spyOn(audiobook, "startAudiobookGeneration").mockImplementation((input) => {
+    const initial = Promise.resolve().then(() => {
+      input.onUpdate?.(outline);
+      return outline;
+    });
+    return { initial, done: done.promise };
+  });
+  const { result } = mountController();
+
+  await act(async () => { void result.current.openLecture(FOCUS); });
+  expect(generate).toHaveBeenCalledWith(expect.objectContaining({
+    bookId: BOOK_ID,
+    bookTitle: BOOK_TITLE,
+    focusPrompt: FOCUS,
+  }));
+  expect(result.current.stageProps).toMatchObject({ open: true, generating: true, playing: false });
+  expect(result.current.stageProps.lecture?.acts.map((item) => item.status)).toEqual(["pending", "pending"]);
+  expect(speak).not.toHaveBeenCalled();
+
+  const update = generate.mock.calls[0]?.[0].onUpdate;
+  act(() => update?.(firstReady));
+  expect(result.current.stageProps).toMatchObject({ generating: true, playing: true });
+  expect(speak).toHaveBeenCalledTimes(1);
+
+  act(() => result.current.stageProps.onPlayPause());
+  expect(result.current.stageProps.playing).toBe(false);
+  act(() => result.current.stageProps.onSeekSentence(0, 1));
+  await waitFor(() => {
+    expect(saveCursor).toHaveBeenCalledWith(BOOK_ID, expect.objectContaining({ actIndex: 0, sentenceIndex: 1 }));
+  });
+  await act(async () => {
+    update?.(ready);
+    done.resolve(ready);
+  });
+
+  expect(result.current.stageProps).toMatchObject({ generating: false, playing: false });
+  expect(result.current.stageProps.lecture?.acts.map((item) => item.status)).toEqual(["ready", "ready"]);
+  expect(result.current.stageProps.lecture?.cursor).toMatchObject({ actIndex: 0, sentenceIndex: 1 });
+  expect(speak).toHaveBeenCalledTimes(1);
+});
+
+test("jumps to the page referenced by a citation and minimizes the stage", async () => {
+  const onNavigatePage = mock((_page: number) => {});
+  const args = controllerArgs({ onNavigatePage });
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lectureFixture());
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  mockPlayback();
+
+  function Reader() {
+    const controller = useAudiobookController(args);
+    return (
+      <>
+        <button type="button" onClick={() => void controller.openLecture()} disabled={!controller.hasLecture}>
+          Open lecture
+        </button>
+        <AudiobookStage {...controller.stageProps} />
+      </>
+    );
+  }
+
+  const view = render(<Reader />);
+  await waitFor(() => expect((view.getByRole("button", { name: "Open lecture" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(view.getByRole("button", { name: "Open lecture" }));
+  const citation = () => view.container.querySelector<HTMLButtonElement>(`[data-page-chip="${PAGE}"]`);
+  await waitFor(() => expect(citation()).not.toBeNull());
+  fireEvent.click(citation()!);
+
+  expect(onNavigatePage.mock.calls).toEqual([[PAGE]]);
+  expect(view.container.querySelector('[data-audiobook="stage"]')).toBeNull();
+  expect(view.container.querySelector('[data-audiobook="mini-pill"]')).not.toBeNull();
+});
+
+test("immediately toggles a sentence star and persists both edits", async () => {
+  const lecture = lectureFixture();
+  const firstSave = deferred<audiobook.AudiobookLecture | null>();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const saveStar = spyOn(audiobook, "toggleSentenceStar")
+    .mockResolvedValue(lectureFixture())
+    .mockReturnValueOnce(firstSave.promise);
+  mockPlayback();
+
+  const { result } = mountController();
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+
+  const starred = () => result.current.stageProps.lecture?.acts[1].sentences[1].starred;
+  expect(starred()).toBe(false);
+  act(() => { void result.current.stageProps.onToggleStar("act-2", "anchor"); });
+  expect(starred()).toBe(true);
+  expect(saveStar.mock.calls[0]?.slice(0, 3)).toEqual([BOOK_ID, "act-2", "anchor"]);
+
+  await act(async () => {
+    const saved = lectureFixture();
+    saved.acts[1].sentences[1].starred = true;
+    firstSave.resolve(saved);
+  });
+  await act(async () => result.current.stageProps.onToggleStar("act-2", "anchor"));
+  expect(starred()).toBe(false);
+  expect(saveStar.mock.calls[1]?.slice(0, 3)).toEqual([BOOK_ID, "act-2", "anchor"]);
+});
+
+test("interrupts playback, answers and pins a question, then resumes at the same sentence", async () => {
+  const lecture = lectureFixture();
+  const turns: audiobook.AudiobookQaTurn[] = [
+    { role: "user", text: QUESTION, createdAt: 3 },
+    { role: "ai", text: ANSWER, createdAt: 4 },
+  ];
+  const pin: audiobook.AudiobookPinnedQa = {
+    id: "qa-1",
+    actId: "act-2",
+    sentenceId: "anchor",
+    question: QUESTION,
+    summary: "收入分配影响消费和净出口。",
+    turns,
+    createdAt: 5,
+  };
+  const answer = deferred<{ answer: string; turns: audiobook.AudiobookQaTurn[] }>();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const ask = spyOn(audiobook, "askAudiobookQuestion").mockReturnValue(answer.promise);
+  const summarize = spyOn(audiobook, "summarizeQaForPin").mockResolvedValue(pin);
+  const savedPin = deferred<audiobook.AudiobookLecture>();
+  const append = spyOn(audiobook, "appendPinnedQa").mockReturnValue(savedPin.promise);
+  const speak = mockPlayback();
+
+  const { result } = mountController();
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+  const interruptedSentence = lecture.acts[1].sentences[1];
+
+  expect(result.current.stageProps.playing).toBe(true);
+  act(() => result.current.stageProps.onOpenQa());
+  expect(result.current.stageProps).toMatchObject({ playing: false, qaOpen: true, qaTurns: [] });
+  expect(speak.mock.calls[0]?.[2].aborted).toBe(true);
+  expect(callNarrating()).toBe(false);
+
+  act(() => { void result.current.stageProps.onSubmitQa(QUESTION); });
+  expect(result.current.stageProps.qaBusy).toBe(true);
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({
+    lecture: expect.objectContaining({ bookId: BOOK_ID }),
+    act: expect.objectContaining({ id: "act-2" }),
+    sentence: interruptedSentence,
+    question: QUESTION,
+  }));
+
+  await act(async () => { answer.resolve({ answer: ANSWER, turns }); });
+  expect(result.current.stageProps).toMatchObject({ qaBusy: false, qaOpen: true, qaTurns: turns, playing: false });
+  expect(append).not.toHaveBeenCalled();
+
+  await act(async () => { void result.current.stageProps.onResumeFromQa(); });
+  expect(result.current.stageProps).toMatchObject({ qaOpen: true, playing: false });
+  expect(summarize).toHaveBeenCalledWith(expect.objectContaining({
+    actId: "act-2",
+    sentenceId: "anchor",
+    question: QUESTION,
+    turns,
+  }));
+  expect(append.mock.calls[0]?.slice(0, 2)).toEqual([BOOK_ID, pin]);
+
+  await act(async () => { savedPin.resolve({ ...lecture, pinnedQas: [pin] }); });
+  expect(result.current.stageProps.lecture?.pinnedQas).toEqual([pin]);
+  expect(result.current.stageProps).toMatchObject({ qaOpen: false, playing: true });
+  expect(result.current.stageProps.lecture?.cursor).toMatchObject({ actIndex: 1, sentenceIndex: 1 });
+  expect(speak.mock.calls[speak.mock.calls.length - 1]?.[0]).toBe(interruptedSentence.text);
+  expect(callNarrating()).toBe(true);
+});
+
+test("hands-free voice utterances open Q&A on questions, control playback, and auto-collapse on OK 我懂了", async () => {
+  const lecture = lectureFixture();
+  const turns: audiobook.AudiobookQaTurn[] = [
+    { role: "user", text: QUESTION, createdAt: 3 },
+    { role: "ai", text: ANSWER, createdAt: 4 },
+  ];
+  const pin: audiobook.AudiobookPinnedQa = {
+    id: "qa-voice-1",
+    actId: "act-2",
+    sentenceId: "anchor",
+    question: QUESTION,
+    summary: "收入分配影响消费与净出口。",
+    turns,
+    createdAt: 5,
+  };
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const ask = spyOn(audiobook, "askAudiobookQuestion").mockResolvedValue({ answer: ANSWER, turns });
+  spyOn(audiobook, "summarizeQaForPin").mockResolvedValue(pin);
+  spyOn(audiobook, "appendPinnedQa").mockResolvedValue({ ...lecture, pinnedQas: [pin] });
+  mockPlayback();
+
+  const { result } = mountController();
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+
+  expect(result.current.stageProps.micActive).toBe(true);
+
+  // Backchannel does not open Q&A
+  act(() => { result.current.stageProps.onVoiceUtterance?.("嗯嗯"); });
+  expect(result.current.stageProps).toMatchObject({ qaOpen: false, playing: true });
+
+  // Playback voice command adjusts rate directly without opening Q&A
+  act(() => { result.current.stageProps.onVoiceUtterance?.("讲快点"); });
+  expect(result.current.stageProps).toMatchObject({ qaOpen: false, rate: 1.2, playing: true });
+
+  // Spoken question opens Q&A drawer automatically without clicking
+  await act(async () => { result.current.stageProps.onVoiceUtterance?.(QUESTION); });
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(result.current.stageProps).toMatchObject({
+    qaOpen: true,
+    playing: false,
+    qaTurns: turns,
+  });
+
+  // Saying "OK，我懂了" auto-pins Q&A, collapses drawer, and resumes exact sentence
+  await act(async () => { result.current.stageProps.onVoiceUtterance?.("OK，我懂了"); });
+  expect(result.current.stageProps).toMatchObject({
+    qaOpen: false,
+    playing: true,
+  });
+  expect(result.current.stageProps.lecture?.pinnedQas).toEqual([pin]);
+  expect(result.current.stageProps.lecture?.cursor).toMatchObject({ actIndex: 1, sentenceIndex: 1 });
+});

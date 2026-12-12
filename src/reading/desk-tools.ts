@@ -26,6 +26,8 @@ import { infoFetch } from "../workshop/extract/http";
 import { DRAW_PICTURE_PROMPT, DRAW_PICTURE_TOOL } from "../pictures/tool";
 import { buildRenderVisualTool, RENDER_VISUAL_TOOL } from "../visuals/tool";
 import { VISUAL_GUIDE } from "../visuals/guide";
+import { AUDIOBOOK_TOOL_PROMPT, buildAudiobookTools, START_AUDIOBOOK_TOOL } from "./audiobook/tool";
+import type { BookAudiobookConfig } from "./desk";
 
 export interface BookSideToolDeps {
   bookId: string;
@@ -44,6 +46,7 @@ export interface BookSideToolDeps {
   // draw_picture when this device can draw, else empty (pictures/tool.ts). Built
   // by the caller because whether it can is an async question.
   drawing?: AgentTool[];
+  audiobook?: BookAudiobookConfig;
 }
 
 // Two groups because the prep run's read_paper / read_note sit between them in
@@ -59,8 +62,7 @@ export interface BookSideTools {
 
 // The paragraphs of those tools, in the order they have always come out in:
 // the shelf's before whatever the rest of the desk brought, the literature's
-// after. The web-search paragraph is last in the literature group, so a
-// provider change moves nothing ahead of it.
+// after. The literature paragraphs for optional tools follow the fixed ones.
 export const SHELF_TOOL_PROMPTS = [
   INGEST_URL_PROMPT,
   REMOVE_SUPPLEMENT_PROMPT,
@@ -75,6 +77,7 @@ export function literatureToolPrompts(literature: readonly AgentTool[]): string[
     webSearchPrompt(names),
     ...(names.includes(DRAW_PICTURE_TOOL) ? [DRAW_PICTURE_PROMPT] : []),
     ...(names.includes(RENDER_VISUAL_TOOL) ? [VISUAL_GUIDE] : []),
+    ...(names.includes(START_AUDIOBOOK_TOOL) ? [AUDIOBOOK_TOOL_PROMPT] : []),
   ];
 }
 
@@ -178,9 +181,12 @@ export function bookSideTools(deps: BookSideToolDeps): BookSideTools {
   const search = liveWebSearchTools(s, { caller: "reading", bookId, sessionId: threadId });
   const web = search.length ? [...search, buildReadPageTool({ fetchFn: infoFetch })] : [];
 
-  // draw_picture last, after web_search, for the same reason: whether this
-  // device can draw changes with the provider, and nothing ahead of it moves.
-  const literature = [findPaper, ...web, ...(deps.drawing ?? []), buildRenderVisualTool({ threadId })];
+  const audiobook = buildAudiobookTools({
+    enabled: Boolean(deps.audiobook?.enabled),
+    isEpub: Boolean(deps.audiobook?.isEpub),
+    onStartLecture: (focus) => deps.audiobook?.onStartLecture(focus),
+  });
+  const literature = [findPaper, ...web, ...(deps.drawing ?? []), buildRenderVisualTool({ threadId }), ...audiobook];
   return {
     shelf: [...ingest, ...supplement, ...translate, ...readSupplement],
     literature,

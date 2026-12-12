@@ -11,7 +11,7 @@
 
 import type { MessageKey } from "../../i18n/translate";
 
-export type ExperimentId = "companion";
+export type ExperimentId = "companion" | "audiobook";
 
 export interface Experiment {
   id: ExperimentId;
@@ -28,6 +28,12 @@ export const EXPERIMENTS: readonly Experiment[] = [
     id: "companion",
     name: "settings.experiments.companion.name",
     summary: "settings.experiments.companion.summary",
+    hosts: "all",
+  },
+  {
+    id: "audiobook",
+    name: "settings.experiments.audiobook.name",
+    summary: "settings.experiments.audiobook.summary",
     hosts: "all",
   },
 ];

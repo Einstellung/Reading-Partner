@@ -13,6 +13,7 @@
 // "quote" is the PDF lesson's, where there is no page to jump to).
 
 import { useT } from "../../../../i18n";
+import { IconHeadphones } from "../../audiobook/icons";
 import CallView from "../../chat/call/CallView";
 import ChapterFocusBar from "../../chat/call/ChapterFocusBar";
 import {
@@ -33,6 +34,7 @@ export default function PhoneBookLesson(props: {
   lesson: BookLesson;
   // The words a passage's conversation is about; null for the book's.
   quote: string | null;
+  audiobookChip?: { label: string; onOpen: () => void };
 } & ReaderBoxBinding) {
   const t = useT();
   const { lesson } = props;
@@ -63,12 +65,26 @@ export default function PhoneBookLesson(props: {
     </>
   );
 
-  // A failed turn stays on screen with the way to ask again (docs/03).
-  const retry = call.error ? (
-    <div className="mb-2 flex justify-center">
-      <Button variant="outline" size="sm" className="rounded-full" onClick={lesson.retry}>
-        {t("phone.bookLesson.retry")}
-      </Button>
+  const audiobookChip = call.isBook && !call.aside ? props.audiobookChip : undefined;
+  const footer = call.error || audiobookChip ? (
+    <div className="mb-2 flex flex-wrap justify-center gap-2">
+      {call.error && (
+        <Button variant="outline" size="sm" className="rounded-full" onClick={lesson.retry}>
+          {t("phone.bookLesson.retry")}
+        </Button>
+      )}
+      {audiobookChip && (
+        <Button
+          data-audiobook-trigger="phone-lesson-chip"
+          variant="secondary"
+          size="chip"
+          className="rounded-full gap-1.5"
+          onClick={audiobookChip.onOpen}
+        >
+          <IconHeadphones size={14} />
+          {audiobookChip.label}
+        </Button>
+      )}
     </div>
   ) : undefined;
 
@@ -110,7 +126,7 @@ export default function PhoneBookLesson(props: {
           emptyNote={lesson.note}
           stickKey={call.threadId}
           header={header}
-          {...(retry ? { footer: retry } : {})}
+          {...(footer ? { footer } : {})}
         />
       </div>
     </QuoteCheckContext.Provider>

@@ -14,11 +14,13 @@ import { BOX_DIR } from "../box/store";
 import type { BoxItem } from "../box/types";
 import { fulltextFile } from "../fulltext/store";
 import { FULLTEXT_VERSION, type Fulltext } from "../fulltext/types";
+import { audiobookFile } from "../reading/audiobook/store";
 import { coverFailurePath, type CoverFailure } from "../reading/covers/cover-cache";
 import { parseEpub } from "../reading/epub/file/parse";
 import { fulltextFrom } from "../reading/epub/fulltext";
 import { paginationFile, parsePagination } from "../reading/epub/pagination-store";
 import { recapFile, recapRevision, type RecapCheck } from "../reading/session/recap";
+import { createTradeWarsDemoLecture, TRADE_WARS_BOOK_KEY } from "./audiobook-fixture/trade-wars-lecture";
 import type { Scenario, ScenarioMessage } from "./scenario";
 
 export interface SeedFile {
@@ -105,7 +107,7 @@ function markThreadId(annotationId: string, mark: Record<string, unknown> | unde
   return typeof mark?.aiThreadId === "string" ? mark.aiThreadId : `demo-mark-${annotationId}`;
 }
 
-/** Every file the scenario puts in AppData. Pure but for hashing. */
+/** Every file the scenario puts in AppData. */
 export async function seedFiles(
   scenario: Scenario,
   bytesOf: BookBytes,
@@ -129,6 +131,9 @@ export async function seedFiles(
       const openedAt = book.openedMinutesAgo === undefined ? undefined : now - book.openedMinutesAgo * MINUTE;
       ids.set(book.key, { hash, path, openedAt });
       if (bytes) out.push({ path, bytes });
+      if (book.key === TRADE_WARS_BOOK_KEY) {
+        out.push({ path: audiobookFile(hash), bytes: JSON.stringify(createTradeWarsDemoLecture(hash), null, 2) });
+      }
       if (book.typesetCover && book.format === "epub") {
         // Seed the same no-cover marker the shelf writes for a coverless EPUB.
         // Keeping the bytes intact also keeps the id used by saved annotations and threads.
@@ -300,7 +305,7 @@ export async function seedFiles(
       defaultProviderId: "anthropic-api",
       defaultModelId: modelId,
       everydayModelId: modelId,
-      experiments: { companion: true },
+      experiments: { companion: true, ...(scenario.name === "audiobook" ? { audiobook: true } : {}) },
     }),
   });
   return out;
