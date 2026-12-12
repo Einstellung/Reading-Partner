@@ -88,19 +88,19 @@ impl<R: Runtime> Voice<R> {
             .map_err(Into::into)
     }
 
-    /// The call takes the same two arguments as a hold, so it borrows the
-    /// hold's struct: Swift decodes both with `StartDictationArgs`.
     pub async fn start_conversation(
         &self,
         locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
+        capture_audio: bool,
     ) -> crate::Result<()> {
         self.0
             .run_mobile_plugin_async(
                 "start_conversation",
-                StartDictationArgs {
+                StartConversationArgs {
                     locale,
                     contextual_strings,
+                    capture_audio,
                 },
             )
             .await

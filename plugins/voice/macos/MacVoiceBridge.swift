@@ -244,7 +244,7 @@ private final class MacVoiceBridge {
                 replyErr(reqId, Self.unsupported26, replyCb)
                 return
             }
-            let args = try? decoder.decode(StartDictationArgs.self, from: argsData)
+            let args = try? decoder.decode(StartConversationArgs.self, from: argsData)
             let rt = runtime()
             serial { [weak self] in
                 guard let self = self else {
@@ -255,6 +255,7 @@ private final class MacVoiceBridge {
                     try await rt.startConversation(
                         locale: args?.locale,
                         contextualStrings: args?.contextualStrings ?? [],
+                        captureAudio: args?.captureAudio ?? false,
                         onStarted: {
                             self.replyOk(reqId, "null", replyCb)
                         })
@@ -417,6 +418,7 @@ private final class MacVoiceRuntime {
     func startConversation(
         locale: String?,
         contextualStrings: [String],
+        captureAudio: Bool,
         onStarted: () -> Void
     ) async throws {
         if hasRun() {
@@ -428,7 +430,7 @@ private final class MacVoiceRuntime {
             await previous.stop(reason: "released")
         }
 
-        let call = ConversationRun { [weak self] event in
+        let call = ConversationRun(captureAudio: captureAudio) { [weak self] event in
             self?.emit("conversation", AnyEncodable(event))
         }
         do {

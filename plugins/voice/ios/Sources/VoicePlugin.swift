@@ -303,15 +303,15 @@ class VoicePlugin: Plugin {
     // MARK: - The call
 
     /// Open the microphone for a full-duplex call and keep it open until
-    /// `stop_conversation` or iOS ends it (ConversationRun.swift). Same
-    /// arguments as `start_dictation`, same absence rules.
+    /// `stop_conversation` or iOS ends it (ConversationRun.swift).
     ///
     /// Refused while a hold is live; a call started over a call replaces it.
     @objc(start_conversation:)
     public func startConversation(_ invoke: Invoke) {
-        let args = try? invoke.parseArgs(StartDictationArgs.self)
+        let args = try? invoke.parseArgs(StartConversationArgs.self)
         let locale = args?.locale
         let hints = args?.contextualStrings ?? []
+        let captureAudio = args?.captureAudio ?? false
 
         serial { [weak self] in
             guard let self = self else {
@@ -327,7 +327,7 @@ class VoicePlugin: Plugin {
                 await previous.stop(reason: "released")
             }
 
-            let call = ConversationRun { [weak self] event in
+            let call = ConversationRun(captureAudio: captureAudio) { [weak self] event in
                 self?.emitConversation(event)
             }
             do {
@@ -725,7 +725,9 @@ class VoicePlugin: Plugin {
     /// the dictation reducer's vocabulary is closed. Encodable rather than a
     /// JSObject because `cut` and `range` are nested.
     private func emitConversation(_ event: ConversationEvent) {
-        VoiceHarness.shared.logEvent("conv", event)
+        var logged = event
+        logged.audioWavBase64 = nil
+        VoiceHarness.shared.logEvent("conv", logged)
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             try? self.trigger("conversation", data: event)

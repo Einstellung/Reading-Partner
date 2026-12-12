@@ -317,17 +317,22 @@ pub(crate) async fn harness<R: Runtime>(
 // `conversation` plugin event without passing through here.
 
 /// Open the microphone for a call and keep it open until `stop_conversation`.
-/// Same two arguments as `start_dictation`, with the same absence rules.
+/// Apple callers may also opt in to audio on completed turns.
 #[command]
 pub(crate) async fn start_conversation<R: Runtime>(
     app: AppHandle<R>,
     locale: Option<String>,
     contextual_strings: Option<Vec<String>>,
+    capture_audio: Option<bool>,
 ) -> Result<()> {
     // The on-device model loads while the user says the first thing.
     app.state::<SpeechSession>().warm();
     app.voice()
-        .start_conversation(locale, contextual_strings)
+        .start_conversation(
+            locale,
+            contextual_strings,
+            capture_audio.unwrap_or_default(),
+        )
         .await
 }
 
