@@ -22,8 +22,9 @@ export function createSpokenReply(onCorrection: (text: string) => void) {
 
   function correct() {
     const text = transcript.trim();
+    const wellFormed = !/[<>\u0000-\u001f\u007f\u2028\u2029]/.test(transcript);
     transcript = "";
-    if (valid && text && !/[<>\u0000-\u001f\u007f]/.test(text)) onCorrection(text);
+    if (valid && wellFormed && text) onCorrection(text);
   }
 
   return {
@@ -31,10 +32,11 @@ export function createSpokenReply(onCorrection: (text: string) => void) {
       if (phase === "reply") return delta;
       pending += delta;
       if (phase === "start") {
-        if (TAG.startsWith(pending)) return "";
-        if (!pending.startsWith(TAG) || !/[>\s/]/.test(pending[TAG.length])) return reply(pending);
-        valid = pending.startsWith(OPEN);
-        pending = pending.slice(valid ? OPEN.length : TAG.length);
+        const start = pending.trimStart();
+        if (TAG.startsWith(start)) return "";
+        if (!start.startsWith(TAG) || !/[>\s/]/.test(start[TAG.length])) return reply(pending);
+        valid = start.startsWith(OPEN);
+        pending = start.slice(valid ? OPEN.length : TAG.length);
         phase = "transcript";
       }
       if (phase === "transcript") {
@@ -50,15 +52,17 @@ export function createSpokenReply(onCorrection: (text: string) => void) {
         pending = pending.slice(end + CLOSE.length);
         phase = "separator";
       }
-      if (pending === "" || pending === "\r") return "";
-      if (pending.startsWith("\n") || pending.startsWith("\r\n")) {
+      const separator = /^[ \t]*\r?\n/.exec(pending);
+      if (separator) {
         correct();
-        return reply(pending.slice(pending.startsWith("\r") ? 2 : 1));
+        return reply(pending.slice(separator[0].length));
       }
+      if (/^[ \t]*\r?$/.test(pending)) return "";
       return reply(pending);
     },
     finish(): string {
-      if (phase === "separator" && pending === "") correct();
+      if (phase === "separator" && /^[ \t]*$/.test(pending)) correct();
+      if (phase === "start" && pending.trimStart().length <= 1) return reply(pending);
       return reply("");
     },
   };
