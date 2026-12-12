@@ -93,6 +93,7 @@ export interface VoiceCallModel {
     turn: number;
     text: string;
     onDelta: (chunk: string) => void;
+    onTranscript?: (text: string) => void;
     /**
      * A tool of this turn went out or came back. Passed in the way `onDelta` is,
      * so the driver sees only its own turns' activity and a turn it has dropped
@@ -222,6 +223,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
   let phase: SessionPhase = "idle";
   let error: VoiceCallError | null = null;
   let running = false;
+  let closing = false;
   let greeted = false;
   // The native side said this call is up. Until it does, an end that arrives is
   // the previous native call's (see onEvent).
@@ -231,6 +233,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
   // settles after being dropped is a stream that was already in the air and is
   // not fed back.
   const asks = new Map<number, AbortController>();
+  let latestAsk: AbortController | null = null;
   // The tools each turn has open. A turn dropped mid-tool would otherwise leave
   // a start with no end, and the body reading this counts one against the other
   // — the companion would go on staring at the desk for the rest of the call.
@@ -302,6 +305,7 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     const { turn } = input;
     const controller = new AbortController();
     asks.set(turn, controller);
+    latestAsk = controller;
     const live = () => asks.get(turn) === controller;
     void deps.model
       .ask({
@@ -310,6 +314,15 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
         onDelta: (chunk) => {
           if (live()) feed(() => session.delta(turn, chunk));
         },
+        ...(input.audio ? {
+          onTranscript(text: string) {
+            if (!live() || !running || closing) return;
+            // A folded turn can reuse the number with a different request.
+            feed(() => running && !closing && latestAsk === controller && !controller.signal.aborted
+              ? session.correct(turn, text)
+              : []);
+          },
+        } : {}),
         onActivity: (e) => {
           if (live()) noteActivity(turn, e);
         },
@@ -498,7 +511,10 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
     // queued ahead of the cut is a sentence nobody will hear.
     if (e?.kind === "speech-stop") emitEnvelope(null);
     deps.front?.event(e);
-    if (e?.kind === "state" && e.running === false) emitEnvelope(null);
+    if (e?.kind === "state" && e.running === false) {
+      closing = true;
+      emitEnvelope(null);
+    }
     enqueue(async () => {
       await perform(session.event(e, readingFocus));
       if (userEnded) {
@@ -540,6 +556,8 @@ export function createVoiceCall(deps: VoiceCallDeps): VoiceCall {
       session = createVoiceSession(deps.session);
       greeted = false;
       opened = false;
+      closing = false;
+      latestAsk = null;
       lastSpeechEnd = KICKOFF_TURN;
       utterance = null;
       setPhase("idle");

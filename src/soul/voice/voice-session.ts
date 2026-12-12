@@ -56,6 +56,8 @@ export interface VoiceTurn {
   text: string;
   /** The user talked over this reply, so it stops mid-sentence. */
   interrupted: boolean;
+  /** The model transcribed the original user audio. */
+  corrected?: true;
 }
 
 /** A clause of the current utterance. Text is used when its recording is missing. */
@@ -130,6 +132,8 @@ export interface VoiceSession {
   event(e: ConversationEvent, readingFocus?: string): SessionEffect[];
   /** A chunk of the model's answer to `turn`. */
   delta(turn: number, chunk: string): SessionEffect[];
+  /** Update the current user line from the audio the model heard. */
+  correct(turn: number, text: string): SessionEffect[];
   /** That model turn ended on its own. */
   done(turn: number): SessionEffect[];
   /** That model turn failed. The message is the caller's to show. */
@@ -167,6 +171,8 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
   // can be joined onto it rather than replacing it. One entry per turn of the
   // call; a call is minutes long, not hours.
   const heard = new Map<number, string>();
+  // A correction supersedes ASR for the native endpoints represented in it.
+  const correctedThrough = new Map<number, number>();
   // Native turns folded into an earlier one: the user went on talking before
   // the reply to what they had said was audible, so to them it was one turn
   // with a pause in it, and it is asked again as one (see `speech-end`).
@@ -495,7 +501,7 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
           const text = (speechText(e.text) ?? "").trim();
           const at = home(e.turn);
           const said = heard.get(at);
-          if (!text || said === undefined) return out;
+          if (!text || said === undefined || e.turn <= (correctedThrough.get(at) ?? -1)) return out;
           const whole = joinSpeech(said, text);
           heard.set(at, whole);
           // Unless the turn was never sent, because there was nothing to send
@@ -537,6 +543,17 @@ export function createVoiceSession(patch?: Partial<VoiceSessionConfig>): VoiceSe
         default:
           return out;
       }
+    },
+
+    correct(forTurn: number, text: string): SessionEffect[] {
+      const previous = heard.get(forTurn);
+      if (asked !== forTurn || previous === undefined || !text) return [];
+      correctedThrough.set(forTurn, lastEndpoint);
+      heard.set(forTurn, text);
+      return text === previous ? [] : [{
+        type: "record",
+        entry: { role: "user", turn: forTurn, text, interrupted: false, corrected: true },
+      }];
     },
 
     delta(forTurn: number, chunk: string): SessionEffect[] {

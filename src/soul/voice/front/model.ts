@@ -7,6 +7,7 @@ import { clampThinkingLevel, normalizeContext, type Api, type Model, type ModelT
 import { providerCallSetup, type CallSetup } from "../../../ai/call-setup";
 import { GPT_63_ASTRA, providers, resolveCall, toPiMessages } from "../../../ai/providers";
 import type { ProviderId } from "../../../ai/auth/provider-ids";
+import { createSpokenReply, SPOKEN_REPLY_INSTRUCTION } from "../../../ai/voice/spoken-reply";
 import { loadSettings, type Settings } from "../../../platform/app/settings";
 import type { AgentTool } from "../../../legion/durable/contract";
 import type { VoiceInputPart } from "../voice-session";
@@ -22,14 +23,15 @@ export interface FrontModelRequest {
     parts: readonly VoiceInputPart[];
     history: FrontMessage[];
     hasTranscript: boolean;
+    onTranscript?(text: string): void;
   };
   signal: AbortSignal;
   /** The request is on the wire. */
   onSent(): void;
   onText(chunk: string): void;
   onToolCall(call: { name: string; args: Record<string, unknown> }): void;
-  /** Any event from the provider, said or not: thinking, a tool call's arguments as they stream. */
-  onProgress?(): void;
+  /** Provider activity. Spoken metadata counts as output for the stall timer. */
+  onProgress?(output?: true): void;
 }
 
 /** Resolves when the reply is complete; rejects when it failed. */
@@ -165,10 +167,14 @@ export function liveFrontModel(sessionId: string, onAudioRejected?: () => void):
 
     async function stream(messages: FrontMessage[], audio?: readonly VoiceInputPart[]): Promise<void> {
       req.signal.throwIfAborted();
+      // With a text-only clause the model cannot transcribe the whole turn from audio.
+      const spoken = audio?.length && audio.every((part) => "audioWavBase64" in part)
+        ? createSpokenReply((text) => req.audio?.onTranscript?.(text))
+        : undefined;
       const events = call.provider.streamSimple(
         call.model,
         normalizeContext({
-          systemPrompt: req.system,
+          systemPrompt: spoken ? `${req.system}${SPOKEN_REPLY_INSTRUCTION}` : req.system,
           messages: toPiMessages(messages.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text }))),
           tools: req.tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })),
         }),
@@ -191,10 +197,13 @@ export function liveFrontModel(sessionId: string, onAudioRejected?: () => void):
       }
       for await (const ev of events) {
         req.signal.throwIfAborted();
-        req.onProgress?.();
+        req.onProgress?.(spoken && ev.type === "text_delta" && ev.delta ? true : undefined);
         if (ev.type === "text_delta") {
           output ||= Boolean(ev.delta);
-          req.onText(ev.delta);
+          if (spoken) {
+            const chunk = spoken.push(ev.delta);
+            if (chunk) req.onText(chunk);
+          } else req.onText(ev.delta);
         } else if (ev.type === "toolcall_start" || ev.type === "toolcall_delta" || ev.type === "toolcall_end") {
           output = true;
           if (ev.type === "toolcall_end") req.onToolCall({ name: ev.toolCall.name, args: ev.toolCall.arguments });
@@ -202,6 +211,11 @@ export function liveFrontModel(sessionId: string, onAudioRejected?: () => void):
           aborted = ev.reason === "aborted";
           throw new Error(ev.error.errorMessage || "front call failed");
         }
+      }
+      if (spoken) {
+        req.signal.throwIfAborted();
+        const tail = spoken.finish();
+        if (tail) req.onText(tail);
       }
     }
 

@@ -13,6 +13,7 @@ import {
 
 const WAV = "UklGRmZha2U=";
 const AUDIO = { type: "input_audio", audio_url: `data:audio/wav;base64,${WAV}` };
+const SPOKEN_PROMPT = "Start your visible output with exactly one line";
 const TOKEN = `x.${btoa(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "acct" } }))}.y`;
 const turn = (signal = new AbortController().signal): FrontModelRequest => ({
   system: "The reader is on page 3.",
@@ -40,6 +41,20 @@ function done(): Response {
 
 function failure(status: number, message: string): Response {
   return Response.json({ error: { message, type: "invalid_request_error" } }, { status });
+}
+
+function speechReply(...chunks: string[]): Response {
+  return sse(
+    { type: "response.output_item.added", output_index: 0, item: { type: "message", id: "m1", role: "assistant", content: [] } },
+    ...chunks.map((delta) => ({ type: "response.output_text.delta", output_index: 0, content_index: 0, delta })),
+    { type: "response.completed", response: { id: "r1", status: "completed" } },
+  );
+}
+
+function audioOnlyTurn(): FrontModelRequest {
+  const request = turn();
+  request.audio!.parts = [{ audioWavBase64: WAV }];
+  return request;
 }
 
 function network(
@@ -99,6 +114,39 @@ test.each([
     [{ type: "input_text", text: "First clause" }, AUDIO],
   ]);
   expect(JSON.stringify(requests[0])).not.toContain("ASR for both clauses");
+  expect(JSON.stringify(requests[0])).not.toContain(SPOKEN_PROMPT);
+});
+
+test.each(["openai", "openai-api"] as const)("%s returns correction metadata and a clean streamed response in one request", async (provider) => {
+  const requests = network(provider, [() => speechReply("<he", "ard>保留 palabras", "</heard>\r", "\n好的。")]);
+  const request = audioOnlyTurn();
+  const correction = mock((_text: string) => {});
+  const reply = mock((_text: string) => {});
+  request.audio!.onTranscript = correction;
+  request.onText = reply;
+
+  await liveFrontModel("call")(request);
+
+  expect(requests).toHaveLength(1);
+  expect(JSON.stringify(requests[0])).toContain(SPOKEN_PROMPT);
+  expect(correction.mock.calls).toEqual([["保留 palabras"]]);
+  expect(reply.mock.calls).toEqual([["好的。"]]);
+});
+
+test("retrying a full audio rejection uses the ASR and ordinary reply handling", async () => {
+  const requests = network("openai", [() => failure(400, "input_audio is not supported"), () => speechReply("<heard>literal</heard>")]);
+  const request = audioOnlyTurn();
+  const correction = mock((_text: string) => {});
+  const reply = mock((_text: string) => {});
+  request.audio!.onTranscript = correction;
+  request.onText = reply;
+
+  await liveFrontModel("call")(request);
+
+  expect(requests.map((item) => JSON.stringify(item).includes(SPOKEN_PROMPT))).toEqual([true, false]);
+  expect(JSON.stringify(requests[1])).toContain("ASR for both clauses");
+  expect(correction).not.toHaveBeenCalled();
+  expect(reply.mock.calls).toEqual([["<heard>literal</heard>"]]);
 });
 
 test("an explicit voice override keeps native audio off even while Astra is the chat default", async () => {

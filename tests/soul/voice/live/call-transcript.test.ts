@@ -7,12 +7,17 @@ const door = { key: "door-2026-10-20", threadId: "d1" };
 function harness(target: Parameters<typeof callTranscriptWriter>[0]) {
   const operations: unknown[][] = [];
   const rows: Parameters<CallTranscriptDeps["append"]>[2][] = [];
+  const corrections: [string, string][] = [];
   const write = callTranscriptWriter(target, {
     append(key, threadId, message) {
       rows.push(message);
       operations.push(["append", key, threadId, message.id, message.text]);
     },
-    patch(key, threadId, id, { text }) {
+    patch(key, threadId, id, { text }, user) {
+      const row = rows.find((candidate) => candidate.id === id);
+      if (user && row?.text !== user.expectedText) return;
+      if (user?.corrected) corrections.push([user.expectedText, text]);
+      if (row) row.text = text;
       operations.push(["patch", key, threadId, id, text]);
     },
     preview(thread, message) {
@@ -23,7 +28,7 @@ function harness(target: Parameters<typeof callTranscriptWriter>[0]) {
     },
     now: () => 100,
   });
-  return { operations, rows, write };
+  return { operations, rows, write, corrections };
 }
 
 test("named calls keep their configured threads and share one identity across them", () => {
@@ -62,6 +67,23 @@ test("each line is filed where it began, even if the visible conversation change
     ["append", door.key, door.threadId, next.id, "hi"],
     ["clear", door.key, door.threadId, next.id],
   ]);
+});
+
+test("audio corrects the queued ASR in place and a later edit stays intact", async () => {
+  const { corrections, rows, write } = harness(async () => [book]);
+  write({ key: "1:user", role: "user", text: "the gray women" });
+  write({ key: "1:user", role: "user", text: "The Grey Woman.", corrected: true });
+  await write.end();
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ ts: 100, text: "The Grey Woman." });
+  expect(corrections).toEqual([["the gray women", "The Grey Woman."]]);
+
+  const edited = harness([book]);
+  edited.write({ key: "1:user", role: "user", text: "the gray women" });
+  edited.rows[0]!.text = "My own edit.";
+  edited.write({ key: "1:user", role: "user", text: "The Grey Woman.", corrected: true });
+  expect(edited.rows[0]?.text).toBe("My own edit.");
+  expect(edited.corrections).toEqual([]);
 });
 
 test("unsettled speech is visible but never filed when the call ends", async () => {
