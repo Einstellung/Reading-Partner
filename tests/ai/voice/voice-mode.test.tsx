@@ -246,7 +246,7 @@ function dictationPlugin(stop: () => unknown = () => result) {
   const starts: unknown[] = [];
   let emit: (e: DictationEvent) => void = () => {};
   spyOn(core, "addPluginListener").mockImplementation((async (_plugin, _event, listener) => {
-    emit = listener;
+    emit = listener as unknown as (event: DictationEvent) => void;
     return { plugin: "voice", event: "dictation", channelId: 1, async unregister() {} };
   }) as typeof core.addPluginListener);
   spyOn(core, "invoke").mockImplementation((async (command, args) => {
