@@ -209,6 +209,13 @@ export interface ScreenPassage {
   rect: ScreenRect;
 }
 
+// The active reader's live screen contents for a spoken reference.
+export interface ReadingFocus {
+  pageIndex: number;
+  selected?: string;
+  excerpts: readonly string[];
+}
+
 export interface TopPassageOptions {
   // How much of the window's top something else covers (a top bar laid over
   // the page), in px from the window's top edge.
@@ -274,4 +281,5 @@ export interface ViewInstance {
   // The paragraph at the top of the view (reading/engine/top-passage.ts
   // decides which one that is).
   topPassage: TopPassage;
+  readingFocus?(): ReadingFocus | null;
 }

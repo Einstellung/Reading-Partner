@@ -21,6 +21,8 @@
 
 import { openExternal } from "../../../platform/app/external-link";
 import { passageInTrees } from "../top-passage-dom";
+import { intersectBoxes, readingViewport, selectedOnScreen } from "../../engine/reading-focus";
+import { visibleBookExcerpts } from "../reading-focus-dom";
 import { attachTouchRouter } from "../../engine/gesture/attach-touch";
 import type { PagedGestureCtx } from "../../engine/gesture/context";
 import { acquireEpub, ensurePagination, releaseEpub } from "../book-cache";
@@ -875,6 +877,17 @@ export async function createPagedReader(opts: PagedReaderOptions): Promise<FlowR
       const sheet = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
       const view = { ...sheet, top: Math.max(box.top, opts?.topInset ?? 0) };
       return passageInTrees([leaf], sheet, view, (c) => pageIndexOfCfi(pagination, c), pageIndex);
+    },
+    readingFocus() {
+      if (destroyed) return null;
+      const leaf = leaves.get(cur);
+      const view = readingViewport(scroller);
+      if (!leaf || !view || !intersectBoxes(leaf.host.getBoundingClientRect(), view)) return null;
+      return {
+        pageIndex,
+        selected: selectedOnScreen(marks.selection(), view),
+        excerpts: visibleBookExcerpts(leaf.root, view),
+      };
     },
     selectMark: (id) => marks.selectMark(id),
     setDisplay: (next) => {
