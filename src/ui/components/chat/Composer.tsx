@@ -15,6 +15,7 @@ import type { PendingImage } from './types';
 import { loadSettings, type DictationLocale } from '../../../platform/app/settings';
 import { dictationControl } from '../../../platform/app/platform';
 import { subscribeVoiceCapability } from '../../../platform/app/voice-capability';
+import { supportsFrontAudio } from '../../../soul/voice/front/model';
 import { opensInVoice, resolveComposerVoice, type ComposerVoice } from './composer-voice';
 import { useT } from '../../../i18n';
 
@@ -38,6 +39,15 @@ function useDictationLocale(): DictationLocale | undefined {
 		};
 	}, []);
 	return dictationLocale;
+}
+
+async function chatAcceptsDictationAudio(): Promise<boolean> {
+	try {
+		const { defaultProviderId, defaultModelId } = await loadSettings();
+		return supportsFrontAudio(defaultProviderId ?? '', defaultModelId ?? '');
+	} catch {
+		return false;
+	}
 }
 
 // Staged images: a placeholder while the paste compresses, then a thumbnail
@@ -80,9 +90,13 @@ function StagingCards({ images, onRemove, size, conversation }: { images: Pendin
 	);
 }
 
+export interface ComposerSendExtra {
+	dictationAudio?: string;
+}
+
 // Presentational composer. Paste is handled globally by the host (a single
 // document-level listener), so this only renders the staged images (inside the
-// input container) + an optional hint, and reports text sends.
+// input container) + an optional hint, and reports sends.
 export function Composer({
 	onSend,
 	placeholder,
@@ -94,9 +108,11 @@ export function Composer({
 	streaming = false,
 	onStop,
 	voice,
+	allowDictationAudio = false,
+	dictationAudioThread,
 	focusRef,
 }: {
-	onSend(text: string): void;
+	onSend(text: string, extra?: ComposerSendExtra): void;
 	placeholder: string;
 	pill?: boolean;
 	conversation?: boolean;
@@ -108,12 +124,17 @@ export function Composer({
 	// Voice input is on by default. Pass an enrichment object to add a glossary,
 	// or `voice={false}` to explicitly opt a surface out of the mic.
 	voice?: ComposerVoice | false;
+	// The caller can forward a recording to the chat model for this turn.
+	allowDictationAudio?: boolean;
+	// The active thread when this composer stays mounted across conversations.
+	dictationAudioThread?: string;
 	focusRef?: Ref<() => void>;
 }) {
 	const t = useT();
 	const [value, setValue] = useState('');
 	const [voiceHint, setVoiceHint] = useState<string | null>(null);
 	const taRef = useRef<HTMLTextAreaElement>(null);
+	const dictatedAudio = useRef<{ text: string; wav: string } | null>(null);
 	// On-device dictation in two forms (docs/15, docs/1021): the hold-to-talk bar
 	// on iOS and the keyboard mic button on macOS 26+. Unsupported hosts render
 	// neither.
@@ -137,7 +158,8 @@ export function Composer({
 
 	// Drop a cleaned voice transcript into the composer for review (never
 	// auto-sent), appended after any text the user already typed.
-	function insertVoiceText(text: string) {
+	function insertVoiceText(text: string, audioWavBase64?: string) {
+		dictatedAudio.current = captureAudio && audioWavBase64 ? { text, wav: audioWavBase64 } : null;
 		setValue((v) => (v.trim() ? v.replace(/\s+$/, '') + ' ' + text : text));
 		requestAnimationFrame(() => taRef.current?.focus());
 	}
@@ -181,6 +203,11 @@ export function Composer({
 	}, [grow, voiceMode]);
 
 	const hasImages = pendingImages.length > 0;
+	const audioEnabled = allowDictationAudio && voice !== false;
+	const captureAudio = audioEnabled && !hasImages && value === '' ? chatAcceptsDictationAudio : undefined;
+	useLayoutEffect(() => {
+		dictatedAudio.current = null;
+	}, [audioEnabled, hasImages, dictationAudioThread]);
 	// A staged image is something to send, and only the keyboard row has Send.
 	useEffect(() => {
 		if (hasImages) setWantsVoice(false);
@@ -189,9 +216,17 @@ export function Composer({
 	const hasReady = pendingImages.some((p) => p.status === 'ready');
 	const canSend = (!!value.trim() || hasReady) && !hasLoading;
 
+	function submit(text: string, audioWavBase64?: string) {
+		if (audioEnabled && !hasImages && audioWavBase64) onSend(text, { dictationAudio: audioWavBase64 });
+		else onSend(text);
+	}
+
 	function send() {
 		if (!canSend) return;
-		onSend(value.trim());
+		const text = value.trim();
+		const original = dictatedAudio.current;
+		dictatedAudio.current = null;
+		submit(text, original?.text === text ? original.wav : undefined);
 		setValue('');
 	}
 	function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -240,6 +275,8 @@ export function Composer({
 			onInsert={insertVoiceText}
 			glossary={button.glossary}
 			locale={dictationLocale}
+			captureAudio={captureAudio}
+			dictationAudioThread={dictationAudioThread}
 			onHint={setVoiceHint}
 			size={pill ? 'lg' : 'sm'}
 			conversation={conversation}
@@ -259,11 +296,13 @@ export function Composer({
 					{!conversation && voiceToggle}
 					{bar && voiceMode ? (
 						<HoldToTalk
-							onSend={onSend}
+							onSend={submit}
 							onInsert={editVoiceText}
 							onHint={setVoiceHint}
 							glossary={bar.glossary}
 							locale={dictationLocale}
+							captureAudio={captureAudio}
+							dictationAudioThread={dictationAudioThread}
 							disabled={streaming}
 							round={conversation}
 						/>
@@ -274,7 +313,10 @@ export function Composer({
 							className={cn(field, conversation && 'placeholder:text-faint-foreground')}
 							placeholder={placeholder}
 							value={value}
-							onChange={(e) => setValue(e.target.value)}
+							onChange={(e) => {
+								dictatedAudio.current = null;
+								setValue(e.target.value);
+							}}
 							onKeyDown={onKeyDown}
 						/>
 					)}
