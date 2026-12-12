@@ -1340,6 +1340,30 @@ body {
   -webkit-touch-callout: none;
 }
 
+/* The edge of an in-place voice correction leaves the bubble's text width alone. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-voice-correction] {
+    position: relative;
+  }
+
+  [data-voice-correction]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.55em;
+    inset-inline-start: 0.25rem;
+    width: 2px;
+    border-radius: 999px;
+    background: var(--accent-line);
+    pointer-events: none;
+    animation: voice-correction-breathe var(--voice-correction-duration) ease-out both;
+  }
+}
+
+@keyframes voice-correction-breathe {
+  0%, 100% { opacity: 0; }
+  40% { opacity: 0.55; }
+}
+
 /* home hero motion */
 :root {
   --home-hero-spring: linear(0, 0.0188, 0.0666, 0.1326, 0.2089, 0.2896, 0.3704, 0.4485, 0.5219, 0.5895, 0.6506, 0.7052, 0.7533, 0.7952, 0.8314, 0.8623, 0.8885, 0.9105, 0.9289, 0.9441, 0.9565, 0.9667, 0.9748, 0.9814, 0.9865, 0.9906, 0.9937, 0.9961, 0.9978, 0.9991, 1.0001, 1.0007, 1.0011, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);

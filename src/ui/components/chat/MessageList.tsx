@@ -1,4 +1,4 @@
-// The message list for the call UI (CallBubble, CallView). Tailwind-only.
+// The message list for the call UI (CallBubble, CallView).
 //
 // Opening places the list on its newest message or at a remembered position.
 // While pinned to the bottom, streaming replies and new live call turns follow
@@ -41,6 +41,8 @@ import { splitQuotedQuestion } from './quoted-question';
 import ReadingHereQuote from './ReadingHereQuote';
 import { VoiceWords } from './VoiceWords';
 import { spokenReplyText } from './transcript-reveal';
+import { isVoiceCorrection } from '../../../platform/app/voice-correction';
+import { animateCorrectionInk } from './correction-ink';
 
 // Copy the reply's Markdown source. Hidden until the row is hovered or the
 // button itself is focused; confirms for a moment, then returns.
@@ -200,6 +202,28 @@ function CardPartView({
 	);
 }
 
+function UserMessageText({ message, text, stickKey, historyPending }: {
+	message: ThreadMessage;
+	text: string;
+	stickKey?: string | number;
+	historyPending: boolean;
+}) {
+	const node = useRef<HTMLSpanElement>(null);
+	const settled = !message.voicePreview && !historyPending;
+	const { id, ts, text: source } = message;
+	const previous = useRef<{ id?: string; ts: number; stickKey: typeof stickKey; source: string; text: string }>();
+	useLayoutEffect(() => {
+		const before = previous.current;
+		previous.current = settled ? { id, ts, stickKey, source, text } : undefined;
+		if (settled && node.current && before && before.stickKey === stickKey
+			&& (id && before.id ? before.id === id : before.ts === ts)
+			&& isVoiceCorrection(before.source, source)) {
+			return animateCorrectionInk(node.current, before.text, text);
+		}
+	}, [id, ts, stickKey, settled, source, text]);
+	return message.voicePreview ? <VoiceWords text={text} /> : <span ref={node}>{text}</span>;
+}
+
 // One message row, ChatGPT-style: the AI reply is plain body text set right on
 // the background (no bubble), carried by the Markdown typography; the user's
 // message is a compact light pill, right-aligned, with any images above it. The
@@ -211,11 +235,15 @@ const MessageBubble = memo(function MessageBubble({
 	size,
 	surface,
 	onCardAction,
+	stickKey,
+	historyPending,
 }: {
 	message: ThreadMessage;
 	size: 'sm' | 'lg';
 	surface: CardSurface;
 	onCardAction?: CardActionHandler;
+	stickKey?: string | number;
+	historyPending: boolean;
 }) {
 	const { role, images, streaming } = message;
 	const lg = size === 'lg';
@@ -254,7 +282,7 @@ const MessageBubble = memo(function MessageBubble({
 								{quote}
 							</span>
 						)}
-						{message.voicePreview ? <VoiceWords text={question} /> : question}
+						<UserMessageText message={message} text={question} stickKey={stickKey} historyPending={historyPending} />
 					</div>
 				)}
 				{message.queued && (
@@ -535,6 +563,8 @@ export function MessageList({
 						size={size}
 						surface={surface}
 						onCardAction={onCardAction ? dispatchCardAction : undefined}
+						stickKey={m.role === 'user' ? stickKey : undefined}
+						historyPending={m.role === 'user' && historyPending}
 					/>
 				))}
 				{/* The arrow, stuck to the bottom of whatever scrolls the list — the
