@@ -6,11 +6,6 @@ import Speech
 public typealias RpVoiceEventCb = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void
 public typealias RpVoiceReplyCb = @convention(c) (UInt64, Bool, UnsafePointer<CChar>) -> Void
 
-private struct StartDictationArgs: Decodable {
-    let locale: String?
-    let contextualStrings: [String]?
-}
-
 private struct EnqueueSpeechArgs: Decodable {
     let utterance: UInt64
     let index: Int
@@ -45,10 +40,6 @@ private struct SpeechEventPayload: Encodable {
     let kind: String
     let value: Double
     let reason: String?
-}
-
-private struct StopDictationReply: Encodable {
-    let transcript: String
 }
 
 private final class MacVoiceBridge {
@@ -190,6 +181,7 @@ private final class MacVoiceBridge {
                     try await rt.startDictation(
                         locale: args?.locale,
                         contextualStrings: args?.contextualStrings ?? [],
+                        captureAudio: args?.captureAudio ?? false,
                         onStarted: {
                             self.replyOk(reqId, "null", replyCb)
                         })
@@ -200,7 +192,7 @@ private final class MacVoiceBridge {
 
         case "stop_dictation":
             guard #available(macOS 26.0, *) else {
-                replyEncodable(reqId, StopDictationReply(transcript: ""), replyCb)
+                replyEncodable(reqId, StopDictationReply(transcript: "", audioWavBase64: nil), replyCb)
                 return
             }
             let rt = runtime()
@@ -210,8 +202,8 @@ private final class MacVoiceBridge {
                     return
                 }
                 do {
-                    let transcript = try await rt.stopDictation()
-                    self.replyEncodable(reqId, StopDictationReply(transcript: transcript), replyCb)
+                    let reply = try await rt.stopDictation()
+                    self.replyEncodable(reqId, reply, replyCb)
                 } catch {
                     self.replyErr(reqId, DictationError.describe(error), replyCb)
                 }
@@ -349,6 +341,7 @@ private final class MacVoiceRuntime {
     func startDictation(
         locale: String?,
         contextualStrings: [String],
+        captureAudio: Bool,
         onStarted: () -> Void
     ) async throws {
         if let call = takeConversation() {
@@ -364,7 +357,7 @@ private final class MacVoiceRuntime {
             await previous.stop()
         }
 
-        let run = DictationRun { [weak self] payload in
+        let run = DictationRun(captureAudio: captureAudio) { [weak self] payload in
             self?.emit("dictation", AnyEncodable(payload))
         }
         do {
@@ -379,12 +372,12 @@ private final class MacVoiceRuntime {
         run.beginEmitting()
     }
 
-    func stopDictation() async throws -> String {
+    func stopDictation() async throws -> StopDictationReply {
         guard let run = takeRun() else {
-            return ""
+            return StopDictationReply(transcript: "", audioWavBase64: nil)
         }
         run.endEmitting()
-        await run.stop()
+        let audioWavBase64 = await run.stop(returnAudio: true)
         emit("dictation", AnyEncodable(DictationTimingEvent(timing: run.timingReport())))
 
         let transcript = run.transcript()
@@ -392,7 +385,7 @@ private final class MacVoiceRuntime {
             throw DictationError(failure)
         }
         NSLog("RP-DICT stop transcript=%d chars", transcript.count)
-        return transcript
+        return StopDictationReply(transcript: transcript, audioWavBase64: audioWavBase64)
     }
 
     func cancelDictation() async {

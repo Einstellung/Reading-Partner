@@ -761,7 +761,7 @@ final class TurnProbe {
 
             let opened = try AudioFront.shared.open(
                 pressedAt: startedAt, timing: TimingLog(), needsPlayer: true
-            ) { [weak self] buffer in
+            ) { [weak self] buffer, _ in
                 self?.consume(buffer)
             }
             tapSampleRate = opened.format.sampleRate

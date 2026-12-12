@@ -20,16 +20,6 @@ import Foundation
 import Speech
 import Tauri
 
-/// Arguments of `start_dictation`. Both are optional and both are usually
-/// *absent* rather than null: the invoke payload is JSON.stringify'd, undefined
-/// properties vanish, and the composer passes neither on a book with no
-/// glossary. Decodable with no key strategy, so the property name has to be
-/// literally what Rust serialises.
-class StartDictationArgs: Decodable {
-    let locale: String?
-    let contextualStrings: [String]?
-}
-
 /// Arguments of `set_indicator_probe`. One name from IndicatorStage; anything
 /// else is refused rather than silently rounded to a stage, because the whole
 /// answer here is "which step lights the indicator" and a probe that quietly
@@ -135,6 +125,7 @@ class VoicePlugin: Plugin {
         let args = try? invoke.parseArgs(StartDictationArgs.self)
         let locale = args?.locale
         let hints = args?.contextualStrings ?? []
+        let captureAudio = args?.captureAudio ?? false
 
         serial { [weak self] in
             guard let self = self else {
@@ -165,7 +156,7 @@ class VoicePlugin: Plugin {
                 await previous.stop()
             }
 
-            let run = DictationRun { [weak self] payload in
+            let run = DictationRun(captureAudio: captureAudio) { [weak self] payload in
                 self?.emit(payload)
             }
             do {
@@ -194,14 +185,14 @@ class VoicePlugin: Plugin {
             guard let self = self, let run = self.takeRun() else {
                 // No run at all is the same answer as a run that heard nothing.
                 // The composer owns the sentence for an empty transcript.
-                invoke.resolve(["transcript": ""])
+                invoke.resolve(StopDictationReply(transcript: "", audioWavBase64: nil))
                 return
             }
             // Before the flush, not after: the listener stays registered for the
             // whole teardown, and on a flush timeout the composer permits a new
             // hold while the old one is still subscribed.
             run.endEmitting()
-            await run.stop()
+            let audioWavBase64 = await run.stop(returnAudio: true)
             self.emitTiming(run)
 
             let transcript = run.transcript()
@@ -215,7 +206,7 @@ class VoicePlugin: Plugin {
                 return
             }
             NSLog("RP-DICT stop transcript=%d chars", transcript.count)
-            invoke.resolve(["transcript": transcript])
+            invoke.resolve(StopDictationReply(transcript: transcript, audioWavBase64: audioWavBase64))
         }
     }
 

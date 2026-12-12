@@ -27,15 +27,6 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 /// Access to the voice APIs.
 pub struct Voice<R: Runtime>(PluginHandle<R>);
 
-// Swift decodes these with a plain JSONDecoder and no key strategy, so the
-// property names have to be exactly what serde writes: camelCase.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct StartDictationArgs {
-    locale: Option<String>,
-    contextual_strings: Option<Vec<String>>,
-}
-
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SetSpeechVolumeArgs {
@@ -75,6 +66,7 @@ impl<R: Runtime> Voice<R> {
         &self,
         locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
+        capture_audio: bool,
     ) -> crate::Result<()> {
         self.0
             .run_mobile_plugin_async(
@@ -82,6 +74,7 @@ impl<R: Runtime> Voice<R> {
                 StartDictationArgs {
                     locale,
                     contextual_strings,
+                    capture_audio,
                 },
             )
             .await

@@ -3,6 +3,16 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Arguments shared by the iOS and macOS Swift dictation bridges.
+#[cfg(any(target_os = "ios", target_os = "macos", test))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StartDictationArgs {
+    pub locale: Option<String>,
+    pub contextual_strings: Option<Vec<String>>,
+    pub capture_audio: bool,
+}
+
 /// Arguments shared by the iOS and macOS Swift conversation bridges.
 #[cfg(any(target_os = "ios", target_os = "macos", test))]
 #[derive(Serialize)]
@@ -41,6 +51,34 @@ pub struct StopDictation {
     /// The whole thing the user said, not the last flush: the webview uses this
     /// as a replacement for the streamed text, never as a supplement.
     pub transcript: String,
+    /// The opt-in hold audio in a mono 16 kHz PCM16 WAV.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_wav_base64: Option<String>,
+}
+
+#[cfg(test)]
+#[test]
+fn dictation_uses_optional_apple_audio_fields() {
+    let args = StartDictationArgs {
+        locale: Some("en-US".to_owned()),
+        contextual_strings: None,
+        capture_audio: true,
+    };
+    assert_eq!(
+        serde_json::to_value(args).unwrap(),
+        serde_json::json!({
+            "locale": "en-US",
+            "contextualStrings": null,
+            "captureAudio": true,
+        })
+    );
+    for wire in [
+        serde_json::json!({"transcript": "hello"}),
+        serde_json::json!({"transcript": "hello", "audioWavBase64": "aGk="}),
+    ] {
+        let result: StopDictation = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(result).unwrap(), wire);
+    }
 }
 
 /// Answer to `voice_capability`: whether this device can hold a voice call

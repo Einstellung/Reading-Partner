@@ -183,8 +183,11 @@ impl<R: Runtime> Voice<R> {
         &self,
         locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
+        capture_audio: bool,
     ) -> crate::Result<()> {
-        self.desktop.start_dictation(locale, contextual_strings).await
+        self.desktop
+            .start_dictation(locale, contextual_strings, capture_audio)
+            .await
     }
 
     pub async fn stop_dictation(&self) -> crate::Result<StopDictation> {

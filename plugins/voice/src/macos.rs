@@ -89,13 +89,6 @@ pub struct Voice<R: Runtime> {
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct StartDictationArgs {
-    locale: Option<String>,
-    contextual_strings: Option<Vec<String>>,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
 struct SetSpeechVolumeArgs {
     value: f64,
 }
@@ -168,12 +161,14 @@ impl<R: Runtime> Voice<R> {
         &self,
         locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
+        capture_audio: bool,
     ) -> crate::Result<()> {
         call_swift(
             "start_dictation",
             &StartDictationArgs {
                 locale,
                 contextual_strings,
+                capture_audio,
             },
         )
         .await

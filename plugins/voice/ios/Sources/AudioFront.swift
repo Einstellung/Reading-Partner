@@ -212,10 +212,10 @@ final class AudioFront {
     /// build as the third hold of a run (docs/pitfall/168).
     private var probeTouchedSinceHold = false
 
-    /// The one thing the audio thread reads. Guarded by its own lock and never
-    /// called while that lock is held.
+    typealias Sink = (AVAudioPCMBuffer, AVAudioTime?) -> Void
+    /// Guarded by its own lock and never called while that lock is held.
     private let sinkLock = NSLock()
-    private var sink: ((AVAudioPCMBuffer) -> Void)?
+    private var sink: Sink?
 
     /// The probe's own tally, so a stage that is supposed to be consuming audio
     /// can be seen to be consuming it. Counts and a level, never content.
@@ -251,7 +251,7 @@ final class AudioFront {
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
         needsPlayer: Bool = false,
-        sink: @escaping (AVAudioPCMBuffer) -> Void
+        sink: @escaping Sink
     ) throws -> Opened {
         lock.lock()
         defer { lock.unlock() }
@@ -311,7 +311,7 @@ final class AudioFront {
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
         needsPlayer: Bool,
-        sink: ((AVAudioPCMBuffer) -> Void)?
+        sink: Sink?
     ) -> Opened? {
         guard let engine = engine, let format = format, tapInstalled, sessionActive else {
             timing.recordReuseSkipped("nothing was standing to reuse")
@@ -393,7 +393,7 @@ final class AudioFront {
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
         needsPlayer: Bool,
-        sink: ((AVAudioPCMBuffer) -> Void)?
+        sink: Sink?
     ) throws -> Opened {
         teardownLocked()
 
@@ -436,8 +436,8 @@ final class AudioFront {
 
         setSink(sink)
         input.installTap(onBus: 0, bufferSize: 4096, format: hardwareFormat) {
-            [weak self] buffer, _ in
-            self?.deliver(buffer)
+            [weak self] buffer, when in
+            self?.deliver(buffer, at: when)
         }
         tapInstalled = true
 
@@ -507,7 +507,7 @@ final class AudioFront {
     private func openHarnessLocked(
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
-        sink: ((AVAudioPCMBuffer) -> Void)?
+        sink: Sink?
     ) throws -> Opened {
         #if os(iOS)
             let session = AVAudioSession.sharedInstance()
@@ -649,8 +649,9 @@ final class AudioFront {
     /// was interrupted or whose route went away says no, because what would be
     /// kept is exactly the thing that just broke. This object overrules it in one
     /// direction only — never into keeping something a notification said was
-    /// gone.
-    func release(keep: Bool) {
+    /// gone. Returns whether the engine still had a live input before release.
+    @discardableResult
+    func release(keep: Bool) -> Bool {
         lock.lock()
         defer { lock.unlock() }
 
@@ -658,16 +659,17 @@ final class AudioFront {
         setSink(nil)
         let lost = lostDuringHold
         lostDuringHold = false
+        let hadInput = !lost && engine?.isRunning == true
         guard keep, !lost, let engine = engine else {
             teardownLocked()
-            return
+            return hadInput
         }
         // The one thing that stops the park: somebody is speaking through this
         // engine. Pausing it would cut the sentence off mid-word, and the
         // speaker's own release does the park when it is done.
         guard !speakerHeld else {
             NSLog("RP-DICT front kept running: the voice is still speaking")
-            return
+            return hadInput
         }
         // pause(), never stop(): Apple documents stop() as releasing what
         // prepare() allocated, which is the rebuild the next press would then
@@ -675,6 +677,7 @@ final class AudioFront {
         // that arrive before the next press find a nil sink and are dropped.
         engine.pause()
         NSLog("RP-DICT front paused session=active")
+        return hadInput
     }
 
     /// Voice mode is over. Everything goes, now — the orange indicator has been
@@ -856,7 +859,7 @@ final class AudioFront {
             // The stage is captured here rather than read from the field, so the
             // audio thread never touches the state machine's lock.
             let reading = wanted == .recording
-            setSink { [weak self] buffer in
+            setSink { [weak self] buffer, _ in
                 self?.countProbeBuffer(buffer, reading: reading)
             }
             input.installTap(onBus: 0, bufferSize: 4096, format: hardwareFormat) {
@@ -1087,7 +1090,7 @@ final class AudioFront {
 
     // MARK: - The audio thread
 
-    private func setSink(_ value: ((AVAudioPCMBuffer) -> Void)?) {
+    private func setSink(_ value: Sink?) {
         sinkLock.lock()
         sink = value
         sinkLock.unlock()
@@ -1096,10 +1099,10 @@ final class AudioFront {
     /// The tap, and the only thing the audio thread runs. The lock is held for a
     /// pointer read and released before the call, so nothing on this thread can
     /// be waiting on the audio stack while the audio stack waits on it.
-    private func deliver(_ buffer: AVAudioPCMBuffer) {
+    private func deliver(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime? = nil) {
         sinkLock.lock()
         let target = sink
         sinkLock.unlock()
-        target?(buffer)
+        target?(buffer, time)
     }
 }

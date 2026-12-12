@@ -310,7 +310,7 @@ final class ConversationRun {
         observe()
         let front = try AudioFront.shared.open(
             pressedAt: CFAbsoluteTimeGetCurrent(), timing: TimingLog(), needsPlayer: true
-        ) { [weak self] buffer in
+        ) { [weak self] buffer, _ in
             self?.consume(buffer)
         }
         stopLock.lock()

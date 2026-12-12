@@ -2,7 +2,7 @@
 // and recognition pipeline lives in Swift (docs/33, 形态：全原生), and Rust only
 // carries arguments across.
 //
-// `start_dictation` takes its two arguments one by one rather than as a single
+// `start_dictation` takes its arguments one by one rather than as a single
 // struct on purpose. Tauri keys command arguments by parameter name, so a
 // `params: StartParams` argument would force the frontend to send
 // `{ params: { … } }`; listing them keeps the invoke payload flat, which is the
@@ -18,7 +18,7 @@ use crate::session::SpeechSession;
 use crate::Result;
 use crate::VoiceExt;
 
-/// Open the microphone and start recognising. Both arguments are usually
+/// Open the microphone and start recognising. The locale and hints are usually
 /// absent rather than null: the invoke payload is JSON.stringify'd and
 /// undefined properties vanish, and the composer passes neither on a book with
 /// no glossary.
@@ -31,8 +31,12 @@ pub(crate) async fn start_dictation<R: Runtime>(
     // Proper nouns to bias recognition towards. Capped and truncated natively;
     // the composer sends an uncapped `glossary.split('\n')`.
     contextual_strings: Option<Vec<String>>,
+    // Keep an in-memory copy of this hold's microphone audio on Apple hosts.
+    capture_audio: Option<bool>,
 ) -> Result<()> {
-    app.voice().start_dictation(locale, contextual_strings).await
+    app.voice()
+        .start_dictation(locale, contextual_strings, capture_audio.unwrap_or(false))
+        .await
 }
 
 /// Finish, flush what the recogniser was still holding, and hand back

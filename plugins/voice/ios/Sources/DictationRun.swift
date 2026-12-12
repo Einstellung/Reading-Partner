@@ -55,6 +55,17 @@ struct DictationEventPayload: Encodable {
     var value: Double? = nil
 }
 
+struct StartDictationArgs: Decodable {
+    let locale: String?
+    let contextualStrings: [String]?
+    let captureAudio: Bool?
+}
+
+struct StopDictationReply: Encodable {
+    let transcript: String
+    let audioWavBase64: String?
+}
+
 /// A failure carrying a sentence the composer can show, instead of a stack
 /// trace. Every rejection this plugin makes is rendered raw under the bar.
 struct DictationError: Error {
@@ -127,6 +138,7 @@ final class DictationRun {
     typealias Emit = (DictationEventPayload) -> Void
 
     private let emit: Emit
+    private let audio: DictationAudio?
 
     /// Every step of this hold, gathered as it happens and handed to the plugin
     /// when the hold is over (DictationTiming.swift). The `RP-DICT` lines are
@@ -337,8 +349,9 @@ final class DictationRun {
     /// stop_dictation arrives.
     private static let finalizeGraceMs: UInt64 = 2000
 
-    init(emit: @escaping Emit) {
+    init(captureAudio: Bool = false, emit: @escaping Emit) {
         self.emit = emit
+        audio = captureAudio && !VoiceHarness.shared.isArmed ? DictationAudio() : nil
     }
 
     // MARK: - Start
@@ -382,8 +395,8 @@ final class DictationRun {
         do {
             opened = try AudioFront.shared.open(
                 pressedAt: t0, timing: timing
-            ) { [weak self] buffer in
-                self?.consume(buffer)
+            ) { [weak self] buffer, time in
+                self?.consume(buffer, at: time)
             }
         } catch {
             // Half a front end is not something the next hold may inherit.
@@ -518,13 +531,19 @@ final class DictationRun {
 
     /// Tears the run down: capture, analyzer, audio session. The transcript
     /// survives, so a stop that follows an interruption or the backstop still
-    /// has the words. Safe to call twice and safe on a run that never started.
-    func stop() async {
+    /// has the words. A normal release may return its opted-in audio.
+    @discardableResult
+    func stop(returnAudio: Bool = false) async -> String? {
         // The lock is taken in a synchronous helper on purpose: taking one
         // directly in an async function blocks a cooperative thread, which the
         // compiler warns about and Swift 6 rejects outright.
-        guard claimStop() else { return }
+        guard claimStop() else { return nil }
         let t0 = CFAbsoluteTimeGetCurrent()
+        if returnAudio {
+            audio?.seal()
+        } else {
+            audio?.discard()
+        }
 
         for observer in notificationObservers {
             NotificationCenter.default.removeObserver(observer)
@@ -538,10 +557,11 @@ final class DictationRun {
         // down. This run only says whether what it had is worth keeping.
         capturing = false
         #if os(iOS)
-            AudioFront.shared.release(keep: !sessionIsBroken())
+            let hadInput = AudioFront.shared.release(keep: !sessionIsBroken())
         #else
-            AudioFront.shared.release(keep: false)
+            let hadInput = AudioFront.shared.release(keep: false)
         #endif
+        if !hadInput { audio?.discard() }
         // Measured from the release, not from the press: 6-39 ms when the
         // microphone is parked for the next hold and 142-264 ms when it is torn
         // down, which is how a file says which of the two happened.
@@ -564,6 +584,7 @@ final class DictationRun {
                 finalized.signal()
             }
             await finalized.wait(upToMs: Self.finalizeGraceMs) {
+                self.audio?.discard()
                 NSLog("RP-DICT finalize did not return in %llums", Self.finalizeGraceMs)
             }
         }
@@ -575,6 +596,7 @@ final class DictationRun {
         // stream from holding the next hold's start behind it.
         if resultsTask != nil {
             await resultsGate.wait(upToMs: Self.resultsGraceMs) {
+                self.audio?.discard()
                 NSLog("RP-DICT results grace expired")
             }
         }
@@ -582,6 +604,7 @@ final class DictationRun {
         resultsTask = nil
         markTeardown("results", since: t0)
         markTeardown("stopped", since: t0)
+        return audio?.takeClip()?.wavBase64()
     }
 
     /// Drops whatever the pre-roll is still holding: it is the user's voice and
@@ -611,6 +634,7 @@ final class DictationRun {
     /// notification handlers on the main queue and read once by the teardown on
     /// the plugin's serial chain, which are different threads.
     private func markSessionBroken() {
+        audio?.discard()
         stopLock.lock()
         sessionBroken = true
         stopLock.unlock()
@@ -644,6 +668,7 @@ final class DictationRun {
     }
 
     private func recordFailure(_ message: String) {
+        audio?.discard()
         failureLock.lock()
         if failure == nil { failure = message }
         failureLock.unlock()
@@ -707,7 +732,8 @@ final class DictationRun {
         notificationObservers.append(
             NotificationCenter.default.addObserver(
                 forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-            ) { [weak engine] _ in
+            ) { [weak self, weak engine] _ in
+                self?.audio?.discard()
                 NSLog(
                     "RP-DICT the engine reconfigured itself; running=%d",
                     (engine?.isRunning ?? false) ? 1 : 0)
@@ -753,7 +779,7 @@ final class DictationRun {
 
     // MARK: - Audio path
 
-    private func consume(_ buffer: AVAudioPCMBuffer) {
+    private func consume(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime?) {
         if firstBufferAt == 0 {
             firstBufferAt = CFAbsoluteTimeGetCurrent()
             // The frame count is here because pitfall 161 argued from 4096 and
@@ -773,6 +799,7 @@ final class DictationRun {
             // and the sample rate too, and pitfall 161 is argued from it.
             timing.record("firstBuffer", ms: elapsed)
         }
+        audio?.append(buffer, sampleTime: time?.isSampleTimeValid == true ? time?.sampleTime : nil)
         emitLevel(buffer)
 
         prerollLock.lock()
@@ -789,6 +816,7 @@ final class DictationRun {
     /// with `prerollLock` held.
     private func enqueuePreroll(_ buffer: AVAudioPCMBuffer) {
         guard let copy = Self.copyBuffer(buffer) else {
+            audio?.discard()
             if !loggedPrerollCopyFailure {
                 loggedPrerollCopyFailure = true
                 NSLog("RP-DICT the pre-roll could not copy a buffer")
@@ -885,6 +913,7 @@ final class DictationRun {
         let ratio = format.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 1024
         guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
+            audio?.discard()
             return
         }
 
@@ -903,6 +932,7 @@ final class DictationRun {
         }
 
         if status == .error {
+            audio?.discard()
             if !loggedConversionFailure {
                 loggedConversionFailure = true
                 let detail = conversionError.map { DictationError.describe($0) } ?? "no detail"

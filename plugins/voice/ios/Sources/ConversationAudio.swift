@@ -7,7 +7,7 @@ import Foundation
 /// discontinuity drops it. All positions share the tap's source-frame clock.
 final class ConversationAudio {
     private static let outputRate = 16_000
-    private static let maxSeconds = 30
+    fileprivate static let maxSeconds = 30
     private static let preRollMs: Double = 250
     private static let historySeconds = 0.65
     private static let tailMs: Double = 96
@@ -236,5 +236,105 @@ final class ConversationAudio {
         append(UInt32(byteCount))
         data.append(UnsafeRawPointer(pcm).assumingMemoryBound(to: UInt8.self), count: byteCount)
         return data
+    }
+}
+
+/// A single opt-in hold, from its first microphone buffer through release.
+/// A gap invalidates the whole clip. The tap only copies samples and seals
+/// the range at release, leaving conversion to the command task.
+final class DictationAudio {
+    private let lock = NSLock()
+    private let startedAt: TimeInterval
+    private var sealed = false
+    private var sampleRate: Double = 0
+    private var frames = 0
+    private var nextSampleTime: AVAudioFramePosition?
+    private var lastArrival: TimeInterval?
+    private var lastBufferDuration: TimeInterval = 0
+    private var chunks: [ConversationAudio.Chunk] = []
+
+    init(startedAt: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        self.startedAt = startedAt
+    }
+
+    func append(
+        _ buffer: AVAudioPCMBuffer, sampleTime: AVAudioFramePosition?,
+        at arrival: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !sealed else { return }
+
+        let rate = buffer.format.sampleRate
+        let count = Int(buffer.frameLength)
+        guard withinLimit(arrival), rate >= 8_000, rate <= 96_000,
+            sampleRate == 0 || sampleRate == rate,
+            count > 0, count <= Int(rate * Double(ConversationAudio.maxSeconds)) - frames,
+            let sampleTime = sampleTime, nextSampleTime == nil || nextSampleTime == sampleTime,
+            let samples = buffer.floatChannelData?[0]
+        else {
+            discardLocked()
+            return
+        }
+        let (next, overflow) = sampleTime.addingReportingOverflow(AVAudioFramePosition(count))
+        guard !overflow else {
+            discardLocked()
+            return
+        }
+
+        let stride = buffer.format.isInterleaved ? Int(buffer.format.channelCount) : 1
+        let copied: [Float]
+        if stride == 1 {
+            copied = Array(UnsafeBufferPointer(start: samples, count: count))
+        } else {
+            copied = (0..<count).map { samples[$0 * stride] }
+        }
+        chunks.append(ConversationAudio.Chunk(start: frames, samples: copied))
+        frames += count
+        sampleRate = rate
+        nextSampleTime = next
+        lastArrival = arrival
+        lastBufferDuration = Double(count) / rate
+    }
+
+    func seal(at release: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !sealed else { return }
+        // The last complete buffer normally arrives within one buffer period.
+        // Allow tap delivery jitter, but reject a stalled microphone.
+        guard withinLimit(release), let lastArrival = lastArrival,
+            release >= lastArrival, release - lastArrival <= lastBufferDuration + 0.1
+        else {
+            discardLocked()
+            return
+        }
+        sealed = true
+    }
+
+    func discard() {
+        lock.lock()
+        discardLocked()
+        lock.unlock()
+    }
+
+    func takeClip() -> ConversationAudio.Clip? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard sealed, !chunks.isEmpty else { return nil }
+        let clip = ConversationAudio.Clip(
+            sampleRate: sampleRate, frames: 0..<frames, chunks: chunks)
+        discardLocked()
+        return clip
+    }
+
+    private func withinLimit(_ time: TimeInterval) -> Bool {
+        let elapsed = time - startedAt
+        return elapsed >= 0 && elapsed <= Double(ConversationAudio.maxSeconds)
+    }
+
+    private func discardLocked() {
+        sealed = true
+        chunks = []
     }
 }
