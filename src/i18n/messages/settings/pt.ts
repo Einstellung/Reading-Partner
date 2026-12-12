@@ -35,9 +35,9 @@ export default {
   "account.everydayHint":
     "O trabalho de rotina roda aqui em vez de no modelo acima: a preparação de aulas e a organização do que o app lembra sobre você. Ninguém está esperando por ele, então um modelo mais barato não custa nada a você; quais tarefas pertencem a ele é o app que decide, não este ajuste. Ele usa o provedor acima.",
   "account.voiceFront": "Chamada de voz",
-  "account.voiceFrontAuto": "Automático (modelo rápido)",
+  "account.voiceFrontAuto": "Automático",
   "account.voiceFrontHint":
-    "A primeira resposta rápida de uma chamada de voz roda aqui, antes de qualquer trabalho em segundo plano. Um modelo rápido responde antes; deixe o raciocínio desligado, a menos que as respostas fiquem superficiais demais. Um provedor que não consegue desligar o raciocínio usa o nível mais baixo. Ele usa o provedor acima.",
+    "O modo automático usa GPT-6.3 Astra (OpenAI) se ele estiver selecionado para o chat. Caso contrário, escolhe um modelo rápido. Nas chamadas com Astra, dispositivos compatíveis enviam à OpenAI a gravação de cada fala e, durante a leitura, também o texto selecionado e trechos visíveis. Se o áudio não for enviado, a chamada usa a transcrição local.",
   "account.thinking": "Raciocínio",
   "account.chat": "Chat",
   "account.lessonPrep": "Preparação de aulas",

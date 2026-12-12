@@ -34,9 +34,9 @@ export default {
   "account.everydayHint":
     "The routine work runs here instead of on the model above: lesson prep, and sorting what the app remembers about you. It is work nobody is waiting for, so a cheaper model costs you nothing; which tasks belong to it is decided by the app, not here. It uses the provider above.",
   "account.voiceFront": "Voice call",
-  "account.voiceFrontAuto": "Auto (fast model)",
+  "account.voiceFrontAuto": "Auto",
   "account.voiceFrontHint":
-    "A voice call's quick first answer runs here, before any background work. A fast model answers soonest; leave thinking off unless the answers are too shallow. A provider that cannot turn thinking off uses its lowest level. It uses the provider above.",
+    "Auto uses GPT-6.3 Astra (OpenAI) if selected for chat and picks a fast model otherwise. On supported devices, Astra calls send each turn's recording to OpenAI, along with selected text and visible excerpts when reading. When audio is not sent, the call uses the local transcript.",
   "account.thinking": "Thinking",
   "account.chat": "Chat",
   "account.lessonPrep": "Lesson prep",

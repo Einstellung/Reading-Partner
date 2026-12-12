@@ -34,9 +34,9 @@ export default {
   "account.everydayHint":
     "Les tâches de routine tournent ici plutôt que sur le modèle ci-dessus : la préparation des cours et le tri de ce que l'app retient de vous. Personne ne les attend, donc un modèle moins cher ne vous coûte rien ; c'est l'app qui décide quelles tâches en relèvent, pas ce réglage. Il utilise le fournisseur ci-dessus.",
   "account.voiceFront": "Appel vocal",
-  "account.voiceFrontAuto": "Automatique (modèle rapide)",
+  "account.voiceFrontAuto": "Automatique",
   "account.voiceFrontHint":
-    "La première réponse rapide d'un appel vocal tourne ici, avant tout travail en arrière-plan. Un modèle rapide répond le plus vite ; laissez la réflexion désactivée sauf si les réponses sont trop superficielles. Un fournisseur qui ne peut pas désactiver la réflexion utilise son niveau le plus bas. Il utilise le fournisseur ci-dessus.",
+    "Le mode automatique utilise GPT-6.3 Astra (OpenAI) si ce modèle est sélectionné pour le chat. Sinon, il choisit un modèle rapide. Lors d'un appel avec Astra, les appareils compatibles envoient à OpenAI l'enregistrement de chaque prise de parole, ainsi que le texte sélectionné et des extraits visibles pendant la lecture. Si aucun audio n'est envoyé, l'appel utilise la transcription locale.",
   "account.thinking": "Réflexion",
   "account.chat": "Chat",
   "account.lessonPrep": "Préparation des cours",
