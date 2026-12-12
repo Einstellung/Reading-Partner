@@ -5,6 +5,6 @@
   <!-- On-device voice calls and dictation (docs/1021). macOS shows this string
        in the mic-permission prompt; harmless on other platforms. -->
   <key>NSMicrophoneUsageDescription</key>
-  <string>Reading Partner uses the microphone for on-device voice calls and dictation. Your speech is transcribed on this Mac and never uploaded.</string>
+  <string>Reading Partner uses the microphone for voice calls and dictation. Speech is transcribed on your device. Audio may be sent to OpenAI when you use GPT-6.3 Astra for calls or voice questions.</string>
 </dict>
 </plist>
