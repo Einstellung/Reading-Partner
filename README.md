@@ -38,7 +38,7 @@ Learn opens the book's lesson as a sheet over the page: the same book-level conv
 
 A PDF has no pages on the phone. Tapping one goes straight into its lesson: the phone extracts the text, and the AI takes you through the paper station by station, quoting it with page numbers. The first time, a sheet says so and offers Open in… to hand the file to another app (iPhone only for now). The lesson's top bar has the chapter list, and two chips, I don't follow and Skip, say it for you. Hold a paragraph of a reply and choose Ask about this to take it aside and come back to the lesson. The shelf card shows where the lesson stands.
 
-Not on the phone yet: voice in lessons (they are text only), PDF pages and figures, a note on a highlight, search inside a book, a dictionary, and preparing a lesson, which stays on the iPad and desktop.
+Phone lessons support dictation and calls where the device supports them (see [Voice input and calls](#voice-input-and-calls)). PDF pages and figures, notes on highlights, in-book search, a dictionary, and lesson prep are still unavailable on the phone.
 
 ## Marking and asking
 
@@ -91,13 +91,16 @@ Then you give it. A rehearsal is one pass over that outline — on devices with 
 
 Leaving a talk distills it the way hanging up a conversation does, into which chapters you could explain, which you couldn't and what was missing, and where you corrected the AI.
 
-## Voice input
+## Voice input and calls
 
-Voice input and full-duplex voice calls run on device with Apple `SpeechAnalyzer`, CoreML Silero VAD / Smart Turn, and in-process on-device TTS (no cloud STT key or upload).
+Speech recognition and text-to-speech run on the device. When the **Voice call** model is **GPT-6.3 Astra** through ChatGPT sign-in or an OpenAI API key, the app sends the recording for each eligible spoken turn to OpenAI, along with the context needed to answer. **Auto** also uses this route if Astra is your chat model. When a call proceeds without a recording, it sends the local transcript to the selected AI provider.
+
+Eligible iPhone, iPad, and Mac chat messages can also send the recording when Astra is your chat model. If you edit the dictated text, the app sends text. The conversation shows the local transcript first when available, and Astra can correct it from the audio in the same response.
 
 - On **iPhone / iPad (iOS 26+)**, the composer opens on the hold-to-talk bar: release to send, slide left to cancel, slide right to edit the text before it goes.
 - On **Mac (macOS 26+ Apple Silicon)**, the composer keeps the keyboard row with a round push-to-talk mic button that drops the raw transcript into the field for review, alongside the full-duplex voice call entry.
-- Dictation language is set in Settings (`zh-CN` / `en-US`) rather than guessed from the device locale, because speaking the wrong language produces a confident wrong transcript.
+- On **compatible Android devices**, full-duplex calls use the downloadable on-device voice models.
+- On Apple devices, set the dictation language in Settings (`zh-CN` / `en-US`).
 - On Windows, Linux, and macOS < 26, voice calls and push-to-talk dictation are unavailable and their controls are hidden.
 
 ## Sync across devices
@@ -110,7 +113,7 @@ Adaptive reasoning is on by default: low effort for conversation (fast answers, 
 
 ## Install
 
-Prebuilt binaries for Linux, macOS (Apple silicon only, no Intel build), Windows and Android are on the [releases page](https://github.com/Einstellung/Reading-Partner/releases). The desktop builds are unsigned: macOS will refuse the first launch until you right-click the app and choose Open, and Windows SmartScreen will warn once. The Android build is a signed arm64 APK you install directly, so the phone will ask you to allow installs from this source.
+Prebuilt binaries for macOS (Apple Silicon), Windows and Android are on the [releases page](https://github.com/Einstellung/Reading-Partner/releases). Version 0.31.0 has no Linux installer. The Android build is a signed arm64 APK you install directly, so the phone will ask you to allow installs from this source.
 
 The desktop Mac build launches on **macOS 14 or later** (Apple Silicon); on-device dictation and full-duplex voice calls enable automatically on **macOS 26+**. The iPhone app needs **iOS 26 or later, on an iPhone 14 or newer**. Both use Apple `SpeechAnalyzer` on device — whose availability is also a hardware answer (false on a Neural Engine below a certain size and in simulators) — with measured reports putting the iPhone cutoff at iPhone 12 while keeping a margin of safety.
 
@@ -135,7 +138,7 @@ bun run tauri dev
 
 Drive sync needs your own Google OAuth Desktop client: copy `.env.example` to `.env` and fill in `VITE_GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_SECRET`. Without it the app runs fine, with sync disabled.
 
-`bun test` runs the suite (no network, no AI tokens). Most of it is headless; a test that needs a real document awaits `useDom()` from `tests/support/dom.ts`, which stands a window up for that one file, hands back `@testing-library/react`, and takes the window down again (`docs/pitfall/120` and `121`; `122` for swapping a module export out under a test). The workflows in `.github/workflows/` build the four products of a tag — Linux, macOS, Windows, Android — plus the iOS TestFlight and sideload pipelines.
+`bun test` runs the suite (no network, no AI tokens). Most of it is headless; a test that needs a real document awaits `useDom()` from `tests/support/dom.ts`, which stands a window up for that one file, hands back `@testing-library/react`, and takes the window down again (`docs/pitfall/120` and `121`; `122` for swapping a module export out under a test). The tag workflow in `.github/workflows/` builds macOS, Windows, and Android packages. Separate iOS workflows build for TestFlight and sideloading.
 
 ## Architecture
 
