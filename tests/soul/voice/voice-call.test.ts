@@ -265,7 +265,7 @@ test("a correction queued by the pre-fold request cannot change the folded line"
   await h.open();
   await h.emit({ kind: "speech-end", turn: 1, text: "first thoughts", silentMs: 500, audioWavBase64 });
   const oldCorrection = h.correctionFor(1);
-  await h.emit({ kind: "speech-stop", turn: 2 });
+  await h.emit({ kind: "speech-stop", turn: 2, cut: { utterance: 7, sentence: 0, charOffset: 0, playedMs: 0 } });
   const folded = h.emit({ kind: "speech-end", turn: 2, text: "second thoughts", silentMs: 500, audioWavBase64 });
   oldCorrection("First thought.");
   await folded;
