@@ -25,6 +25,7 @@ import {
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import type { BudgetPurpose } from "../../budget";
+import { GPT_63_ASTRA } from "../../ai/providers";
 import { newRunId } from "../../platform/app/cache-telemetry";
 import {
   ConversationsDoc,
@@ -36,6 +37,7 @@ import {
   type ThreadOrigin,
   type TurnBell,
   type TurnContent,
+  type TurnDictationAudio,
   type TurnInput,
   type TurnResult,
 } from "./extension";
@@ -245,6 +247,7 @@ export interface TurnRequest {
   origin: ThreadOrigin;
   /** The reader's line, already written to the conversation file. */
   content: TurnContent;
+  dictationAudio?: TurnDictationAudio;
   /** The turn's system prompt, by section key. */
   sections: Readonly<Record<string, string>>;
   tools: readonly string[];
@@ -333,6 +336,10 @@ export async function startTurn(runtime: DurableRuntime, request: TurnRequest, c
   const startedAt = runtime.now();
   const turn = newRunId();
   await conversation.reset(undefined, context);
+  const forgetAudio = request.dictationAudio && !request.bell && request.model.modelId === GPT_63_ASTRA &&
+    (request.model.provider === "openai" || request.model.provider === "openai-api")
+    ? runtime.registerSpokenLine(conversation.id, turn, request.content, request.dictationAudio)
+    : undefined;
   const taskId = await conversation.commit(async (tx) => {
     const desk = await tx.doc(DeskDoc, conversation.id);
     desk.sections = { ...request.sections };
@@ -351,8 +358,11 @@ export async function startTurn(runtime: DurableRuntime, request: TurnRequest, c
       { content: request.content, startedAt, turn, ...(request.bell ? { bell: request.bell } : {}) },
       { ownership: { kind: "conversation" }, background: true },
     );
-  }, context);
-  const settled = turnSettled(runtime, conversation.id, taskId, context);
+  }, context).catch((error: unknown) => {
+    forgetAudio?.();
+    throw error;
+  });
+  const settled = turnSettled(runtime, conversation.id, taskId, context).finally(forgetAudio);
   return { conversation, taskId, settled, startedAt, turn };
 }
 
