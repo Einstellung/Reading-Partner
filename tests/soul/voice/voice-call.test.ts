@@ -220,7 +220,7 @@ test("the endpoint captures the visible page immediately and keeps raw audio out
     const first = h.emit({ kind: "speech-end", turn: 1, text: "What does this mean?", silentMs: 500, audioWavBase64 });
     focus = "The next page";
     await first;
-    expect(h.asked.at(-1)).toEqual({
+    expect(h.asked[h.asked.length - 1]).toEqual({
       turn: 1, text: "What does this mean?", readingFocus: "The first page", audio: [{ audioWavBase64 }],
     });
     expect(h.entry(1, "user")).toEqual({
@@ -228,7 +228,7 @@ test("the endpoint captures the visible page immediately and keeps raw audio out
     });
     capture = false;
     await h.emit({ kind: "speech-end", turn: 2, text: "Now this?", silentMs: 500, audioWavBase64 });
-    expect(h.asked.at(-1)).toEqual({ turn: 2, text: "Now this?", readingFocus: "The next page" });
+    expect(h.asked[h.asked.length - 1]).toEqual({ turn: 2, text: "Now this?", readingFocus: "The next page" });
     expect(JSON.stringify(marks)).not.toContain(audioWavBase64);
     await h.call.stop();
   } finally {
@@ -244,7 +244,7 @@ test("a turn with late ASR keeps the focus from its speech endpoint", async () =
   await h.userSaid(1, "");
   focus = "The next page";
   await h.emit({ kind: "final", turn: 1, text: "What does this mean?", range: { startMs: 0, endMs: 100 } });
-  expect(h.asked.at(-1)).toEqual({ turn: 1, text: "What does this mean?", readingFocus: "The first page" });
+  expect(h.asked[h.asked.length - 1]).toEqual({ turn: 1, text: "What does this mean?", readingFocus: "The first page" });
   await h.call.stop();
 });
 

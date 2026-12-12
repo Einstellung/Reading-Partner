@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import * as settings from "../../../src/platform/app/settings";
 import * as access from "../../../src/platform/ai-access/state";
 import * as auth from "../../../src/ai/auth/openai-oauth";
@@ -111,7 +111,7 @@ test("an explicit voice override keeps native audio off even while Astra is the 
 
 test("an audio rejection retries the ASR once and downgrades the rest of that call", async () => {
   const requests = network("openai", [() => failure(400, "input_audio is not supported"), done, done, done]);
-  const rejected = spyOn({ run() {} }, "run");
+  const rejected = mock(() => {});
   const model = liveFrontModel("call", rejected);
   await model(turn());
   await model(turn());
