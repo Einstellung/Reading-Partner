@@ -34,9 +34,9 @@ export default {
   "account.everydayHint":
     "例行工作改用这里的模型，而不是上面那个：备课，以及整理应用对你的记忆。这些工作没人在等，用更便宜的模型不会让你损失什么；哪些任务归它由应用决定，不在这里设置。它使用上面的服务商。",
   "account.voiceFront": "语音通话",
-  "account.voiceFrontAuto": "自动（快模型）",
+  "account.voiceFrontAuto": "自动",
   "account.voiceFrontHint":
-    "语音通话里先开口的那句快速回答用这里的模型，在任何后台工作之前。模型越快，开口越早；回答太浅时再打开思考。无法关闭思考的服务商使用它的最低档。它使用上面的服务商。",
+    "聊天选用 GPT-6.3 Astra（OpenAI）时，自动模式会沿用这个模型，否则会选用快模型。支持的设备在用 Astra 通话时，会把每轮录音发送给 OpenAI，阅读时也会附上选中的文字和屏幕可见的正文摘录。未发送音频时，通话使用本地转写的文本。",
   "account.thinking": "思考",
   "account.chat": "对话",
   "account.lessonPrep": "备课",
