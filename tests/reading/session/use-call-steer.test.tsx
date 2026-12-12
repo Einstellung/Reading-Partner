@@ -105,7 +105,8 @@ test("a line said mid-answer steers the turn instead of starting a second one", 
     const asked = r.stored[0]!.ts;
     await settle(() => r.book.last().view([ai(asked + 1, "because", { streaming: true })]));
     await say(view, "and the other one?", { dictationAudio: "second-clip" });
-    expect(rows(view).at(-1)).not.toHaveProperty("dictationAudio");
+    const visible = rows(view);
+    expect(visible[visible.length - 1]).not.toHaveProperty("dictationAudio");
 
     // No second turn, and nothing was stopped.
     expect(r.book.turns).toHaveLength(1);
