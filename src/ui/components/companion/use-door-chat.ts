@@ -47,6 +47,7 @@ import {
   type CardPayload,
 } from "../chat/chatParts";
 import type { ThreadMessage as UiMessage } from "../chat/types";
+import type { ComposerSendExtra } from "../chat/Composer";
 import { liveDrawPictureTools } from "../../../pictures/tool";
 import { doorTools, doorToolsPrompt } from "./door-tools";
 import { listenToThread, withArrivedRow, withUpdatedRow } from "./door-arrivals";
@@ -68,7 +69,7 @@ export interface DoorChat {
   ready: boolean;
   streaming: boolean;
   /** Say a line. */
-  send(text: string): Promise<void>;
+  send(text: string, extra?: ComposerSendExtra): Promise<void>;
   stop(): void;
   onCardAction(cardId: string, action: CardAction): void;
 }
@@ -258,21 +259,22 @@ export function useDoorChat(options: DoorChatOptions = {}): DoorChat {
 
 
   const say = useCallback(
-    async (text: string) => {
-      if (!text.trim() || !threadId) return;
-      await lookingRef.current;
+    async (text: string, extra?: ComposerSendExtra) => {
       const session = sessionRef.current;
-      if (!session) return;
+      if (!text.trim() || !threadId || !session) return;
+      await lookingRef.current;
+      if (sessionRef.current !== session) return;
       const ts = stamp();
       // Into the turn that is running (docs/72); otherwise a turn of its own.
       if (session.say(text, ts)) return;
       setMessages((prev) => [...prev, { role: "user", text, ts }]);
       appendMessage(key, threadId, { role: "user", text, ts });
-      session.ask();
+      const wav = extra?.dictationAudio;
+      session.ask(wav ? { ts, audio: { wav, transcript: text } } : undefined);
     },
     [key, threadId, setMessages, stamp],
   );
-  const send = useCallback((text: string) => say(text), [say]);
+  const send = useCallback((text: string, extra?: ComposerSendExtra) => say(text, extra), [say]);
 
   const stop = useCallback(() => sessionRef.current?.stop(), []);
 

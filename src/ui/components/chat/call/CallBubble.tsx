@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import type { ReadingIntent } from '../../../../reading/intents';
 import type { CallThread } from '../../../../soul/voice/live/call-transcript';
 import { IconExpand } from '../../base/icons';
-import { Composer } from '../Composer';
+import { Composer, type ComposerSendExtra } from '../Composer';
 import type { ComposerVoice } from '../composer-voice';
 import { MessageList } from '../MessageList';
 import IntentChips from './IntentChips';
@@ -28,7 +28,8 @@ interface CallBubbleProps {
 	voiceThread?: CallThread;
 	focusComposerRef?: Ref<() => void>;
 	revealLatest?: object;
-	onSend(text: string): void;
+	onSend(text: string, extra?: ComposerSendExtra): void;
+	allowDictationAudio?: boolean;
 	onExpand(): void;
 	onClose(): void;
 	// Delete this conversation and its anchoring mark. Absent = no delete control.
@@ -64,6 +65,7 @@ export default function CallBubble({
 	focusComposerRef,
 	revealLatest,
 	onSend,
+	allowDictationAudio,
 	onExpand,
 	onClose,
 	onDelete,
@@ -78,6 +80,7 @@ export default function CallBubble({
 	onBackToLesson,
 }: CallBubbleProps) {
 	const messages = useVoiceRows(storedRows, voiceThread);
+	const dictationAudioThread = voiceThread && JSON.stringify([voiceThread.key, voiceThread.threadId]);
 	const ref = useRef<HTMLDivElement>(null);
 	const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 	// The usable viewport, re-read when the keyboard opens and when the device
@@ -164,6 +167,8 @@ export default function CallBubble({
 
 			<Composer
 				onSend={onSend}
+				allowDictationAudio={allowDictationAudio && !!dictationAudioThread}
+				dictationAudioThread={dictationAudioThread}
 				placeholder="Ask about this passage…"
 				pendingImages={pendingImages}
 				onRemoveImage={onRemoveImage}

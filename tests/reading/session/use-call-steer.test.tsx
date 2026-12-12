@@ -9,7 +9,7 @@
 //
 // Same setup as use-call-open.test.tsx: static imports (pitfall 121).
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { useCall } from "../../../src/reading/session/use-call";
+import { useCall, type SendExtra } from "../../../src/reading/session/use-call";
 import { resetReadingTurns } from "../../../src/reading/turn/live-turns";
 import * as threads from "../../../src/platform/app/threads";
 import * as turn from "../../../src/reading/turn/turn";
@@ -51,14 +51,14 @@ function rig() {
 }
 type Rig = ReturnType<typeof rig>;
 
-async function mounted(r: Rig) {
+async function mounted(r: Rig, extra?: SendExtra) {
   const view = renderHook(() =>
     useCall<CallRow, StagedImage>(host({ pushToast: (_kind, message) => void r.toasts.push(message) })),
   );
   act(() => {
     view.result.current.openThread({ threadId: THREAD, annotationId: MARK, view: "bubble", anchor: { x: 0, y: 0 } }, []);
   });
-  await say(view, "why this?");
+  await say(view, "why this?", extra);
   expect(r.book.turns).toHaveLength(1);
   return view;
 }
@@ -66,9 +66,9 @@ async function mounted(r: Rig) {
 type View = Awaited<ReturnType<typeof mounted>>;
 const rows = (view: View) => view.result.current.call!.messages;
 const shape = (view: View) => rows(view).map((m) => [m.role, m.text, m.queued ?? false]);
-async function say(view: { result: { current: { send(text: string): void } } }, text: string) {
+async function say(view: { result: { current: { send(text: string, extra?: SendExtra): void } } }, text: string, extra?: SendExtra) {
   await act(async () => {
-    view.result.current.send(text);
+    view.result.current.send(text, extra);
     await tick();
   });
 }
@@ -104,7 +104,8 @@ test("a line said mid-answer steers the turn instead of starting a second one", 
     const view = await mounted(r);
     const asked = r.stored[0]!.ts;
     await settle(() => r.book.last().view([ai(asked + 1, "because", { streaming: true })]));
-    await say(view, "and the other one?");
+    await say(view, "and the other one?", { dictationAudio: "second-clip" });
+    expect(rows(view).at(-1)).not.toHaveProperty("dictationAudio");
 
     // No second turn, and nothing was stopped.
     expect(r.book.turns).toHaveLength(1);
@@ -297,9 +298,13 @@ test("a refusal is a notice with no Retry; a failure is an error row with Retry 
 test("a stalled turn is asked again once, and a second stall is shown as a failure", async () => {
   const r = rig();
   try {
-    const view = await mounted(r);
+    const view = await mounted(r, { dictationAudio: "first-clip" });
+    expect(r.book.last().request.dictationAudio).toEqual({ wav: "first-clip", transcript: "why this?" });
+    expect(r.stored[0]).not.toHaveProperty("dictationAudio");
+    expect(rows(view)[0]).not.toHaveProperty("dictationAudio");
     await settle(() => r.book.last().end({ kind: "stalled", steers: [] }));
     expect(r.book.turns).toHaveLength(2);
+    expect(r.book.last().request.dictationAudio).toBeUndefined();
     // The dead turn's row went; the one asked again is streaming.
     expect(shape(view)).toEqual([
       ["user", "why this?", false],

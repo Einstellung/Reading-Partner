@@ -82,9 +82,9 @@ async function mounted(covered?: () => boolean) {
 }
 type View = Awaited<ReturnType<typeof mounted>>;
 
-async function ask(view: View, r: Rig, text: string): Promise<{ turn: FakeBookTurn; at: number }> {
+async function ask(view: View, r: Rig, text: string, wav?: string): Promise<{ turn: FakeBookTurn; at: number }> {
   await act(async () => {
-    view.result.current.send(text);
+    view.result.current.send(text, wav ? { dictationAudio: wav } : undefined);
     await tick();
   });
   const said = tail(r.stored.filter((m) => m.role === "user"))!;
@@ -392,6 +392,25 @@ test("leaving does not stop the turn: it lands out of sight, files what no run t
     });
     expect(tail(r.stored)).toMatchObject({ role: "user", text: "And heads?" });
     expect(r.book.turns).toHaveLength(1);
+  } finally {
+    r.restore();
+  }
+});
+
+test("a closed lesson retries a stalled dictated line from its transcript", async () => {
+  const r = rig();
+  try {
+    const view = await mounted();
+    const { turn, at } = await ask(view, r, "What is attention?", "first-clip");
+    expect(turn.request.dictationAudio).toEqual({ wav: "first-clip", transcript: "What is attention?" });
+    expect(tail(r.stored)).not.toHaveProperty("dictationAudio");
+    view.unmount();
+    await settle(turn, { kind: "stalled", steers: [] });
+    expect(r.book.turns).toHaveLength(2);
+    const again = r.book.last();
+    expect(again.request.line).toEqual({ text: "What is attention?", ts: at });
+    expect(again.request.dictationAudio).toBeUndefined();
+    await settle(again, { kind: "answered", rows: [] });
   } finally {
     r.restore();
   }

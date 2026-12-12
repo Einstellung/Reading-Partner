@@ -12,7 +12,7 @@ import ChatScaleScope from '../../base/ChatScaleScope';
 import { useComposerSlot } from './composer-slot';
 import { IconClose } from '../../base/icons';
 import ChapterFocusBar, { type ChapterFocusBarProps } from './ChapterFocusBar';
-import { Composer } from '../Composer';
+import { Composer, type ComposerSendExtra } from '../Composer';
 import type { ComposerVoice } from '../composer-voice';
 import { MessageList } from '../MessageList';
 import type { ChatMarkHost } from '../ChatMarkLayer';
@@ -30,7 +30,8 @@ interface CallViewProps {
 	messages: ThreadMessage[];
 	historyPending?: boolean;
 	voiceThread?: CallThread;
-	onSend(text: string): void;
+	onSend(text: string, extra?: ComposerSendExtra): void;
+	allowDictationAudio?: boolean;
 	onHangUp(): void;
 	// Delete this conversation (and, for a mark-anchored thread, its mark). Absent
 	// = no delete control.
@@ -119,6 +120,7 @@ export default function CallView({
 	historyPending,
 	voiceThread,
 	onSend,
+	allowDictationAudio,
 	onHangUp,
 	onDelete,
 	pendingImages,
@@ -150,6 +152,7 @@ export default function CallView({
 	hostBar = false,
 }: CallViewProps) {
 	const messages = useVoiceRows(storedRows, voiceThread);
+	const dictationAudioThread = voiceThread && JSON.stringify([voiceThread.key, voiceThread.threadId]);
 	const empty = messages.length === 0;
 	// The shell's claim on the bottom edge, where this view was not handed one.
 	const slot = useComposerSlot();
@@ -171,7 +174,11 @@ export default function CallView({
 			<IconClose size={18} />
 		</Button>
 	);
-	const composerProps = { pendingImages, onRemoveImage, hint, streaming, onStop, voice, focusRef: focusComposerRef };
+	const composerProps = {
+		pendingImages, onRemoveImage, hint, streaming, onStop, voice, focusRef: focusComposerRef,
+		allowDictationAudio: allowDictationAudio && !!dictationAudioThread,
+		dictationAudioThread,
+	};
 	// The composer, or what stands in its place, with whatever goes beside it.
 	const composerRow = (field: string) => {
 		const composer = replaceComposer ?? <Composer onSend={onSend} placeholder={field} pill conversation {...composerProps} />;

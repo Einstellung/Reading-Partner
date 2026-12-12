@@ -1788,6 +1788,7 @@ export default function App() {
             focusComposerRef={chatBox.focusComposerRef}
             revealLatest={chatBox.revealLatest}
             onSend={sendCallMessage}
+            allowDictationAudio
             onExpand={showChatMain}
             onClose={endCall}
             pendingImages={pendingImages}
@@ -1870,6 +1871,7 @@ export default function App() {
                 );
               })()}
               onSend={sendCallMessage}
+              allowDictationAudio
               onHangUp={endCall}
               pendingImages={pendingImages}
               onRemoveImage={removePendingImage}
