@@ -106,9 +106,9 @@ impl Fake {
 }
 
 impl Models for Fake {
-    fn open(&self, engine: &Engine, _: &ModelPaths, _: EngineThreads, _: &[String]) -> Result<(), String> {
+    fn open(&self, engine: &Engine, _: &ModelPaths, _: EngineThreads, _: &[String], capture_audio: bool) -> Result<(), String> {
         self.open.pass();
-        engine.open_with(Listeners { vad: Box::new(Loud), end_of_turn: Box::new(Finished), recogniser: Arc::new(Says) })
+        engine.open_with(Listeners { vad: Box::new(Loud), end_of_turn: Box::new(Finished), recogniser: Arc::new(Says) }, capture_audio)
     }
 
     fn synthesize(&self, _: &Engine, model: &Path, phonemes: &str, style: &[f32], _: f32) -> Result<Vec<f32>, String> {
@@ -404,7 +404,7 @@ fn call_events_reach_the_webview_unchanged_and_opened_follows_the_start() {
     let mut rig = Rig::fake("call", &fake);
     rig.webview.listen(&rig.link, "conversation");
 
-    rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new())).unwrap();
+    rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new(), true)).unwrap();
     // The engine sent `state opened` ahead of its answer; the webview has not
     // heard it: it waits for the start to resolve.
     assert!(is_state(&engine_conversation(&rig.device)[0], "opened"));
@@ -425,10 +425,11 @@ fn call_events_reach_the_webview_unchanged_and_opened_follows_the_start() {
     assert_eq!(rig.webview.conversation(), engine);
     let end = engine.iter().find(|e| e.kind == "speech-end").unwrap();
     assert_eq!(end.text.as_deref(), Some(SAID));
+    assert!(end.audio_wav_base64.as_ref().is_some_and(|audio| audio.0.starts_with("UklGR")));
     let log = rig.webview.log();
     assert_eq!(log[0], ("mark".to_string(), "start resolved".to_string()));
     let opened: ConversationEvent = serde_json::from_str(&log[1].1).unwrap();
-    assert!(is_state(&opened, "opened"), "{log:?}");
+    assert!(is_state(&opened, "opened"));
     // The raw JSON is the engine's own: the fields a kind does not carry are
     // absent, as Swift sends them.
     assert_eq!(log[1].1, serde_json::to_string(&engine[0]).unwrap());
@@ -443,7 +444,7 @@ fn when_the_engine_goes_waiting_requests_fail_and_the_call_reports_failed() {
     // A start and a synthesis are out when `:voice` dies.
     let link = Arc::clone(&rig.link);
     let files = rig.models.engine_files();
-    let open = rig.rt.spawn(async move { link.open(files, Threads::default(), Vec::new()).await });
+    let open = rig.rt.spawn(async move { link.open(files, Threads::default(), Vec::new(), false).await });
     let link = Arc::clone(&rig.link);
     let model = rig.models.path_of(&Variant::Fp32.file());
     let synth = std::thread::spawn(move || link.synthesize(&model, "ni2hao3", &[0.0; 256], 1.0));
@@ -467,7 +468,7 @@ fn when_the_engine_goes_waiting_requests_fail_and_the_call_reports_failed() {
 
     // The next start connects again, and a live call that loses the engine
     // fails too.
-    rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new())).unwrap();
+    rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new(), false)).unwrap();
     assert_eq!(rig.connects.load(Ordering::SeqCst), 2);
     rig.link.begin_emitting();
     rig.webview.wait("opened", |w| w.conversation().iter().any(|e| is_state(e, "opened")));
@@ -489,7 +490,7 @@ fn a_call_without_the_downloads_is_refused_with_the_settings_sentence() {
     let dir = scratch.0.join("voice-models");
     let rig = Rig::new(Arc::new(OnDisk), &dir, Some(scratch));
     rig.webview.listen(&rig.link, "conversation");
-    let refused = rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new())).unwrap_err();
+    let refused = rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new(), false)).unwrap_err();
     assert_eq!(refused, NOT_DOWNLOADED_CALL);
     assert_eq!(rig.webview.conversation(), [failed(0)]);
 }
@@ -565,7 +566,7 @@ fn real_models_speak_and_hear_over_the_socket() {
     assert_eq!(rig.webview.speech().last().unwrap().reason.as_deref(), Some("done"));
 
     // A call hears the clip, and the webview gets the engine's events.
-    rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new())).unwrap();
+    rig.rt.block_on(rig.link.open(rig.models.engine_files(), Threads::default(), Vec::new(), false)).unwrap();
     rig.link.begin_emitting();
     rig.device.idle(300);
     rig.device.feed(&clip("one"));

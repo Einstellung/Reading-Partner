@@ -108,7 +108,7 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   const baseTerms = mergeContextualStrings(spec.contextualStrings, callExtra()?.glossary?.(), [name]);
   const host = currentPlatform();
   const route = frontRoute(settings);
-  let captureAudio = (host === "ios" || host === "macos") && !!route && supportsFrontAudio(route.providerId, route.modelId);
+  let captureAudio = (host === "ios" || host === "macos" || host === "android") && !!route && supportsFrontAudio(route.providerId, route.modelId);
   const rawBridge = nativeConversation({ locale, contextualStrings: baseTerms, captureAudio });
   if (!rawBridge) return null;
   const bridge = withGlossaryRepair(rawBridge, () =>

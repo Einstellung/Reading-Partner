@@ -4,8 +4,8 @@
 // Depends on serde only, so the plugin can link it without the engine; both
 // ends turn the messages into JSON with serde_json themselves.
 //
-// A message that carries audio (`Enqueue` one way, `Pcm` the other) is a
-// CONTROL frame followed at once by a PCM frame, written together.
+// Playback and synthesis messages transfer samples in a PCM frame immediately
+// after the CONTROL frame. Conversation clips use the webview's base64 field.
 
 use std::io::{self, Read, Write};
 
@@ -28,6 +28,8 @@ pub struct ConversationEvent {
     pub text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silent_ms: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_wav_base64: Option<AudioWavBase64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -55,6 +57,17 @@ pub struct ConversationEvent {
 impl ConversationEvent {
     pub fn new(kind: &str, turn: u64) -> Self {
         Self { kind: kind.to_string(), turn, ..Self::default() }
+    }
+}
+
+/// Raw base64 for the optional speech-end clip. Debug output omits its contents.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct AudioWavBase64(pub String);
+
+impl std::fmt::Debug for AudioWavBase64 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AudioWavBase64")
     }
 }
 
@@ -221,6 +234,10 @@ impl Default for Threads {
     }
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// Main process to engine. Every request carries an `id` its answer repeats.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -232,6 +249,8 @@ pub enum ToEngine {
         threads: Threads,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         contextual_strings: Vec<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        capture_audio: bool,
     },
     /// Hang up and let the microphone go; the models stay. `Done`.
     Close { id: u64 },
@@ -314,6 +333,11 @@ mod tests {
         end.text = Some(String::new());
         end.silent_ms = Some(288.0);
         assert_eq!(to_value(&end).unwrap(), json!({"kind": "speech-end", "turn": 2, "text": "", "silentMs": 288.0}));
+        end.audio_wav_base64 = Some(AudioWavBase64("UklGRg==".into()));
+        let json = to_value(&end).unwrap();
+        assert_eq!(json["audioWavBase64"], "UklGRg==");
+        assert_eq!(serde_json::from_value::<ConversationEvent>(json).unwrap(), end);
+        assert!(!format!("{end:?}").contains("UklGRg=="));
         let mut env = ConversationEvent::new("envelope", 0);
         env.utterance = Some(3);
         env.sentence = Some(0);
@@ -386,6 +410,7 @@ mod tests {
             },
             threads: Threads::default(),
             contextual_strings: Vec::new(),
+            capture_audio: false,
         };
         assert_eq!(
             to_value(&open).unwrap(),
@@ -393,6 +418,8 @@ mod tests {
                    "files": {"silero": "/m/s", "smartTurn": "/m/t", "asrModel": "/m/a", "asrMmproj": "/m/p", "kokoroModel": "/m/k"},
                    "threads": {"smartTurn": 2, "asr": 4, "kokoro": 4}})
         );
+        let legacy_open: ToEngine = serde_json::from_value(to_value(&open).unwrap()).unwrap();
+        assert_eq!(legacy_open, open);
         let with_ctx = ToEngine::Open {
             id: 2,
             files: ModelFiles {
@@ -405,9 +432,11 @@ mod tests {
             },
             threads: Threads::default(),
             contextual_strings: vec!["Transformer".into(), "注意力".into()],
+            capture_audio: true,
         };
         let with_ctx_json = to_value(&with_ctx).unwrap();
         assert_eq!(with_ctx_json["contextualStrings"], json!(["Transformer", "注意力"]));
+        assert_eq!(with_ctx_json["captureAudio"], true);
         let back_open: ToEngine = serde_json::from_value(with_ctx_json).unwrap();
         assert_eq!(back_open, with_ctx);
         let stop = ToEngine::StopSpeaking { id: 9, reason: "interrupted".into() };

@@ -12,6 +12,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use base64::prelude::{BASE64_STANDARD, Engine as _};
 use voice_wire::{ConversationEvent, SpeechCut};
 
 use crate::call::{EndOfTurn, Listeners, ModelPaths, Out, Recognise, Threads, Vad, Waiter, NOT_DOWNLOADED};
@@ -233,11 +234,15 @@ fn volumes(dev: &VirtualDevice) -> Vec<f32> {
 }
 
 fn fake_call(judge: impl FnMut(&[f32]) -> f32 + Send + 'static) -> (VirtualDevice, Arc<FakeAsr>) {
+    fake_call_with_capture(judge, false)
+}
+
+fn fake_call_with_capture(judge: impl FnMut(&[f32]) -> f32 + Send + 'static, capture_audio: bool) -> (VirtualDevice, Arc<FakeAsr>) {
     let dev = VirtualDevice::new();
     let asr = FakeAsr::new();
     let recogniser: Arc<dyn Recognise> = asr.clone();
     dev.engine
-        .open_with(Listeners { vad: Box::new(LevelVad), end_of_turn: Box::new(Judge(Box::new(judge))), recogniser })
+        .open_with(Listeners { vad: Box::new(LevelVad), end_of_turn: Box::new(Judge(Box::new(judge))), recogniser }, capture_audio)
         .unwrap();
     (dev, asr)
 }
@@ -294,6 +299,7 @@ fn f1_one_sentence_is_one_turn_and_one_speech_end() {
     assert_eq!(kinds(&events), ["state:0", "speech-duck:0", "speech-stop:1", "speech-end:1"]);
     let (_, end) = conversation(&events).pop().unwrap();
     assert_eq!(end.text.as_deref(), Some("one two three"));
+    assert!(end.audio_wav_base64.is_none());
     let silent = end.silent_ms.unwrap();
     assert!((250.0..400.0).contains(&silent), "silentMs {silent}");
     assert!(asr.counts().0 >= 1);
@@ -305,12 +311,74 @@ fn f1_one_sentence_is_one_turn_and_one_speech_end() {
     assert_eq!(dev.host.open(), None);
 }
 
+fn captured_pcm(end: &ConversationEvent) -> Vec<i16> {
+    let encoded = end.audio_wav_base64.as_ref().expect("missing speech-end audio");
+    let wav = BASE64_STANDARD.decode(&encoded.0).unwrap();
+    assert_eq!(&wav[..4], b"RIFF");
+    assert_eq!(u32::from_le_bytes(wav[4..8].try_into().unwrap()) as usize + 8, wav.len());
+    assert_eq!(&wav[8..16], b"WAVEfmt ");
+    assert_eq!(&wav[16..36], &[16, 0, 0, 0, 1, 0, 1, 0, 128, 62, 0, 0, 0, 125, 0, 0, 2, 0, 16, 0]);
+    assert_eq!(&wav[36..40], b"data");
+    assert_eq!(u32::from_le_bytes(wav[40..44].try_into().unwrap()) as usize + 44, wav.len());
+    voice_wire::pcm_samples(&wav[44..]).unwrap()
+}
+
+#[test]
+fn opted_in_call_sends_the_turns_pcm_and_keeps_local_asr() {
+    let (mut dev, _) = fake_call_with_capture(|_| 0.9, true);
+    dev.idle(300);
+    let spoken = speech(2);
+    dev.feed(&spoken);
+    dev.idle(500);
+    let events = dev.events.wait_for(WAIT, |e| count(e, "speech-end") == 1);
+    let (_, end) = conversation(&events).pop().unwrap();
+    assert_eq!(end.text.as_deref(), Some("one two"));
+    let pcm = captured_pcm(&end);
+    let preroll = MIC_RATE / 4;
+    assert!(pcm[..preroll].iter().all(|&s| s == 0));
+    assert_eq!(&pcm[preroll..preroll + spoken.len()], spoken.as_slice());
+}
+
+#[test]
+fn recent_playback_omits_audio_until_a_clean_turn() {
+    let (mut dev, _) = fake_call_with_capture(|_| 0.9, true);
+    speak(&dev, 1, &[(100, 10)]);
+    dev.idle(300);
+    dev.feed(&speech(2));
+    dev.idle(1000);
+    let events = dev.events.wait_for(WAIT, |e| count(e, "speech-end") == 1);
+    let (_, end) = conversation(&events).pop().unwrap();
+    assert_eq!(end.text.as_deref(), Some("one two"));
+    assert!(end.audio_wav_base64.is_none());
+
+    dev.feed(&speech(3));
+    dev.idle(500);
+    let events = dev.events.wait_for(WAIT, |e| count(e, "speech-end") == 2);
+    let (_, end) = conversation(&events).pop().unwrap();
+    assert_eq!(end.text.as_deref(), Some("one two three"));
+    assert!(!captured_pcm(&end).is_empty());
+}
+
+#[test]
+fn overlong_turn_omits_audio_without_truncating_local_asr() {
+    let (mut dev, _) = fake_call_with_capture(|_| 0.9, true);
+    dev.idle(300);
+    for _ in 0..(31 * MIC_RATE / MIC_FRAME) {
+        dev.step(&[8000; MIC_FRAME]);
+    }
+    dev.idle(500);
+    let events = dev.events.wait_for(WAIT, |e| count(e, "speech-end") == 1);
+    let (_, end) = conversation(&events).pop().unwrap();
+    assert_eq!(end.text.as_deref(), Some("one"));
+    assert!(end.audio_wav_base64.is_none());
+}
+
 #[test]
 fn f2_a_pause_judged_unfinished_waits_and_the_text_is_the_whole_sentence() {
     // Unfinished until five tones are in.
     // The recogniser sits on the job the pause started until the user is
     // talking again, which voids it.
-    let (mut dev, asr) = fake_call(|audio| if tones(audio) < 5 { 0.1 } else { 0.9 });
+    let (mut dev, asr) = fake_call_with_capture(|audio| if tones(audio) < 5 { 0.1 } else { 0.9 }, true);
     asr.hold(true);
     dev.idle(300);
     dev.feed(&speech(3));
@@ -325,13 +393,15 @@ fn f2_a_pause_judged_unfinished_waits_and_the_text_is_the_whole_sentence() {
     assert_eq!(kinds(&events), ["state:0", "speech-duck:0", "speech-stop:1", "speech-end:1"]);
     let (_, end) = conversation(&events).pop().unwrap();
     assert_eq!(end.text.as_deref(), Some("one two three four five"));
+    let pcm = captured_pcm(&end);
+    assert_eq!(tones(&pcm.iter().map(|&s| s as f32 / 32768.0).collect::<Vec<_>>()), 5);
     let (submits, cancels, voided) = asr.counts();
     assert!(cancels > 0 && voided > 0 && submits > voided, "submits {submits}, cancels {cancels}, voided {voided}");
 }
 
 #[test]
 fn f3_wait_a_moment_over_the_voice_ducks_then_stops_and_cuts_at_the_playhead() {
-    let (mut dev, _asr) = fake_call(|_| 0.9);
+    let (mut dev, _asr) = fake_call_with_capture(|_| 0.9, true);
     let layout = speak(&dev, 1, &[(1000, 10), (2000, 20), (1000, 8)]);
     // Past the 2 s immunity window, inside the second sentence.
     dev.idle(2200);
@@ -363,6 +433,7 @@ fn f3_wait_a_moment_over_the_voice_ducks_then_stops_and_cuts_at_the_playhead() {
     assert_eq!(dev.track_len(), 0);
     let (_, end) = conversation(&events).pop().unwrap();
     assert_eq!(end.text.as_deref(), Some("one two three"));
+    assert!(end.audio_wav_base64.is_none());
 }
 
 #[test]
@@ -404,7 +475,7 @@ fn f5_missing_files_refuse_the_call_as_ios_refuses_a_failed_start() {
     std::fs::create_dir_all(&dir).unwrap();
     let paths = ModelPaths::in_dir(&dir);
     assert_eq!(paths.missing().len(), 5);
-    let err = dev.engine.open(&paths, Threads::default(), &[]).unwrap_err();
+    let err = dev.engine.open(&paths, Threads::default(), &[], false).unwrap_err();
     assert_eq!(err, NOT_DOWNLOADED);
     let events = dev.events.all();
     assert_eq!(events.len(), 1);
@@ -468,7 +539,7 @@ fn f6_new_models_while_smart_turn_is_judging_do_not_deadlock() {
     let install = thread::spawn(move || {
         let recogniser: Arc<dyn Recognise> = FakeAsr::new();
         engine
-            .open_with(Listeners { vad: Box::new(LevelVad), end_of_turn: Box::new(Judge(Box::new(|_| 0.9))), recogniser })
+            .open_with(Listeners { vad: Box::new(LevelVad), end_of_turn: Box::new(Judge(Box::new(|_| 0.9))), recogniser }, false)
             .unwrap();
         done_tx.send(()).unwrap();
     });
@@ -493,7 +564,7 @@ fn f6_new_models_while_smart_turn_is_judging_do_not_deadlock() {
 
 #[test]
 fn f7_a_turn_still_being_recognised_comes_out_before_the_next() {
-    let (mut dev, asr) = fake_call(|_| 0.9);
+    let (mut dev, asr) = fake_call_with_capture(|_| 0.9, true);
     asr.hold(true);
     dev.idle(300);
     dev.feed(&speech(2));
@@ -509,15 +580,20 @@ fn f7_a_turn_still_being_recognised_comes_out_before_the_next() {
         kinds(&events),
         ["state:0", "speech-duck:0", "speech-stop:1", "speech-end:1", "speech-duck:1", "speech-stop:2", "speech-end:2"]
     );
-    let ends: Vec<_> =
-        conversation(&events).into_iter().filter(|(_, e)| e.kind == "speech-end").map(|(_, e)| e.text.unwrap()).collect();
-    assert_eq!(ends, ["one two", "one two three"]);
+    let ends: Vec<_> = conversation(&events).into_iter().filter(|(_, e)| e.kind == "speech-end").collect();
+    for ((_, end), (words, text)) in ends.iter().zip([(2, "one two"), (3, "one two three")]) {
+        assert_eq!(end.text.as_deref(), Some(text));
+        let spoken = speech(words);
+        let pcm = captured_pcm(end);
+        let start = MIC_RATE / 4;
+        assert_eq!(&pcm[start..start + spoken.len()], spoken.as_slice());
+    }
 }
 
 #[test]
 fn f8_a_microphone_that_stalls_still_ends_the_turn_on_the_ticker() {
     // Smart Turn never agrees: only the hangover can end it.
-    let (mut dev, _asr) = fake_call(|_| 0.1);
+    let (mut dev, _asr) = fake_call_with_capture(|_| 0.1, true);
     dev.idle(300);
     dev.feed(&speech(2));
     for _ in 0..12 {
@@ -529,6 +605,7 @@ fn f8_a_microphone_that_stalls_still_ends_the_turn_on_the_ticker() {
     let (_, end) = conversation(&events).pop().unwrap();
     assert_eq!(end.kind, "speech-end");
     assert_eq!(end.text.as_deref(), Some("one two"));
+    assert!(end.audio_wav_base64.is_none());
     assert!(end.silent_ms.unwrap() >= 2500.0);
 }
 
@@ -585,7 +662,7 @@ fn real_models_on_kokoro_clips() {
     let mut dev = VirtualDevice::new();
 
     // R1: one sentence, one turn.
-    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[], false).unwrap();
     dev.idle(300);
     dev.feed(&clip("one"));
     dev.idle(1500);
@@ -600,7 +677,7 @@ fn real_models_on_kokoro_clips() {
     // R2: 然后， judged unfinished; the rest follows 700 ms later. The models
     // are kept: the second open only starts a call.
     let mark = dev.events.all().len();
-    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[], false).unwrap();
     dev.idle(300);
     dev.feed(&clip("then"));
     dev.idle(700);
@@ -616,7 +693,7 @@ fn real_models_on_kokoro_clips() {
 
     // R3: 等一下 over the voice: duck, stop, the cut at the playhead.
     let mark = dev.events.all().len();
-    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[], false).unwrap();
     let layout = speak(&dev, 1, &[(1000, 10), (2000, 20), (1000, 8)]);
     dev.idle(2200);
     dev.feed(&clip("wait"));
@@ -634,7 +711,7 @@ fn real_models_on_kokoro_clips() {
 
     // R4: 啊 for 160 ms over the voice: a duck and a resume, the voice plays on.
     let mark = dev.events.all().len();
-    dev.engine.open(&paths, Threads::default(), &[]).unwrap();
+    dev.engine.open(&paths, Threads::default(), &[], false).unwrap();
     speak(&dev, 2, &[(1500, 10), (1500, 10)]);
     dev.idle(2200);
     dev.feed(&clip("ah"));

@@ -14,6 +14,7 @@ name = "voice_engine"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+base64 = "0.22"
 voice-wire = { path = "../voice-wire" }
 kokoro-onnx = { path = "../kokoro-onnx", features = ["ort"] }
 moss-nano-onnx = { path = "../moss-nano-onnx", features = ["ort"] }
