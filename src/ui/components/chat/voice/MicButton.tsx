@@ -10,7 +10,7 @@
 // The gesture's states and its races live in ai/voice/press-machine.ts; what is
 // left here is pointer binding, the elapsed timer and JSX.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
 import { IconMic } from '../../base/icons';
 import {
@@ -21,7 +21,6 @@ import {
 	pressReducer,
 	releaseDictationMicrophone,
 	releasesOnUnmount,
-	type DictationSource,
 	type PressEffect,
 	type PressEvent,
 	type PressState,
@@ -32,14 +31,18 @@ export function MicButton({
 	onInsert,
 	glossary,
 	locale,
+	captureAudio,
+	dictationAudioThread,
 	onHint,
 	size = 'lg',
 	conversation = false,
 	disabled = false,
 }: {
-	onInsert(text: string): void;
+	onInsert(text: string, audioWavBase64?: string): void;
 	glossary: string;
 	locale?: DictationLocale;
+	captureAudio?(): Promise<boolean>;
+	dictationAudioThread?: string;
 	// Surface a one-line hint/error to the composer (amber row); null clears it.
 	onHint(message: string | null): void;
 	size?: 'sm' | 'lg';
@@ -55,25 +58,28 @@ export function MicButton({
 	// The machine's state as the async steps see it, and a dispatch the window
 	// listeners and the unmount cleanup can reach with today's callbacks.
 	const stateRef = useRef(state);
-	const dispatchRef = useRef<(event: PressEvent) => void>(() => {});
-	const sourceRef = useRef<DictationSource | null>(null);
+	const dispatchRef = useRef<(event: PressEvent, audioWavBase64?: string) => void>(() => {});
+	const sourceRef = useRef<ReturnType<typeof nativeDictation>>(null);
+	const audioAllowed = useRef(false);
 	const heldRef = useRef(false);
 
-	const dispatch = (event: PressEvent) => {
+	const dispatch = (event: PressEvent, audioWavBase64?: string) => {
+		if (event.type === 'unmount' && stateRef.current.status === 'transcribing') sourceRef.current = null;
 		const { effects, ...next } = pressReducer(stateRef.current, event);
 		stateRef.current = next;
 		setState(next);
-		for (const effect of effects) runEffect(effect);
+		for (const effect of effects) runEffect(effect, audioWavBase64);
 	};
 	dispatchRef.current = dispatch;
 
-	function runEffect(effect: PressEffect) {
+	function runEffect(effect: PressEffect, audioWavBase64?: string) {
 		switch (effect.type) {
 			case 'hint':
 				onHint(effect.message);
 				return;
 			case 'insert':
-				onInsert(effect.text);
+				if (audioWavBase64 && captureAudio) onInsert(effect.text, audioWavBase64);
+				else onInsert(effect.text);
 				return;
 			case 'cancel':
 				void sourceRef.current?.cancel().catch(() => {});
@@ -90,6 +96,7 @@ export function MicButton({
 
 	async function arm() {
 		heldRef.current = true;
+		audioAllowed.current = !!captureAudio;
 		const contextualStrings = glossary
 			? glossary
 					.split(/[;\n]+/)
@@ -98,6 +105,7 @@ export function MicButton({
 			: undefined;
 		const source = nativeDictation({
 			locale,
+			captureAudio: captureAudio?.(),
 			contextualStrings: contextualStrings && contextualStrings.length > 0 ? contextualStrings : undefined,
 		});
 		if (!source) {
@@ -110,28 +118,41 @@ export function MicButton({
 			aborted: () => stateRef.current.status === 'aborting',
 			startRecording: () => source.start(() => {}),
 		});
+		if (sourceRef.current !== source) return;
 		if (outcome.type === 'failed') {
 			sourceRef.current = null;
-			dispatch(outcome);
+			dispatchRef.current(outcome);
 			return;
 		}
-		dispatch({ type: 'started' });
+		dispatchRef.current({ type: 'started' });
 	}
 
 	async function collect() {
 		const source = sourceRef.current;
-		sourceRef.current = null;
 		if (!source) {
 			dispatch({ type: 'failed', message: null });
 			return;
 		}
 		try {
-			const text = await source.stop();
-			dispatch({ type: 'transcribed', text });
+			const result = await source.stopWithAudio();
+			if (sourceRef.current !== source) return;
+			sourceRef.current = null;
+			dispatchRef.current(
+				{ type: 'transcribed', text: result.transcript },
+				audioAllowed.current ? result.audioWavBase64 : undefined,
+			);
 		} catch (e) {
-			dispatch({ type: 'failed', message: errMsg(e) });
+			if (sourceRef.current !== source) return;
+			sourceRef.current = null;
+			dispatchRef.current({ type: 'failed', message: errMsg(e) });
 		}
 	}
+
+	// A change in the draft, attachments or thread during a press
+	// invalidates the audio even if the context then switches back.
+	useLayoutEffect(() => {
+		audioAllowed.current = false;
+	}, [captureAudio, dictationAudioThread]);
 
 	// Cancel a live recording if the component unmounts mid-press, and release the
 	// microphone if a hold ever opened it.

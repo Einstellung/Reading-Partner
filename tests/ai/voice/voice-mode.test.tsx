@@ -8,13 +8,15 @@
 // The platform is mocked because it is the whole gate: hasOnDeviceDictation()
 // asks the OS plugin, and under bun there is none. Run: bun test.
 
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import * as core from "@tauri-apps/api/core";
 import * as os from "@tauri-apps/plugin-os";
 import { createRef } from "react";
 import { useDom } from "../../support/dom";
 import { resetNativeCall } from "../../../src/ai/voice/call-signal";
 import { loadVoiceCapability, resetVoiceCapability } from "../../../src/platform/app/voice-capability";
+import * as settings from "../../../src/platform/app/settings";
+import type { DictationEvent } from "../../../src/ai/voice/dictation";
 
 // Every invoke the composer makes, recorded. The one this file is here for is
 // the release the hold bar sends as it goes away: the native side keeps the
@@ -43,7 +45,7 @@ beforeEach(() => {
   spyOn(os, "platform").mockImplementation(() => host);
 });
 
-const { act, cleanup, fireEvent, render } = await useDom();
+const { act, cleanup, fireEvent, render, waitFor } = await useDom();
 afterEach(() => {
   resetVoiceCapability();
   cleanup();
@@ -52,6 +54,7 @@ afterEach(() => {
 // After the window is up, not statically: the composer reaches react-dom, which
 // decides once at evaluation whether it is in a browser (tests/support/dom.ts).
 const { Composer } = await import("../../../src/ui/components/chat/Composer");
+type ComposerSend = React.ComponentProps<typeof Composer>["onSend"];
 const { opensInVoice, resolveComposerVoice } = await import("../../../src/ui/components/chat/composer-voice");
 
 const TO_VOICE = "Switch to voice";
@@ -188,9 +191,12 @@ test("opening on the bar asks the plugin for nothing", () => {
   expect(invoked.filter((c) => c.startsWith("plugin:voice|"))).toEqual([]);
 });
 
+function holdBar(container: HTMLElement) {
+  return [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(BAR))!;
+}
+
 function hold(container: HTMLElement) {
-  const bar = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(BAR))!;
-  fireEvent.pointerDown(bar, { pointerId: 1 });
+  fireEvent.pointerDown(holdBar(container), { pointerId: 1 });
 }
 
 // After a hold the native side keeps the session, the engine and the tap
@@ -228,4 +234,162 @@ test("a bar that was never held releases nothing when it goes", () => {
   fireEvent.click(getByLabelText(TO_KEYBOARD));
   unmount();
   expect(invoked).not.toContain(RELEASE);
+});
+
+const WAV = "UklGRmF1ZGlv";
+const TRANSCRIPT = "What does this mean?";
+const START = "plugin:voice|start_dictation";
+const STOP = "plugin:voice|stop_dictation";
+const result = { transcript: TRANSCRIPT, audioWavBase64: WAV };
+
+function dictationPlugin(stop: () => unknown = () => result) {
+  const starts: unknown[] = [];
+  let emit: (e: DictationEvent) => void = () => {};
+  spyOn(core, "addPluginListener").mockImplementation((async (_plugin, _event, listener) => {
+    emit = listener;
+    return { plugin: "voice", event: "dictation", channelId: 1, async unregister() {} };
+  }) as typeof core.addPluginListener);
+  spyOn(core, "invoke").mockImplementation((async (command, args) => {
+    if (command === START) starts.push(args);
+    if (command === STOP) return stop();
+  }) as typeof core.invoke);
+  return { starts, emit: (event: DictationEvent) => emit(event) };
+}
+
+function configureChat(providerId = "openai", modelId = "gpt-6.3-astra") {
+  return spyOn(settings, "loadSettings").mockResolvedValue({
+    ...settings.DEFAULT_SETTINGS,
+    defaultProviderId: providerId,
+    defaultModelId: modelId,
+  });
+}
+
+test.each([
+  ["openai", "gpt-6.3-astra", true, true],
+  ["openai-api", "gpt-6.3-astra", true, true],
+  ["openai", "gpt-6.3-astra-preview", true, false],
+  ["openrouter", "gpt-6.3-astra", true, false],
+  ["openai", "gpt-6.3-astra", false, false],
+] as const)("captures a hold for %s %s with opt in %p only when supported", async (provider, model, optedIn, captures) => {
+  configureChat(provider, model);
+  const { starts } = dictationPlugin();
+  const send = mock<ComposerSend>(() => {});
+  const { container } = render(<Composer onSend={send} placeholder="Ask…" allowDictationAudio={optedIn} />);
+  const bar = holdBar(container);
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 1 }));
+  await act(async () => fireEvent.pointerUp(bar, { pointerId: 1 }));
+
+  expect(starts).toHaveLength(1);
+  expect((starts[0] as { captureAudio?: boolean }).captureAudio).toBe(captures ? true : undefined);
+  expect(send.mock.calls).toEqual(captures ? [[TRANSCRIPT, { dictationAudio: WAV }]] : [[TRANSCRIPT]]);
+});
+
+test("each hold checks the current chat model, and a failed settings read still dictates", async () => {
+  const configured = configureChat();
+  dictationPlugin();
+  const send = mock<ComposerSend>(() => {});
+  const { container } = render(<Composer onSend={send} placeholder="Ask…" allowDictationAudio />);
+  const bar = holdBar(container);
+
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 1 }));
+  await act(async () => fireEvent.pointerUp(bar, { pointerId: 1 }));
+  configured.mockRejectedValue(new Error("Settings unavailable"));
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 2 }));
+  await act(async () => fireEvent.pointerUp(bar, { pointerId: 2 }));
+
+  expect(send.mock.calls).toEqual([[TRANSCRIPT, { dictationAudio: WAV }], [TRANSCRIPT]]);
+});
+
+test("a late iOS stop cannot send its audio as the following hold", async () => {
+  configureChat();
+  type StopReply = typeof result;
+  const stops: ((response: StopReply) => void)[] = [];
+  const plugin = dictationPlugin(() => new Promise<StopReply>((resolve) => stops.push(resolve)));
+  const send = mock<ComposerSend>(() => {});
+  const { container } = render(<Composer onSend={send} placeholder="Ask…" allowDictationAudio />);
+  const bar = holdBar(container);
+
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 1 }));
+  act(() => plugin.emit({ kind: "final", text: "First hold" }));
+  await act(async () => fireEvent.pointerUp(bar, { pointerId: 1 }));
+  await waitFor(() => expect(send.mock.calls).toEqual([["First hold"]]), { timeout: 2500 });
+
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 2 }));
+  await act(async () => fireEvent.pointerUp(bar, { pointerId: 2 }));
+  expect(stops).toHaveLength(2);
+  await act(async () => stops[0]({ transcript: "Late first hold", audioWavBase64: "UklGRmZpcnN0" }));
+  expect(send.mock.calls).toEqual([["First hold"]]);
+  await act(async () => stops[1](result));
+  expect(send.mock.calls).toEqual([["First hold"], [TRANSCRIPT, { dictationAudio: WAV }]]);
+});
+
+test("a canceled iOS pointer keeps the text-only release behavior", async () => {
+  configureChat();
+  dictationPlugin();
+  const send = mock<ComposerSend>(() => {});
+  const { container } = render(<Composer onSend={send} placeholder="Ask…" allowDictationAudio />);
+  const bar = holdBar(container);
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 1 }));
+  await act(async () => fireEvent.pointerCancel(bar, { pointerId: 1 }));
+  expect(send.mock.calls).toEqual([[TRANSCRIPT]]);
+});
+
+test("switching the thread during an iOS hold drops its audio", async () => {
+  configureChat();
+  dictationPlugin();
+  const send = mock<ComposerSend>(() => {});
+  const composer = (thread: string) => (
+    <Composer onSend={send} placeholder="Ask…" allowDictationAudio dictationAudioThread={thread} />
+  );
+  const { container, rerender } = render(composer("original"));
+  const bar = holdBar(container);
+  await act(async () => fireEvent.pointerDown(bar, { pointerId: 1 }));
+  rerender(composer("another"));
+  rerender(composer("original"));
+  await act(async () => fireEvent.pointerUp(bar, { pointerId: 1 }));
+  expect(send.mock.calls).toEqual([[TRANSCRIPT]]);
+});
+
+test.each([false, true])("macOS inserts dictation before sending and drops audio after editing (%p)", async (edited) => {
+  host = "macos";
+  await loadVoiceCapability((async () => ({ call: true, dictation: true })) as <T>() => Promise<T>);
+  configureChat();
+  dictationPlugin();
+  const send = mock<ComposerSend>(() => {});
+  const { getByLabelText, getByPlaceholderText } = render(
+    <Composer onSend={send} placeholder="Ask…" pill allowDictationAudio />,
+  );
+  const mic = getByLabelText("Hold to talk");
+  await act(async () => fireEvent.pointerDown(mic, { pointerId: 1 }));
+  await act(async () => fireEvent.pointerUp(mic, { pointerId: 1 }));
+  const field = getByPlaceholderText("Ask…") as HTMLTextAreaElement;
+  expect(field.value).toBe(TRANSCRIPT);
+  expect(send).not.toHaveBeenCalled();
+
+  if (edited) {
+    fireEvent.change(field, { target: { value: "Different text" } });
+    fireEvent.change(field, { target: { value: TRANSCRIPT } });
+  }
+  fireEvent.click(getByLabelText("Send"));
+  expect(send.mock.calls).toEqual(edited ? [[TRANSCRIPT]] : [[TRANSCRIPT, { dictationAudio: WAV }]]);
+});
+
+test("a macOS hold begun in a draft appends the transcript and sends only text", async () => {
+  host = "macos";
+  await loadVoiceCapability((async () => ({ call: true, dictation: true })) as <T>() => Promise<T>);
+  configureChat();
+  const { starts } = dictationPlugin();
+  const send = mock<ComposerSend>(() => {});
+  const { getByLabelText, getByPlaceholderText } = render(
+    <Composer onSend={send} placeholder="Ask…" pill allowDictationAudio />,
+  );
+  fireEvent.change(getByPlaceholderText("Ask…"), { target: { value: "From this paragraph:" } });
+  const mic = getByLabelText("Hold to talk");
+  await act(async () => fireEvent.pointerDown(mic, { pointerId: 1 }));
+  await act(async () => fireEvent.pointerUp(mic, { pointerId: 1 }));
+  fireEvent.click(getByLabelText("Send"));
+
+  expect(starts).toHaveLength(1);
+  expect(starts[0]).not.toHaveProperty("captureAudio");
+  expect(send.mock.calls).toEqual([[`From this paragraph: ${TRANSCRIPT}`]]);
 });

@@ -143,7 +143,7 @@ export default {
   "optional.voiceCall": "Chamada de voz",
   "optional.dictationLanguage": "Idioma do ditado",
   "optional.dictationHint":
-    "O idioma que este dispositivo escuta quando você segura para falar. A fala é transcrita no dispositivo e nunca é enviada. Falar outro idioma não gera uma transcrição imprecisa, e sim uma errada que parece certa, então escolha o idioma que você realmente fala.",
+    "O idioma que este dispositivo escuta quando você segura para falar. A fala é transcrita no dispositivo. Ao enviar um ditado sem edição para o GPT-6.3 Astra, a gravação também pode ser enviada. Falar outro idioma não gera uma transcrição imprecisa, e sim uma errada que parece certa, então escolha o idioma que você realmente fala.",
   "optional.onDeviceVoice": "Voz no dispositivo",
   "optional.onDeviceVoiceHint": "A voz que lê as respostas em voz alta funciona neste dispositivo.",
   "optional.onDeviceVoiceSize": "A voz que lê as respostas em voz alta funciona neste dispositivo. Um download único de {mb} MB do Hugging Face. Até terminar, as respostas não são lidas em voz alta.",

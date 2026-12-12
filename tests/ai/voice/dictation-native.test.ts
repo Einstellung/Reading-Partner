@@ -1,5 +1,5 @@
-// The wire contract with the iOS voice plugin: four command strings, two
-// argument keys, one plugin event name, and the `{transcript}` return shape.
+// The wire contract with the voice plugin: command strings, argument keys,
+// the dictation event and the optional recording on the stop reply.
 // None of it is checked by anything else — nativeDictation() answers null off
 // iOS, so under bun the class is never built — and every one of these strings
 // has to match a Swift selector or a Rust command name that no compiler
@@ -116,6 +116,33 @@ test("stop reads transcript off the returned object and drops the listener", asy
   expect(await source.stop()).toBe("Attention is all you need.");
   expect(b.calls[1]).toEqual({ command: "plugin:voice|stop_dictation", args: undefined });
   expect(b.unregistered()).toBe(1);
+});
+
+test("opted-in dictation can return a WAV while stop() remains text-only", async () => {
+  const result = { transcript: "Attention.", audioWavBase64: "UklGRmF1ZGlv" };
+  const b = bridge({ "plugin:voice|stop_dictation": result });
+  const source = createNativeDictation({ captureAudio: true }, b.it);
+  await source.start(() => {});
+
+  expect(b.calls[0].args).toHaveProperty("captureAudio", true);
+  expect(await source.stopWithAudio()).toEqual(result);
+
+  await source.start(() => {});
+  expect(await source.stop()).toBe(result.transcript);
+});
+
+test("canceling an older source leaves a superseding hold running", async () => {
+  const result = { transcript: "New hold.", audioWavBase64: "UklGRmF1ZGlv" };
+  const b = bridge({ "plugin:voice|stop_dictation": result });
+  const old = createNativeDictation({ captureAudio: true }, b.it);
+  const latest = createNativeDictation({ captureAudio: true }, b.it);
+  await old.start(() => {});
+  await latest.start(() => {});
+
+  await old.cancel();
+  expect(b.calls.map((call) => call.command)).not.toContain("plugin:voice|cancel_dictation");
+  expect(b.unregistered()).toBe(1);
+  expect(await latest.stopWithAudio()).toEqual(result);
 });
 
 // A bare string would degrade to "" here and the hold would quietly fall back to

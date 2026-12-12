@@ -1,14 +1,13 @@
 // On-device dictation (docs/15), the touch half of voice input. iOS transcribes
 // as the user speaks (SpeechAnalyzer, behind the voice plugin) and pushes
-// partial results out as events; nothing is uploaded and there is no key to
-// configure, which is what makes hold-to-talk on a phone worth having where the
-// desktop record -> STT -> polish pipeline is not.
+// partial results out as events. A chat can also opt in to capturing the
+// recording for a model that accepts it.
 //
 // The webview side is a binding and a transcript. The commands and the event
 // name are the contract with the native side:
 //
-//   plugin:voice|start_dictation      { locale?, contextualStrings? }
-//   plugin:voice|stop_dictation       -> { transcript }
+//   plugin:voice|start_dictation      { locale?, contextualStrings?, captureAudio? }
+//   plugin:voice|stop_dictation       -> { transcript, audioWavBase64? }
 //   plugin:voice|cancel_dictation
 //   plugin:voice|release_microphone
 //   plugin event ("voice", "dictation")   payload: DictationEvent
@@ -78,12 +77,23 @@ export interface DictationSource {
   cancel(): Promise<void>;
 }
 
+interface DictationResult {
+  transcript: string;
+  audioWavBase64?: string;
+}
+
+interface NativeDictationSource extends DictationSource {
+  stopWithAudio(): Promise<DictationResult>;
+}
+
 export interface DictationOptions {
   // BCP-47. Left unset the native side follows the device's own setting.
   locale?: string;
   // Proper names to bias recognition towards — the book's title and outline,
   // same glossary the desktop cleanup pass gets.
   contextualStrings?: string[];
+  // The composer can resolve the model setting while the listener registers.
+  captureAudio?: boolean | Promise<boolean>;
 }
 
 export { hasOnDeviceDictation };
@@ -174,11 +184,13 @@ export interface DictationBridge {
   ): Promise<{ unregister(): Promise<void> }>;
 }
 
-// The plugin, wrapped. One listener per run, dropped by both stop and cancel, so
-// a second hold never sees the first one's events. A start that fails drops the
-// listener too — otherwise a missing plugin would leak one per press.
-class NativeDictation implements DictationSource {
+// The native commands are shared across composers. A delayed cancel for a
+// superseded run must leave the newer recognizer alone.
+const currentSources = new WeakMap<DictationBridge, NativeDictation>();
+
+class NativeDictation implements NativeDictationSource {
   private listener: { unregister(): Promise<void> } | null = null;
+  private captureAudio = false;
 
   constructor(
     private readonly options: DictationOptions,
@@ -186,11 +198,19 @@ class NativeDictation implements DictationSource {
   ) {}
 
   async start(onEvent: (e: DictationEvent) => void): Promise<void> {
-    this.listener = await this.bridge.subscribe(VOICE_PLUGIN, DICTATION_EVENT, onEvent);
+    currentSources.set(this.bridge, this);
     try {
+      this.listener = await this.bridge.subscribe(VOICE_PLUGIN, DICTATION_EVENT, (e) => {
+        if (this.listener && this.isCurrent()) onEvent(e);
+      });
+      if (this.options.captureAudio !== undefined) {
+        this.captureAudio = await this.options.captureAudio;
+      }
+      if (!this.isCurrent()) throw new Error("Dictation was superseded.");
       await this.bridge.invoke<void>("plugin:voice|start_dictation", {
         locale: this.options.locale,
         contextualStrings: this.options.contextualStrings,
+        ...(this.captureAudio ? { captureAudio: true } : {}),
       });
     } catch (e) {
       this.drop();
@@ -199,17 +219,31 @@ class NativeDictation implements DictationSource {
   }
 
   async stop(): Promise<string> {
+    return (await this.stopWithAudio()).transcript;
+  }
+
+  async stopWithAudio(): Promise<DictationResult> {
     try {
-      const res = await this.bridge.invoke<{ transcript: string }>("plugin:voice|stop_dictation");
-      return res?.transcript ?? "";
+      if (!this.isCurrent()) return { transcript: "" };
+      const res = await this.bridge.invoke<DictationResult>("plugin:voice|stop_dictation");
+      const transcript = res?.transcript ?? "";
+      const audio = res?.audioWavBase64;
+      return this.captureAudio && typeof audio === "string" && audio.startsWith("UklGR")
+        ? { transcript, audioWavBase64: audio }
+        : { transcript };
     } finally {
       this.drop();
     }
   }
 
   async cancel(): Promise<void> {
+    const wasCurrent = this.isCurrent();
     this.drop();
-    await this.bridge.invoke<void>("plugin:voice|cancel_dictation");
+    if (wasCurrent) await this.bridge.invoke<void>("plugin:voice|cancel_dictation");
+  }
+
+  private isCurrent(): boolean {
+    return currentSources.get(this.bridge) === this;
   }
 
   private drop(): void {
@@ -217,6 +251,7 @@ class NativeDictation implements DictationSource {
     // business here: the listener is already off this object either way.
     void this.listener?.unregister().catch(() => {});
     this.listener = null;
+    if (this.isCurrent()) currentSources.delete(this.bridge);
   }
 }
 
@@ -224,7 +259,7 @@ class NativeDictation implements DictationSource {
 export function createNativeDictation(
   options: DictationOptions,
   bridge: DictationBridge,
-): DictationSource {
+): NativeDictationSource {
   return new NativeDictation(options, bridge);
 }
 
@@ -234,7 +269,7 @@ const tauriBridge: DictationBridge = {
 };
 
 // The host's dictation, or null where there is none.
-export function nativeDictation(options: DictationOptions = {}): DictationSource | null {
+export function nativeDictation(options: DictationOptions = {}): NativeDictationSource | null {
   if (!hasOnDeviceDictation()) return null;
   return new NativeDictation(options, tauriBridge);
 }

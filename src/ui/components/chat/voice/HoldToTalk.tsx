@@ -1,6 +1,6 @@
 // The composer in voice mode (docs/15): a bar the user holds to talk, with the
-// landing zones floating above it. Only on a host that dictates on device —
-// nothing is uploaded, so the transcript appears the moment the finger lifts.
+// landing zones floating above it. On-device dictation supplies the transcript
+// when the finger lifts.
 //
 // Deliberately no live text while the finger is down. A recognizer rewrites its
 // own tail as it goes, and watching that happen turns speaking into proofreading;
@@ -19,7 +19,7 @@
 // bar is what every composer opens on (docs/15), and the microphone starts on
 // the first hold.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/button';
 import { cn } from '../../lib/utils';
 import { IconMic } from '../../base/icons';
@@ -33,7 +33,6 @@ import {
 	releaseDictationMicrophone,
 	releasesOnUnmount,
 	setHolding,
-	type DictationSource,
 	type HoldEffect,
 	type HoldEvent,
 	type HoldState,
@@ -48,11 +47,13 @@ export function HoldToTalk({
 	onHint,
 	glossary,
 	locale,
+	captureAudio,
+	dictationAudioThread,
 	disabled = false,
 	round = false,
 }: {
 	// Send the finished transcript as a message, with no review step.
-	onSend(text: string): void;
+	onSend(text: string, audioWavBase64?: string): void;
 	// Put it in the composer instead and hand the keyboard back.
 	onInsert(text: string): void;
 	// One-line hint under the composer; null clears it.
@@ -65,6 +66,8 @@ export function HoldToTalk({
 	// docs/33 measured that the wrong model does not degrade, it invents
 	// (docs/pitfall/164).
 	locale?: DictationLocale;
+	captureAudio?(): Promise<boolean>;
+	dictationAudioThread?: string;
 	disabled?: boolean;
 	// Inside the round conversation composer: the bar fills the pill instead of
 	// drawing a box inside it.
@@ -75,8 +78,9 @@ export function HoldToTalk({
 	// The machine's state as the async steps and the window listeners see it, and
 	// a dispatch the unmount cleanup can reach with today's callbacks.
 	const stateRef = useRef(state);
-	const dispatchRef = useRef<(event: HoldEvent) => void>(() => {});
-	const sourceRef = useRef<DictationSource | null>(null);
+	const dispatchRef = useRef<(event: HoldEvent, audioWavBase64?: string) => void>(() => {});
+	const sourceRef = useRef<ReturnType<typeof nativeDictation>>(null);
+	const audioAllowed = useRef(false);
 	// Set by the first hold. A bar that was never held has nothing to release,
 	// and the release would also stop a read-aloud that some other surface
 	// started (VoicePlugin.releaseMicrophone).
@@ -86,21 +90,25 @@ export function HoldToTalk({
 	const cancelEl = useRef<HTMLDivElement>(null);
 	const editEl = useRef<HTMLDivElement>(null);
 
-	const dispatch = (event: HoldEvent) => {
+	const dispatch = (event: HoldEvent, audioWavBase64?: string) => {
+		if (stateRef.current.status === 'finishing' && (event.type === 'timeout' || event.type === 'unmount')) {
+			sourceRef.current = null;
+		}
 		const { effects, ...next } = holdReducer(stateRef.current, event);
 		stateRef.current = next;
 		setState(next);
-		for (const effect of effects) runEffect(effect);
+		for (const effect of effects) runEffect(effect, audioWavBase64);
 	};
 	dispatchRef.current = dispatch;
 
-	function runEffect(effect: HoldEffect) {
+	function runEffect(effect: HoldEffect, audioWavBase64?: string) {
 		switch (effect.type) {
 			case 'hint':
 				onHint(effect.message);
 				return;
 			case 'send':
-				onSend(effect.text);
+				if (audioWavBase64 && captureAudio) onSend(effect.text, audioWavBase64);
+				else onSend(effect.text);
 				return;
 			case 'insert':
 				onInsert(effect.text);
@@ -120,8 +128,10 @@ export function HoldToTalk({
 
 	async function begin() {
 		heldRef.current = true;
+		audioAllowed.current = !!captureAudio;
 		const source = nativeDictation({
 			locale,
+			captureAudio: captureAudio?.(),
 			contextualStrings: glossary
 				? glossary
 						.split(/[;\n]+/)
@@ -142,23 +152,25 @@ export function HoldToTalk({
 		let abandoned = false;
 		const timer = window.setTimeout(() => {
 			abandoned = true;
-			dispatch({ type: 'failed', message: START_TIMEOUT_HINT });
+			if (sourceRef.current === source) dispatchRef.current({ type: 'failed', message: START_TIMEOUT_HINT });
 		}, START_TIMEOUT_MS);
 
 		try {
-			await source.start((e) => dispatchRef.current({ type: 'event', event: e }));
+			await source.start((e) => {
+				if (!abandoned && sourceRef.current === source) dispatchRef.current({ type: 'event', event: e });
+			});
 		} catch (e) {
 			window.clearTimeout(timer);
 			// A start that failed after being abandoned has nothing to report: the
 			// machine is back at idle and already told the user.
-			if (abandoned) return;
+			if (sourceRef.current !== source) return;
 			sourceRef.current = null;
-			dispatch({ type: 'failed', message: e instanceof Error ? e.message : String(e) });
+			if (!abandoned) dispatchRef.current({ type: 'failed', message: e instanceof Error ? e.message : String(e) });
 			return;
 		}
 		window.clearTimeout(timer);
 
-		if (abandoned) {
+		if (sourceRef.current !== source || abandoned) {
 			// It came up after the machine stopped waiting. `started` would be
 			// dropped in `idle`, so nothing else would ever release it — that is a
 			// live microphone with no path to it but the native backstop.
@@ -166,22 +178,34 @@ export function HoldToTalk({
 			void source.cancel().catch(() => {});
 			return;
 		}
-		dispatch({ type: 'started' });
+		dispatchRef.current({ type: 'started' });
 	}
 
 	async function finish() {
 		const source = sourceRef.current;
-		sourceRef.current = null;
 		if (!source) {
 			dispatch({ type: 'timeout' });
 			return;
 		}
+		const includeAudio = stateRef.current.zone === 'send';
 		try {
-			dispatch({ type: 'finished', text: await source.stop() });
+			const result = await source.stopWithAudio();
+			if (sourceRef.current !== source) return;
+			sourceRef.current = null;
+			dispatchRef.current(
+				{ type: 'finished', text: result.transcript },
+				includeAudio && audioAllowed.current ? result.audioWavBase64 : undefined,
+			);
 		} catch (e) {
-			dispatch({ type: 'failed', message: e instanceof Error ? e.message : String(e) });
+			if (sourceRef.current !== source) return;
+			sourceRef.current = null;
+			dispatchRef.current({ type: 'failed', message: e instanceof Error ? e.message : String(e) });
 		}
 	}
+
+	useLayoutEffect(() => {
+		audioAllowed.current = false;
+	}, [captureAudio, dictationAudioThread]);
 
 	// The flush is unbounded; past FINISH_TIMEOUT_MS the machine goes with the
 	// text that streamed in and drops the late answer.
@@ -264,7 +288,10 @@ export function HoldToTalk({
 				onPointerDown={onPointerDown}
 				onPointerMove={onPointerMove}
 				onPointerUp={() => dispatch({ type: 'up' })}
-				onPointerCancel={() => dispatch({ type: 'up' })}
+				onPointerCancel={() => {
+					audioAllowed.current = false;
+					dispatch({ type: 'up' });
+				}}
 				onContextMenu={(e) => e.preventDefault()}
 			>
 				{state.status === 'finishing' ? (

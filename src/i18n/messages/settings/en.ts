@@ -142,7 +142,7 @@ export default {
   "optional.voiceCall": "Voice call",
   "optional.dictationLanguage": "Dictation language",
   "optional.dictationHint":
-    "The language this device listens for when you hold to talk. Speech is transcribed on the device and never uploaded. Speaking a language other than this one does not produce a rough transcript — it produces a confident wrong one, so set it to the language you actually speak.",
+    "The language this device listens for when you hold to talk. Speech is transcribed on the device. When you send an unedited dictation to GPT-6.3 Astra, the recording may be sent with it. Speaking a language other than this one does not produce a rough transcript — it produces a confident wrong one, so set it to the language you actually speak.",
   "optional.onDeviceVoice": "On-device voice",
   "optional.onDeviceVoiceHint": "The voice that reads answers aloud runs on this device.",
   "optional.onDeviceVoiceSize": "The voice that reads answers aloud runs on this device. A {mb} MB download from Hugging Face, once. Until it is done, answers are not read aloud.",

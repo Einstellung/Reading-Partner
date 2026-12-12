@@ -137,7 +137,7 @@ export default {
   "optional.voiceCall": "语音通话",
   "optional.dictationLanguage": "听写语言",
   "optional.dictationHint":
-    "按住说话时这台设备识别的语言。语音在设备上转写，从不上传。说其他语言不会得到粗糙的转写，而会得到一段看似可信的错误文字，所以请设为你实际说的语言。",
+    "按住说话时这台设备识别的语言。语音在设备上转写。向 GPT-6.3 Astra 发送未经编辑的听写时，原声可能会一并发送。说其他语言不会得到粗糙的转写，而会得到一段看似可信的错误文字，所以请设为你实际说的语言。",
   "optional.onDeviceVoice": "本机语音",
   "optional.onDeviceVoiceHint": "朗读回答的语音在这台设备上运行。",
   "optional.onDeviceVoiceSize": "朗读回答的语音在这台设备上运行。需从 Hugging Face 下载一次，约 {mb} MB。下载完成前，回答不会朗读出来。",
