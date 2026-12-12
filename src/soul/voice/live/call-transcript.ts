@@ -13,13 +13,19 @@ export interface CallLine {
   key: string;
   role: "user" | "ai";
   text: string;
+  corrected?: true;
 }
 
 type VoiceMessage = Pick<ThreadMessage, "role" | "text" | "ts"> & { id: string; voice: true };
 
+interface UserPatch {
+  expectedText: string;
+  corrected?: true;
+}
+
 export interface CallTranscriptDeps {
   append(key: string, threadId: string, message: VoiceMessage): void;
-  patch(key: string, threadId: string, id: string, patch: { text: string }): void;
+  patch(key: string, threadId: string, id: string, patch: { text: string }, user?: UserPatch): void;
   now(): number;
   preview?(thread: CallThread, message: VoiceMessage): void;
   clear?(thread: CallThread, id: string): void;
@@ -68,9 +74,11 @@ export function callTranscriptWriter(
   function write(entry: CallLine) {
     const line = lineAt(entry);
     const { message, settled } = line;
+    const user = entry.role === "user" ? { expectedText: message.text, corrected: entry.corrected } : undefined;
+    message.text = entry.text;
     line.settled = true;
     each(line, (thread) => {
-      if (settled) deps.patch(thread.key, thread.threadId, message.id, { text: entry.text });
+      if (settled) deps.patch(thread.key, thread.threadId, message.id, { text: entry.text }, user);
       else deps.append(thread.key, thread.threadId, { ...message, text: entry.text });
       deps.clear?.(thread, message.id);
     });

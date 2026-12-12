@@ -62,7 +62,7 @@ export interface FrontFloor {
 }
 
 /** A line the front writes to the conversation the call belongs to. */
-export type FrontWriter = (line: { key: string; role: "user" | "ai"; text: string }) => void;
+export type FrontWriter = (line: { key: string; role: "user" | "ai"; text: string; corrected?: true }) => void;
 
 /** A result opened on screen while it is read out (136 "落盒"). */
 export interface FrontCard {
@@ -342,8 +342,10 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
             said();
             req.onToolCall(call);
           },
-          onProgress: () => {
-            if (answering && !dead) watch.beat();
+          onProgress: (output) => {
+            if (dead) return;
+            if (output) said();
+            else if (answering) watch.beat();
           },
         }),
         stalled,
@@ -402,6 +404,7 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       // line by frontMessages. Remove only the current one before joining.
       history: frontMessages(ctx.lines.filter((_, index) => index !== userLine), FRONT_TOKEN_CAP - estimateTokens(system)),
       hasTranscript: Boolean(req.text) && !req.partialTranscript,
+      ...(req.onTranscript ? { onTranscript: req.onTranscript } : {}),
     } : undefined;
     const hintSpans = uncertainByTurn.get(turn);
     const hint = hintSpans ? formatUncertainHint(hintSpans) : null;
@@ -536,7 +539,7 @@ export function createCascadeFront(deps: CascadeFrontDeps): CascadeFront {
       held = false;
       return;
     }
-    deps.write({ key, role: entry.role, text: entry.text });
+    deps.write({ key, role: entry.role, text: entry.text, ...(entry.corrected ? { corrected: true } : {}) });
   }
 
   const transcript: VoiceCallTranscript = {

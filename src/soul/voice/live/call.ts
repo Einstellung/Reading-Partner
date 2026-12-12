@@ -10,7 +10,8 @@
 
 import { companionNameOf, loadSettings } from "../../../platform/app/settings";
 import { currentPlatform } from "../../../platform/app/platform";
-import { appendMessage, flushThreads, patchThreadMessage } from "../../../platform/app/threads";
+import { appendMessage, flushThreads, getThread, patchThreadMessage } from "../../../platform/app/threads";
+import { markVoiceCorrection } from "../../../platform/app/voice-correction";
 import type { BoxOrigin } from "../../../box";
 import { appRunner } from "../../../legion/runner/runner";
 import { delegableWorkerKinds } from "../../../legion/runner/worker";
@@ -121,7 +122,14 @@ export async function createLiveCall(spec: LiveCallSpec): Promise<VoiceCall | nu
   // (call-transcript.ts).
   const write = callTranscriptWriter(spec.transcriptTarget ?? await spec.threads(), {
     append: appendMessage,
-    patch: patchThreadMessage,
+    patch(key, threadId, id, patch, user) {
+      if (user && (captureAudio || user.corrected)) {
+        const row = getThread(key, threadId)?.messages.find((message) => message.id === id);
+        if (row?.text !== user.expectedText) return;
+        if (user.corrected) markVoiceCorrection(user.expectedText, patch.text);
+      }
+      patchThreadMessage(key, threadId, id, patch);
+    },
     now: Date.now,
     ...(spec.transcriptTarget ? { preview: showCallPreview, clear: clearCallPreview } : {}),
   });

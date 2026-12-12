@@ -59,6 +59,7 @@ class Harness {
     number,
     {
       onDelta: (c: string) => void;
+      onTranscript?: (text: string) => void;
       onActivity: (e: TurnActivity) => void;
       settle: (e?: Error) => void;
       signal: AbortSignal;
@@ -97,11 +98,12 @@ class Harness {
     };
 
     const model: VoiceCallModel = {
-      ask: ({ turn, text, onDelta, onActivity, signal, ...input }) => {
+      ask: ({ turn, text, onDelta, onTranscript, onActivity, signal, ...input }) => {
         this.asked.push({ turn, text, ...input });
         return new Promise<void>((resolve, reject) => {
           this.runs.set(turn, {
             onDelta,
+            onTranscript,
             onActivity,
             signal,
             settle: (e) => (e ? reject(e) : resolve()),
@@ -148,6 +150,12 @@ class Harness {
 
   aborted(turn: number): boolean {
     return this.runs.get(turn)?.signal.aborted ?? false;
+  }
+
+  correctionFor(turn: number): (text: string) => void {
+    const correction = this.runs.get(turn)?.onTranscript;
+    if (!correction) throw new Error(`no audio model turn ${turn}`);
+    return correction;
   }
 
   async emit(e: ConversationEvent): Promise<void> {
@@ -234,6 +242,54 @@ test("the endpoint captures the visible page immediately and keeps raw audio out
   } finally {
     disarmVoiceTrace();
   }
+});
+
+test("the original audio corrects the ASR line once and late ASR cannot replace it", async () => {
+  const h = new Harness({ acceptAudio: () => true });
+  await h.open();
+  await h.emit({ kind: "speech-end", turn: 1, text: "the gray women", silentMs: 500, audioWavBase64: "UklGRmZpcnN0" });
+  expect(h.entry(1, "user")?.text).toBe("the gray women");
+
+  h.correctionFor(1)("The Grey Woman.");
+  await h.finish(1);
+  await h.emit({ kind: "final", turn: 1, text: "woman", range: { startMs: 0, endMs: 100 } });
+
+  expect(h.transcript).toEqual([{ turn: 1, role: "user", text: "The Grey Woman.", interrupted: false, corrected: true }]);
+  expect(h.asked.map(({ turn }) => turn)).toEqual([KICKOFF_TURN, 1]);
+  await h.call.stop();
+});
+
+test("a correction queued by the pre-fold request cannot change the folded line", async () => {
+  const h = new Harness({ acceptAudio: () => true });
+  const audioWavBase64 = "UklGRmZpcnN0";
+  await h.open();
+  await h.emit({ kind: "speech-end", turn: 1, text: "first thoughts", silentMs: 500, audioWavBase64 });
+  const oldCorrection = h.correctionFor(1);
+  await h.emit({ kind: "speech-stop", turn: 2 });
+  const folded = h.emit({ kind: "speech-end", turn: 2, text: "second thoughts", silentMs: 500, audioWavBase64 });
+  oldCorrection("First thought.");
+  await folded;
+  oldCorrection("First thought.");
+  await h.settle();
+  expect(h.entry(1, "user")?.text).toBe("first thoughts second thoughts");
+
+  h.correctionFor(1)("First thought. Second thought.");
+  await h.settle();
+  await h.emit({ kind: "final", turn: 2, text: "thoughts", range: { startMs: 100, endMs: 200 } });
+  expect(h.entry(1, "user")?.text).toBe("First thought. Second thought.");
+  await h.call.stop();
+});
+
+test("hanging up before a queued correction applies keeps the visible ASR", async () => {
+  const h = new Harness({ acceptAudio: () => true });
+  await h.open();
+  await h.emit({ kind: "speech-end", turn: 1, text: "the gray women", silentMs: 500, audioWavBase64: "UklGRmZpcnN0" });
+  const correct = h.correctionFor(1);
+  correct("The Grey Woman.");
+  await h.call.stop();
+  correct("The Grey Woman.");
+  await h.settle();
+  expect(h.entry(1, "user")?.text).toBe("the gray women");
 });
 
 test("a turn with late ASR keeps the focus from its speech endpoint", async () => {

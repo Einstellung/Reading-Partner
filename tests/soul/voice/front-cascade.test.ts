@@ -153,6 +153,20 @@ test("the spoken request keeps past text and the captured reading focus beside t
   expect(JSON.stringify(h.written)).not.toContain(parts[0]?.audioWavBase64);
 });
 
+test("a corrected user line replaces the ASR in every subsequent request", async () => {
+  const h = setup(async () => {});
+  h.front.transcript.record({ role: "user", turn: 1, text: "the gray women", interrupted: false });
+  h.front.transcript.record({ role: "user", turn: 1, text: "The Grey Woman.", interrupted: false, corrected: true });
+  h.front.transcript.record({ role: "ai", turn: 1, text: "By Elizabeth Gaskell.", interrupted: false });
+  h.front.transcript.record({ role: "user", turn: 2, text: "Tell me more.", interrupted: false });
+  await ask(h.front, 2, "Tell me more.");
+  expect(h.requests[0]?.messages).toEqual([
+    { role: "user", text: "The Grey Woman." },
+    { role: "assistant", text: "By Elizabeth Gaskell." },
+    { role: "user", text: "Tell me more." },
+  ]);
+});
+
 test("a sentence and a delegate in one reply: the sentence is spoken, the run sent, nothing more", async () => {
   const h = setup(async (req) => {
     req.onSent();
