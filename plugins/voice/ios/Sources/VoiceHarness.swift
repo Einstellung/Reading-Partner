@@ -134,7 +134,9 @@ final class VoiceHarness {
     private let feedQueue = DispatchQueue(
         label: "com.readingpartner.voice.harness.feed", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
-    private var sink: ((AVAudioPCMBuffer) -> Void)?
+    private var sink: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
+    /// Frame position at the start of the next synthetic buffer.
+    private var nextSampleTime: AVAudioFramePosition = 0
     private var clips: [Clip] = []
 
     // Output state, touched only on `io`.
@@ -178,6 +180,15 @@ final class VoiceHarness {
         return dir == nil ? nil : armedVad
     }
     private var armedVad: String?
+
+    /// A bench must opt in before a turn can return the WAV from its feeder.
+    var permitsSyntheticClipCapture: Bool {
+        #if DEBUG
+            return vad == "energy-clip"
+        #else
+            return false
+        #endif
+    }
 
     func arm(dir path: String, vad: String? = nil) throws {
         let url = URL(fileURLWithPath: path, isDirectory: true)
@@ -271,10 +282,11 @@ final class VoiceHarness {
 
     // MARK: - The microphone that is not one
 
-    func startFeeding(_ deliver: @escaping (AVAudioPCMBuffer) -> Void) {
+    func startFeeding(_ deliver: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {
         stopFeeding()
         lock.lock()
         sink = deliver
+        nextSampleTime = 0
         lock.unlock()
         let timer = DispatchSource.makeTimerSource(flags: .strict, queue: feedQueue)
         timer.schedule(
@@ -326,6 +338,12 @@ final class VoiceHarness {
         var finished: [Clip] = []
 
         lock.lock()
+        guard let target = sink else {
+            lock.unlock()
+            return
+        }
+        let sampleTime = nextSampleTime
+        nextSampleTime += AVAudioFramePosition(buffer.frameLength)
         var pos = 0
         while pos < n, let clip = clips.first {
             if clip.cursor == 0 {
@@ -346,10 +364,9 @@ final class VoiceHarness {
                 finished.append(clip)
             }
         }
-        let target = sink
         lock.unlock()
 
-        target?(buffer)
+        target(buffer, AVAudioTime(sampleTime: sampleTime, atRate: Self.inputRate))
         let copy = stride(from: 0, to: n, by: 3).map { out[$0] }
         io.async { [weak self] in self?.inWav?.append(copy) }
 

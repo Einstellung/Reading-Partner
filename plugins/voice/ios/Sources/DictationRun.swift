@@ -349,9 +349,13 @@ final class DictationRun {
     /// stop_dictation arrives.
     private static let finalizeGraceMs: UInt64 = 2000
 
+    private let syntheticInput: Bool
+
     init(captureAudio: Bool = false, emit: @escaping Emit) {
         self.emit = emit
-        audio = captureAudio && !VoiceHarness.shared.isArmed ? DictationAudio() : nil
+        let syntheticInput = VoiceHarness.shared.permitsSyntheticClipCapture
+        self.syntheticInput = syntheticInput
+        audio = captureAudio && (syntheticInput || !VoiceHarness.shared.isArmed) ? DictationAudio() : nil
     }
 
     // MARK: - Start
@@ -373,7 +377,9 @@ final class DictationRun {
                 "This device cannot transcribe on device. It needs OS 26 or later.")
         }
 
-        try await Recogniser.ensureMicrophonePermission()
+        if !syntheticInput {
+            try await Recogniser.ensureMicrophonePermission()
+        }
         mark("permission", since: t0)
 
         // --- the microphone half ---------------------------------------------
@@ -394,7 +400,7 @@ final class DictationRun {
         let opened: AudioFront.Opened
         do {
             opened = try AudioFront.shared.open(
-                pressedAt: t0, timing: timing
+                pressedAt: t0, timing: timing, requiresSyntheticInput: syntheticInput
             ) { [weak self] buffer, time in
                 self?.consume(buffer, at: time)
             }
@@ -406,7 +412,7 @@ final class DictationRun {
         // The engine belongs to the front end, which keeps it after this run is
         // gone. What this run needs it for is two reads: the input node's
         // format, once the recogniser is up, and the reconfiguration notice.
-        let input = opened.engine.inputNode
+        let input = syntheticInput ? nil : opened.engine.inputNode
         let hardwareFormat = opened.format
         observeEngineNotifications(opened.engine)
 
@@ -449,7 +455,7 @@ final class DictationRun {
         // called — and the pre-roll holds a format the microphone has stopped
         // speaking. Refuse: a hold that captures nothing is worse than one that
         // never starts.
-        let currentFormat = input.outputFormat(forBus: 0)
+        let currentFormat = input?.outputFormat(forBus: 0) ?? hardwareFormat
         guard currentFormat.isEqual(hardwareFormat) else {
             throw DictationError(
                 "The microphone changed format while it was being opened, from "
@@ -711,7 +717,7 @@ final class DictationRun {
                     // Only once capture is really up: the route changes on the way
                     // in too, while the session is being configured, and inputs are
                     // legitimately empty for part of that.
-                    guard self.capturing, route.inputs.isEmpty else { return }
+                    guard !self.syntheticInput, self.capturing, route.inputs.isEmpty else { return }
                     NSLog("RP-DICT the microphone went away mid-hold")
                     self.markSessionBroken()
                     self.recordFailure(

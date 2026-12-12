@@ -221,8 +221,13 @@ final class ConversationRun {
     private let released = Gate()
     private var observers: [NSObjectProtocol] = []
 
+    private let syntheticInput: Bool
+
     init(captureAudio: Bool = false, emit: @escaping Emit) {
-        audioCapture = captureAudio && !VoiceHarness.shared.isArmed ? ConversationAudio() : nil
+        let syntheticInput = VoiceHarness.shared.permitsSyntheticClipCapture
+        self.syntheticInput = syntheticInput
+        audioCapture = captureAudio && (syntheticInput || !VoiceHarness.shared.isArmed)
+            ? ConversationAudio() : nil
         self.emit = emit
     }
 
@@ -241,7 +246,7 @@ final class ConversationRun {
     /// probe's order: a call has no press to lose the head of, and a buffer that
     /// arrives before the converter is there is dropped rather than held.
     ///
-    /// The VAD is the neural one unless an armed bench asked for `energy`
+    /// The VAD is the neural one unless an armed bench asked for `energy` or `energy-clip`
     /// (docs/136's A/B, `VAD=energy scripts/ios-linux/voice-run.sh`).
     func start(locale requested: String?, contextualStrings: [String]) async throws {
         NSLog(
@@ -253,7 +258,7 @@ final class ConversationRun {
         }
         // The bench never opens the microphone, and a permission prompt is a
         // tap nobody is there to give.
-        if !VoiceHarness.shared.isArmed {
+        if !syntheticInput && !VoiceHarness.shared.isArmed {
             try await Recogniser.ensureMicrophonePermission()
         }
 
@@ -288,7 +293,7 @@ final class ConversationRun {
         // Before the microphone opens: the tap reads `neural` from its first
         // buffer. A VAD that will not load leaves the call on the energy path.
         var turnConfig = TurnDetectConfig()
-        if VoiceHarness.shared.vad != "energy" {
+        if !syntheticInput && VoiceHarness.shared.vad != "energy" {
             do {
                 let id = detectorID
                 let made = try NeuralFront { db, atMs, audioMs, speech in
@@ -309,7 +314,8 @@ final class ConversationRun {
 
         observe()
         let front = try AudioFront.shared.open(
-            pressedAt: CFAbsoluteTimeGetCurrent(), timing: TimingLog(), needsPlayer: true
+            pressedAt: CFAbsoluteTimeGetCurrent(), timing: TimingLog(), needsPlayer: true,
+            requiresSyntheticInput: syntheticInput
         ) { [weak self] buffer, _ in
             self?.consume(buffer)
         }

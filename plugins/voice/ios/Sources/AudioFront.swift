@@ -251,10 +251,16 @@ final class AudioFront {
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
         needsPlayer: Bool = false,
+        requiresSyntheticInput: Bool = false,
         sink: @escaping Sink
     ) throws -> Opened {
         lock.lock()
         defer { lock.unlock() }
+
+        guard !requiresSyntheticInput || VoiceHarness.shared.permitsSyntheticClipCapture else {
+            throw DictationError("The harness is no longer armed for synthetic audio capture.")
+        }
+        let useHarness = requiresSyntheticInput || VoiceHarness.shared.isArmed
 
         // Where the probe was standing when the finger went down and whether it
         // has been in here at all since the last hold, both recorded whatever
@@ -287,7 +293,7 @@ final class AudioFront {
         }
 
         lostDuringHold = false
-        if engine != nil, harnessBuilt != VoiceHarness.shared.isArmed {
+        if engine != nil, harnessBuilt != useHarness {
             teardownLocked()
         }
         if let reused = reuseLocked(
@@ -297,7 +303,8 @@ final class AudioFront {
             return reused
         }
         let opened = try openFreshLocked(
-            pressedAt: pressedAt, timing: timing, needsPlayer: needsPlayer, sink: sink)
+            pressedAt: pressedAt, timing: timing, needsPlayer: needsPlayer,
+            useHarness: useHarness, sink: sink)
         holding = true
         return opened
     }
@@ -393,11 +400,12 @@ final class AudioFront {
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
         needsPlayer: Bool,
+        useHarness: Bool,
         sink: Sink?
     ) throws -> Opened {
         teardownLocked()
 
-        if VoiceHarness.shared.isArmed {
+        if useHarness {
             return try openHarnessLocked(pressedAt: pressedAt, timing: timing, sink: sink)
         }
 
@@ -543,8 +551,8 @@ final class AudioFront {
         let format = VoiceHarness.inputFormat
         self.format = format
         setSink(sink)
-        VoiceHarness.shared.startFeeding { [weak self] buffer in
-            self?.deliver(buffer)
+        VoiceHarness.shared.startFeeding { [weak self] buffer, time in
+            self?.deliver(buffer, at: time)
         }
         timing.recordReuse(false)
         #if os(iOS)
@@ -581,7 +589,8 @@ final class AudioFront {
         defer { lock.unlock() }
 
         onSpeakerLost = onLost
-        if engine != nil, harnessBuilt != VoiceHarness.shared.isArmed {
+        let useHarness = VoiceHarness.shared.isArmed
+        if engine != nil, harnessBuilt != useHarness {
             teardownLocked()
         }
         if let engine = engine, let player = player, sessionActive {
@@ -594,7 +603,8 @@ final class AudioFront {
 
         let timing = TimingLog()
         let opened = try openFreshLocked(
-            pressedAt: CFAbsoluteTimeGetCurrent(), timing: timing, needsPlayer: true, sink: nil)
+            pressedAt: CFAbsoluteTimeGetCurrent(), timing: timing, needsPlayer: true,
+            useHarness: useHarness, sink: nil)
         guard let player = opened.player else {
             teardownLocked()
             throw DictationError("The player node was not built with the audio stack.")
