@@ -35,13 +35,12 @@ import {
   ConversationsDoc,
   durableExtension,
   ThreadDoc,
+  type DurableExtension,
   type HistoryReader,
   type RequestNotice,
   type ResponseRecorder,
   type ThreadOrigin,
   type TurnCheckpoint,
-  type TurnContent,
-  type TurnDictationAudio,
   type TurnInput,
   type TurnResult,
   type ChildResponseRecorder,
@@ -143,7 +142,7 @@ export interface DurableRuntime {
   takeRefusal(conversationId: ConversationId): string | undefined;
   now(): number;
   forgetStubs(conversationId: ConversationId): void;
-  registerSpokenLine(conversationId: ConversationId, turn: string, content: TurnContent, audio: TurnDictationAudio): (() => void) | undefined;
+  registerSpokenLine: DurableExtension["registerSpokenLine"];
   /** The thread's conversation, created with its `rp.thread` on first use in this generation. */
   conversationFor(key: string, origin: ThreadOrigin, context: Context): Promise<Conversation>;
   /** Swap generations when the database is over the threshold; true when it did. */

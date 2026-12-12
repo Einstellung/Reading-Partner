@@ -229,7 +229,6 @@ function withSpokenLine(payload: unknown, line: SpokenLine): { payload: unknown 
   return { payload: { ...payload, input } };
 }
 
-
 /** Hold the request until the abort `refuse` asked for cancels this context. */
 function refused(deps: ExtensionDeps, api: HookApi, message: string, context: Context): Promise<never> {
   deps.refuse(api.conversationId, message);
@@ -241,6 +240,8 @@ export interface DurableExtension {
   turnTask: Task<TurnInput, TurnCheckpoint, TurnResult, object>;
   /** Forget the stubs of a conversation's turn; called when it settles. */
   forgetStubs(conversationId: ConversationId): void;
+  /** Keep the clip in memory until the returned cleanup is called. */
+  registerSpokenLine(conversationId: ConversationId, turn: string, content: TurnContent, audio: TurnDictationAudio): (() => void) | undefined;
 }
 
 export function durableExtension(deps: ExtensionDeps): DurableExtension {
