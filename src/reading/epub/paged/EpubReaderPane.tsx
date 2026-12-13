@@ -160,6 +160,7 @@ function EpubReaderPaneImpl(props: EpubReaderPaneProps) {
       // A tap on one of the book's own links follows it, wherever on the page
       // it landed — a footnote marker in the right-hand tap zone is a footnote.
       if (controller.followLinkAt(e.clientX, e.clientY)) return;
+      controller.clearQuoteHighlight();
       const box = host.getBoundingClientRect();
       apply(tapZone(layout, e.clientX - box.left, box.width));
     },

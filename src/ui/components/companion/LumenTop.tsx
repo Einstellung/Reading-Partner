@@ -582,7 +582,7 @@ export function LumenTop({
 			portrait={wideFull}
 			className={cn(
 				"h-full w-full touch-none select-none outline-hidden [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[modality=pointer]:focus-visible:outline-none",
-				!wideFull && "pointer-events-auto",
+				!wideFull && !barHeadHidden && "pointer-events-auto",
 				!wideFull && !circleLive && "rounded-full motion-safe:transition-transform motion-safe:duration-150 can-hover:hover:scale-[1.06]",
 			)}
 		/>
@@ -785,7 +785,7 @@ export function LumenTop({
 								? "transition-[opacity,translate] duration-base ease-standard motion-reduce:transition-none"
 								: TOP_FADE,
 							atHome && TOP_AWAY,
-							barHeadHidden && "-translate-y-2 opacity-0",
+							barHeadHidden && "pointer-events-none -translate-y-2 opacity-0 [&_*]:pointer-events-none!",
 						)}
 					>
 						<div className="relative">

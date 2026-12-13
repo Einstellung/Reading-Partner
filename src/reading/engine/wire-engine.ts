@@ -574,6 +574,7 @@ export async function wireEngine(
   // lands on one whole page.
   const turnToPage = (pageNumber: number, behavior: "smooth" | "instant" = "smooth") => {
     const target = Math.min(Math.max(pageNumber, 1), scrollScope.getTotalPages() || 1);
+    if (target !== scrollScope.getCurrentPage()) setQuoteHlRef.current(null);
     if (zoomScope.getState().zoomLevel !== ZoomMode.FitPage) {
       // Dropping a temporary magnification re-scales the whole strip, so the
       // page it lands on has moved: centre once the strip is the new size.

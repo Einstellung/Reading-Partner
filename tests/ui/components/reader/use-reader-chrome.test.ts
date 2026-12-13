@@ -45,7 +45,9 @@ test("the band passes presses through, clears the top safe area, and fades away 
   expect(readerChromeClass(true)).toContain("pointer-events-none");
   expect(readerChromeClass(true)).toContain("top-safe");
   expect(readerChromeClass(true)).toContain("opacity-100");
+  expect(readerChromeClass(true)).not.toContain("[&_*]:pointer-events-none!");
   expect(readerChromeClass(false)).toContain("opacity-0");
+  expect(readerChromeClass(false)).toContain("[&_*]:pointer-events-none!");
   expect(readerChromeClass(false)).toContain("motion-reduce:transition-none");
 });
 

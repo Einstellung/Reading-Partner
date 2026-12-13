@@ -23,7 +23,10 @@
 // Run: bun test.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { attachTouchRouter } from "../../../../src/reading/engine/gesture/attach-touch";
+import {
+  SYNTHETIC_ENGINE_POINTER_UP,
+  attachTouchRouter,
+} from "../../../../src/reading/engine/gesture/attach-touch";
 import type { PagedGestureCtx } from "../../../../src/reading/engine/gesture/context";
 
 // --- the fake glass ---------------------------------------------------------
@@ -1594,5 +1597,69 @@ test("a second finger takes the selection's drag away", () => {
   expect(s.log).toEqual(["begin 100,500", "cancel"]);
   h.el.fire("pointermove", ev(1, 100, 300, 616, t));
   expect(s.log).toEqual(["begin 100,500", "cancel"]);
+  h.detach();
+});
+
+test("handEngineTheUp tags the synthetic pointerup with SYNTHETIC_ENGINE_POINTER_UP", () => {
+  const h = mount();
+  const dispatched: unknown[] = [];
+  const orig = h.target.dispatchEvent;
+  h.target.dispatchEvent = (e) => {
+    dispatched.push(e);
+    return orig(e);
+  };
+
+  h.el.fire("pointerdown", ev(1, 200, 500, 0, h.target));
+  h.el.fire("pointermove", ev(1, 200, 460, 16, h.target));
+
+  expect(dispatched.length).toBe(1);
+  expect((dispatched[0] as Record<symbol, unknown>)[SYNTHETIC_ENGINE_POINTER_UP]).toBe(true);
+  h.detach();
+});
+
+test("window pointerup outside, touchend(0), and window blur prune leaked fingers", () => {
+  const winListeners = new Map<string, Set<(e: unknown) => void>>();
+  const win = g.window as Record<string, unknown>;
+  win.addEventListener = (type: string, fn: (e: unknown) => void) => {
+    let set = winListeners.get(type);
+    if (!set) {
+      set = new Set();
+      winListeners.set(type, set);
+    }
+    set.add(fn);
+  };
+  win.removeEventListener = (type: string, fn: (e: unknown) => void) => {
+    winListeners.get(type)?.delete(fn);
+  };
+  const fireWin = (type: string, e: unknown) => {
+    for (const fn of [...(winListeners.get(type) ?? [])]) fn(e);
+  };
+
+  const h = mount();
+
+  // 1. Leaked pointerdown cleaned by a window pointerup whose target is outside `el`.
+  h.el.fire("pointerdown", ev(1, 200, 500, 0, h.target));
+  fireWin("pointerup", ev(1, 200, 10, 40, h.target));
+  h.el.fire("pointerdown", ev(2, 200, 500, 80, h.target));
+  h.el.fire("pointermove", ev(2, 200, 460, 96, h.target));
+  expect(h.el.scrollTop).toBe(40);
+  h.el.fire("pointerup", ev(2, 200, 460, 112, h.target));
+
+  // 2. Leaked pointerdown cleaned by touchend with 0 live touches.
+  h.el.fire("pointerdown", ev(3, 200, 500, 200, h.target));
+  fireWin("touchend", { touches: [] });
+  h.el.fire("pointerdown", ev(4, 200, 500, 240, h.target));
+  h.el.fire("pointermove", ev(4, 200, 450, 256, h.target));
+  expect(h.el.scrollTop).toBe(90);
+  h.el.fire("pointerup", ev(4, 200, 450, 272, h.target));
+
+  // 3. Leaked pointerdown cleaned by window blur.
+  h.el.fire("pointerdown", ev(5, 200, 500, 320, h.target));
+  fireWin("blur", {});
+  h.el.fire("pointerdown", ev(6, 200, 500, 360, h.target));
+  h.el.fire("pointermove", ev(6, 200, 440, 376, h.target));
+  expect(h.el.scrollTop).toBe(150);
+  h.el.fire("pointerup", ev(6, 200, 440, 392, h.target));
+
   h.detach();
 });

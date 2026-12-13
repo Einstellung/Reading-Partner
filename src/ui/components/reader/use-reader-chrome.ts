@@ -100,6 +100,19 @@ export interface ReaderChromeOptions {
   getContentState?: () => string;
 }
 
+const SYNTHETIC_ENGINE_POINTER_UP = Symbol.for("rp.syntheticEnginePointerUp");
+
+function isSyntheticEngineUp(e: Event): boolean {
+  return Boolean((e as unknown as Record<symbol, unknown>)[SYNTHETIC_ENGINE_POINTER_UP]);
+}
+
+function hasPaneSelection(el: HTMLElement | null): boolean {
+  if (!el || typeof window === "undefined") return false;
+  const sel = window.getSelection?.();
+  if (!sel || sel.isCollapsed) return false;
+  return sel.anchorNode !== null && el.contains(sel.anchorNode);
+}
+
 // `bar` is the header, `pane` the reading pane whose scrolling and taps drive it.
 // `enabled` false (no book open, or a conversation over the page) keeps the bar
 // shown and listens to nothing.
@@ -189,7 +202,7 @@ export function useReaderChrome(
       armIdle();
     };
 
-    const activePointers = new Set<number>();
+    const activePointers = new Map<number, { type: string; primary: boolean }>();
     let down: {
       id: number;
       type: string;
@@ -199,26 +212,56 @@ export function useReaderChrome(
       hadOverlay: boolean;
       interactive: boolean;
       stateSnap: string;
+      blockedByMulti: boolean;
     } | null = null;
     let tapTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const onPointerDown = (e: PointerEvent) => {
-      activePointers.add(e.pointerId);
-      if (activePointers.size > 1) {
-        down = null;
-        return;
+    const clearPointers = (predicate: (info: { type: string; primary: boolean }) => boolean) => {
+      for (const [id, info] of activePointers) {
+        if (predicate(info)) activePointers.delete(id);
       }
+    };
+
+    const resetPointers = () => {
+      activePointers.clear();
+      down = null;
+    };
+
+    const onTouchSync = (e: TouchEvent) => {
+      const count = e.touches?.length ?? 0;
+      if (count === 0) {
+        clearPointers((info) => info.type === "touch");
+      } else if (e.type === "touchstart" && count === 1) {
+        for (const id of [...activePointers.keys()]) {
+          if (id !== down?.id) activePointers.delete(id);
+        }
+        if (down && (down.type === "touch" || down.type === "pen")) {
+          down.blockedByMulti = false;
+        }
+      } else if (count > 1) {
+        down = null;
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.isPrimary) {
+        if (e.pointerType === "pen") {
+          activePointers.clear();
+        } else {
+          clearPointers((info) => info.primary);
+        }
+      }
+      activePointers.set(e.pointerId, { type: e.pointerType, primary: e.isPrimary });
       if (!e.isPrimary || (e.pointerType !== "touch" && e.pointerType !== "pen")) {
         down = null;
         return;
       }
+      const blockedByMulti = activePointers.size > 1;
       const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
       const interactive = path.some(
         (n) => typeof Element !== "undefined" && n instanceof Element && n.matches(INTERACTIVE_SELECTOR),
       );
-      const hadOverlay =
-        Boolean(optionsRef.current?.isOverlayOpen?.()) ||
-        (typeof window !== "undefined" && window.getSelection?.()?.isCollapsed === false);
+      const hadOverlay = Boolean(optionsRef.current?.isOverlayOpen?.()) || hasPaneSelection(el);
       const stateSnap = optionsRef.current?.getContentState?.() ?? "";
       down = {
         id: e.pointerId,
@@ -229,10 +272,18 @@ export function useReaderChrome(
         hadOverlay,
         interactive,
         stateSnap,
+        blockedByMulti,
       };
     };
 
+    const onPointerMove = (e: PointerEvent) => {
+      if (down && down.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP_PX) {
+        down = null;
+      }
+    };
+
     const onWindowPointerEnd = (e: PointerEvent) => {
+      if (isSyntheticEngineUp(e)) return;
       activePointers.delete(e.pointerId);
       if (e.type === "pointercancel" && down?.id === e.pointerId) {
         down = null;
@@ -240,10 +291,12 @@ export function useReaderChrome(
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (isSyntheticEngineUp(e)) return;
       activePointers.delete(e.pointerId);
       if (!down || down.id !== e.pointerId || !el) return;
       const d = down;
       down = null;
+      if (d.blockedByMulti) return;
       const now = e.timeStamp || performance.now();
       const ok = shouldTapToggleChrome({
         pointerType: d.type,
@@ -261,13 +314,16 @@ export function useReaderChrome(
       tapTimer = setTimeout(() => {
         tapTimer = null;
         const handledByContent =
-          (optionsRef.current?.getContentState?.() ?? "") !== d.stateSnap ||
-          (typeof window !== "undefined" && window.getSelection?.()?.isCollapsed === false);
+          (optionsRef.current?.getContentState?.() ?? "") !== d.stateSnap || hasPaneSelection(el);
         if (!handledByContent) {
           step({ kind: "middle-tap" });
           armIdle();
         }
       }, 0);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") resetPointers();
     };
 
     const callObserver =
@@ -283,19 +339,33 @@ export function useReaderChrome(
 
     el?.addEventListener("scroll", onScroll, { capture: true, passive: true });
     el?.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
-    el?.addEventListener("pointerup", onPointerUp, { passive: true });
+    el?.addEventListener("pointermove", onPointerMove, { capture: true, passive: true });
+    el?.addEventListener("pointerup", onPointerUp, { capture: true, passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerup", onWindowPointerEnd, { capture: true, passive: true });
     window.addEventListener("pointercancel", onWindowPointerEnd, { capture: true, passive: true });
+    window.addEventListener("touchstart", onTouchSync, { capture: true, passive: true });
+    window.addEventListener("touchend", onTouchSync, { capture: true, passive: true });
+    window.addEventListener("touchcancel", onTouchSync, { capture: true, passive: true });
+    window.addEventListener("blur", resetPointers);
+    window.addEventListener("pagehide", resetPointers);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     armIdle();
     return () => {
       callObserver?.disconnect();
       el?.removeEventListener("scroll", onScroll, { capture: true });
       el?.removeEventListener("pointerdown", onPointerDown, { capture: true });
-      el?.removeEventListener("pointerup", onPointerUp);
+      el?.removeEventListener("pointermove", onPointerMove, { capture: true });
+      el?.removeEventListener("pointerup", onPointerUp, { capture: true });
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onWindowPointerEnd, { capture: true });
       window.removeEventListener("pointercancel", onWindowPointerEnd, { capture: true });
+      window.removeEventListener("touchstart", onTouchSync, { capture: true });
+      window.removeEventListener("touchend", onTouchSync, { capture: true });
+      window.removeEventListener("touchcancel", onTouchSync, { capture: true });
+      window.removeEventListener("blur", resetPointers);
+      window.removeEventListener("pagehide", resetPointers);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (tapTimer) clearTimeout(tapTimer);
       if (idleTimer.current) clearTimeout(idleTimer.current);
     };
@@ -330,6 +400,6 @@ export function readerChromeClass(shown: boolean, layer = "z-10"): string {
   return (
     `pointer-events-none absolute inset-x-0 top-safe ${layer} flex h-14 items-center gap-1.5 pl-safe-2 pr-safe-2 sm:gap-2 sm:pl-safe-3 sm:pr-safe-3 ` +
     "transition-[opacity,translate] duration-base ease-standard motion-reduce:transition-none " +
-    (shown ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0")
+    (shown ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0 [&_*]:pointer-events-none!")
   );
 }

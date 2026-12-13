@@ -656,6 +656,7 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
   // strip, and a stylus is left alone for the marks. The pinch and the
   // ctrl+wheel are separate listeners on the same element, as they are there.
   gestures.turnToPage = (pageNumber: number) => {
+    if (pageNumber - 1 !== pageIndex) clearQuote();
     zoom = { kind: "lock", lock: LAYOUT_SETTINGS[layout].zoom };
     applyGeometry();
     placePage(pageNumber - 1, 0);

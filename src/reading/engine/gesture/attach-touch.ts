@@ -117,6 +117,11 @@ const PAGED_LONG_PRESS_MS = 450;
 // selection is painted is the view's (ctx.textSelect). While a selection is up,
 // the next press only puts it away: the engine never hears of it, a tap under
 // it does nothing else, and a swipe in the paged flip springs back.
+// Marker on the synthetic pointerup that closes out the engine's selection
+// anchor on gesture takeover so capture-phase tap listeners above the
+// viewport (use-reader-chrome.ts) never mistake it for a real finger lift.
+export const SYNTHETIC_ENGINE_POINTER_UP = Symbol.for("rp.syntheticEnginePointerUp");
+
 export function attachTouchRouter(
   el: HTMLDivElement,
   { documentId, ctx }: { documentId: string; ctx: MutableRefObject<PagedGestureCtx> },
@@ -140,6 +145,9 @@ export function attachTouchRouter(
   // True only while the synthetic pointerup below is being dispatched: it
   // travels through this router's own listeners on the way to the page.
   let synthesizing = false;
+  // Most recent contact added to `fingers`, preserved if single-touch recovery
+  // prunes stale leaked contacts.
+  let lastFingerId: number | null = null;
   // Latched once a second finger lands, cleared when the glass is empty.
   let multiTouch = false;
   // Latched when a pen lands on top of resting fingers: they are dead until
@@ -348,16 +356,16 @@ export function attachTouchRouter(
     engineSaw.delete(id);
     synthesizing = true;
     try {
-      seen.target.dispatchEvent(
-        new PointerEvent("pointerup", {
-          pointerId: id,
-          pointerType: seen.type,
-          bubbles: true,
-          cancelable: true,
-          clientX: seen.x,
-          clientY: seen.y,
-        }),
-      );
+      const ev = new PointerEvent("pointerup", {
+        pointerId: id,
+        pointerType: seen.type,
+        bubbles: true,
+        cancelable: true,
+        clientX: seen.x,
+        clientY: seen.y,
+      });
+      (ev as unknown as Record<symbol, boolean>)[SYNTHETIC_ENGINE_POINTER_UP] = true;
+      seen.target.dispatchEvent(ev);
     } finally {
       synthesizing = false;
     }
@@ -723,6 +731,7 @@ export function attachTouchRouter(
       return;
     }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, plan });
+    lastFingerId = e.pointerId;
     if (putsAway) dismissing.add(e.pointerId);
     const wasMulti = multiTouch;
     multiTouch = multiTouchLatch(multiTouch, fingers.size);
@@ -838,6 +847,7 @@ export function attachTouchRouter(
     if (synthesizing) return;
     const leaving = fingers.get(e.pointerId);
     const known = fingers.delete(e.pointerId);
+    if (lastFingerId === e.pointerId) lastFingerId = null;
     if (!known && pointerKindOf(e.pointerType) !== "touch") {
       // A pointer this router never drove (a mouse, or a stylus outside the
       // navigation lock): the engine owns its whole lifetime.
@@ -919,6 +929,54 @@ export function attachTouchRouter(
     if (synthesizing) e.stopPropagation();
   };
 
+  const clearAllContacts = () => {
+    fingers.clear();
+    engineSaw.clear();
+    dismissing.clear();
+    multiTouch = false;
+    penLock = false;
+    lastFingerId = null;
+    resetPanBase();
+    resetGestures();
+  };
+
+  const onWindowPointerEnd = (e: PointerEvent) => {
+    if (synthesizing || !fingers.has(e.pointerId)) return;
+    const inside =
+      typeof Node !== "undefined" &&
+      e.target instanceof Node &&
+      typeof el.contains === "function" &&
+      el.contains(e.target);
+    if (!inside) onEnd(e, e.type === "pointercancel");
+  };
+
+  const onWindowTouchEnd = (e: TouchEvent) => {
+    if ((e.touches?.length ?? 0) === 0 && fingers.size > 0) {
+      clearAllContacts();
+    }
+  };
+
+  const onWindowTouchStart = (e: TouchEvent) => {
+    if ((e.touches?.length ?? 0) === 1 && fingers.size > 1) {
+      for (const id of [...fingers.keys()]) {
+        if (id !== lastFingerId) {
+          fingers.delete(id);
+          engineSaw.delete(id);
+          dismissing.delete(id);
+        }
+      }
+      multiTouch = false;
+      penLock = false;
+      resetPanBase();
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      clearAllContacts();
+    }
+  };
+
   // Capture phase: see the pointer before the page's PagePointerProvider, and
   // keep receiving moves after it (the container is an ancestor of the page,
   // so events still travel through it even once a page captures the pointer).
@@ -928,6 +986,20 @@ export function attachTouchRouter(
   el.addEventListener("pointercancel", onCancel, { capture: true });
   el.addEventListener("pointerup", containSynthetic);
   el.addEventListener("scroll", paintIndicator, { passive: true });
+  const hasWindowListeners = typeof window !== "undefined" && typeof window.addEventListener === "function";
+  const hasDocListeners = typeof document !== "undefined" && typeof document.addEventListener === "function";
+  if (hasWindowListeners) {
+    window.addEventListener("pointerup", onWindowPointerEnd, { capture: true, passive: true });
+    window.addEventListener("pointercancel", onWindowPointerEnd, { capture: true, passive: true });
+    window.addEventListener("touchstart", onWindowTouchStart, { capture: true, passive: true });
+    window.addEventListener("touchend", onWindowTouchEnd, { capture: true, passive: true });
+    window.addEventListener("touchcancel", onWindowTouchEnd, { capture: true, passive: true });
+    window.addEventListener("blur", clearAllContacts);
+    window.addEventListener("pagehide", clearAllContacts);
+  }
+  if (hasDocListeners) {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  }
   return () => {
     clearLp();
     clearHold();
@@ -955,5 +1027,17 @@ export function attachTouchRouter(
     el.removeEventListener("pointerup", onUp, { capture: true });
     el.removeEventListener("pointercancel", onCancel, { capture: true });
     el.removeEventListener("pointerup", containSynthetic);
+    if (hasWindowListeners) {
+      window.removeEventListener("pointerup", onWindowPointerEnd, { capture: true });
+      window.removeEventListener("pointercancel", onWindowPointerEnd, { capture: true });
+      window.removeEventListener("touchstart", onWindowTouchStart, { capture: true });
+      window.removeEventListener("touchend", onWindowTouchEnd, { capture: true });
+      window.removeEventListener("touchcancel", onWindowTouchEnd, { capture: true });
+      window.removeEventListener("blur", clearAllContacts);
+      window.removeEventListener("pagehide", clearAllContacts);
+    }
+    if (hasDocListeners) {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    }
   };
 }

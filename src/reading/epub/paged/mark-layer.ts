@@ -374,7 +374,19 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
 
   function tapAt(clientX: number, clientY: number): boolean {
     const hit = markAt(clientX, clientY);
-    if (!hit) return false;
+    if (!hit) {
+      if (selected.size > 0) {
+        const prev: Annotation[] = [];
+        for (const id of selected) {
+          const ann = marks.get(id);
+          if (ann) prev.push(ann);
+        }
+        selected.clear();
+        repaintSheetsOf(prev);
+        host.onSelect([]);
+      }
+      return false;
+    }
     const ann = marks.get(hit.mark.id);
     if (!ann) return false;
     const box = unionRect(hit.mark.rects);

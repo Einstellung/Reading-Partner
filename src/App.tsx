@@ -1280,9 +1280,9 @@ export default function App() {
     toolType,
     pageIndex: stats?.pageIndex ?? null,
     isOverlayOpen: () =>
-      !!popup || call?.view === "bubble" || quoteHlActive || selectedAnnId !== null || overlayLayerOpen(),
+      !!popup || call?.view === "bubble" || !!fingerSel || quoteHlActive || overlayLayerOpen(),
     getContentState: () =>
-      `${popup ? 1 : 0}:${selectedAnnId ?? ""}:${call?.view ?? ""}:${quoteHlActive ? 1 : 0}:${stats?.pageIndex ?? ""}`,
+      `${popup ? 1 : 0}:${fingerSel ? 1 : 0}:${selectedAnnId ?? ""}:${call?.view ?? ""}:${quoteHlActive ? 1 : 0}:${stats?.pageIndex ?? ""}`,
   });
   const revealReaderChrome = readerChrome.reveal;
   const readerCornerCard = `absolute right-3 z-50 motion-safe:transition-[top] motion-safe:duration-200 ${readerChrome.shown ? "top-safe-offset-16" : "top-safe-offset-3"}`;
@@ -1799,7 +1799,10 @@ export default function App() {
             anchor={popup.anchor}
             onChange={(id, patch) => patchAnnotation(id, patch)}
             onDelete={(id) => removeAnnotation(id)}
-            onClose={() => setPopup(null)}
+            onClose={() => {
+              setPopup(null);
+              setSelectedAnnId(null);
+            }}
           />
         )}
 
