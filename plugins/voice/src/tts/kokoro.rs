@@ -176,14 +176,15 @@ impl Inner {
     }
 
     /// One model call, blocking: the PCM for one phoneme string.
-    fn run(&self, script: Script, phonemes: &str) -> Result<Vec<u8>, String> {
+    fn run(&self, script: Script, phonemes: &str, rate: f32) -> Result<Vec<u8>, String> {
         let mut state = self.lock();
         let Loaded { synth, zh, en } = self.ensure(&mut state)?;
         let voice = match script {
             Script::Chinese => &*zh,
             Script::English => &*en,
         };
-        let samples = synth.synthesize(phonemes, voice, speed_for(script, phonemes))?;
+        let speed = (speed_for(script, phonemes) * rate).clamp(0.5, 2.0);
+        let samples = synth.synthesize(phonemes, voice, speed)?;
         Ok(to_pcm16le(&samples))
     }
 }
@@ -323,6 +324,7 @@ impl TtsBackend for KokoroBackend {
         out: mpsc::Sender<Vec<u8>>,
     ) -> Result<(), TtsError> {
         let text = request.text.clone();
+        let rate = request.normalized_rate();
         let script = script_of(&text);
         let chunks = tokio::task::spawn_blocking(move || phonemize(script, &text))
             .await
@@ -334,7 +336,7 @@ impl TtsBackend for KokoroBackend {
                 return Err(TtsError::Cancelled);
             }
             let inner = self.inner.clone();
-            let pcm = tokio::task::spawn_blocking(move || inner.run(script, &phonemes))
+            let pcm = tokio::task::spawn_blocking(move || inner.run(script, &phonemes, rate))
                 .await
                 .map_err(joined)?
                 .map_err(TtsError::Engine)?;
@@ -481,11 +483,16 @@ mod tests {
         rig_with(false, 0)
     }
 
-    async fn say(backend: &KokoroBackend, text: &str) -> Result<Vec<u8>, TtsError> {
+    async fn say_with_rate(
+        backend: &KokoroBackend,
+        text: &str,
+        rate: f32,
+    ) -> Result<Vec<u8>, TtsError> {
         let (tx, mut rx) = mpsc::channel(8);
         let request = SpeechRequest {
             text: text.into(),
             voice: String::new(),
+            rate,
         };
         backend.synthesize(&request, tx).await?;
         let mut pcm = Vec::new();
@@ -493,6 +500,10 @@ mod tests {
             pcm.extend(chunk);
         }
         Ok(pcm)
+    }
+
+    async fn say(backend: &KokoroBackend, text: &str) -> Result<Vec<u8>, TtsError> {
+        say_with_rate(backend, text, 1.0).await
     }
 
     #[test]
@@ -537,6 +548,21 @@ mod tests {
         assert_eq!(pcm.len(), zh_ps.chars().count() * 100 * 2);
         assert_eq!(i16::from_le_bytes([pcm[0], pcm[1]]), 16384);
         assert_eq!(pcm_en.len(), en_ps.chars().count() * 100 * 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn speech_request_rate_scales_synthesis_speed_clamped() {
+        let r = rig();
+        say_with_rate(&r.backend, "你好。", 1.5).await.unwrap();
+        say_with_rate(&r.backend, "Hello there.", 1.5).await.unwrap();
+        let calls = r.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        let (zh_ps, _, zh_speed) = &calls[0];
+        let (en_ps, _, en_speed) = &calls[1];
+        let expected_zh = (speed_for(Script::Chinese, zh_ps) * 1.5).clamp(0.5, 2.0);
+        let expected_en = (speed_for(Script::English, en_ps) * 1.5).clamp(0.5, 2.0);
+        assert!((*zh_speed - expected_zh).abs() < 1e-6);
+        assert!((*en_speed - expected_en).abs() < 1e-6);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -585,6 +611,7 @@ mod tests {
         let request = SpeechRequest {
             text: "你好。".into(),
             voice: String::new(),
+            rate: 1.0,
         };
         let got = r.backend.synthesize(&request, tx).await;
         assert!(matches!(got, Err(TtsError::Cancelled)), "{got:?}");

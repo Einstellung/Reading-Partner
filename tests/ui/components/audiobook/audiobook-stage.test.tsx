@@ -450,3 +450,40 @@ test("renders hands-free voice hint bar with live transcript", () => {
   const status = container.querySelector('[data-audiobook="voice-status"]');
   expect(status?.textContent).toContain("正在听：“为什么储蓄”");
 });
+
+test("renders loading and error/retry states when lecture is not ready yet", () => {
+  let retried = false;
+  const { container, rerender } = render(
+    <AudiobookStage
+      {...makeProps({
+        lecture: null,
+        bookTitle: "贸易战就是阶级战",
+        generating: true,
+        error: null,
+      })}
+    />,
+  );
+
+  expect(container.querySelector('[data-audiobook="stage"]')).not.toBeNull();
+  expect(container.querySelector('[data-audiobook="stage-loading"]')).not.toBeNull();
+  expect(container.textContent).toContain("贸易战就是阶级战");
+
+  rerender(
+    <AudiobookStage
+      {...makeProps({
+        lecture: null,
+        bookTitle: "贸易战就是阶级战",
+        generating: false,
+        error: "no default AI provider configured",
+        onRetry: () => {
+          retried = true;
+        },
+      })}
+    />,
+  );
+
+  expect(container.querySelector('[data-audiobook="stage-error"]')).not.toBeNull();
+  expect(container.textContent).toContain("no default AI provider configured");
+  fireEvent.click(container.querySelector('[data-audiobook-action="retry"]')!);
+  expect(retried).toBe(true);
+});

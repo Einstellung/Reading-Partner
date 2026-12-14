@@ -17,6 +17,7 @@
 
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { hasOnDeviceDictation } from "../../platform/app/platform";
+import { voiceArbiter, type VoiceArbiter, type VoiceLease } from "../../voice/arbiter";
 
 export type DictationEvent =
   // The tail that is not settled yet. Each one replaces the last in full — it is
@@ -191,15 +192,29 @@ const currentSources = new WeakMap<DictationBridge, NativeDictation>();
 class NativeDictation implements NativeDictationSource {
   private listener: { unregister(): Promise<void> } | null = null;
   private captureAudio = false;
+  private lease: VoiceLease | null = null;
 
   constructor(
     private readonly options: DictationOptions,
     private readonly bridge: DictationBridge,
+    private readonly arbiter: VoiceArbiter = voiceArbiter,
   ) {}
 
   async start(onEvent: (e: DictationEvent) => void): Promise<void> {
     currentSources.set(this.bridge, this);
     try {
+      const lease = await this.arbiter.acquire({
+        owner: "dictation",
+        mode: "dictation",
+        onPreempt: async () => {
+          await this.cancel();
+        },
+      });
+      if (!lease) {
+        throw new Error("Microphone is in use by an active voice call.");
+      }
+      this.lease = lease;
+      if (!this.isCurrent()) throw new Error("Dictation was superseded.");
       this.listener = await this.bridge.subscribe(VOICE_PLUGIN, DICTATION_EVENT, (e) => {
         if (this.listener && this.isCurrent()) onEvent(e);
       });
@@ -252,6 +267,9 @@ class NativeDictation implements NativeDictationSource {
     void this.listener?.unregister().catch(() => {});
     this.listener = null;
     if (this.isCurrent()) currentSources.delete(this.bridge);
+    const lease = this.lease;
+    this.lease = null;
+    void lease?.release();
   }
 }
 
@@ -259,8 +277,9 @@ class NativeDictation implements NativeDictationSource {
 export function createNativeDictation(
   options: DictationOptions,
   bridge: DictationBridge,
+  arbiter: VoiceArbiter = voiceArbiter,
 ): NativeDictationSource {
-  return new NativeDictation(options, bridge);
+  return new NativeDictation(options, bridge, arbiter);
 }
 
 const tauriBridge: DictationBridge = {

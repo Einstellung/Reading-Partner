@@ -23,6 +23,7 @@ const RATES = [1, 1.2, 1.5] as const;
 
 export function AudiobookStage({
   lecture,
+  bookTitle,
   open,
   minimized,
   playing,
@@ -32,10 +33,12 @@ export function AudiobookStage({
   qaTurns,
   qaBusy,
   generating,
+  error,
   voiceTranscript,
   voiceFeedback,
   companionSlot,
   onClose,
+  onRetry,
   onMinimize,
   onExpand,
   onPlayPause,
@@ -53,7 +56,98 @@ export function AudiobookStage({
   const tr = useAudiobookText();
   const demoVoiceChips = import.meta.env?.VITE_DEMO === "1" && Boolean(onVoiceUtterance);
 
-  if (!open || !lecture) return null;
+  if (!open) return null;
+
+  if (!lecture) {
+    if (minimized) return null;
+    const title = bookTitle?.trim() || tr("audiobook.stageLabel", "Lumen 讲书厅");
+    const showError = Boolean(error) && !generating;
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("audiobook.stageAria", `Lumen 讲书厅：${title}`, { title })}
+        data-audiobook="stage"
+        className={cn(
+          "fixed inset-0 flex flex-col bg-background text-foreground",
+          OVERLAY_Z.page,
+          OVERLAY_MOTION.page,
+        )}
+      >
+        <OverlayLayer />
+
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-card pt-safe-4 pr-safe-6 pb-3 pl-safe-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-accent-line">
+              <IconHeadphones size={18} />
+            </span>
+            <div className="min-w-0">
+              <span className="text-meta font-semibold uppercase tracking-wide text-accent-line">
+                {tr("audiobook.stageLabel", "Lumen 讲书厅")}
+              </span>
+              <h1 className="truncate text-headline font-semibold text-foreground">
+                {title}
+              </h1>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            data-audiobook-action="close"
+            aria-label={tr("audiobook.close", "关闭讲书厅")}
+          >
+            <IconClose size={16} />
+          </Button>
+        </header>
+
+        <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+          {showError ? (
+            <div data-audiobook="stage-error" className="flex flex-col items-center gap-4">
+              <p className="text-body font-medium text-foreground">
+                {tr("audiobook.loadErrorTitle", "讲书准备未能完成")}
+              </p>
+              <p className="text-ui text-muted-foreground">{error}</p>
+              <div className="flex items-center gap-2">
+                {onRetry && (
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="capsule"
+                    onClick={onRetry}
+                    data-audiobook-action="retry"
+                  >
+                    {tr("audiobook.retry", "重试备课")}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="capsule"
+                  onClick={onClose}
+                  data-audiobook-action="close-error"
+                >
+                  {tr("audiobook.close", "关闭")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div data-audiobook="stage-loading" className="flex flex-col items-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary text-accent-line animate-pulse">
+                <IconHeadphones size={22} />
+              </span>
+              <p className="text-body font-medium text-foreground">
+                {tr("audiobook.generating", "正在梳理全书脉络并准备第一幕…")}
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   if (minimized) {
     return (

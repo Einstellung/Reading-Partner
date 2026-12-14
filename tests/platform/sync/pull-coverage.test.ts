@@ -64,6 +64,8 @@ const NO_IN_MEMORY_STATE: Record<string, string> = {
     "after its own bytes, so a pull can add one but never change the one on screen",
   "visuals/": "the graphic reads its immutable first-frame PNG when it opens",
   "prep-": "a document's prep material is read when the document it belongs to opens",
+  "audiobook-":
+    "a book's lecture is read from disk when its lecture stage opens, and the store holds no cache between calls",
   "legion/ledger/":
     "a day's ledger is read when the fold pass runs and when somebody opens the dead letters, " +
     "and the file is append-only, so a pull can add a line but never change one (docs/55)",

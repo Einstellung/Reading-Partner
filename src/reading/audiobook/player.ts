@@ -1,4 +1,10 @@
 import { AbortError, throwIfAborted } from "../../platform/app/abort";
+import { hasNativeSpeech } from "../../platform/app/platform";
+import {
+  createNativeSpeakSentence,
+  prepareTextForSpeech,
+  type NativeTtsBridge,
+} from "./native-tts";
 import type { AudiobookCursor, AudiobookLecture } from "./types";
 
 export type AudiobookPlaybackRate = 1 | 1.2 | 1.5;
@@ -6,6 +12,8 @@ export type SpeakSentence = (text: string, rate: AudiobookPlaybackRate, signal: 
 
 interface SpeakerOptions {
   nativeSpeakSentence?: SpeakSentence;
+  nativeBridge?: NativeTtsBridge;
+  hasNativeSpeech?: () => boolean;
   silent?: boolean;
 }
 
@@ -91,13 +99,27 @@ export function createDefaultSpeakSentence(options: SpeakerOptions = {}): SpeakS
   if (options.silent || import.meta.env?.VITE_DEMO === "1") return cadence;
   if (options.nativeSpeakSentence) return options.nativeSpeakSentence;
 
+  const checkNative = options.hasNativeSpeech ?? hasNativeSpeech;
+  let nativeSpeak: SpeakSentence | null = null;
+
   return async (text, rate, signal) => {
     throwIfAborted(signal);
+    if (checkNative()) {
+      nativeSpeak ??= createNativeSpeakSentence(
+        options.nativeBridge ? { bridge: options.nativeBridge } : {},
+      );
+      await nativeSpeak(text, rate, signal);
+      return;
+    }
+
+    const prepared = prepareTextForSpeech(text);
+    if (!prepared) return;
+
     const synthesis = globalThis.speechSynthesis;
     const Utterance = globalThis.SpeechSynthesisUtterance;
     if (synthesis && typeof Utterance === "function") {
       try {
-        const utterance = new Utterance(text);
+        const utterance = new Utterance(prepared);
         utterance.rate = rate;
         await speakWithSynthesis(synthesis, utterance, signal);
         return;
@@ -105,7 +127,7 @@ export function createDefaultSpeakSentence(options: SpeakerOptions = {}): SpeakS
         throwIfAborted(signal);
       }
     }
-    await cadence(text, rate, signal);
+    await cadence(prepared, rate, signal);
   };
 }
 

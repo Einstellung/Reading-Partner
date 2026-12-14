@@ -116,6 +116,7 @@ test("the whole order, once, from the tombstone down to the files", async () => 
     `file annotations-${BOOK}.json`,
     `file supplements-${BOOK}.json`,
     `file threads-${BOOK}.json`,
+    `file audiobook-${BOOK}.json`,
     `file fulltext-${BOOK}.json`,
     `file pagination-${BOOK}.json`,
     `file figures-${BOOK}.json`,

@@ -156,6 +156,7 @@ impl TtsBackend for MossNanoBackend {
         if out.is_closed() {
             return Err(TtsError::Cancelled);
         }
+        let speed = (DEFAULT_SPEED * request.normalized_rate()).clamp(0.5, 2.0);
 
         match &self.mode {
             #[cfg(feature = "moss-nano")]
@@ -169,7 +170,7 @@ impl TtsBackend for MossNanoBackend {
                         .ok_or_else(|| TtsError::Engine("MOSS-Nano engine missing after load".into()))?;
                     let stats = entry
                         .engine
-                        .synthesize_streaming(&text, DEFAULT_SPEED, |samples| {
+                        .synthesize_streaming(&text, speed, |samples| {
                             if samples.is_empty() {
                                 return !out.is_closed();
                             }
@@ -190,7 +191,7 @@ impl TtsBackend for MossNanoBackend {
                     .active_dir()
                     .unwrap_or_else(|| models.root().to_path_buf());
                 let mut stream = link
-                    .synthesize_text_stream("moss-nano", &root, &text, DEFAULT_SPEED)
+                    .synthesize_text_stream("moss-nano", &root, &text, speed)
                     .await
                     .map_err(TtsError::Engine)?;
                 loop {

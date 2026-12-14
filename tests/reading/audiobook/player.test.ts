@@ -7,6 +7,12 @@ import {
   type AudiobookPlaybackRate,
   type SpeakSentence,
 } from "../../../src/reading/audiobook/player";
+import type { NativeSpeechEvent, NativeTtsBridge } from "../../../src/reading/audiobook/native-tts";
+import {
+  SPEAK_BEGIN,
+  SPEAK_CLOSE,
+  SPEAK_PUSH,
+} from "../../../src/soul/voice/conversation";
 import type { AudiobookAct, AudiobookCursor, AudiobookLecture } from "../../../src/reading/audiobook/types";
 
 function act(index: number, status: AudiobookAct["status"], ...texts: string[]): AudiobookAct {
@@ -379,6 +385,14 @@ test("the default speaker applies Web Speech rate and cancels speech on abort", 
     expect(cancelled).toBe(1);
     expect(spoken[1].onend).toBeNull();
     expect(spoken[1].onerror).toBeNull();
+
+    // Non-native fallback prepares text and strips [p.42] citations.
+    const citedSpeak = createDefaultSpeakSentence({ hasNativeSpeech: () => false });
+    const third = new AbortController();
+    const citedComplete = citedSpeak("Look at this [p.42].", 1, third.signal);
+    expect(spoken[2]).toMatchObject({ text: "Look at this.", rate: 1 });
+    spoken[2].onend?.();
+    await citedComplete;
   } finally {
     for (const [i, [key]] of replacements.entries()) {
       const original = originals[i];
@@ -386,4 +400,52 @@ test("the default speaker applies Web Speech rate and cancels speech on abort", 
       else Reflect.deleteProperty(globalThis, key);
     }
   }
+});
+
+test("createDefaultSpeakSentence routes native hosts through plugin:voice and propagates errors", async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  let listener: ((event: NativeSpeechEvent) => void) | null = null;
+  let shouldFailBegin = false;
+
+  const nativeBridge: NativeTtsBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args });
+      if (command === SPEAK_BEGIN) {
+        if (shouldFailBegin) throw new Error("MOSS-Nano voice is not downloaded yet.");
+        return 1 as T;
+      }
+      if (command === SPEAK_CLOSE) {
+        queueMicrotask(() => {
+          listener?.({ kind: "speaking", value: 1 });
+          listener?.({ kind: "speaking", value: 0, reason: "done" });
+        });
+      }
+      return undefined as T;
+    },
+    async subscribe(_plugin, _event, cb) {
+      listener = cb;
+      return {
+        async unregister() {
+          listener = null;
+        },
+      };
+    },
+  };
+
+  const speak = createDefaultSpeakSentence({
+    hasNativeSpeech: () => true,
+    nativeBridge,
+  });
+
+  await speak("核心论点 [p.10]。", 1.5, new AbortController().signal);
+  expect(calls).toEqual([
+    { command: SPEAK_BEGIN, args: { rate: 1.5 } },
+    { command: SPEAK_PUSH, args: { text: "核心论点。" } },
+    { command: SPEAK_CLOSE, args: undefined },
+  ]);
+
+  shouldFailBegin = true;
+  await expect(
+    speak("第二句。", 1, new AbortController().signal),
+  ).rejects.toThrow("MOSS-Nano voice is not downloaded yet.");
 });

@@ -185,6 +185,9 @@ final class AudioFront {
     /// never handed to a caller who wants the other.
     private var harnessBuilt = false
     private var harnessMixer: AVAudioMixerNode?
+    /// True when this stack was built for standalone speech output without a
+    /// microphone (`.playback` + `.spokenAudio` on iOS, no `inputNode` touch).
+    private var playbackOnlyBuilt = false
 
     /// Set by the bench only, to run one leg of the echo experiment with the
     /// voice-processing unit off (docs/33). Nothing in the app writes it; a hold
@@ -559,6 +562,43 @@ final class AudioFront {
         return Opened(engine: engine, format: format, player: node)
     }
 
+    /// Standalone playback stack: `.playback` + `.spokenAudio` on iOS, no
+    /// `inputNode` access, no microphone indicator or Bluetooth HFP downgrade.
+    private func openPlaybackOnlyLocked() throws -> Speaker {
+        teardownLocked()
+
+        #if os(iOS)
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try session.setCategory(.playback, mode: .spokenAudio, options: [])
+                try session.setActive(true)
+            } catch {
+                throw DictationError(
+                    "The playback audio session would not start: \(DictationError.describe(error))")
+            }
+        #endif
+        sessionActive = true
+
+        let engine = AVAudioEngine()
+        self.engine = engine
+        let node = AVAudioPlayerNode()
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: SpeechOut.playbackFormat)
+        engine.prepare()
+        player = node
+        playbackOnlyBuilt = true
+
+        do {
+            try startLocked(engine)
+        } catch {
+            teardownLocked()
+            throw error
+        }
+
+        NSLog("RP-SPEECH front built playback-only")
+        return Speaker(engine: engine, player: node)
+    }
+
     /// Whether the stack standing now is the bench's. ConversationRun asks, to
     /// keep its own no-input-route check off a stack that never has one.
     var isHarnessStack: Bool {
@@ -590,6 +630,12 @@ final class AudioFront {
             }
             speakerHeld = true
             return Speaker(engine: engine, player: player)
+        }
+
+        if !VoiceHarness.shared.isArmed {
+            let speaker = try openPlaybackOnlyLocked()
+            speakerHeld = true
+            return speaker
         }
 
         let timing = TimingLog()
@@ -735,7 +781,7 @@ final class AudioFront {
                 center.addObserver(
                     forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
                 ) { [weak self] _ in
-                    self?.lose("the app left the screen")
+                    self?.loseIfBackgroundTakesMicrophone()
                 })
         #elseif os(macOS)
             let center = NSWorkspace.shared.notificationCenter
@@ -765,13 +811,23 @@ final class AudioFront {
     /// legitimately empty for part of that. By the time this runs, whoever was
     /// building has finished and the route is whatever it settled on.
     #if os(iOS)
+        private func loseIfBackgroundTakesMicrophone() {
+            lifecycleQueue.async { [weak self] in
+                guard let self = self else { return }
+                self.lock.lock()
+                defer { self.lock.unlock() }
+                guard !self.playbackOnlyBuilt else { return }
+                self.loseLocked("the app left the screen")
+            }
+        }
+
         private func loseIfInputRouteWentAway() {
             lifecycleQueue.async { [weak self] in
                 guard let self = self else { return }
                 self.lock.lock()
                 defer { self.lock.unlock() }
-                // A bench stack runs under `.playback`, which has no input route at all.
-                guard !self.harnessBuilt,
+                // A bench or playback-only stack runs under `.playback`, which has no input route at all.
+                guard !self.harnessBuilt, !self.playbackOnlyBuilt,
                     AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
                 else { return }
                 self.loseLocked("the input route went away")
@@ -1063,6 +1119,7 @@ final class AudioFront {
             VoiceHarness.shared.stopFeeding()
         }
         harnessBuilt = false
+        playbackOnlyBuilt = false
         harnessMixer = nil
         player = nil
         speakerHeld = false

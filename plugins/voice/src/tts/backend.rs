@@ -15,6 +15,19 @@ pub struct SpeechRequest {
     /// Backend-specific voice name (a Kokoro voice id). Empty takes the
     /// backend's default.
     pub voice: String,
+    /// Relative speaking rate (`1.0` = normal, `1.2`, `1.5`, etc.).
+    pub rate: f32,
+}
+
+impl SpeechRequest {
+    /// Clamped, finite playback rate with `1.0` fallback.
+    pub fn normalized_rate(&self) -> f32 {
+        if self.rate.is_finite() && self.rate > 0.0 {
+            self.rate.clamp(0.5, 2.0)
+        } else {
+            1.0
+        }
+    }
 }
 
 /// A vendor. Implementations own their wire protocol and nothing else — no

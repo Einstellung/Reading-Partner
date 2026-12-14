@@ -206,6 +206,8 @@ const LAYER: Record<string, Layer> = {
   // door. Its own node because it reads soul/voice/front, which reads
   // soul/voice.
   "soul/voice/live": "capability",
+  // Unified device audio channel arbitration and playback primitives (docs/companion/1036).
+  voice: "capability",
   // Turning raw material into usable material (docs/85), grouped by what is
   // done to it rather than by who asks: the secretary, reading and the meals
   // line are all callers, and nothing here knows any of them. Siblings may use
@@ -249,6 +251,7 @@ const LAYER: Record<string, Layer> = {
   "visuals/frame": "domain",
   "visuals/precheck": "domain",
   "visuals/guide": "domain",
+  "radio-station": "domain",
   reading: "domain",
   "reading/audiobook": "domain",
   "reading/chapters": "domain",

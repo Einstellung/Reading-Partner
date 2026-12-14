@@ -17,7 +17,10 @@ import {
   type AudiobookQaTurn,
   type AudiobookQuestionInput,
 } from "../../../reading/audiobook";
+import { hasNativeSpeech } from "../../../platform/app/platform";
+import { createDuplexInput } from "../../../radio-station";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
+import { voiceArbiter, type VoiceLease } from "../../../voice";
 import type { AudiobookStageProps } from "./types";
 
 export interface UseAudiobookControllerArgs {
@@ -47,6 +50,7 @@ const noop = () => {};
 const closedController: AudiobookController = {
   stageProps: {
     lecture: null,
+    bookTitle: "",
     open: false,
     minimized: false,
     playing: false,
@@ -56,9 +60,11 @@ const closedController: AudiobookController = {
     qaTurns: [],
     qaBusy: false,
     generating: false,
+    error: null,
     voiceTranscript: null,
     voiceFeedback: null,
     onClose: noop,
+    onRetry: noop,
     onMinimize: noop,
     onExpand: noop,
     onPlayPause: noop,
@@ -143,9 +149,111 @@ function startBookSession(
   let voiceFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   let request = 0;
   let lectureRevision = 0;
+  let loadError: string | null = null;
+  let lastFocus: string | undefined;
   let qa: QaSession | undefined;
   let generation: { abort: AbortController; focus?: string; loaded: boolean } | undefined;
+  let radioLease: VoiceLease | null = null;
+  let leaseToken = 0;
   const pendingStars = new Map<string, { count: number; persisted?: boolean }>();
+
+  function releasePlaybackLease(): void {
+    leaseToken += 1;
+    const held = radioLease;
+    radioLease = null;
+    void held?.release();
+  }
+
+  function duplexDesired(): boolean {
+    return (
+      !disposed &&
+      open &&
+      !minimized &&
+      micActive &&
+      hasNativeSpeech() &&
+      import.meta.env?.VITE_DEMO !== "1"
+    );
+  }
+
+  const duplexInput = createDuplexInput({
+    onPartial: (text) => {
+      if (disposed) return;
+      voiceTranscript = text || null;
+      emit();
+    },
+    onBargeIn: () => {
+      if (!disposed && wantsPlayback(player.getSnapshot())) {
+        player.pause();
+      }
+    },
+    onUtterance: (text) => {
+      onVoiceUtterance(text);
+    },
+    onStateChange: (running) => {
+      if (!running && !disposed) {
+        syncPlaybackLease();
+      }
+    },
+    onError: (error) => {
+      reportError(error);
+    },
+  });
+
+  function syncPlaybackLease(): void {
+    if (disposed || duplexInput.isRunning()) return;
+    if (wantsPlayback(player.getSnapshot())) {
+      if (!radioLease?.active) {
+        const token = ++leaseToken;
+        void voiceArbiter
+          .acquire({
+            owner: "radio",
+            mode: "playback",
+            onPreempt: () => {
+              radioLease = null;
+              leaseToken += 1;
+              if (!disposed) player.pause();
+            },
+          })
+          .then((acquired) => {
+            if (
+              disposed ||
+              token !== leaseToken ||
+              !wantsPlayback(player.getSnapshot()) ||
+              duplexInput.isRunning()
+            ) {
+              void acquired?.release();
+              return;
+            }
+            if (!acquired) {
+              player.pause();
+              reportError(new Error("Audio channel is busy."));
+              return;
+            }
+            radioLease = acquired;
+          });
+      }
+    } else {
+      releasePlaybackLease();
+    }
+  }
+
+  function syncChannelState(): void {
+    if (disposed) return;
+    if (duplexDesired()) {
+      if (!duplexInput.isRunning()) {
+        releasePlaybackLease();
+        void duplexInput.start();
+      }
+      return;
+    }
+    if (duplexInput.isRunning()) {
+      void duplexInput.stop().then(() => {
+        if (!disposed) syncPlaybackLease();
+      });
+      return;
+    }
+    syncPlaybackLease();
+  }
 
   function setTransientFeedback(message: string | null): void {
     if (voiceFeedbackTimer !== null) {
@@ -180,6 +288,7 @@ function startBookSession(
       deskConfig,
       stageProps: {
         lecture,
+        bookTitle: readArgs().bookTitle,
         open,
         minimized,
         playing: wantsPlayback(snapshot),
@@ -189,11 +298,13 @@ function startBookSession(
         qaTurns: qa?.turns ?? [],
         qaBusy: Boolean(qa?.answer || qa?.pin),
         generating: Boolean(generation),
+        error: loadError,
         voiceTranscript,
         voiceFeedback,
         ...actions,
       },
     });
+    syncChannelState();
   }
 
   function cancelGeneration(): void {
@@ -214,11 +325,14 @@ function startBookSession(
     request++;
     open = false;
     minimized = false;
+    loadError = null;
     voiceTranscript = null;
     setTransientFeedback(null);
     cancelGeneration();
     cancelQa();
     player.pause();
+    releasePlaybackLease();
+    void duplexInput.stop();
     setCallNarrating(false);
     emit();
   }
@@ -282,7 +396,10 @@ function startBookSession(
       }, () => {});
       onUpdate(await done);
     } catch (error) {
-      if (generation === run) reportError(error);
+      if (generation === run) {
+        loadError = error instanceof Error ? error.message : String(error);
+        reportError(error);
+      }
     } finally {
       if (generation === run) {
         generation = undefined;
@@ -301,6 +418,8 @@ function startBookSession(
     if (disposed) return;
     const id = ++request;
     const focus = focusPrompt?.trim() || undefined;
+    lastFocus = focus;
+    loadError = null;
     open = true;
     minimized = false;
     emit();
@@ -532,6 +651,9 @@ function startBookSession(
   const deskConfig = { enabled: true, isEpub: true, onStartLecture: openLecture };
   const actions = {
     onClose,
+    onRetry: () => {
+      if (!disposed) void openLecture(lastFocus);
+    },
     onMinimize: () => {
       if (!open || disposed) return;
       minimized = true;
@@ -614,6 +736,8 @@ function startBookSession(
     cancelQa();
     detach();
     player.pause();
+    releasePlaybackLease();
+    void duplexInput.stop();
     unsubscribe();
     player.dispose();
     setCallNarrating(false);

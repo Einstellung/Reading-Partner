@@ -238,6 +238,7 @@ export default function App() {
   // event log, its outline. `docId` is the bytes on screen, which is the book or
   // one of its supplements. Both null in the library.
   const bookIdRef = useRef<string | null>(null);
+  const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const docIdRef = useRef<string | null>(null);
   // The name of the document on screen, for the handlers that have to name it in
   // a sentence and must stay stable across renders (the reader pane is memoized
@@ -573,7 +574,7 @@ export default function App() {
   const audiobook = useAudiobookController({
     enabled: gates.audiobook,
     isEpub,
-    bookId: bookIdRef.current,
+    bookId: activeBookId,
     bookTitle: title ?? docNameRef.current ?? "",
     onNavigatePage: (page) => {
       void (async () => {
@@ -895,6 +896,7 @@ export default function App() {
       readerNotReady: () => setViewReady(false),
       takeSession: (bookId) => {
         bookIdRef.current = bookId;
+        setActiveBookId(bookId);
       },
       takeDoc: (id, name, buffer) => {
         docIdRef.current = id;
@@ -908,6 +910,7 @@ export default function App() {
       },
       releaseBook: () => {
         bookIdRef.current = null;
+        setActiveBookId(null);
         docIdRef.current = null;
         setDocId(null);
         setSupplements([]);

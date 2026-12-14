@@ -81,6 +81,7 @@ test("the local paths cover the synced ones, the caches and the blob", () => {
     // supplements themselves are books and are deleted as books (delete-book.ts).
     `supplements-${BOOK}.json`,
     `threads-${BOOK}.json`,
+    `audiobook-${BOOK}.json`,
     `fulltext-${BOOK}.json`,
     `pagination-${BOOK}.json`,
     `figures-${BOOK}.json`,

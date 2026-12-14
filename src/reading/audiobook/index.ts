@@ -60,6 +60,23 @@ export {
 } from "./player";
 
 export {
+  SPEECH_EVENT,
+  createNativeSpeakSentence,
+  prepareTextForSpeech,
+  type NativeSpeakOptions,
+  type NativeSpeechEvent,
+  type NativeTtsBridge,
+} from "./native-tts";
+
+export {
+  createAudiobookProgram,
+  cursorToSegmentIndex,
+  segmentIndexToCursor,
+  type AudiobookProgramOptions,
+  type AudiobookSegmentMeta,
+} from "./program";
+
+export {
   AUDIOBOOK_TOOL_PROMPT,
   START_AUDIOBOOK_TOOL,
   buildAudiobookTools,

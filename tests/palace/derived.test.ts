@@ -34,6 +34,7 @@ import {
 } from "../../src/reading/covers/cover-cache";
 import { figuresFile } from "../../src/reading/figures/store";
 import { fulltextFile } from "../../src/fulltext/store";
+import { audiobookFile } from "../../src/reading/audiobook/store";
 import { libraryBookPath } from "../../src/platform/app/library";
 import { paginationFile } from "../../src/reading/epub/pagination-store";
 
@@ -119,6 +120,7 @@ test("the paths the domain builds resolve to the row that restates them", () => 
     [coverImagePath(BOOK), "cover-image"],
     [coverMetaPath(BOOK), "cover-meta"],
     [coverFailurePath(BOOK), "cover-failure"],
+    [audiobookFile(BOOK), "audiobook-lecture"],
   ];
   for (const [path, kind] of cases) {
     const hit = resolvePalace(path);

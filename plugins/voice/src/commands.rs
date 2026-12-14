@@ -172,9 +172,9 @@ pub(crate) async fn speech_report<R: Runtime>(app: AppHandle<R>) -> Result<Speec
 
 /// Open a turn and answer with its number. Whatever was still speaking stops.
 #[command]
-pub(crate) async fn speak_begin<R: Runtime>(app: AppHandle<R>) -> Result<u64> {
-    crate::harness::mark("speak-begin", serde_json::json!({}));
-    let utterance = app.state::<SpeechSession>().begin().await?;
+pub(crate) async fn speak_begin<R: Runtime>(app: AppHandle<R>, rate: Option<f32>) -> Result<u64> {
+    crate::harness::mark("speak-begin", serde_json::json!({ "rate": rate }));
+    let utterance = app.state::<SpeechSession>().begin_with_rate(rate).await?;
     crate::harness::mark("speak-begun", serde_json::json!({ "utterance": utterance }));
     Ok(utterance)
 }

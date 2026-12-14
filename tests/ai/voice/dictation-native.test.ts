@@ -11,13 +11,16 @@
 //
 // Run: bun test tests/ai/voice/dictation-native.test.ts
 
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import {
   createNativeDictation,
   releaseDictationMicrophone,
   type DictationBridge,
   type DictationEvent,
 } from "../../../src/ai/voice/dictation";
+import { resetVoiceArbiter, voiceArbiter } from "../../../src/voice/arbiter";
+
+afterEach(resetVoiceArbiter);
 
 interface Call {
   command: string;
@@ -240,4 +243,31 @@ test("a release that the host rejects is swallowed", async () => {
   // It runs in an unmount cleanup, where a rejection has nowhere to go and would
   // surface as an unhandled promise instead.
   await releaseDictationMicrophone(b.it);
+});
+
+test("dictation refuses to start during a live call and preempts radio playback", async () => {
+  const callLease = await voiceArbiter.acquire({ owner: "call", mode: "duplex" });
+  const b1 = bridge();
+  await expect(createNativeDictation({}, b1.it).start(() => {})).rejects.toThrow(
+    "Microphone is in use by an active voice call.",
+  );
+  expect(b1.calls).toEqual([]);
+  await callLease!.release();
+
+  let radioPreempted = 0;
+  await voiceArbiter.acquire({
+    owner: "radio",
+    mode: "playback",
+    onPreempt: () => {
+      radioPreempted += 1;
+    },
+  });
+  const b2 = bridge({ "plugin:voice|stop_dictation": { transcript: "你好" } });
+  const source = createNativeDictation({}, b2.it);
+  await source.start(() => {});
+  expect(radioPreempted).toBe(1);
+  expect(voiceArbiter.current()).toEqual({ owner: "dictation", mode: "dictation" });
+
+  expect(await source.stop()).toBe("你好");
+  expect(voiceArbiter.current()).toBeNull();
 });

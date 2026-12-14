@@ -10,6 +10,7 @@
 
 import { afterEach, expect, test } from "bun:test";
 import { nativeCallHeld, resetNativeCall } from "../../../src/ai/voice/call-signal";
+import { voiceArbiter } from "../../../src/voice/arbiter";
 import {
   EMPTY_CONVERSATION,
   applyConversationEvent,
@@ -179,6 +180,33 @@ test("events reach the callback the start registered", async () => {
 
   b.fire({ kind: "level", turn: 1, value: 0.4 });
   expect(seen).toEqual([{ kind: "level", turn: 1, value: 0.4 }]);
+});
+
+test("starting a call preempts active radio playback before invoking start_conversation", async () => {
+  const order: string[] = [];
+  await voiceArbiter.acquire({
+    owner: "radio",
+    mode: "playback",
+    onPreempt: async () => {
+      await Promise.resolve();
+      order.push("radio-preempted");
+    },
+  });
+
+  const b = bridge();
+  const rawInvoke = b.it.invoke.bind(b.it);
+  b.it.invoke = async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+    order.push(command);
+    return rawInvoke<T>(command, args);
+  };
+
+  const call = createNativeConversation({}, b.it);
+  await call.start(() => {});
+
+  expect(order).toEqual(["radio-preempted", "plugin:voice|start_conversation"]);
+  expect(voiceArbiter.current()).toEqual({ owner: "call", mode: "duplex" });
+  await call.stop();
+  expect(voiceArbiter.current()).toBeNull();
 });
 
 // --- the reducer ------------------------------------------------------------

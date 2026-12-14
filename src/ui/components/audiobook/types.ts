@@ -110,6 +110,7 @@ export interface AudiobookLecture {
 
 export interface AudiobookStageProps {
   lecture: AudiobookLecture | null;
+  bookTitle?: string;
   open: boolean;
   minimized: boolean;
   playing: boolean;
@@ -119,10 +120,12 @@ export interface AudiobookStageProps {
   qaTurns: AudiobookQaTurn[];
   qaBusy: boolean;
   generating: boolean;
+  error?: string | null;
   voiceTranscript?: string | null;
   voiceFeedback?: string | null;
   companionSlot?: ReactNode;
   onClose: () => void;
+  onRetry?: () => void;
   onMinimize: () => void;
   onExpand: () => void;
   onPlayPause: () => void;

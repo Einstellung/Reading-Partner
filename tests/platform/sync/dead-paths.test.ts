@@ -122,6 +122,7 @@ test("the paths one book owns are named in one place", () => {
     "annotations-h1.json",
     "supplements-h1.json",
     "threads-h1.json",
+    "audiobook-h1.json",
     "pagination-h1.json",
   ]);
   expect(dirs).toEqual(["prep-h1/"]);

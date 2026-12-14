@@ -30,8 +30,20 @@
 
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { joinSpeech } from "../../ai/voice/dictation";
-import { holdNativeCall } from "../../ai/voice/call-signal";
 import { hasNativeSpeech } from "../../platform/app/platform";
+import {
+  voiceArbiter,
+  type VoiceArbiter,
+  type VoiceLease,
+  type VoiceLeaseOwner,
+} from "../../voice/arbiter";
+import {
+  SPEAK_BEGIN,
+  SPEAK_CLOSE,
+  SPEAK_PUSH,
+  SPEAK_STOP,
+  VOICE_PLUGIN,
+} from "../../voice/playback";
 
 // --- the events -------------------------------------------------------------
 
@@ -335,16 +347,12 @@ export function applyConversationEvent(
 
 // --- the host's side --------------------------------------------------------
 
-export const VOICE_PLUGIN = "voice";
+export { SPEAK_BEGIN, SPEAK_CLOSE, SPEAK_PUSH, SPEAK_STOP, VOICE_PLUGIN };
 export const CONVERSATION_EVENT = "conversation";
 
 export const START_CONVERSATION = "plugin:voice|start_conversation";
 export const STOP_CONVERSATION = "plugin:voice|stop_conversation";
 export const SET_SPEECH_VOLUME = "plugin:voice|set_speech_volume";
-export const SPEAK_BEGIN = "plugin:voice|speak_begin";
-export const SPEAK_PUSH = "plugin:voice|speak_push";
-export const SPEAK_CLOSE = "plugin:voice|speak_close";
-export const SPEAK_STOP = "plugin:voice|speak_stop";
 /** Make the program's cue lines for a language ahead of need (front/filler.ts). */
 export const PRIME_SPEECH_CUES = "plugin:voice|prime_speech_cues";
 /** Say one cue line as a turn of its own; answers the turn's number. */
@@ -365,6 +373,8 @@ export interface ConversationOptions {
   contextualStrings?: string[];
   /** Include the utterance's raw WAV as base64 at its confirmed endpoint. */
   captureAudio?: boolean;
+  /** Voice arbiter lease owner; defaults to `"call"`. */
+  owner?: VoiceLeaseOwner;
 }
 
 // The commands and the one subscription as parameters rather than imports, for
@@ -399,18 +409,27 @@ export interface ConversationSource {
 
 class NativeConversation implements ConversationSource {
   private listener: { unregister(): Promise<void> } | null = null;
-  // Held from before the start is invoked until the stop has answered, so a
-  // hold bar torn down meanwhile leaves the microphone to the call
-  // (ai/voice/call-signal.ts).
-  private line: (() => void) | null = null;
+  private lease: VoiceLease | null = null;
 
   constructor(
     private readonly options: ConversationOptions,
     private readonly bridge: ConversationBridge,
+    private readonly arbiter: VoiceArbiter = voiceArbiter,
   ) {}
 
   async start(onEvent: (e: ConversationEvent) => void): Promise<void> {
-    this.line ??= holdNativeCall();
+    const owner = this.options.owner ?? "call";
+    const lease = await this.arbiter.acquire({
+      owner,
+      mode: "duplex",
+      onPreempt: () => {
+        void this.stop().catch(() => {});
+      },
+    });
+    if (!lease) {
+      throw new Error("Voice channel is busy.");
+    }
+    this.lease = lease;
     try {
       this.listener = await this.bridge.subscribe(VOICE_PLUGIN, CONVERSATION_EVENT, onEvent);
       await this.bridge.invoke<void>(START_CONVERSATION, {
@@ -455,8 +474,9 @@ class NativeConversation implements ConversationSource {
   private drop(): void {
     void this.listener?.unregister().catch(() => {});
     this.listener = null;
-    this.line?.();
-    this.line = null;
+    const lease = this.lease;
+    this.lease = null;
+    void lease?.release();
   }
 }
 
@@ -464,8 +484,9 @@ class NativeConversation implements ConversationSource {
 export function createNativeConversation(
   options: ConversationOptions,
   bridge: ConversationBridge,
+  arbiter: VoiceArbiter = voiceArbiter,
 ): ConversationSource {
-  return new NativeConversation(options, bridge);
+  return new NativeConversation(options, bridge, arbiter);
 }
 
 const tauriBridge: ConversationBridge = {

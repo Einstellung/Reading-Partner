@@ -6,6 +6,7 @@ import {
   resetCallHost,
   setCallNarrating,
 } from "../../../../src/soul/voice/live/call-host";
+import { resetVoiceArbiter, voiceArbiter } from "../../../../src/voice";
 import { useDom } from "../../../support/dom";
 
 const { act, cleanup, fireEvent, render, renderHook, waitFor } = await useDom();
@@ -117,11 +118,15 @@ function mockPlayback() {
   return speak;
 }
 
-beforeEach(resetCallHost);
+beforeEach(() => {
+  resetCallHost();
+  resetVoiceArbiter();
+});
 
 afterEach(() => {
   cleanup();
   resetCallHost();
+  resetVoiceArbiter();
   mock.restore();
 });
 
@@ -419,4 +424,27 @@ test("hands-free voice utterances open Q&A on questions, control playback, and a
   });
   expect(result.current.stageProps.lecture?.pinnedQas).toEqual([pin]);
   expect(result.current.stageProps.lecture?.cursor).toMatchObject({ actIndex: 1, sentenceIndex: 1 });
+});
+
+test("pauses active lecture playback when voiceArbiter is preempted by dictation", async () => {
+  const lecture = lectureFixture();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  mockPlayback();
+
+  const { result } = mountController();
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+  expect(result.current.stageProps.playing).toBe(true);
+
+  await waitFor(() => expect(voiceArbiter.current()).toEqual({ owner: "radio", mode: "playback" }));
+
+  const dictation = await act(async () =>
+    voiceArbiter.acquire({ owner: "dictation", mode: "dictation" }),
+  );
+  expect(dictation).not.toBeNull();
+  expect(result.current.stageProps.playing).toBe(false);
+  await act(async () => {
+    await dictation!.release();
+  });
 });

@@ -187,14 +187,24 @@ impl SpeechSession {
     /// the last turn; letting the old audio run under the new one would speak
     /// two answers at once.
     pub async fn begin(&self) -> Result<u64> {
+        self.begin_with_rate(None).await
+    }
+
+    /// Open a turn with an optional relative speaking rate (`0.5..=2.0`).
+    pub async fn begin_with_rate(&self, rate: Option<f32>) -> Result<u64> {
         let backend = self.vendor()?;
         let mut turn = self.turn.lock().await;
-        Ok(self.open(&mut turn, backend).await)
+        Ok(self.open(&mut turn, backend, rate).await)
     }
 
     /// `begin` with the turn lock already held, so that a cue can open, fill
     /// and close its turn without another command landing in between.
-    async fn open(&self, turn: &mut Option<Turn>, backend: Arc<dyn TtsBackend>) -> u64 {
+    async fn open(
+        &self,
+        turn: &mut Option<Turn>,
+        backend: Arc<dyn TtsBackend>,
+        rate: Option<f32>,
+    ) -> u64 {
         if let Some(previous) = turn.take() {
             // A player that will not stop does not stop a turn from opening. The
             // new turn's first sentence is refused for as long as the old tail
@@ -212,6 +222,10 @@ impl SpeechSession {
         let (events, timeline) = mpsc::unbounded_channel();
         crate::harness::watch_relay(timeline);
         let mut config = self.config.clone();
+        config.rate = rate
+            .filter(|r| r.is_finite() && *r > 0.0)
+            .map(|r| r.clamp(0.5, 2.0))
+            .unwrap_or(1.0);
         if let Some(most) = backend.max_in_flight() {
             config.concurrency = config.concurrency.min(most.max(1));
         }
@@ -254,6 +268,7 @@ impl SpeechSession {
                 let request = SpeechRequest {
                     text: cue.text.to_string(),
                     voice: key.voice.clone(),
+                    rate: 1.0,
                 };
                 let audio = cues::make(
                     backend.as_ref(),
@@ -283,7 +298,7 @@ impl SpeechSession {
             .cues
             .get(cue.id, &self.cue_key(backend.as_ref(), cue.text));
         let mut turn = self.turn.lock().await;
-        let utterance = self.open(&mut turn, backend).await;
+        let utterance = self.open(&mut turn, backend, None).await;
         let open = turn.as_ref().expect("the turn just opened");
         crate::harness::mark(
             "cue",
@@ -397,6 +412,7 @@ mod tests {
         cancelled: Arc<AtomicUsize>,
         /// Answers `max_in_flight` with one, the way an on-device engine does.
         serial: bool,
+        rates: Arc<StdMutex<Vec<f32>>>,
     }
 
     struct Cancelled(Arc<AtomicUsize>, bool);
@@ -432,6 +448,7 @@ mod tests {
             out: mpsc::Sender<Vec<u8>>,
         ) -> std::result::Result<(), TtsError> {
             self.started.fetch_add(1, Ordering::SeqCst);
+            self.rates.lock().unwrap().push(request.rate);
             let mut guard = Cancelled(self.cancelled.clone(), false);
             if request.text.starts_with("slow") {
                 tokio::time::sleep(Duration::from_millis(SLOW_MS)).await;
@@ -983,5 +1000,35 @@ mod tests {
         assert_eq!(started.load(Ordering::SeqCst), 1);
         session.stop().await.unwrap();
         assert!(stage.player_for(utterance).sentences().is_empty());
+    }
+
+    #[tokio::test]
+    async fn begin_with_rate_forwards_clamped_rate_and_begin_defaults_to_one() {
+        let stage = Arc::new(Stage::default());
+        let backend = Arc::new(Fake::default());
+        let rates = backend.rates.clone();
+        let session = session_with(stage.clone(), backend);
+
+        let u1 = session.begin_with_rate(Some(1.5)).await.unwrap();
+        session.push("first".to_string()).await.unwrap();
+        session.close().await.unwrap();
+        assert!(until(|| stage.player_for(u1).sentences().len() == 1).await);
+
+        let u2 = session.begin().await.unwrap();
+        session.push("second".to_string()).await.unwrap();
+        session.close().await.unwrap();
+        assert!(until(|| stage.player_for(u2).sentences().len() == 1).await);
+
+        let u3 = session.begin_with_rate(Some(5.0)).await.unwrap();
+        session.push("third".to_string()).await.unwrap();
+        session.close().await.unwrap();
+        assert!(until(|| stage.player_for(u3).sentences().len() == 1).await);
+
+        let u4 = session.begin_with_rate(Some(f32::NAN)).await.unwrap();
+        session.push("fourth".to_string()).await.unwrap();
+        session.close().await.unwrap();
+        assert!(until(|| stage.player_for(u4).sentences().len() == 1).await);
+
+        assert_eq!(*rates.lock().unwrap(), vec![1.5, 1.0, 2.0, 1.0]);
     }
 }

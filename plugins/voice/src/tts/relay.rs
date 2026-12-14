@@ -51,6 +51,7 @@ pub struct RelayConfig {
     /// audio arrives in about 70 ms at the vendor's RTF.
     pub min_chunk_ms: f64,
     pub voice: String,
+    pub rate: f32,
     pub trim: TrimConfig,
 }
 
@@ -63,6 +64,7 @@ impl Default for RelayConfig {
             busy_grace_ms: 1000.0,
             min_chunk_ms: 200.0,
             voice: String::new(),
+            rate: 1.0,
             trim: TrimConfig::default(),
         }
     }
@@ -460,6 +462,7 @@ async fn run(
             let events_for_task = events.clone();
             let pieces_for_task = pieces_tx.clone();
             let voice = config.voice.clone();
+            let rate = config.rate;
             let trim = config.trim;
             inflight.spawn(async move {
                 let result = synthesize_one(
@@ -467,6 +470,7 @@ async fn run(
                     SpeechRequest {
                         text: job.text,
                         voice,
+                        rate,
                     },
                     format,
                     trim,
