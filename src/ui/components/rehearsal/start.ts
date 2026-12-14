@@ -6,7 +6,7 @@
 // is a run (reading/rehearsal) — no on-device dictation on this machine is an
 // ordinary state, and never a reason to refuse to put the note on screen.
 
-import type { GlossarySource } from "../../../ai/voice/glossary";
+import type { GlossarySource } from "../../../voice/glossary";
 import { createTranscriptSource, type TranscriptSource } from "../../../reading/rehearsal";
 
 // The talk's name and whatever proper names the caller can give in advance go in

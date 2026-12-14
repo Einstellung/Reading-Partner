@@ -7,7 +7,7 @@ import { clampThinkingLevel, normalizeContext, type Api, type Model, type ModelT
 import { providerCallSetup, type CallSetup } from "../../../ai/call-setup";
 import { GPT_63_ASTRA, providers, resolveCall, toPiMessages } from "../../../ai/providers";
 import type { ProviderId } from "../../../ai/auth/provider-ids";
-import { createSpokenReply, SPOKEN_REPLY_INSTRUCTION } from "../../../ai/voice/spoken-reply";
+import { createSpokenReply, SPOKEN_REPLY_INSTRUCTION } from "../../../voice/spoken-reply";
 import { loadSettings, type Settings } from "../../../platform/app/settings";
 import type { AgentTool } from "../../../legion/durable/contract";
 import type { VoiceInputPart } from "../voice-session";

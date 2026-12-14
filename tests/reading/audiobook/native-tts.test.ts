@@ -12,7 +12,7 @@ import {
   SPEAK_PUSH,
   SPEAK_STOP,
   VOICE_PLUGIN,
-} from "../../../src/soul/voice/conversation";
+} from "../../../src/voice/conversation";
 
 function fakeBridge(options: {
   onBegin?: (args?: Record<string, unknown>) => Promise<number>;

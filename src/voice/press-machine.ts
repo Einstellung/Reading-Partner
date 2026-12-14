@@ -8,7 +8,7 @@
 //
 // The component keeps pointer binding, the elapsed-seconds timer and JSX.
 
-import { errMsg } from "../../platform/std/errors";
+import { errMsg } from "../platform/std/errors";
 // One line for both voice paths: holding the button and getting nothing back
 // reads the same whether the mic was the desktop's or the phone's.
 import { NO_SPEECH_HINT } from "./hold-machine";

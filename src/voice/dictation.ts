@@ -16,8 +16,8 @@
 // tested with a fake one on a machine that has no plugin at all.
 
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
-import { hasOnDeviceDictation } from "../../platform/app/platform";
-import { voiceArbiter, type VoiceArbiter, type VoiceLease } from "../../voice/arbiter";
+import { hasOnDeviceDictation } from "../platform/app/platform";
+import { voiceArbiter, type VoiceArbiter, type VoiceLease } from "./arbiter";
 
 export type DictationEvent =
   // The tail that is not settled yet. Each one replaces the last in full — it is

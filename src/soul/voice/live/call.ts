@@ -22,7 +22,7 @@ import { frontFixedPrompt } from "../front/context";
 import { nativeFiller } from "../front/filler";
 import { logMarks } from "../front/marks";
 import { frontRoute, liveFrontModel, supportsFrontAudio } from "../front/model";
-import { nativeConversation, type ConversationSource } from "../conversation";
+import { nativeConversation, type ConversationSource } from "../../../voice/conversation";
 import { mergeContextualStrings, withLowConfidenceRepair } from "../glossary-repair";
 import { createVoiceCall, voiceOpeningKickoff, type VoiceCall } from "../voice-call";
 import { harnessLocale, traceModel, traceSource, voiceTrace } from "../harness/trace";

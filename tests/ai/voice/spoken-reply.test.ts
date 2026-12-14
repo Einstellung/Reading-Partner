@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSpokenReply } from "../../../src/ai/voice/spoken-reply";
+import { createSpokenReply } from "../../../src/voice/spoken-reply";
 
 function parse(...chunks: string[]) {
   const corrections: string[] = [];

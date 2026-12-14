@@ -30,7 +30,7 @@ import {
   releaseDictationMicrophone,
   type DictationEvent,
   type DictationSource,
-} from "../ai/voice/dictation";
+} from "../voice/dictation";
 
 export const SPEECH_RESULT_DIR = "speech";
 export const SPEECH_RESULT_FILE = "speech/speech-result.json";

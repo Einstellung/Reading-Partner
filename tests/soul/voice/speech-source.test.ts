@@ -9,12 +9,12 @@
 // Run: bun test tests/soul/voice/speech-source.test.ts
 
 import { expect, test } from "bun:test";
-import { normalizeForSpeech } from "../../../src/soul/voice/speech/normalize";
+import { normalizeForSpeech } from "../../../src/voice/speech/normalize";
 import {
   createSourcedSplitter,
   createSpeechSplitter,
   type SourcedSentence,
-} from "../../../src/soul/voice/speech/split";
+} from "../../../src/voice/speech/split";
 
 function stream(chunks: string[]): SourcedSentence[] {
   const splitter = createSourcedSplitter();

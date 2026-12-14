@@ -30,7 +30,7 @@ import {
 } from "./platform/app/topics";
 import { getThread, type ThreadMessage } from "./platform/app/threads";
 import { DEFAULT_SETTINGS, type Settings } from "./platform/app/settings";
-import { buildGlossary } from "./ai/voice";
+import { buildGlossary } from "./voice";
 import { defaultModelTakesImages } from "./ai";
 import { prepKind, type Citation } from "./reading/prep";
 import { usePrep } from "./reading/prep/papers/use-prep";

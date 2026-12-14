@@ -22,8 +22,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
-import { resetNativeCall } from "../../../../src/ai/voice/call-signal";
-import { createNativeConversation, type ConversationBridge } from "../../../../src/soul/voice/conversation";
+import { resetNativeCall } from "../../../../src/voice/call-signal";
+import { createNativeConversation, type ConversationBridge } from "../../../../src/voice/conversation";
 import { useDom } from "../../../support/dom";
 
 const RELEASE = "plugin:voice|release_microphone";

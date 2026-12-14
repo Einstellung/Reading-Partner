@@ -6,7 +6,7 @@ import {
   TTS_ENGINE_COMMANDS,
   type TtsEngineBridge,
   type TtsEnginesStatus,
-} from "../../../../src/ai/voice/tts-engine";
+} from "../../../../src/voice/tts-engine";
 import {
   ANDROID_FALLBACK_TOTAL_BYTES,
   ANDROID_LISTEN_TOTAL_BYTES,

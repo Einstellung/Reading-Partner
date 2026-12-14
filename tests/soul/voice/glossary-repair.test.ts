@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import type { ConversationEvent } from "../../../src/soul/voice/conversation";
+import type { ConversationEvent } from "../../../src/voice/conversation";
 import {
   formatUncertainHint,
   mergeContextualStrings,

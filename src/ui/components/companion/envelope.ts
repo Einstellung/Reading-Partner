@@ -18,7 +18,7 @@
 
 import { clampLevel } from "../orb/orb";
 import type { CompanionAct } from "./companion-motion";
-import type { SpeechEnvelope } from "../../../soul/voice/conversation";
+import type { SpeechEnvelope } from "../../../voice/conversation";
 
 /**
  * Which of the two signals the body is drawn from this frame. Speaking reads

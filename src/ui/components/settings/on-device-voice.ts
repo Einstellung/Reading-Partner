@@ -9,7 +9,7 @@ import {
   ttsEngineStatus,
   type TtsEngineBridge,
   type TtsEnginesStatus,
-} from "../../../ai/voice/tts-engine";
+} from "../../../voice/tts-engine";
 import { currentPlatform } from "../../../platform/app/platform";
 
 // plugins/voice-engine/moss-nano-onnx/src/manifest.rs total (10 files).

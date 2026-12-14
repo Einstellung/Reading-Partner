@@ -1,3 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { KokoroBridge } from "./kokoro";
+import type { TtsEngineBridge } from "./tts-engine";
+
 export {
   createVoiceArbiter,
   resetVoiceArbiter,
@@ -29,3 +33,70 @@ export {
   type PlaybackSessionOptions,
   type SpeakSentenceFn,
 } from "./playback";
+
+export { buildGlossary, glossaryTerms, type GlossarySource } from "./glossary";
+export {
+  EMPTY_TRANSCRIPT,
+  applyDictationEvent,
+  hasOnDeviceDictation,
+  joinSpeech,
+  nativeDictation,
+  releaseDictationMicrophone,
+  transcriptText,
+  type DictationEvent,
+  type DictationOptions,
+  type DictationSource,
+  type Transcript,
+} from "./dictation";
+export { isHolding, setHolding, subscribeHolding } from "./hold-signal";
+export { holdNativeCall, nativeCallHeld, releasesOnUnmount } from "./call-signal";
+export {
+  FINISH_TIMEOUT_MS,
+  NO_SPEECH_HINT,
+  START_TIMEOUT_HINT,
+  START_TIMEOUT_MS,
+  INITIAL_HOLD_STATE,
+  holdReducer,
+  type HoldEffect,
+  type HoldEvent,
+  type HoldResult,
+  type HoldState,
+  type HoldStatus,
+  type Zone,
+} from "./hold-machine";
+export { errMsg } from "../platform/std/errors";
+export {
+  INITIAL_PRESS_STATE,
+  beginPress,
+  pressReducer,
+  type BeginOutcome,
+  type PressEffect,
+  type PressEvent,
+  type PressResult,
+  type PressState,
+  type PressStatus,
+} from "./press-machine";
+
+// The on-device voice's commands over the real IPC (voice/kokoro.ts takes
+// the bridge as a parameter so it runs under bun).
+export const kokoroBridge: KokoroBridge = { invoke };
+export const ttsEngineBridge: TtsEngineBridge = { invoke };
+
+export {
+  TTS_ENGINE_COMMANDS,
+  checkTtsEngineUpdate,
+  engineDownloadState,
+  runMossNanoBench,
+  selectTtsEngine,
+  startTtsEngineDownload,
+  ttsEngineStatus,
+  type EngineDownloadState,
+  type MossNanoBenchArgs,
+  type MossNanoFileStatus,
+  type MossNanoSource,
+  type MossNanoStatus,
+  type TtsEngineBridge,
+  type TtsEngineEntry,
+  type TtsEngineId,
+  type TtsEnginesStatus,
+} from "./tts-engine";

@@ -13,10 +13,10 @@ import * as core from "@tauri-apps/api/core";
 import * as os from "@tauri-apps/plugin-os";
 import { createRef } from "react";
 import { useDom } from "../../support/dom";
-import { resetNativeCall } from "../../../src/ai/voice/call-signal";
+import { resetNativeCall } from "../../../src/voice/call-signal";
 import { loadVoiceCapability, resetVoiceCapability } from "../../../src/platform/app/voice-capability";
 import * as settings from "../../../src/platform/app/settings";
-import type { DictationEvent } from "../../../src/ai/voice/dictation";
+import type { DictationEvent } from "../../../src/voice/dictation";
 
 // Every invoke the composer makes, recorded. The one this file is here for is
 // the release the hold bar sends as it goes away: the native side keeps the

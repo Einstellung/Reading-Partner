@@ -12,7 +12,7 @@ import {
   classifyHold,
   type Heard,
 } from "../../src/smoke/hold-outcome";
-import { FINISH_TIMEOUT_MS } from "../../src/ai/voice/hold-machine";
+import { FINISH_TIMEOUT_MS } from "../../src/voice/hold-machine";
 
 // A hold that ran normally: three seconds of audio at fifteen levels a second,
 // a couple of settled stretches.

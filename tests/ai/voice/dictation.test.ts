@@ -11,7 +11,7 @@ import {
   nativeDictation,
   transcriptText,
   type DictationEvent,
-} from "../../../src/ai/voice/dictation";
+} from "../../../src/voice/dictation";
 
 // What the machine does incrementally, folded here in one go.
 const fold = (events: readonly DictationEvent[]): string =>

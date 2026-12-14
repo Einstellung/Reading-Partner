@@ -25,15 +25,15 @@
 //    transcript (the note is not something the reader said), and the reply it
 //    produces is recorded and spoken like any other.
 
-import { joinSpeech } from "../../ai/voice/dictation";
+import { joinSpeech } from "../../voice/dictation";
 import type { TurnActivity } from "../../ai/turn-view/activity";
-import { speechEnvelope, speechText } from "./conversation";
+import { speechEnvelope, speechText } from "../../voice/conversation";
 import type {
   ConversationEvent,
   ConversationReason,
   ConversationSource,
   SpeechEnvelope,
-} from "./conversation";
+} from "../../voice/conversation";
 import {
   createVoiceSession,
   type SessionEffect,

@@ -10,7 +10,7 @@ import {
   startKokoroDownload,
   type KokoroBridge,
   type KokoroStatus,
-} from "../../../src/ai/voice/kokoro";
+} from "../../../src/voice/kokoro";
 
 const ROOT = join(import.meta.dir, "../../..");
 

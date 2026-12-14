@@ -37,7 +37,7 @@ import {
 	type HoldEvent,
 	type HoldState,
 	type Zone,
-} from '../../../../ai/voice';
+} from '../../../../voice';
 import { METER_BARS, RELEASE_LABEL, barHeights, zoneAt, type Box } from './hold-zones';
 import type { DictationLocale } from '../../../../platform/app/settings';
 

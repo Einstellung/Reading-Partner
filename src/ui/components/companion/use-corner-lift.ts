@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { isHolding, subscribeHolding } from "../../../ai/voice";
+import { isHolding, subscribeHolding } from "../../../voice";
 import { cornerPlacement, type CornerPlacement, type ComposerBox } from "./corner-placement";
 
 /** Whether a hold-to-talk press is in progress, as a render. */

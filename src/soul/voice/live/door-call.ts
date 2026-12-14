@@ -10,7 +10,7 @@
 // Hanging up starts nothing, the same as closing the door's text conversation
 // (use-door-chat.ts): no distillation pass is tied to either.
 
-import { glossaryTerms } from "../../../ai/voice/glossary";
+import { glossaryTerms } from "../../../voice/glossary";
 import { getFulltext } from "../../../fulltext/store";
 import { doorKey, openDoorThread } from "../../door";
 import { mergeContextualStrings } from "../glossary-repair";

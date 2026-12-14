@@ -22,7 +22,7 @@
 // process, the numbering does not.
 
 import { mkdir, writeTextFile, BaseDirectory } from "@tauri-apps/plugin-fs";
-import type { DictationTiming } from "../ai/voice/dictation";
+import type { DictationTiming } from "../voice/dictation";
 import type { IndicatorStage } from "./indicator-probe";
 import type { HoldOutcome, Heard } from "./hold-outcome";
 

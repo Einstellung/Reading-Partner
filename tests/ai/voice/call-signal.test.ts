@@ -4,7 +4,7 @@
 // Run: bun test tests/ai/voice/call-signal.test.ts
 
 import { afterEach, expect, test } from "bun:test";
-import { holdNativeCall, nativeCallHeld, releasesOnUnmount, resetNativeCall } from "../../../src/ai/voice/call-signal";
+import { holdNativeCall, nativeCallHeld, releasesOnUnmount, resetNativeCall } from "../../../src/voice/call-signal";
 
 afterEach(resetNativeCall);
 

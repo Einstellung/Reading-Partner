@@ -12,7 +12,7 @@ import type {
   ConversationEvent,
   ConversationSource,
   SpeechStopped,
-} from "../../../src/soul/voice/conversation";
+} from "../../../src/voice/conversation";
 import {
   KICKOFF_TURN,
   VOICE_OPENING_KICKOFF,

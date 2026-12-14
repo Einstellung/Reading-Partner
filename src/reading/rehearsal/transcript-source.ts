@@ -7,8 +7,8 @@ import {
   hasOnDeviceDictation,
   nativeDictation,
   releaseDictationMicrophone,
-} from "../../ai/voice/dictation";
-import { glossaryTerms, type GlossarySource } from "../../ai/voice/glossary";
+} from "../../voice/dictation";
+import { glossaryTerms, type GlossarySource } from "../../voice/glossary";
 import { loadSettings } from "../../platform/app/settings";
 import { createDictatedTranscriptSource } from "./dictated-source";
 import type { TranscriptSource } from "./source";

@@ -4,7 +4,7 @@
 // docs/pitfall/1019) so hold-to-talk bars and native calls share one source of
 // truth for channel ownership.
 
-import { resetVoiceArbiter, voiceArbiter } from "../../voice/arbiter";
+import { resetVoiceArbiter, voiceArbiter } from "./arbiter";
 
 /** A call is about to start. Returns the undo, which is safe to call twice. */
 export function holdNativeCall(): () => void {

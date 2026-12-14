@@ -13,7 +13,7 @@ import {
   closingTail,
   createDictatedTranscriptSource,
 } from "../../../src/reading/rehearsal/dictated-source";
-import type { DictationEvent, DictationSource } from "../../../src/ai/voice/dictation";
+import type { DictationEvent, DictationSource } from "../../../src/voice/dictation";
 import type { Utterance } from "../../../src/reading/rehearsal/source";
 
 interface Fake {

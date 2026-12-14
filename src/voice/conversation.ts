@@ -29,21 +29,21 @@
 // M-voice-3 still has to meet.
 
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
-import { joinSpeech } from "../../ai/voice/dictation";
-import { hasNativeSpeech } from "../../platform/app/platform";
+import { joinSpeech } from "./dictation";
+import { hasNativeSpeech } from "../platform/app/platform";
 import {
   voiceArbiter,
   type VoiceArbiter,
   type VoiceLease,
   type VoiceLeaseOwner,
-} from "../../voice/arbiter";
+} from "./arbiter";
 import {
   SPEAK_BEGIN,
   SPEAK_CLOSE,
   SPEAK_PUSH,
   SPEAK_STOP,
   VOICE_PLUGIN,
-} from "../../voice/playback";
+} from "./playback";
 
 // --- the events -------------------------------------------------------------
 

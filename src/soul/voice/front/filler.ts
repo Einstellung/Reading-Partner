@@ -5,7 +5,7 @@
 // (plugins/voice/src/tts/cues.rs); the ids here mirror the table there.
 
 import { invoke } from "@tauri-apps/api/core";
-import { PRIME_SPEECH_CUES, SPEAK_CUE } from "../conversation";
+import { PRIME_SPEECH_CUES, SPEAK_CUE } from "../../../voice/conversation";
 
 export type FillerKind = "thinking" | "lost";
 

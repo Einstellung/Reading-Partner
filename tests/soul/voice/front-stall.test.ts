@@ -13,7 +13,7 @@ import {
   createCascadeFront,
 } from "../../../src/soul/voice/front/cascade";
 import type { FrontModel, FrontModelRequest } from "../../../src/soul/voice/front/model";
-import type { ConversationEvent, ConversationSource } from "../../../src/soul/voice/conversation";
+import type { ConversationEvent, ConversationSource } from "../../../src/voice/conversation";
 import { fillerLine } from "../../../src/soul/voice/front/filler";
 import { KICKOFF_TURN, createVoiceCall } from "../../../src/soul/voice/voice-call";
 

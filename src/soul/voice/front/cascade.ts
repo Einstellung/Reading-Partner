@@ -12,7 +12,7 @@
 // one that fails before it said or did anything gets the lost cue when the
 // reader can try again.
 
-import { speechUncertain, type ConversationEvent, type UncertainSpan } from "../conversation";
+import { speechUncertain, type ConversationEvent, type UncertainSpan } from "../../../voice/conversation";
 import { formatUncertainHint } from "../glossary-repair";
 import type { SessionEffect, SessionPhase, VoiceTurn } from "../voice-session";
 import { INTERRUPTED_MARK } from "../voice-session";

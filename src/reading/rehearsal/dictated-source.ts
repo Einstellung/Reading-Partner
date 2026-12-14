@@ -23,7 +23,7 @@
 //     (plugins/voice/README.md), so what closes the run is that answer minus
 //     what has already gone out. See closingTail.
 
-import { joinSpeech, type DictationEvent, type DictationSource } from "../../ai/voice/dictation";
+import { joinSpeech, type DictationEvent, type DictationSource } from "../../voice/dictation";
 import type { TranscriptSource, Utterance } from "./source";
 
 // What the closing answer holds that has not been handed out yet.

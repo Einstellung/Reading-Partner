@@ -22,7 +22,7 @@ import {
   turnsOf,
   type Row,
 } from "../../../../src/soul/voice/harness/latency";
-import type { ConversationEvent, ConversationSource } from "../../../../src/soul/voice/conversation";
+import type { ConversationEvent, ConversationSource } from "../../../../src/voice/conversation";
 import type { VoiceCallModel } from "../../../../src/soul/voice/voice-call";
 
 afterEach(() => disarmVoiceTrace());

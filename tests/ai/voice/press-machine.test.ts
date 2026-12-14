@@ -13,7 +13,7 @@ import {
   type PressEffect,
   type PressEvent,
   type PressState,
-} from "../../../src/ai/voice/press-machine";
+} from "../../../src/voice/press-machine";
 
 // Feed a gesture through the machine and collect everything it asked for.
 function run(events: PressEvent[], from: PressState = INITIAL_PRESS_STATE) {

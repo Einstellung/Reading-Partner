@@ -10,13 +10,13 @@
 // Run: bun test tests/soul/voice/voice-session.test.ts
 
 import { afterEach, expect, test } from "bun:test";
-import { resetNativeCall } from "../../../src/ai/voice/call-signal";
+import { resetNativeCall } from "../../../src/voice/call-signal";
 import {
   createNativeConversation,
   type ConversationBridge,
   type ConversationEvent,
   type ConversationSource,
-} from "../../../src/soul/voice/conversation";
+} from "../../../src/voice/conversation";
 import {
   INTERRUPTED_MARK,
   createVoiceSession,

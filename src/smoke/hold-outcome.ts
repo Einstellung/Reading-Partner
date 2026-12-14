@@ -29,7 +29,7 @@
 // microphone being broken. It is read first, because it explains every other
 // signal being empty.
 
-import { FINISH_TIMEOUT_MS } from "../ai/voice/hold-machine";
+import { FINISH_TIMEOUT_MS } from "../voice/hold-machine";
 
 // The plugin's stream for one hold, counted rather than kept. The bench never
 // keeps the words: the bar hides its transcript while the finger is down on

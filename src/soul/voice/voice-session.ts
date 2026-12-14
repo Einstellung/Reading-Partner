@@ -28,14 +28,14 @@ import {
   createSourcedSplitter,
   type SourcedSentence,
   type SourcedSplitter,
-} from "./speech/split";
-import { joinSpeech } from "../../ai/voice/dictation";
+} from "../../voice/speech/split";
+import { joinSpeech } from "../../voice/dictation";
 import {
   speechCut,
   speechText,
   type ConversationEvent,
   type SpeechStopped,
-} from "./conversation";
+} from "../../voice/conversation";
 
 /**
  * What the call is doing. `idle` is a call that is not up; `listening` is the

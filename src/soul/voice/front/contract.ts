@@ -4,7 +4,7 @@
 // (cascade.ts) and, later, a hosted full-duplex one both implement VoiceFront.
 
 import type { AgentTool } from "../../../legion/durable/contract";
-import type { ConversationEvent } from "../conversation";
+import type { ConversationEvent } from "../../../voice/conversation";
 
 /** A result came back or failed; the front says one sentence about it in the next gap. */
 export interface FrontNote {

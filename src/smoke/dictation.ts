@@ -26,7 +26,7 @@ import {
   nativeDictation,
   releaseDictationMicrophone,
   type DictationEvent,
-} from "../ai/voice/dictation";
+} from "../voice/dictation";
 
 export const DICTATION_RESULT_DIR = "smoke";
 export const DICTATION_RESULT_FILE = "smoke/dictation-result.json";

@@ -11,7 +11,7 @@ import {
   ttsEngineStatus,
   type TtsEngineBridge,
   type TtsEnginesStatus,
-} from "../../../src/ai/voice/tts-engine";
+} from "../../../src/voice/tts-engine";
 
 const VOICE_PLUGIN = join(import.meta.dir, "../../../plugins/voice");
 

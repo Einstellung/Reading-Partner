@@ -88,7 +88,6 @@ const LAYER: Record<string, Layer> = {
   ai: "capability",
   "ai/auth": "capability",
   "ai/turn-view": "capability",
-  "ai/voice": "capability",
   // The Red Box (docs/60): what a delivery put in front of the reader, one item
   // per file, and the join two devices reconcile one with. A capability, and a
   // deliberately incurious one — it knows nothing of what a run does or what a
@@ -196,7 +195,6 @@ const LAYER: Record<string, Layer> = {
   // Reads the soul's root (delegate, bell, delivery); soul/voice reads it, and
   // neither the root nor this reaches back for soul/voice.
   "soul/think": "capability",
-  "soul/voice/speech": "capability",
   // The call's front (docs/companion/136): the fast layer that answers and hands off.
   "soul/voice/front": "capability",
   // The silent voice bench's trace, script driver and run analysis (docs/platform/560).
@@ -208,6 +206,7 @@ const LAYER: Record<string, Layer> = {
   "soul/voice/live": "capability",
   // Unified device audio channel arbitration and playback primitives (docs/companion/1036).
   voice: "capability",
+  "voice/speech": "capability",
   // Turning raw material into usable material (docs/85), grouped by what is
   // done to it rather than by who asks: the secretary, reading and the meals
   // line are all callers, and nothing here knows any of them. Siblings may use

@@ -15,7 +15,7 @@ import {
 	queueEnvelope,
 	readEnvelope,
 } from "../../../../src/ui/components/companion/envelope";
-import type { SpeechEnvelope } from "../../../../src/soul/voice/conversation";
+import type { SpeechEnvelope } from "../../../../src/voice/conversation";
 
 const WINDOW = 25;
 

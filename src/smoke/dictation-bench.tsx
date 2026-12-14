@@ -82,7 +82,7 @@ import {
   hasOnDeviceDictation,
   type DictationEvent,
   type DictationTiming,
-} from "../ai/voice/dictation";
+} from "../voice/dictation";
 import {
   DICTATION_LOCALE_OPTIONS,
   flushSettings,

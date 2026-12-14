@@ -4,7 +4,7 @@ import {
   createNativeConversation,
   type ConversationBridge,
   type ConversationEvent,
-} from "../../src/soul/voice/conversation";
+} from "../../src/voice/conversation";
 import { createVoiceArbiter } from "../../src/voice/arbiter";
 
 function fakeBridge() {

@@ -9,7 +9,7 @@
 // Run: bun test tests/soul/voice/conversation-native.test.ts
 
 import { afterEach, expect, test } from "bun:test";
-import { nativeCallHeld, resetNativeCall } from "../../../src/ai/voice/call-signal";
+import { nativeCallHeld, resetNativeCall } from "../../../src/voice/call-signal";
 import { voiceArbiter } from "../../../src/voice/arbiter";
 import {
   EMPTY_CONVERSATION,
@@ -19,7 +19,7 @@ import {
   type ConversationBridge,
   type ConversationEvent,
   type ConversationState,
-} from "../../../src/soul/voice/conversation";
+} from "../../../src/voice/conversation";
 
 interface Call {
   command: string;

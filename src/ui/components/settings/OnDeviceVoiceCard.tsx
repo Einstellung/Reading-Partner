@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ttsEngineBridge } from "../../../ai/voice";
-import type { TtsEngineBridge, TtsEnginesStatus } from "../../../ai/voice/tts-engine";
+import { ttsEngineBridge } from "../../../voice";
+import type { TtsEngineBridge, TtsEnginesStatus } from "../../../voice/tts-engine";
 import { useT } from "../../../i18n";
 import { Button } from "../ui/button";
 import { CARD, CARD_ROW, ROW_HINT, ROW_TITLE } from "./cardStyles";

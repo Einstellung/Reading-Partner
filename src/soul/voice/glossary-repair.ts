@@ -1,4 +1,4 @@
-import { speechUncertain, type ConversationEvent, type UncertainSpan } from "./conversation";
+import { speechUncertain, type ConversationEvent, type UncertainSpan } from "../../voice/conversation";
 
 /** Confidence below which a recognizer span is treated as uncertain. */
 export const LOW_CONFIDENCE_THRESHOLD = 0.5;

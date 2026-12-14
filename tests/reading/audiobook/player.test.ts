@@ -12,7 +12,7 @@ import {
   SPEAK_BEGIN,
   SPEAK_CLOSE,
   SPEAK_PUSH,
-} from "../../../src/soul/voice/conversation";
+} from "../../../src/voice/conversation";
 import type { AudiobookAct, AudiobookCursor, AudiobookLecture } from "../../../src/reading/audiobook/types";
 
 function act(index: number, status: AudiobookAct["status"], ...texts: string[]): AudiobookAct {

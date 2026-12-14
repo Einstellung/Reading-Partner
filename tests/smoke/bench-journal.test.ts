@@ -14,7 +14,7 @@ import {
   type BenchEntry,
 } from "../../src/smoke/bench-journal";
 import type { Heard } from "../../src/smoke/hold-outcome";
-import type { DictationTiming } from "../../src/ai/voice/dictation";
+import type { DictationTiming } from "../../src/voice/dictation";
 
 const spoke: Heard = { ms: 3000, levels: 45, volatiles: 8, finals: 2, peak: 0.6 };
 

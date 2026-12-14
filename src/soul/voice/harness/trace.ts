@@ -6,7 +6,7 @@
 // arrival on the shared clock beside this side's performance.now()) and to the
 // in-page listeners (the script driver, which reacts to them).
 
-import type { ConversationEvent, ConversationSource } from "../conversation";
+import type { ConversationEvent, ConversationSource } from "../../../voice/conversation";
 import type { VoiceCallModel } from "../voice-call";
 
 export interface TraceMark {

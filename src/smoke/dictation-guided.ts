@@ -31,7 +31,7 @@
 
 import { pointer, sleep, stubPointerCapture, writeProbeResult } from "./probe-shell";
 import { holdTheScreen } from "./wake-lock";
-import { hasOnDeviceDictation } from "../ai/voice/dictation";
+import { hasOnDeviceDictation } from "../voice/dictation";
 
 export const GUIDED_RESULT_DIR = "smoke";
 export const GUIDED_RESULT_FILE = "smoke/dictation-guided.json";

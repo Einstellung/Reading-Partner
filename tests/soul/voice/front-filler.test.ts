@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PRIME_SPEECH_CUES, SPEAK_CUE } from "../../../src/soul/voice/conversation";
+import { PRIME_SPEECH_CUES, SPEAK_CUE } from "../../../src/voice/conversation";
 import { createCueFiller, cueId, fillerLine } from "../../../src/soul/voice/front/filler";
 
 function bridge(fail = false) {

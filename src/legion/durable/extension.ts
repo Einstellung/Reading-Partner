@@ -26,7 +26,7 @@ import {
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { isAstraAudioModel, registerSpokenReply } from "../../ai/durable-spoken-reply";
-import { SPOKEN_REPLY_INSTRUCTION } from "../../ai/voice/spoken-reply";
+import { SPOKEN_REPLY_INSTRUCTION } from "../../voice/spoken-reply";
 import { fitRoundToBudget, type BudgetPurpose } from "../../budget";
 import { REFUSE_MIDTURN, REFUSE_ROUNDS } from "./contract";
 import { childState, SubagentDoc, type SubagentState } from "./child";

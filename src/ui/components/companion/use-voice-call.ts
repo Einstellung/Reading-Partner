@@ -18,7 +18,7 @@ import { createDoorVoiceCall } from "../../../soul/voice/live/door-call";
 import type { SessionPhase } from "../../../soul/voice/voice-session";
 import { registerVoiceCallHost } from "../../../soul/voice/harness/trace";
 import type { VoiceCall, VoiceCallError, VoiceCallView } from "../../../soul/voice/voice-call";
-import type { SpeechEnvelope } from "../../../soul/voice/conversation";
+import type { SpeechEnvelope } from "../../../voice/conversation";
 import type { VoiceCallHandle } from "../orb/orb";
 import type { TurnActivity } from "../../../ai/turn-view/activity";
 import { withCard, withoutCard } from "./call-cards";

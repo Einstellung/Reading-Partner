@@ -10,7 +10,7 @@ import {
   type HoldEffect,
   type HoldEvent,
   type HoldState,
-} from "../../../src/ai/voice/hold-machine";
+} from "../../../src/voice/hold-machine";
 
 // Drive the machine and keep both the state it ended in and every effect it
 // asked for along the way.

@@ -24,7 +24,7 @@ import {
 	type PressEffect,
 	type PressEvent,
 	type PressState,
-} from '../../../../ai/voice';
+} from '../../../../voice';
 import type { DictationLocale } from '../../../../platform/app/settings';
 
 export function MicButton({

@@ -1,7 +1,7 @@
 // Unit tests for voice glossary helpers (src/ai/voice/glossary.ts). Run: bun test.
 
 import { expect, test } from "bun:test";
-import { buildGlossary, glossaryTerms } from "../../../src/ai/voice/glossary";
+import { buildGlossary, glossaryTerms } from "../../../src/voice/glossary";
 
 test("buildGlossary joins the title and outline titles, de-duplicated", () => {
   const g = buildGlossary({

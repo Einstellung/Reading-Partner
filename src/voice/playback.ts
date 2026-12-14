@@ -1,6 +1,6 @@
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { AbortError, throwIfAborted } from "../platform/app/abort";
-import { normalizeForSpeech } from "../soul/voice/speech/normalize";
+import { normalizeForSpeech } from "./speech/normalize";
 import {
   voiceArbiter,
   type VoiceArbiter,

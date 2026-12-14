@@ -2,7 +2,7 @@ import {
   nativeConversation,
   type ConversationEvent,
   type ConversationSource,
-} from "../soul/voice/conversation";
+} from "../voice/conversation";
 
 export interface DuplexInputOptions {
   conversation?: ConversationSource | null;

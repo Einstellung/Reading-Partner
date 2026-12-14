@@ -9,7 +9,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { lazyStream } from "@earendil-works/pi-ai/api/lazy";
 import { GPT_63_ASTRA } from "./providers";
-import { createSpokenReply } from "./voice/spoken-reply";
+import { createSpokenReply } from "../voice/spoken-reply";
 
 export function isAstraAudioModel(model: Model<Api>): boolean {
   return model.id === GPT_63_ASTRA && (

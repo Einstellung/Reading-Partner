@@ -17,7 +17,7 @@ import {
   releaseDictationMicrophone,
   type DictationBridge,
   type DictationEvent,
-} from "../../../src/ai/voice/dictation";
+} from "../../../src/voice/dictation";
 import { resetVoiceArbiter, voiceArbiter } from "../../../src/voice/arbiter";
 
 afterEach(resetVoiceArbiter);
