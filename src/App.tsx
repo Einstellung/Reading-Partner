@@ -85,6 +85,7 @@ import AnnotationPopup from "./ui/components/reader/AnnotationPopup";
 import CallBubble from "./ui/components/chat/call/CallBubble";
 import CallView from "./ui/components/chat/call/CallView";
 import { KeyboardShell } from "./ui/components/common/KeyboardShell";
+import VoiceModelGate from "./ui/components/common/VoiceModelGate";
 import type { ChatMarkHost } from "./ui/components/chat/ChatMarkLayer";
 import ReadingPipCard from "./ui/components/chat/call/ReadingPipCard";
 import ChatPipCard from "./ui/components/chat/call/ChatPipCard";
@@ -2002,6 +2003,7 @@ export default function App() {
         openDocId={() => docIdRef.current}
         onReopen={reopenReplacement}
       />
+      <VoiceModelGate />
 
       {/* The shell keeps Lumen and the voice session mounted across screens. */}
       {gates.companion && (

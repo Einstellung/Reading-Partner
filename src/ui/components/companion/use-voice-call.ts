@@ -20,6 +20,7 @@ import { registerVoiceCallHost } from "../../../soul/voice/harness/trace";
 import type { VoiceCall, VoiceCallError, VoiceCallView } from "../../../soul/voice/voice-call";
 import type { SpeechEnvelope } from "../../../voice/conversation";
 import type { VoiceCallHandle } from "../orb/orb";
+import { voiceReadiness } from "../../../voice";
 import type { TurnActivity } from "../../../ai/turn-view/activity";
 import { withCard, withoutCard } from "./call-cards";
 import { attentionWithScan, backgroundScan, workWithScan } from "./background-scan";
@@ -141,6 +142,11 @@ export function useVoiceCall(opts: VoiceCallOptions): VoiceCallState {
     setError(null);
     void (async () => {
       try {
+        const ready = await voiceReadiness.ensureReady({
+          source: "call",
+          onReady: () => startWith(build),
+        });
+        if (!ready) return;
         // The day at the door is the day the call starts on, and stays that day.
         const hooks = { onShow: showCard, onRunning };
         const date = doorDate();

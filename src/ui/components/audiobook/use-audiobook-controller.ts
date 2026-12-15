@@ -20,7 +20,7 @@ import {
 import { hasNativeSpeech } from "../../../platform/app/platform";
 import { createDuplexInput } from "../../../radio-station";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
-import { voiceArbiter, type VoiceLease } from "../../../voice";
+import { voiceArbiter, voiceReadiness, type VoiceLease } from "../../../voice";
 import type { AudiobookStageProps } from "./types";
 
 export interface UseAudiobookControllerArgs {
@@ -416,6 +416,15 @@ function startBookSession(
 
   async function openLecture(focusPrompt?: string): Promise<void> {
     if (disposed) return;
+    if (hasNativeSpeech()) {
+      const voiceReady = await voiceReadiness.ensureReady({
+        source: "audiobook",
+        onReady: () => {
+          if (!disposed) void openLecture(focusPrompt);
+        },
+      });
+      if (!voiceReady || disposed) return;
+    }
     const id = ++request;
     const focus = focusPrompt?.trim() || undefined;
     lastFocus = focus;
@@ -666,8 +675,24 @@ function startBookSession(
     },
     onPlayPause: () => {
       if (!canControl()) return;
-      if (wantsPlayback(player.getSnapshot())) player.pause();
-      else playOrResume();
+      if (wantsPlayback(player.getSnapshot())) {
+        player.pause();
+        return;
+      }
+      if (!hasNativeSpeech()) {
+        playOrResume();
+        return;
+      }
+      void voiceReadiness
+        .ensureReady({
+          source: "audiobook",
+          onReady: () => {
+            if (canControl()) playOrResume();
+          },
+        })
+        .then((ok) => {
+          if (ok && canControl()) playOrResume();
+        });
     },
     onSeekSentence: (actIndex: number, sentenceIndex: number) => {
       if (canControl() && !qa) player.seekToSentence(actIndex, sentenceIndex);

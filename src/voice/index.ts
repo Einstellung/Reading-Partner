@@ -100,3 +100,16 @@ export {
   type TtsEngineId,
   type TtsEnginesStatus,
 } from "./tts-engine";
+
+export {
+  createVoiceReadiness,
+  resetVoiceReadiness,
+  voiceReadiness,
+  type VoiceGateSource,
+  type VoiceReadinessClock,
+  type VoiceReadinessController,
+  type VoiceReadinessDeps,
+  type VoiceReadinessPhase,
+  type VoiceReadinessRequest,
+  type VoiceReadinessSnapshot,
+} from "./readiness";

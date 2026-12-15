@@ -32,6 +32,7 @@ import { LumenRowContext, PHONE_KEY_EDGE_PX, PHONE_KEY_TOP_PX, PHONE_ROW_PX, Row
 import { cn } from "./ui/components/lib/utils";
 import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import SettingsButton from "./ui/components/common/SettingsButton";
+import VoiceModelGate from "./ui/components/common/VoiceModelGate";
 import PhoneBackButton from "./ui/components/common/PhoneBackButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
 import { ComposerSlotContext } from "./ui/components/chat/call/composer-slot";
@@ -501,6 +502,8 @@ export default function PhoneApp({
 
         {showSettings && !gates.companion && settingsDialog()}
       </div>
+
+      <VoiceModelGate />
 
       {/* Lumen keeps the call and door conversation across screens. */}
       {gates.companion && (
