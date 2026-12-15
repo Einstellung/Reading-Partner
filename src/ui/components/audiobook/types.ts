@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { PlayheadSnapshot } from "../../../voice/long-speech";
 
 export type AudiobookCardKind = "thesis" | "chain" | "evidence";
 
@@ -115,6 +116,7 @@ export interface AudiobookStageProps {
   minimized: boolean;
   playing: boolean;
   rate: number;
+  playhead?: PlayheadSnapshot | null;
   micActive: boolean;
   qaOpen: boolean;
   qaTurns: AudiobookQaTurn[];

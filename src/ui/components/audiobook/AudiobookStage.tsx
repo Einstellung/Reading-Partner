@@ -28,6 +28,7 @@ export function AudiobookStage({
   minimized,
   playing,
   rate,
+  playhead,
   micActive,
   qaOpen,
   qaTurns,
@@ -284,6 +285,7 @@ export function AudiobookStage({
             pinnedQas={lecture.pinnedQas}
             playing={playing}
             rate={rate}
+            playhead={playhead}
             qaOpen={qaOpen}
             qaTurns={qaTurns}
             qaBusy={qaBusy}

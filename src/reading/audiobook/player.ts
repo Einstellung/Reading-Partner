@@ -1,6 +1,14 @@
 import { AbortError, throwIfAborted } from "../../platform/app/abort";
 import { hasNativeSpeech } from "../../platform/app/platform";
 import {
+  createLongSpeechSession,
+  type LongSpeechBridge,
+  type LongSpeechClock,
+  type LongSpeechSession,
+  type PlayheadSnapshot,
+  type QueuedSpeechSegment,
+} from "../../voice/long-speech";
+import {
   createNativeSpeakSentence,
   prepareTextForSpeech,
   type NativeTtsBridge,
@@ -21,6 +29,9 @@ export interface AudiobookPlayerOptions extends SpeakerOptions {
   lecture?: AudiobookLecture;
   rate?: AudiobookPlaybackRate;
   speakSentence?: SpeakSentence;
+  useLongSpeech?: boolean;
+  longSpeechBridge?: LongSpeechBridge;
+  longSpeechClock?: LongSpeechClock;
 }
 
 export interface AudiobookPlayerSnapshot {
@@ -31,9 +42,41 @@ export interface AudiobookPlayerSnapshot {
   readonly status: "idle" | "playing" | "paused" | "waiting" | "finished" | "error";
   readonly isNarrating: boolean;
   readonly error: string | null;
+  readonly playhead: PlayheadSnapshot | null;
 }
 
 type PlaybackState = Omit<AudiobookPlayerSnapshot, "isNarrating">;
+
+interface CursorBatchEntry {
+  actIndex: number;
+  sentenceIndex: number;
+  actTitle: string;
+}
+
+function collectReadyBatch(lecture: AudiobookLecture | null): {
+  segments: QueuedSpeechSegment[];
+  entries: CursorBatchEntry[];
+  closed: boolean;
+} {
+  if (!lecture) return { segments: [], entries: [], closed: false };
+  const segments: QueuedSpeechSegment[] = [];
+  const entries: CursorBatchEntry[] = [];
+  let closed = lecture.acts.length > 0;
+  for (const [actIndex, act] of lecture.acts.entries()) {
+    if (act.status !== "ready") {
+      closed = false;
+      break;
+    }
+    for (const [sentenceIndex, sentence] of act.sentences.entries()) {
+      segments.push({
+        id: `${act.id}:${sentence.id}`,
+        spokenText: sentence.text,
+      });
+      entries.push({ actIndex, sentenceIndex, actTitle: act.title });
+    }
+  }
+  return { segments, entries, closed };
+}
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
 
@@ -154,14 +197,135 @@ interface ActiveSpeech {
 export class AudiobookPlayer {
   private snapshot: AudiobookPlayerSnapshot;
   private readonly speakSentence: SpeakSentence;
+  private readonly longSpeech: LongSpeechSession | null;
   private readonly listeners = new Set<(snapshot: AudiobookPlayerSnapshot) => void>();
   private activeSpeech?: ActiveSpeech;
   private resumeAt?: AudiobookCursor;
+  private batchEntries: CursorBatchEntry[] = [];
+  private batchClosed = false;
+  private longSpeechUnsub?: () => void;
   private disposed = false;
 
   constructor(options: AudiobookPlayerOptions = {}) {
     const lecture = options.lecture ?? null;
     this.speakSentence = options.speakSentence ?? createDefaultSpeakSentence(options);
+    const useLong = Boolean(options.useLongSpeech || options.longSpeechBridge);
+    this.longSpeech = useLong
+      ? createLongSpeechSession({
+          bridge: options.longSpeechBridge,
+          clock: options.longSpeechClock,
+          onSegmentStart: (logicalIdx) => {
+            if (this.disposed) return;
+            const entry = this.batchEntries[logicalIdx];
+            if (!entry) return;
+            const cursor = {
+              actIndex: entry.actIndex,
+              sentenceIndex: entry.sentenceIndex,
+              updatedAt: Date.now(),
+            };
+            this.publish({
+              ...this.snapshot,
+              cursor,
+              status: "playing",
+              error: null,
+              playhead: this.longSpeech!.getSnapshot(),
+            });
+            this.syncNowPlaying(true, entry.actTitle);
+          },
+          onWaiting: () => {
+            if (this.disposed) return;
+            this.publish({
+              ...this.snapshot,
+              status: "waiting",
+              error: null,
+              playhead: this.longSpeech!.getSnapshot(),
+            });
+            this.syncNowPlaying(false);
+          },
+          onFinished: () => {
+            if (this.disposed) return;
+            this.publish({
+              ...this.snapshot,
+              status: "finished",
+              error: null,
+              playhead: this.longSpeech!.getSnapshot(),
+            });
+            this.syncNowPlaying(false);
+          },
+          onRemote: (action) => {
+            if (this.disposed) return;
+            switch (action) {
+              case "play":
+                this.play();
+                return;
+              case "pause":
+                this.pause();
+                return;
+              case "toggle":
+                if (this.isNarrating) this.pause();
+                else this.play();
+                return;
+              case "next": {
+                const { lecture: current, cursor } = this.snapshot;
+                if (!current) return;
+                const nextAct = current.acts.findIndex(
+                  (a, idx) => idx > cursor.actIndex && a.status === "ready" && a.sentences.length > 0,
+                );
+                if (nextAct >= 0) {
+                  this.seekToAct(nextAct);
+                  return;
+                }
+                const curAct = current.acts[cursor.actIndex];
+                if (curAct && cursor.sentenceIndex + 1 < curAct.sentences.length) {
+                  this.seekToSentence(cursor.actIndex, cursor.sentenceIndex + 1);
+                }
+                return;
+              }
+              case "previous": {
+                const { lecture: current, cursor } = this.snapshot;
+                if (!current) return;
+                if (cursor.sentenceIndex > 0) {
+                  this.seekToSentence(cursor.actIndex, cursor.sentenceIndex - 1);
+                  return;
+                }
+                for (let idx = cursor.actIndex - 1; idx >= 0; idx -= 1) {
+                  const act = current.acts[idx];
+                  if (act && act.status === "ready" && act.sentences.length > 0) {
+                    this.seekToAct(idx);
+                    return;
+                  }
+                }
+                return;
+              }
+            }
+          },
+          onInterruption: (state, shouldResume) => {
+            if (this.disposed) return;
+            if (state === "began") {
+              this.publish({
+                ...this.snapshot,
+                status: "paused",
+                error: null,
+                playhead: this.longSpeech!.getSnapshot(),
+              });
+              this.syncNowPlaying(false);
+            } else if (state === "ended" && shouldResume) {
+              this.play();
+            }
+          },
+          onRoutePause: () => {
+            if (this.disposed) return;
+            this.publish({
+              ...this.snapshot,
+              status: "paused",
+              error: null,
+              playhead: this.longSpeech!.getSnapshot(),
+            });
+            this.syncNowPlaying(false);
+          },
+        })
+      : null;
+
     this.snapshot = {
       lecture,
       cursor: fitCursor(lecture, lecture?.cursor ?? { actIndex: 0, sentenceIndex: 0, updatedAt: 0 }),
@@ -169,7 +333,28 @@ export class AudiobookPlayer {
       status: "idle",
       isNarrating: false,
       error: null,
+      playhead: this.longSpeech ? this.longSpeech.getSnapshot() : null,
     };
+
+    if (this.longSpeech) {
+      this.longSpeechUnsub = this.longSpeech.subscribe(() => {
+        if (this.disposed || !this.longSpeech) return;
+        const nextPlayhead = this.longSpeech.getSnapshot();
+        if (nextPlayhead.status === "error" && this.snapshot.status !== "error") {
+          this.publish({
+            ...this.snapshot,
+            status: "error",
+            error: nextPlayhead.error,
+            playhead: nextPlayhead,
+          });
+          this.syncNowPlaying(false);
+          return;
+        }
+        if (nextPlayhead !== this.snapshot.playhead) {
+          this.publish({ ...this.snapshot, playhead: nextPlayhead });
+        }
+      });
+    }
   }
 
   get isNarrating(): boolean {
@@ -204,7 +389,16 @@ export class AudiobookPlayer {
   pause(): void {
     if (this.disposed || this.snapshot.status === "paused") return;
     this.cancelSpeech();
+    if (this.longSpeech) {
+      void this.longSpeech.pause();
+    }
     this.publish({ ...this.snapshot, status: "paused", error: null });
+    this.syncNowPlaying(false);
+  }
+
+  async syncFromNative(): Promise<void> {
+    if (this.disposed || !this.longSpeech) return;
+    await this.longSpeech.syncFromNative();
   }
 
   seekToSentence(actIndex: number, sentenceIndex: number): void {
@@ -215,6 +409,7 @@ export class AudiobookPlayer {
       this.playCurrent(next);
     } else {
       this.publish({ ...next, status: "paused", error: null });
+      this.syncNowPlaying(false);
     }
   }
 
@@ -256,8 +451,20 @@ export class AudiobookPlayer {
     const next = { ...this.snapshot, lecture, cursor };
     if (previous && !sameBook) {
       this.cancelSpeech();
+      if (this.longSpeech) {
+        void this.longSpeech.pause();
+      }
       this.resumeAt = undefined;
       this.publish({ ...next, status: "idle", error: null });
+    } else if (sameBook && this.longSpeech && this.isNarrating) {
+      const batch = collectReadyBatch(lecture);
+      const grew = batch.segments.length > this.batchEntries.length || (!this.batchClosed && batch.closed);
+      this.batchEntries = batch.entries;
+      this.batchClosed = batch.closed;
+      this.publish(next);
+      if (grew) {
+        void this.longSpeech.append(batch.segments, { closed: batch.closed });
+      }
     } else if (this.wantsPlayback()) {
       this.playCurrent(next);
     } else {
@@ -270,6 +477,9 @@ export class AudiobookPlayer {
     this.disposed = true;
     this.resumeAt = undefined;
     this.cancelSpeech();
+    this.longSpeechUnsub?.();
+    this.longSpeechUnsub = undefined;
+    void this.longSpeech?.dispose();
     this.publish({ ...this.snapshot, status: "paused", error: null });
     this.listeners.clear();
   }
@@ -293,19 +503,61 @@ export class AudiobookPlayer {
     speech?.controller.abort();
   }
 
+  private syncNowPlaying(playing: boolean, subtitleOverride?: string): void {
+    if (!this.longSpeech || this.disposed) return;
+    const { lecture, cursor, rate, playhead } = this.snapshot;
+    if (!lecture) {
+      void this.longSpeech.updateNowPlaying({ title: null, playing: false, rate });
+      return;
+    }
+    const actTitle = subtitleOverride ?? lecture.acts[cursor.actIndex]?.title ?? null;
+    void this.longSpeech.updateNowPlaying({
+      title: lecture.bookTitle,
+      subtitle: actTitle,
+      playing,
+      rate,
+      ...(playhead?.durationMs ? { durationMs: playhead.durationMs } : {}),
+    });
+  }
+
   private playCurrent(state: PlaybackState): void {
     const { actIndex, sentenceIndex } = state.cursor;
     const act = state.lecture?.acts[actIndex];
     if (act?.status === "error") {
       this.cancelSpeech();
+      void this.longSpeech?.pause();
       this.publish({ ...state, status: "error", error: `Could not prepare "${act.title}".` });
+      this.syncNowPlaying(false);
       return;
     }
 
     const sentence = act?.status === "ready" ? act.sentences[sentenceIndex] : undefined;
     if (!sentence) {
       this.cancelSpeech();
+      void this.longSpeech?.pause();
       this.publish({ ...state, status: "waiting", error: null });
+      this.syncNowPlaying(false);
+      return;
+    }
+
+    if (this.longSpeech) {
+      const batch = collectReadyBatch(state.lecture);
+      const startIdx = batch.entries.findIndex(
+        (entry) => entry.actIndex === actIndex && entry.sentenceIndex === sentenceIndex,
+      );
+      if (startIdx < 0) {
+        void this.longSpeech.pause();
+        this.publish({ ...state, status: "waiting", error: null });
+        this.syncNowPlaying(false);
+        return;
+      }
+      this.batchEntries = batch.entries;
+      this.batchClosed = batch.closed;
+      this.publish({ ...state, status: "playing", error: null });
+      this.syncNowPlaying(true, batch.entries[startIdx]?.actTitle);
+      void this.longSpeech.start(batch.segments, startIdx, state.rate, {
+        closed: batch.closed,
+      });
       return;
     }
 

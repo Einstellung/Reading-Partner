@@ -139,7 +139,12 @@ function startBookSession(
   readArgs: () => UseAudiobookControllerArgs,
   publish: (controller: AudiobookController) => void,
 ): () => void {
-  const player = new AudiobookPlayer({ speakSentence: createDefaultSpeakSentence() });
+  const useLong = hasNativeSpeech() && import.meta.env?.VITE_DEMO !== "1";
+  const player = new AudiobookPlayer(
+    useLong
+      ? { useLongSpeech: true }
+      : { speakSentence: createDefaultSpeakSentence() },
+  );
   let disposed = false;
   let open = false;
   let minimized = false;
@@ -293,6 +298,7 @@ function startBookSession(
         minimized,
         playing: wantsPlayback(snapshot),
         rate: snapshot.rate,
+        playhead: snapshot.playhead,
         micActive,
         qaOpen: Boolean(qa),
         qaTurns: qa?.turns ?? [],
@@ -750,6 +756,15 @@ function startBookSession(
   }).catch(reportError).finally(() => {
     loading = null;
   });
+  const handleVisibilityChange = () => {
+    if (!disposed && typeof document !== "undefined" && document.visibilityState === "visible") {
+      void player.syncFromNative();
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  }
+
   emit();
 
   return () => {
@@ -757,6 +772,9 @@ function startBookSession(
     open = false;
     voiceTranscript = null;
     setTransientFeedback(null);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }
     cancelGeneration();
     cancelQa();
     detach();

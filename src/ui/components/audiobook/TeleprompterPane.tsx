@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import {
-  estimateSpeechDurationMs,
-  type AudiobookPlaybackRate,
-} from "../../../reading/audiobook";
+import { inkGlyphOpacity } from "../../../radio-station/transcript";
+import { estimateSpeechDurationMs } from "../../../reading/audiobook";
+import type { PlayheadSnapshot } from "../../../voice/long-speech";
 import { cn } from "../lib/utils";
+import { useInkFrontier, useTranscriptFollow } from "../transcript";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useAudiobookText } from "./i18n";
@@ -22,6 +22,7 @@ export interface TeleprompterPaneProps {
   pinnedQas: AudiobookPinnedQa[];
   playing?: boolean;
   rate?: number;
+  playhead?: PlayheadSnapshot | null;
   qaOpen?: boolean;
   qaTurns?: AudiobookQaTurn[];
   qaBusy?: boolean;
@@ -65,11 +66,6 @@ type StreamBlock =
   | ProseParagraphBlock
   | ActiveSentenceBlock
   | PreviewSentenceBlock;
-
-function toPlaybackRate(rate: number | undefined): AudiobookPlaybackRate {
-  if (rate === 1.2 || rate === 1.5) return rate;
-  return 1;
-}
 
 function buildStreamBlocks(
   act: AudiobookAct,
@@ -186,6 +182,7 @@ export function TeleprompterPane({
   pinnedQas,
   playing = false,
   rate = 1,
+  playhead,
   qaOpen = false,
   qaTurns = [],
   qaBusy = false,
@@ -201,7 +198,6 @@ export function TeleprompterPane({
 }: TeleprompterPaneProps) {
   const tr = useAudiobookText();
   const [draft, setDraft] = useState("");
-  const activeRef = useRef<HTMLDivElement | null>(null);
   const qaEndRef = useRef<HTMLDivElement | null>(null);
   const demoVoiceChips =
     import.meta.env?.VITE_DEMO === "1" && Boolean(onVoiceUtterance);
@@ -210,70 +206,40 @@ export function TeleprompterPane({
   const activeSentence = act?.sentences[activeSentenceIndex];
   const activeSentenceId = activeSentence?.id ?? "";
   const activeText = activeSentence?.text ?? "";
-  const speechRate = toPlaybackRate(rate);
-
   const activeChars = useMemo(() => Array.from(activeText), [activeText]);
-  const featherWidth = 3.5;
-  const maxFrontier = activeChars.length + featherWidth;
-
-  // Floating-point ink frontier across characters ("浸墨渐显"): smoothly inks each
-  // glyph from faint mist (0.28) to full paper-and-moss ink (1.0) with 0px layout shift.
-  const [inkFrontier, setInkFrontier] = useState(0);
-  const progressRef = useRef({ key: "", frontier: 0 });
-
   const sentenceKey = `${actId}:${activeSentenceId}`;
-  useEffect(() => {
-    if (progressRef.current.key !== sentenceKey) {
-      progressRef.current = { key: sentenceKey, frontier: 0 };
-      setInkFrontier(0);
-    }
-  }, [sentenceKey]);
+
+  const inkFrontier = useInkFrontier({
+    sentenceKey,
+    segmentId: sentenceKey,
+    text: activeText,
+    charCount: activeChars.length,
+    playing,
+    rate,
+    pausedByOverlay: qaOpen,
+    playhead,
+    estimateDurationMs: estimateSpeechDurationMs,
+  });
+
+  const {
+    scrollRef,
+    anchorRef,
+    detached,
+    onContainerScroll,
+    scrollToAnchor,
+    jumpToLive,
+  } = useTranscriptFollow();
 
   useEffect(() => {
-    if (!playing || qaOpen || activeChars.length === 0) return;
-    const durationMs = Math.max(400, estimateSpeechDurationMs(activeText, speechRate));
-    const speedPerMs = maxFrontier / durationMs;
-    const startNow = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-    let lastTick = startNow();
-    let lastPaint = lastTick;
-
-    if (typeof requestAnimationFrame === "function") {
-      let rafId = 0;
-      const step = (now: number) => {
-        const dt = Math.max(0, Math.min(200, now - lastTick));
-        lastTick = now;
-        const next = Math.min(maxFrontier, progressRef.current.frontier + dt * speedPerMs);
-        progressRef.current.frontier = next;
-        if (now - lastPaint >= 36 || next >= maxFrontier) {
-          lastPaint = now;
-          setInkFrontier(next);
-        }
-        if (next < maxFrontier) {
-          rafId = requestAnimationFrame(step);
-        }
-      };
-      rafId = requestAnimationFrame(step);
-      return () => cancelAnimationFrame(rafId);
+    if (qaOpen) {
+      const target = qaEndRef.current;
+      if (target && typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      return;
     }
-
-    const timer = setInterval(() => {
-      const now = startNow();
-      const dt = Math.max(0, Math.min(200, now - lastTick));
-      lastTick = now;
-      const next = Math.min(maxFrontier, progressRef.current.frontier + dt * speedPerMs);
-      progressRef.current.frontier = next;
-      setInkFrontier(next);
-      if (next >= maxFrontier) clearInterval(timer);
-    }, 45);
-    return () => clearInterval(timer);
-  }, [playing, qaOpen, activeText, activeChars.length, speechRate, sentenceKey, maxFrontier]);
-
-  useEffect(() => {
-    const target = qaOpen ? qaEndRef.current : activeRef.current;
-    if (target && typeof target.scrollIntoView === "function") {
-      target.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [actIndex, activeSentenceIndex, qaOpen, qaTurns.length]);
+    scrollToAnchor(false);
+  }, [actIndex, activeSentenceIndex, qaOpen, qaTurns.length, scrollToAnchor]);
 
   const blocks = useMemo(
     () =>
@@ -367,7 +333,7 @@ export function TeleprompterPane({
       aria-label={tr("audiobook.teleprompter", "讲书内容流")}
       data-audiobook="teleprompter"
       className={cn(
-        "flex h-full min-h-0 flex-col rounded-2xl border border-border-soft bg-card",
+        "relative flex h-full min-h-0 flex-col rounded-2xl border border-border-soft bg-card",
         className,
       )}
     >
@@ -388,7 +354,12 @@ export function TeleprompterPane({
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+      <div
+        ref={scrollRef}
+        onScroll={onContainerScroll}
+        data-audiobook="teleprompter-scroll"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5"
+      >
         {act.sentences.length === 0 ? (
           <div className="py-10 text-center text-ui text-muted-foreground">
             {act.status === "generating"
@@ -442,7 +413,7 @@ export function TeleprompterPane({
               return (
                 <div
                   key={block.key}
-                  ref={activeRef}
+                  ref={anchorRef}
                   data-sentence-id={sentence.id}
                   data-sentence-index={index}
                   aria-current="step"
@@ -471,24 +442,16 @@ export function TeleprompterPane({
                       data-sentence-seek={sentence.id}
                       className="cursor-pointer"
                     >
-                      {chars.map((ch, idx) => {
-                        let opacity = 0.88;
-                        if (!atRest) {
-                          const delta = inkFrontier - idx;
-                          if (delta <= 0) opacity = 0.28;
-                          else if (delta < featherWidth) {
-                            const t = delta / featherWidth;
-                            opacity = 0.28 + 0.72 * (1 - (1 - t) * (1 - t));
-                          } else {
-                            opacity = 1;
-                          }
-                        }
-                        return (
-                          <span key={idx} style={{ opacity }}>
-                            {ch}
-                          </span>
-                        );
-                      })}
+                      {chars.map((ch, idx) => (
+                        <span
+                          key={idx}
+                          style={{
+                            opacity: inkGlyphOpacity(inkFrontier, idx, atRest),
+                          }}
+                        >
+                          {ch}
+                        </span>
+                      ))}
                     </span>
                     {renderStarChip(sentence)}
                   </p>
@@ -497,7 +460,22 @@ export function TeleprompterPane({
                     <div className="pl-4">{renderInlinePins(pins)}</div>
                   )}
 
-                  {qaOpen && (
+                  {detached && !qaOpen && (
+        <div className="pointer-events-none absolute right-5 bottom-4 z-10 flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={jumpToLive}
+            data-audiobook-action="jump-to-live"
+            className="pointer-events-auto rounded-full border-border bg-popover px-3 text-caption font-medium text-foreground shadow-overlay"
+          >
+            {tr("audiobook.jumpToLive", "回到正在讲")}
+          </Button>
+        </div>
+      )}
+
+      {qaOpen && (
                     <div
                       ref={qaEndRef}
                       data-audiobook="qa-drawer"
@@ -554,6 +532,21 @@ export function TeleprompterPane({
           })
         )}
       </div>
+
+      {detached && !qaOpen && (
+        <div className="pointer-events-none absolute right-5 bottom-4 z-10 flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={jumpToLive}
+            data-audiobook-action="jump-to-live"
+            className="pointer-events-auto rounded-full border-border bg-popover px-3 text-caption font-medium text-foreground shadow-overlay"
+          >
+            {tr("audiobook.jumpToLive", "回到正在讲")}
+          </Button>
+        </div>
+      )}
 
       {qaOpen && (
         <div className="shrink-0 space-y-2 border-t border-border-faint bg-card px-5 py-3">

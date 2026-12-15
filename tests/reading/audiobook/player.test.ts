@@ -13,6 +13,13 @@ import {
   SPEAK_CLOSE,
   SPEAK_PUSH,
 } from "../../../src/voice/conversation";
+import {
+  PLAYHEAD_EVENT,
+  SPEAK_POSITION,
+  SPEAK_PUSH_BATCH,
+  type LongSpeechBridge,
+  type NativePlayheadEvent,
+} from "../../../src/voice/long-speech";
 import type { AudiobookAct, AudiobookCursor, AudiobookLecture } from "../../../src/reading/audiobook/types";
 
 function act(index: number, status: AudiobookAct["status"], ...texts: string[]): AudiobookAct {
@@ -448,4 +455,89 @@ test("createDefaultSpeakSentence routes native hosts through plugin:voice and pr
   await expect(
     speak("第二句。", 1, new AbortController().signal),
   ).rejects.toThrow("MOSS-Nano voice is not downloaded yet.");
+});
+
+test("AudiobookPlayer with longSpeechBridge batches ready acts, appends streaming acts without restart, and handles lock-screen controls", async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  let playheadCb: ((event: unknown) => void) | null = null;
+  let utterance = 0;
+
+  const longSpeechBridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args });
+      if (command === SPEAK_BEGIN) return ++utterance as T;
+      if (command === SPEAK_PUSH_BATCH) return (((args?.texts as string[]) ?? []).length) as T;
+      if (command === SPEAK_POSITION) {
+        return { speaking: true, utterance, index: 1, charOffset: 0, playedMs: 500 } as T;
+      }
+      return undefined as T;
+    },
+    async subscribe(_plugin, event, cb) {
+      if (event === PLAYHEAD_EVENT) playheadCb = cb;
+      return { async unregister() {} };
+    },
+  };
+
+  const initialLecture = lecture([
+    act(0, "ready", "第一幕第一句。", "第一幕第二句。"),
+    act(1, "generating"),
+  ]);
+
+  const player = new AudiobookPlayer({
+    lecture: initialLecture,
+    longSpeechBridge,
+    longSpeechClock: { now: () => 5000 },
+  });
+
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  player.play();
+  await flush();
+
+  expect(calls.filter((c) => c.command === SPEAK_PUSH_BATCH).map((c) => c.args)).toEqual([
+    { texts: ["第一幕第一句。", "第一幕第二句。"] },
+  ]);
+  expect(calls.some((c) => c.command === SPEAK_CLOSE)).toBe(false);
+
+  // Streaming Act 2 becomes ready -> appended without calling SPEAK_BEGIN again!
+  player.setLecture(
+    lecture([
+      act(0, "ready", "第一幕第一句。", "第一幕第二句。"),
+      act(1, "ready", "第二幕开场。"),
+    ]),
+  );
+  await flush();
+
+  expect(calls.filter((c) => c.command === SPEAK_BEGIN).length).toBe(1);
+  expect(calls.filter((c) => c.command === SPEAK_PUSH_BATCH).map((c) => c.args)).toEqual([
+    { texts: ["第一幕第一句。", "第一幕第二句。"] },
+    { texts: ["第二幕开场。"] },
+  ]);
+  expect(calls.some((c) => c.command === SPEAK_CLOSE)).toBe(true);
+
+  (playheadCb as ((ev: NativePlayheadEvent) => void) | null)?.({
+    kind: "scheduled",
+    utterance: 1,
+    index: 0,
+    startsInMs: 0,
+    durationMs: 1200,
+    complete: true,
+  });
+  expect(player.getSnapshot().playhead).toMatchObject({
+    segmentId: "act-0:sentence-0-0",
+    startedAtMs: 5000,
+    durationMs: 1200,
+  });
+
+  await player.syncFromNative();
+  expect(player.getSnapshot().cursor).toMatchObject({ actIndex: 0, sentenceIndex: 1 });
+
+  (playheadCb as ((ev: NativePlayheadEvent) => void) | null)?.({
+    kind: "remote",
+    action: "next",
+  });
+  await flush();
+  expect(player.getSnapshot().cursor).toMatchObject({ actIndex: 1, sentenceIndex: 0 });
+
+  player.dispose();
 });

@@ -376,6 +376,7 @@ const LAYER: Record<string, Layer> = {
   "ui/components/retell": "ui",
   "ui/components/settings": "ui",
   "ui/components/shelf": "ui",
+  "ui/components/transcript": "ui",
   "ui/components/ui": "ui",
   "App.tsx": "shell",
   "PhoneApp.tsx": "shell",
