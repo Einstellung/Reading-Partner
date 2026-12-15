@@ -1,5 +1,5 @@
 import { AbortError } from "../platform/app/abort";
-import { hasNativeSpeech } from "../platform/app/platform";
+import { hasPlayheadLongSpeech } from "../platform/app/platform";
 import { voiceArbiter, type VoiceArbiter, type VoiceLease } from "../voice/arbiter";
 import {
   createLongSpeechSession,
@@ -135,12 +135,13 @@ export class Announcer {
 
     const enableLongSpeech =
       options.useLongSpeech ??
-      (Boolean(options.longSpeechBridge) || (!options.speakSentence && !options.bridge && hasNativeSpeech()));
+      (Boolean(options.longSpeechBridge) || (!options.speakSentence && !options.bridge && hasPlayheadLongSpeech()));
 
     if (enableLongSpeech) {
       this.longSpeech = createLongSpeechSession({
         bridge: options.longSpeechBridge,
         clock: options.longSpeechClock,
+        startupTimeoutMs: options.startupTimeoutMs,
         onSegmentStart: (idx) => {
           if (this.disposed || !this.program) return;
           this.index = idx;
@@ -246,11 +247,14 @@ export class Announcer {
       this.longSpeechUnsub = this.longSpeech.subscribe(() => {
         if (this.disposed) return;
         const snap = this.longSpeech!.getSnapshot();
+        const prevDur = this.playhead?.durationMs;
         this.playhead = snap;
         if (snap.status === "error" && this.status !== "error") {
           this.status = "error";
           this.error = snap.error;
           this.releaseLease();
+          this.pushNowPlayingMeta();
+        } else if (snap.status === "playing" && snap.durationMs !== null && snap.durationMs !== prevDur) {
           this.pushNowPlayingMeta();
         }
         this.publish();
@@ -429,15 +433,16 @@ export class Announcer {
     this.runToken += 1;
     this.activeAbort?.abort(new AbortError());
     this.activeAbort = null;
-    this.utteranceToken += 1;
+    const uToken = ++this.utteranceToken;
     this.activeUtteranceAbort?.abort(new AbortError());
-    if (this.longSpeech) {
-      await this.longSpeech.pause();
-    }
-
-    const uToken = this.utteranceToken;
     const uAbort = new AbortController();
     this.activeUtteranceAbort = uAbort;
+    if (this.longSpeech) {
+      await this.longSpeech.pause();
+      if (this.disposed || uToken !== this.utteranceToken || this.program !== program) {
+        return null;
+      }
+    }
 
     this.status = "interrupted";
     this.error = null;
@@ -567,9 +572,7 @@ export class Announcer {
     const acquired = await this.arbiter.acquire({
       owner: "radio",
       mode: this.duplex ? "duplex" : "playback",
-      onPreempt: () => {
-        this.handlePreempt();
-      },
+      onPreempt: () => this.handlePreempt(),
     });
     if (!acquired) {
       if (token === this.runToken && !this.disposed) {
@@ -587,15 +590,15 @@ export class Announcer {
     return acquired;
   }
 
-  private handlePreempt(): void {
+  private handlePreempt(): Promise<void> {
     this.cancelInFlight();
     this.lease = null;
-    if (!this.program || this.disposed) return;
+    if (!this.program || this.disposed) {
+      return Promise.resolve();
+    }
     const programId = this.program.id;
     const at = this.index;
-    if (this.longSpeech) {
-      void this.longSpeech.pause();
-    }
+    const stopPromise = this.longSpeech ? this.longSpeech.pause() : Promise.resolve();
     this.status = "paused";
     this.error = null;
     this.publish();
@@ -606,6 +609,7 @@ export class Announcer {
       reason: "preempted",
     });
     this.pushNowPlayingMeta();
+    return stopPromise;
   }
 
   private async pump(token: number): Promise<void> {

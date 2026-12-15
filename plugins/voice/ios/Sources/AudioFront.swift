@@ -178,7 +178,8 @@ final class AudioFront {
     /// Told when the stack goes away under it. Called asynchronously, always —
     /// the teardown runs with `lock` held and the speaker's answer to being lost
     /// is a call back into this object.
-    private var onSpeakerLost: (() -> Void)?
+    private var onSpeakerLost: ((AVAudioPlayerNode, Bool) -> Void)?
+    private var onWillTeardownSpeaker: ((AVAudioPlayerNode) -> Void)?
     private var onAudioLifecycle: ((PlayheadEvent) -> Void)?
 
     /// True when this stack was built for the silent bench (VoiceHarness.swift):
@@ -617,10 +618,14 @@ final class AudioFront {
     /// Held until `releaseSpeaker`. What the hold does is keep the end of a
     /// dictation press from parking the engine out from under a sentence that is
     /// still being spoken.
-    func acquireSpeaker(onLost: @escaping () -> Void) throws -> Speaker {
+    func acquireSpeaker(
+        onWillTeardown: ((AVAudioPlayerNode) -> Void)? = nil,
+        onLost: @escaping (AVAudioPlayerNode, Bool) -> Void
+    ) throws -> Speaker {
         lock.lock()
         defer { lock.unlock() }
 
+        onWillTeardownSpeaker = onWillTeardown
         onSpeakerLost = onLost
         if engine != nil, harnessBuilt != VoiceHarness.shared.isArmed {
             teardownLocked()
@@ -671,10 +676,26 @@ final class AudioFront {
     /// teardown holds `lock`, so the notice it sends is asynchronous. This is
     /// the synchronous half of that answer: ask before using it
     /// (docs/pitfall/201).
-    func isCurrentSpeaker(_ node: AVAudioPlayerNode) -> Bool {
+    /// Re-arms `speakerHeld` for a subsequent turn reusing the already-attached
+    /// node so route-change and teardown guards stay active across turns.
+    func reclaimSpeaker(_ node: AVAudioPlayerNode) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        return engine != nil && player === node
+        guard engine != nil, player === node, sessionActive else { return false }
+        if let engine = engine, !engine.isRunning {
+            try? startLocked(engine)
+        }
+        speakerHeld = true
+        return true
+    }
+
+    /// Pauses the shared engine for an immediate native lock-screen pause while
+    /// preserving the active `speakerHeld` guard for subsequent resume or teardown.
+    func pauseSpeakerEngineForRemote() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !holding, let engine = engine, engine.isRunning else { return }
+        engine.pause()
     }
 
     /// The engine the player is on, for the one question SpeechOut has to ask
@@ -762,15 +783,23 @@ final class AudioFront {
                     else { return }
                     switch type {
                     case .began:
-                        self?.lose("an interruption began")
-                        self?.notifyLifecycle(.interruption(state: "began", shouldResume: false))
+                        self?.lifecycleQueue.async { [weak self] in
+                            guard let self = self else { return }
+                            self.lock.lock()
+                            self.loseLocked("an interruption began", cutActiveUtterance: true)
+                            self.lock.unlock()
+                            self.deliverLifecycleOnQueue(
+                                .interruption(state: "began", shouldResume: false))
+                        }
                     case .ended:
                         let optsRaw =
                             (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0
                         let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optsRaw)
                             .contains(.shouldResume)
-                        self?.notifyLifecycle(
-                            .interruption(state: "ended", shouldResume: shouldResume))
+                        self?.lifecycleQueue.async { [weak self] in
+                            self?.deliverLifecycleOnQueue(
+                                .interruption(state: "ended", shouldResume: shouldResume))
+                        }
                     @unknown default:
                         break
                     }
@@ -814,12 +843,11 @@ final class AudioFront {
         lock.unlock()
     }
 
-    private func notifyLifecycle(_ event: PlayheadEvent) {
+    private func deliverLifecycleOnQueue(_ event: PlayheadEvent) {
         lock.lock()
         let cb = onAudioLifecycle
         lock.unlock()
-        guard let cb = cb else { return }
-        DispatchQueue.global().async { cb(event) }
+        cb?(event)
     }
 
     private func lose(_ why: String) {
@@ -853,13 +881,13 @@ final class AudioFront {
             lifecycleQueue.async { [weak self] in
                 guard let self = self else { return }
                 self.lock.lock()
-                let shouldPause = self.playbackOnlyBuilt && self.speakerHeld
+                let shouldPause = self.speakerHeld
                 if shouldPause {
-                    self.loseLocked("headphones unplugged")
+                    self.loseLocked("headphones unplugged", cutActiveUtterance: true)
                 }
                 self.lock.unlock()
                 if shouldPause {
-                    self.notifyLifecycle(.routePause(reason: "headphones-unplugged"))
+                    self.deliverLifecycleOnQueue(.routePause(reason: "headphones-unplugged"))
                 }
             }
         }
@@ -878,7 +906,7 @@ final class AudioFront {
         }
     #endif
 
-    private func loseLocked(_ why: String) {
+    private func loseLocked(_ why: String, cutActiveUtterance: Bool = false) {
         if holding {
             // A run has the microphone and owns its own teardown — it hears the
             // same interruption and the same route change and stops itself. All
@@ -891,7 +919,7 @@ final class AudioFront {
         }
         guard engine != nil || sessionActive else { return }
         NSLog("RP-DICT front let a parked microphone go: %@", why)
-        teardownLocked()
+        teardownLocked(cutActiveUtterance: cutActiveUtterance)
     }
 
     // MARK: - The indicator probe
@@ -1131,10 +1159,15 @@ final class AudioFront {
 
     /// Back to nothing: no tap, no engine, no active session. Called with `lock`
     /// held.
-    private func teardownLocked() {
+    private func teardownLocked(cutActiveUtterance: Bool = false) {
         setSink(nil)
         stage = .off
-        let hadPlayer = player != nil
+        let oldPlayer = player
+        let willTeardown = onWillTeardownSpeaker
+        let onLost = onSpeakerLost
+        if let oldPlayer = oldPlayer {
+            willTeardown?(oldPlayer)
+        }
         if let engine = engine {
             if tapInstalled {
                 engine.inputNode.removeTap(onBus: 0)
@@ -1183,8 +1216,8 @@ final class AudioFront {
 
         // Never synchronously: `lock` is held right now and the answer to being
         // lost is a call back into this object.
-        if hadPlayer, let onSpeakerLost = onSpeakerLost {
-            DispatchQueue.global().async { onSpeakerLost() }
+        if let oldPlayer = oldPlayer, let onLost = onLost {
+            DispatchQueue.global().async { onLost(oldPlayer, cutActiveUtterance) }
         }
     }
 

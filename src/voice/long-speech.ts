@@ -43,6 +43,11 @@ export type NativePlayheadEvent =
   | {
       kind: "route-pause";
       reason: string;
+    }
+  | {
+      kind: "ended";
+      utterance: number;
+      reason: string;
     };
 
 export interface NativeSpeechPosition {
@@ -101,6 +106,7 @@ export interface LongSpeechClock {
 export interface LongSpeechOptions {
   bridge?: LongSpeechBridge;
   clock?: LongSpeechClock;
+  startupTimeoutMs?: number;
   onSegmentStart?: (index: number, segmentId: string) => void;
   onSegmentEnd?: (index: number, segmentId: string) => void;
   onFinished?: () => void;
@@ -161,6 +167,7 @@ export function createLongSpeechSession(
 ): LongSpeechSession {
   const bridge = options.bridge ?? defaultBridge;
   const clock = options.clock ?? defaultClock;
+  const startupTimeoutMs = options.startupTimeoutMs ?? 12_000;
 
   const listeners = new Set<() => void>();
   let speechSub: { unregister(): Promise<void> } | null = null;
@@ -170,12 +177,19 @@ export function createLongSpeechSession(
 
   let activeSegments: QueuedSpeechSegment[] = [];
   let pushedLogicalIndices: number[] = [];
+  let pushedSegmentIds: string[] = [];
   let scannedThrough = 0;
   let turnClosed = true;
   let activeUtterance: number | null = null;
+  let starting = false;
+  let pendingAppend: { segments: readonly QueuedSpeechSegment[]; closed?: boolean } | null = null;
   let pauseRequested = false;
   let pausedByRoute = false;
+  let resumeAfterInterruption = false;
+  let nextWaitLogicalIdx = 0;
+  let startupTimer: ReturnType<typeof setTimeout> | null = null;
   let opSeq = 0;
+  let playheadSeq = 0;
 
   const timingByLogical = new Map<number, { startedAtMs: number; durationMs: number }>();
 
@@ -216,34 +230,84 @@ export function createLongSpeechSession(
     };
   }
 
-  function handleSpeechEvent(raw: unknown): void {
-    if (disposed || !raw || typeof raw !== "object") return;
-    const ev = raw as NativeSpeechEvent;
-    if (ev.kind !== "speaking") return;
-    if (ev.value !== 0 || activeUtterance === null) return;
+  function clearStartupTimer(): void {
+    if (startupTimer !== null) {
+      clearTimeout(startupTimer);
+      startupTimer = null;
+    }
+  }
 
+  function armStartupTimer(seq: number, firstIdx: number, rate: PlaybackRate): void {
+    clearStartupTimer();
+    if (startupTimeoutMs <= 0) return;
+    startupTimer = setTimeout(() => {
+      startupTimer = null;
+      if (disposed || seq !== opSeq || activeUtterance === null) return;
+      const utt = activeUtterance;
+      activeUtterance = null;
+      starting = false;
+      pendingAppend = null;
+      timingByLogical.clear();
+      playheadSeq += 1;
+      void bridge.invoke(SPEAK_STOP, { utterance: utt }).catch(() => {});
+      publish(buildSnapshot("error", firstIdx, rate, "On-device speech did not start in time."));
+    }, startupTimeoutMs);
+  }
+
+  function finishTurn(utt: number, reason: string): void {
+    if (activeUtterance === null || utt !== activeUtterance) return;
+    clearStartupTimer();
     const currentIdx = snapshot.index;
     const currentRate = snapshot.rate;
     activeUtterance = null;
+    starting = false;
+    pendingAppend = null;
+    timingByLogical.clear();
+    playheadSeq += 1;
 
     if (pauseRequested) {
       pauseRequested = false;
       return;
     }
 
-    if (pausedByRoute && ev.reason === "lost") {
+    if (pausedByRoute && reason === "lost") {
       pausedByRoute = false;
       publish(buildSnapshot("paused", currentIdx, currentRate, null));
       return;
     }
 
-    if (ev.reason === "failed") {
-      publish(buildSnapshot("error", currentIdx, currentRate, "On-device speech synthesis failed."));
+    if (reason === "interrupted" || reason === "lost") {
+      publish(buildSnapshot("paused", currentIdx, currentRate, null));
+      return;
+    }
+
+    if (reason === "failed" || reason === "underrun") {
+      if (reason === "underrun" && !turnClosed) {
+        const waitIdx = Math.max(activeSegments.length, nextWaitLogicalIdx);
+        publish(buildSnapshot("waiting", waitIdx, currentRate, null));
+        options.onWaiting?.(waitIdx);
+        return;
+      }
+      publish(
+        buildSnapshot(
+          "error",
+          currentIdx,
+          currentRate,
+          reason === "underrun"
+            ? "On-device speech synthesis timed out."
+            : "On-device speech synthesis failed.",
+        ),
+      );
+      return;
+    }
+
+    if (reason !== "done") {
+      publish(buildSnapshot("paused", currentIdx, currentRate, null));
       return;
     }
 
     if (!turnClosed) {
-      const waitIdx = activeSegments.length;
+      const waitIdx = Math.max(activeSegments.length, nextWaitLogicalIdx);
       publish(buildSnapshot("waiting", waitIdx, currentRate, null));
       options.onWaiting?.(waitIdx);
       return;
@@ -253,6 +317,14 @@ export function createLongSpeechSession(
     options.onFinished?.();
   }
 
+  function handleSpeechEvent(raw: unknown): void {
+    if (disposed || !raw || typeof raw !== "object") return;
+    const ev = raw as NativeSpeechEvent;
+    if (ev.kind !== "speaking") return;
+    if (ev.value !== 0 || activeUtterance === null) return;
+    finishTurn(activeUtterance, ev.reason ?? "done");
+  }
+
   function handlePlayheadEvent(raw: unknown): void {
     if (disposed || !raw || typeof raw !== "object") return;
     const ev = raw as NativePlayheadEvent;
@@ -260,13 +332,21 @@ export function createLongSpeechSession(
     switch (ev.kind) {
       case "scheduled": {
         if (activeUtterance === null || ev.utterance !== activeUtterance) return;
+        clearStartupTimer();
         const logicalIdx = pushedLogicalIndices[ev.index];
         if (logicalIdx === undefined) return;
-        const timing = {
-          startedAtMs: clock.now() + Math.max(0, ev.startsInMs),
-          durationMs: Math.max(0, ev.durationMs),
-        };
+        const existing = timingByLogical.get(logicalIdx);
+        const timing = existing
+          ? {
+              startedAtMs: existing.startedAtMs,
+              durationMs: Math.max(0, ev.durationMs),
+            }
+          : {
+              startedAtMs: clock.now() + ev.startsInMs,
+              durationMs: Math.max(0, ev.durationMs),
+            };
         timingByLogical.set(logicalIdx, timing);
+        playheadSeq += 1;
         if (logicalIdx === snapshot.index && snapshot.status === "playing") {
           publish(buildSnapshot("playing", logicalIdx, snapshot.rate, null));
         }
@@ -275,6 +355,7 @@ export function createLongSpeechSession(
 
       case "played": {
         if (activeUtterance === null || ev.utterance !== activeUtterance) return;
+        clearStartupTimer();
         const finishedIdx = pushedLogicalIndices[ev.index];
         if (finishedIdx === undefined) return;
         const finishedId = segmentIdAt(finishedIdx);
@@ -283,15 +364,23 @@ export function createLongSpeechSession(
         const nextNative = ev.index + 1;
         if (nextNative < pushedLogicalIndices.length) {
           const nextIdx = pushedLogicalIndices[nextNative]!;
+          playheadSeq += 1;
           publish(buildSnapshot("playing", nextIdx, snapshot.rate, null));
           const nextId = segmentIdAt(nextIdx);
           if (nextId) options.onSegmentStart?.(nextIdx, nextId);
         } else if (!turnClosed) {
           const waitIdx = activeSegments.length;
+          nextWaitLogicalIdx = waitIdx;
           activeUtterance = null;
+          playheadSeq += 1;
           publish(buildSnapshot("waiting", waitIdx, snapshot.rate, null));
           options.onWaiting?.(waitIdx);
         }
+        return;
+      }
+
+      case "ended": {
+        finishTurn(ev.utterance, ev.reason);
         return;
       }
 
@@ -301,20 +390,38 @@ export function createLongSpeechSession(
       }
 
       case "interruption": {
-        if (ev.state === "began" && snapshot.status === "playing") {
-          void pause().then(() => {
-            if (!disposed) options.onInterruption?.("began", false);
-          });
+        if (ev.state === "began") {
+          const wasPlaying = snapshot.status === "playing";
+          resumeAfterInterruption = wasPlaying;
+          if (wasPlaying) {
+            void pauseInternal(false).then(() => {
+              if (!disposed) options.onInterruption?.("began", false);
+            });
+          } else {
+            options.onInterruption?.("began", false);
+          }
         } else {
-          options.onInterruption?.(ev.state, Boolean(ev.shouldResume));
+          const shouldResume = Boolean(ev.shouldResume) && resumeAfterInterruption;
+          resumeAfterInterruption = false;
+          options.onInterruption?.(ev.state, shouldResume);
         }
         return;
       }
 
       case "route-pause": {
         pausedByRoute = true;
+        resumeAfterInterruption = false;
+        clearStartupTimer();
+        const prevUtt = activeUtterance;
+        activeUtterance = null;
+        starting = false;
+        pendingAppend = null;
+        timingByLogical.clear();
+        playheadSeq += 1;
+        if (prevUtt !== null) {
+          void bridge.invoke(SPEAK_STOP, { utterance: prevUtt }).catch(() => {});
+        }
         if (snapshot.status === "playing") {
-          activeUtterance = null;
           publish(buildSnapshot("paused", snapshot.index, snapshot.rate, null));
         }
         options.onRoutePause?.(ev.reason);
@@ -330,13 +437,17 @@ export function createLongSpeechSession(
       return;
     }
     subPromise = (async () => {
-      const [sSub, pSub] = await Promise.all([
-        bridge.subscribe(VOICE_PLUGIN, SPEECH_EVENT, handleSpeechEvent),
-        bridge.subscribe(VOICE_PLUGIN, PLAYHEAD_EVENT, handlePlayheadEvent),
-      ]);
+      const sSub = await bridge.subscribe(VOICE_PLUGIN, SPEECH_EVENT, handleSpeechEvent);
+      let pSub: { unregister(): Promise<void> };
+      try {
+        pSub = await bridge.subscribe(VOICE_PLUGIN, PLAYHEAD_EVENT, handlePlayheadEvent);
+      } catch (err) {
+        await sSub.unregister().catch(() => {});
+        throw err;
+      }
       if (disposed) {
-        void sSub.unregister().catch(() => {});
-        void pSub.unregister().catch(() => {});
+        await sSub.unregister().catch(() => {});
+        await pSub.unregister().catch(() => {});
         return;
       }
       speechSub = sSub;
@@ -351,53 +462,150 @@ export function createLongSpeechSession(
     segments: readonly QueuedSpeechSegment[],
     fromIndex: number,
     seq: number,
+    utterance: number,
   ): Promise<void> {
     const batch: string[] = [];
+    const batchIndices: number[] = [];
+    const batchIds: string[] = [];
     for (let i = fromIndex; i < segments.length; i += 1) {
       const spoken = prepareTextForSpeech(segments[i]!.spokenText);
       if (!spoken) continue;
       batch.push(spoken);
-      pushedLogicalIndices.push(i);
+      batchIndices.push(i);
+      batchIds.push(segments[i]!.id);
     }
-    scannedThrough = segments.length;
     if (batch.length > 0 && seq === opSeq && !disposed) {
-      await bridge.invoke<number>(SPEAK_PUSH_BATCH, { texts: batch });
+      await bridge.invoke<number>(SPEAK_PUSH_BATCH, { texts: batch, utterance });
+      if (seq !== opSeq || disposed) return;
+      pushedLogicalIndices.push(...batchIndices);
+      pushedSegmentIds.push(...batchIds);
+    }
+    if (seq === opSeq && !disposed) {
+      scannedThrough = segments.length;
     }
   }
 
-  async function pause(): Promise<void> {
+  async function pauseInternal(clearInterruptionResume: boolean): Promise<void> {
     if (disposed) return;
-    opSeq += 1;
+    const seq = ++opSeq;
+    if (clearInterruptionResume) {
+      resumeAfterInterruption = false;
+    }
+    starting = false;
+    pendingAppend = null;
+    clearStartupTimer();
     const preserveIndex = snapshot.index;
     const rate = snapshot.rate;
-    const wasSpeaking = activeUtterance !== null;
-    pauseRequested = wasSpeaking;
+    const prevUtt = activeUtterance;
+    pauseRequested = prevUtt !== null;
     activeUtterance = null;
     timingByLogical.clear();
-    if (wasSpeaking) {
-      await bridge.invoke(SPEAK_STOP).catch(() => {});
+    playheadSeq += 1;
+    if (prevUtt !== null) {
+      await bridge.invoke(SPEAK_STOP, { utterance: prevUtt }).catch(() => {});
     }
-    if (disposed) return;
+    if (disposed || seq !== opSeq) return;
     pauseRequested = false;
     publish(buildSnapshot("paused", preserveIndex, rate, null));
   }
 
-  return {
-    async start(segments, startIndex, rate, opts = {}) {
-      if (disposed) return;
-      const seq = ++opSeq;
-      pausedByRoute = false;
-      pauseRequested = false;
-      activeSegments = [...segments];
-      pushedLogicalIndices = [];
-      timingByLogical.clear();
-      turnClosed = opts.closed ?? true;
+  async function applyAppend(
+    segments: readonly QueuedSpeechSegment[],
+    closed: boolean | undefined,
+    seq: number,
+  ): Promise<void> {
+    if (disposed || seq !== opSeq || activeUtterance === null) return;
+    for (let k = 0; k < pushedLogicalIndices.length; k += 1) {
+      const logicalIdx = pushedLogicalIndices[k]!;
+      if (segments[logicalIdx]?.id !== pushedSegmentIds[k]) {
+        const anchorId = snapshot.segmentId;
+        const anchorIdx = anchorId ? segments.findIndex((s) => s.id === anchorId) : -1;
+        const restartFrom = anchorIdx >= 0 ? anchorIdx : snapshot.index;
+        await startTurn(segments, restartFrom, snapshot.rate, {
+          closed: closed ?? turnClosed,
+        });
+        return;
+      }
+    }
+    activeSegments = [...segments];
+    const utt = activeUtterance;
+    if (segments.length > scannedThrough) {
+      try {
+        await pushSlice(segments, scannedThrough, seq, utt);
+      } catch (err) {
+        if (disposed || seq !== opSeq) return;
+        activeUtterance = null;
+        clearStartupTimer();
+        void bridge.invoke(SPEAK_STOP, { utterance: utt }).catch(() => {});
+        publish(
+          buildSnapshot(
+            "error",
+            snapshot.index,
+            snapshot.rate,
+            err instanceof Error ? err.message : String(err),
+          ),
+        );
+        return;
+      }
+    }
+    if (disposed || seq !== opSeq || activeUtterance !== utt) return;
+    if (closed && !turnClosed) {
+      turnClosed = true;
+      await bridge.invoke(SPEAK_CLOSE, { utterance: utt }).catch(() => {});
+    }
+  }
 
-      const bounded = Math.max(0, Math.min(startIndex, Math.max(0, segments.length - 1)));
-      scannedThrough = bounded;
+  function consumePendingAppend(): {
+    segments: readonly QueuedSpeechSegment[];
+    closed?: boolean;
+  } | null {
+    const queued = pendingAppend;
+    pendingAppend = null;
+    return queued;
+  }
 
+  async function startTurn(
+    segments: readonly QueuedSpeechSegment[],
+    startIndex: number,
+    rate: PlaybackRate,
+    opts: { closed?: boolean } = {},
+  ): Promise<void> {
+    if (disposed) return;
+    const seq = ++opSeq;
+    const prevUtt = activeUtterance;
+    activeUtterance = null;
+    starting = true;
+    pendingAppend = null;
+    resumeAfterInterruption = false;
+    pausedByRoute = false;
+    pauseRequested = false;
+    clearStartupTimer();
+    playheadSeq += 1;
+
+    if (prevUtt !== null) {
+      await bridge.invoke(SPEAK_STOP, { utterance: prevUtt }).catch(() => {});
+      if (disposed || seq !== opSeq) {
+        starting = false;
+        return;
+      }
+    }
+
+    activeSegments = [...segments];
+    pushedLogicalIndices = [];
+    pushedSegmentIds = [];
+    timingByLogical.clear();
+    turnClosed = opts.closed ?? true;
+
+    const rawStart = Number.isFinite(startIndex) ? Math.floor(startIndex) : 0;
+    const bounded = Math.max(0, rawStart);
+    scannedThrough = Math.min(bounded, segments.length);
+
+    try {
       await ensureSubscribed();
-      if (disposed || seq !== opSeq) return;
+      if (disposed || seq !== opSeq) {
+        starting = false;
+        return;
+      }
 
       const batch: string[] = [];
       for (let i = bounded; i < segments.length; i += 1) {
@@ -405,17 +613,21 @@ export function createLongSpeechSession(
         if (!spoken) continue;
         batch.push(spoken);
         pushedLogicalIndices.push(i);
+        pushedSegmentIds.push(segments[i]!.id);
       }
       scannedThrough = segments.length;
 
       if (batch.length === 0) {
+        starting = false;
         activeUtterance = null;
         if (turnClosed) {
           publish(buildSnapshot("finished", segments.length, rate, null));
           options.onFinished?.();
         } else {
-          publish(buildSnapshot("waiting", bounded, rate, null));
-          options.onWaiting?.(bounded);
+          const waitIdx = segments.length;
+          nextWaitLogicalIdx = waitIdx;
+          publish(buildSnapshot("waiting", waitIdx, rate, null));
+          options.onWaiting?.(waitIdx);
         }
         return;
       }
@@ -423,54 +635,90 @@ export function createLongSpeechSession(
       const firstIdx = pushedLogicalIndices[0]!;
       const utterance = await bridge.invoke<number>(SPEAK_BEGIN, { rate });
       if (disposed || seq !== opSeq) {
-        void bridge.invoke(SPEAK_STOP).catch(() => {});
+        starting = false;
+        void bridge.invoke(SPEAK_STOP, { utterance }).catch(() => {});
         return;
       }
 
       activeUtterance = utterance;
+      armStartupTimer(seq, firstIdx, rate);
       publish(buildSnapshot("playing", firstIdx, rate, null));
       const firstId = segmentIdAt(firstIdx);
       if (firstId) options.onSegmentStart?.(firstIdx, firstId);
 
-      await bridge.invoke<number>(SPEAK_PUSH_BATCH, { texts: batch });
-      if (disposed || seq !== opSeq) return;
-
-      if (turnClosed) {
-        await bridge.invoke(SPEAK_CLOSE);
+      await bridge.invoke<number>(SPEAK_PUSH_BATCH, { texts: batch, utterance });
+      if (disposed || seq !== opSeq) {
+        starting = false;
+        return;
       }
-    },
+
+      starting = false;
+      const queued = consumePendingAppend();
+      if (queued) {
+        await applyAppend(queued.segments, queued.closed, seq);
+        if (disposed || seq !== opSeq) return;
+      }
+
+      if (turnClosed && activeUtterance === utterance) {
+        await bridge.invoke(SPEAK_CLOSE, { utterance });
+      }
+    } catch (err) {
+      starting = false;
+      pendingAppend = null;
+      clearStartupTimer();
+      if (disposed || seq !== opSeq) return;
+      const failedUtt = activeUtterance;
+      activeUtterance = null;
+      if (failedUtt !== null) {
+        void bridge.invoke(SPEAK_STOP, { utterance: failedUtt }).catch(() => {});
+      }
+      publish(
+        buildSnapshot(
+          "error",
+          snapshot.index,
+          rate,
+          err instanceof Error ? err.message : String(err),
+        ),
+      );
+    }
+  }
+
+  return {
+    start: startTurn,
 
     async append(segments, opts = {}) {
-      if (disposed || activeUtterance === null) return;
-      const seq = opSeq;
-      activeSegments = [...segments];
-      if (segments.length > scannedThrough) {
-        await pushSlice(segments, scannedThrough, seq);
+      if (disposed) return;
+      if (starting) {
+        pendingAppend = { segments: [...segments], closed: opts.closed };
+        return;
       }
-      if (disposed || seq !== opSeq || activeUtterance === null) return;
-      if (opts.closed && !turnClosed) {
-        turnClosed = true;
-        await bridge.invoke(SPEAK_CLOSE);
-      }
+      if (activeUtterance === null) return;
+      await applyAppend(segments, opts.closed, opSeq);
     },
 
-    pause,
+    pause: () => pauseInternal(true),
 
     async stop() {
       if (disposed) return;
-      opSeq += 1;
-      const wasSpeaking = activeUtterance !== null;
-      pauseRequested = wasSpeaking;
+      const seq = ++opSeq;
+      resumeAfterInterruption = false;
+      starting = false;
+      pendingAppend = null;
+      clearStartupTimer();
+      const prevUtt = activeUtterance;
+      pauseRequested = prevUtt !== null;
       activeUtterance = null;
       pausedByRoute = false;
       activeSegments = [];
       pushedLogicalIndices = [];
+      pushedSegmentIds = [];
       timingByLogical.clear();
-      if (wasSpeaking) {
-        await bridge.invoke(SPEAK_STOP).catch(() => {});
+      playheadSeq += 1;
+      if (prevUtt !== null) {
+        await bridge.invoke(SPEAK_STOP, { utterance: prevUtt }).catch(() => {});
       }
+      if (disposed || seq !== opSeq) return;
       pauseRequested = false;
-      if (disposed) return;
       publish(buildSnapshot("idle", 0, snapshot.rate, null));
       await bridge
         .invoke(SET_NOW_PLAYING, { title: null, playing: false, rate: snapshot.rate })
@@ -479,19 +727,33 @@ export function createLongSpeechSession(
 
     async syncFromNative() {
       if (disposed || activeUtterance === null) return;
+      const uttBefore = activeUtterance;
+      const seqBefore = playheadSeq;
       let pos: NativeSpeechPosition;
       try {
         pos = await bridge.invoke<NativeSpeechPosition>(SPEAK_POSITION);
       } catch {
         return;
       }
-      if (disposed || activeUtterance === null) return;
-      if (!pos.speaking || pos.utterance !== activeUtterance || pos.index < 0) return;
+      if (disposed || activeUtterance !== uttBefore || playheadSeq !== seqBefore) return;
+      if (!pos.speaking || pos.utterance !== uttBefore || pos.index < 0) return;
       const logicalIdx = pushedLogicalIndices[pos.index];
-      if (logicalIdx === undefined || logicalIdx === snapshot.index) return;
+      if (logicalIdx === undefined || logicalIdx < snapshot.index) return;
+      if (Number.isFinite(pos.playedMs) && pos.playedMs > 0) {
+        const existing = timingByLogical.get(logicalIdx);
+        if (existing) {
+          timingByLogical.set(logicalIdx, {
+            startedAtMs: Math.min(existing.startedAtMs, clock.now() - pos.playedMs),
+            durationMs: existing.durationMs,
+          });
+        }
+      }
+      const changed = logicalIdx !== snapshot.index;
       publish(buildSnapshot("playing", logicalIdx, snapshot.rate, null));
-      const id = segmentIdAt(logicalIdx);
-      if (id) options.onSegmentStart?.(logicalIdx, id);
+      if (changed) {
+        const id = segmentIdAt(logicalIdx);
+        if (id) options.onSegmentStart?.(logicalIdx, id);
+      }
     },
 
     async updateNowPlaying(meta) {
@@ -521,7 +783,11 @@ export function createLongSpeechSession(
     async dispose() {
       if (disposed) return;
       opSeq += 1;
-      const wasSpeaking = activeUtterance !== null;
+      resumeAfterInterruption = false;
+      starting = false;
+      pendingAppend = null;
+      clearStartupTimer();
+      const prevUtt = activeUtterance;
       activeUtterance = null;
       disposed = true;
       listeners.clear();
@@ -529,9 +795,12 @@ export function createLongSpeechSession(
       const pSub = playheadSub;
       speechSub = null;
       playheadSub = null;
-      if (wasSpeaking) {
-        void bridge.invoke(SPEAK_STOP).catch(() => {});
+      if (prevUtt !== null) {
+        void bridge.invoke(SPEAK_STOP, { utterance: prevUtt }).catch(() => {});
       }
+      await bridge
+        .invoke(SET_NOW_PLAYING, { title: null, playing: false, rate: snapshot.rate })
+        .catch(() => {});
       void sSub?.unregister().catch(() => {});
       void pSub?.unregister().catch(() => {});
     },

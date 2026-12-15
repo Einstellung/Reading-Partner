@@ -191,17 +191,23 @@ pub(crate) async fn speak_push<R: Runtime>(app: AppHandle<R>, text: String) -> R
 
 /// No more sentences are coming. What was pushed is still spoken.
 #[command]
-pub(crate) async fn speak_close<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    app.state::<SpeechSession>().close().await
+pub(crate) async fn speak_close<R: Runtime>(
+    app: AppHandle<R>,
+    utterance: Option<u64>,
+) -> Result<()> {
+    app.state::<SpeechSession>().close_for(utterance).await
 }
 
 /// Cut the turn off now. The answer names the turn it cut; the position in it
 /// is zeroes on the path that matters — see the warning on
 /// `SpeechSession::stop`.
 #[command]
-pub(crate) async fn speak_stop<R: Runtime>(app: AppHandle<R>) -> Result<SpeechStopped> {
-    crate::harness::mark("speak-stop", serde_json::json!({}));
-    app.state::<SpeechSession>().stop().await
+pub(crate) async fn speak_stop<R: Runtime>(
+    app: AppHandle<R>,
+    utterance: Option<u64>,
+) -> Result<SpeechStopped> {
+    crate::harness::mark("speak-stop", serde_json::json!({ "utterance": utterance }));
+    app.state::<SpeechSession>().stop_for(utterance).await
 }
 
 /// Queue a batch of sentences in order into the currently open turn.
@@ -209,9 +215,15 @@ pub(crate) async fn speak_stop<R: Runtime>(app: AppHandle<R>) -> Result<SpeechSt
 pub(crate) async fn speak_push_batch<R: Runtime>(
     app: AppHandle<R>,
     texts: Vec<String>,
+    utterance: Option<u64>,
 ) -> Result<usize> {
-    crate::harness::mark("speak-push-batch", serde_json::json!({ "count": texts.len() }));
-    app.state::<SpeechSession>().push_batch(texts).await
+    crate::harness::mark(
+        "speak-push-batch",
+        serde_json::json!({ "count": texts.len(), "utterance": utterance }),
+    );
+    app.state::<SpeechSession>()
+        .push_batch_for(texts, utterance)
+        .await
 }
 
 /// Read the native player's current sentence index and position.

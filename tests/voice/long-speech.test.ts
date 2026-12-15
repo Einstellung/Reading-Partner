@@ -99,8 +99,8 @@ test("LongSpeechSession queues batch, tracks authoritative scheduled/played play
 
   expect(fake.calls).toEqual([
     { command: SPEAK_BEGIN, args: { rate: 1.2 } },
-    { command: SPEAK_PUSH_BATCH, args: { texts: ["第一句。", "第三句。"] } },
-    { command: SPEAK_CLOSE, args: undefined },
+    { command: SPEAK_PUSH_BATCH, args: { texts: ["第一句。", "第三句。"], utterance: 1 } },
+    { command: SPEAK_CLOSE, args: { utterance: 1 } },
   ]);
   expect(started).toEqual([[0, "s0"]]);
   expect(session.getSnapshot()).toMatchObject({
@@ -205,9 +205,9 @@ test("LongSpeechSession handles streaming append, waiting state, syncFromNative,
     { closed: true },
   );
   expect(fake.calls.filter((c) => c.command === SPEAK_PUSH_BATCH).map((c) => c.args)).toEqual([
-    { texts: ["开场白。"] },
-    { texts: ["第一句。", "第二句。"] },
-    { texts: ["收尾。"] },
+    { texts: ["开场白。"], utterance: 1 },
+    { texts: ["第一句。", "第二句。"], utterance: 2 },
+    { texts: ["收尾。"], utterance: 2 },
   ]);
   expect(fake.calls.some((c) => c.command === SPEAK_CLOSE)).toBe(true);
 
@@ -261,6 +261,109 @@ test("LongSpeechSession handles streaming append, waiting state, syncFromNative,
   fake.emitPlayhead({ kind: "route-pause", reason: "headphones-unplugged" });
   expect(routePauses).toEqual(["headphones-unplugged"]);
   expect(session.getSnapshot().status).toBe("paused");
+
+  await session.dispose();
+});
+
+test("LongSpeechSession prevents stale races, signed streaming timing rewind, manual-pause interruption auto-play, and EOF skip leaks", async () => {
+  const interruptions: Array<["began" | "ended", boolean]> = [];
+  let now = 3000;
+  let releaseBegin1!: (utt: number) => void;
+  let pendingBegin = false;
+  const invokes: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  const listeners = new Map<string, (ev: unknown) => void>();
+
+  const bridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      invokes.push({ command, args });
+      if (command === SPEAK_BEGIN) {
+        if (!pendingBegin) {
+          pendingBegin = true;
+          return await new Promise<number>((resolve) => {
+            releaseBegin1 = resolve;
+          }) as T;
+        }
+        return 2 as T;
+      }
+      if (command === SPEAK_PUSH_BATCH) {
+        return (((args?.texts as string[]) ?? []).length) as T;
+      }
+      return undefined as T;
+    },
+    async subscribe(_plugin, event, cb) {
+      listeners.set(event, cb);
+      return { async unregister() {} };
+    },
+  };
+
+  const session = createLongSpeechSession({
+    bridge,
+    clock: { now: () => now },
+    onInterruption: (s, r) => interruptions.push([s, r]),
+  });
+
+  // Race: start A is in flight while B starts; A's late SPEAK_BEGIN resolves and must stop only utterance 1, never utterance 2!
+  const pA = session.start([{ id: "a", spokenText: "旧轮。" }], 0, 1);
+  await new Promise((r) => setTimeout(r, 0));
+  await session.start([{ id: "b", spokenText: "新轮。" }], 0, 1);
+  releaseBegin1(1);
+  await pA;
+
+  expect(session.getSnapshot()).toMatchObject({ status: "playing", segmentId: "b" });
+  expect(invokes).toContainEqual({ command: SPEAK_STOP, args: { utterance: 1 } });
+  expect(invokes).not.toContainEqual({ command: SPEAK_STOP, args: { utterance: 2 } });
+
+  // Streaming scheduled chunk keeps earlier startedAtMs and allows signed startsInMs
+  listeners.get(PLAYHEAD_EVENT)?.({
+    kind: "scheduled",
+    utterance: 2,
+    index: 0,
+    startsInMs: 50,
+    durationMs: 400,
+    complete: false,
+  } satisfies NativePlayheadEvent);
+  now = 3600;
+  listeners.get(PLAYHEAD_EVENT)?.({
+    kind: "scheduled",
+    utterance: 2,
+    index: 0,
+    startsInMs: -550,
+    durationMs: 900,
+    complete: true,
+  } satisfies NativePlayheadEvent);
+  expect(session.getSnapshot().startedAtMs).toBe(3050);
+  expect(session.getSnapshot().durationMs).toBe(900);
+
+  // Underrun on closed turn -> error (not finished); stale utterance ended is ignored
+  listeners.get(PLAYHEAD_EVENT)?.({
+    kind: "ended",
+    utterance: 1,
+    reason: "done",
+  } satisfies NativePlayheadEvent);
+  expect(session.getSnapshot().status).toBe("playing");
+
+  listeners.get(PLAYHEAD_EVENT)?.({
+    kind: "ended",
+    utterance: 2,
+    reason: "underrun",
+  } satisfies NativePlayheadEvent);
+  expect(session.getSnapshot().status).toBe("error");
+
+  // Manual pause before interruption: ended(shouldResume=true) must NOT tell caller to auto-resume
+  await session.start([{ id: "c", spokenText: "手动停。" }], 0, 1);
+  await session.pause();
+  listeners.get(PLAYHEAD_EVENT)?.({ kind: "interruption", state: "began", shouldResume: false });
+  listeners.get(PLAYHEAD_EVENT)?.({ kind: "interruption", state: "ended", shouldResume: true });
+  expect(interruptions).toEqual([
+    ["began", false],
+    ["ended", false],
+  ]);
+
+  // Blank/EOF start stops any active utterance cleanly instead of leaving old turn playing
+  await session.start([{ id: "d", spokenText: "正在播。" }], 0, 1);
+  await session.start([{ id: "d", spokenText: "正在播。" }], 1, 1, { closed: true });
+  expect(session.getSnapshot().status).toBe("finished");
+  expect(invokes.filter((c) => c.command === SPEAK_STOP).length).toBeGreaterThanOrEqual(2);
 
   await session.dispose();
 });

@@ -129,6 +129,7 @@ export interface UseTranscriptFollowResult {
   anchorRef: React.RefObject<HTMLDivElement>;
   detached: boolean;
   onContainerScroll: () => void;
+  onUserInteract: () => void;
   scrollToAnchor: (force?: boolean) => void;
   jumpToLive: () => void;
 }
@@ -149,7 +150,15 @@ export function useTranscriptFollow(): UseTranscriptFollowResult {
     resetTimerRef.current = setTimeout(() => {
       resetTimerRef.current = null;
       programmaticRef.current = false;
-    }, 120);
+    }, 220);
+  }, []);
+
+  const onUserInteract = useCallback(() => {
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+    programmaticRef.current = false;
   }, []);
 
   useEffect(() => {
@@ -180,7 +189,6 @@ export function useTranscriptFollow(): UseTranscriptFollowResult {
 
   const onContainerScroll = useCallback(() => {
     if (programmaticRef.current) {
-      programmaticRef.current = false;
       return;
     }
     const scroller = scrollRef.current;
@@ -215,6 +223,7 @@ export function useTranscriptFollow(): UseTranscriptFollowResult {
     anchorRef,
     detached,
     onContainerScroll,
+    onUserInteract,
     scrollToAnchor,
     jumpToLive,
   };

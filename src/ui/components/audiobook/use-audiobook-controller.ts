@@ -17,7 +17,11 @@ import {
   type AudiobookQaTurn,
   type AudiobookQuestionInput,
 } from "../../../reading/audiobook";
-import { hasNativeSpeech } from "../../../platform/app/platform";
+import {
+  hasNativeSpeech,
+  hasPlayheadLongSpeech,
+  isMobilePlatform,
+} from "../../../platform/app/platform";
 import { createDuplexInput } from "../../../radio-station";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
 import { voiceArbiter, voiceReadiness, type VoiceLease } from "../../../voice";
@@ -139,16 +143,19 @@ function startBookSession(
   readArgs: () => UseAudiobookControllerArgs,
   publish: (controller: AudiobookController) => void,
 ): () => void {
-  const useLong = hasNativeSpeech() && import.meta.env?.VITE_DEMO !== "1";
+  const useLong = hasPlayheadLongSpeech() && import.meta.env?.VITE_DEMO !== "1";
   const player = new AudiobookPlayer(
     useLong
-      ? { useLongSpeech: true }
+      ? {
+          useLongSpeech: true,
+          canRemoteControl: () => canControl() && !qa,
+        }
       : { speakSentence: createDefaultSpeakSentence() },
   );
   let disposed = false;
   let open = false;
   let minimized = false;
-  let micActive = true;
+  let micActive = !isMobilePlatform();
   let voiceTranscript: string | null = null;
   let voiceFeedback: string | null = null;
   let voiceFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -176,7 +183,8 @@ function startBookSession(
       !minimized &&
       micActive &&
       hasNativeSpeech() &&
-      import.meta.env?.VITE_DEMO !== "1"
+      import.meta.env?.VITE_DEMO !== "1" &&
+      (typeof document === "undefined" || document.visibilityState !== "hidden")
     );
   }
 
@@ -337,6 +345,7 @@ function startBookSession(
     cancelGeneration();
     cancelQa();
     player.pause();
+    player.clearNowPlaying();
     releasePlaybackLease();
     void duplexInput.stop();
     setCallNarrating(false);
@@ -757,7 +766,9 @@ function startBookSession(
     loading = null;
   });
   const handleVisibilityChange = () => {
-    if (!disposed && typeof document !== "undefined" && document.visibilityState === "visible") {
+    if (disposed || typeof document === "undefined") return;
+    syncChannelState();
+    if (document.visibilityState === "visible") {
       void player.syncFromNative();
     }
   };

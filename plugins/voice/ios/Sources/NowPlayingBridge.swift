@@ -54,6 +54,13 @@ struct PlayheadEvent: Encodable {
             startsInMs: nil, durationMs: nil, complete: nil,
             action: nil, state: nil, shouldResume: nil, reason: reason)
     }
+
+    static func ended(utterance: UInt64, reason: String) -> PlayheadEvent {
+        PlayheadEvent(
+            kind: "ended", utterance: utterance, index: nil,
+            startsInMs: nil, durationMs: nil, complete: nil,
+            action: nil, state: nil, shouldResume: nil, reason: reason)
+    }
 }
 
 struct NowPlayingArgs: Decodable {
@@ -72,6 +79,7 @@ struct NowPlayingArgs: Decodable {
         private let lock = NSLock()
         private var onRemote: ((String) -> Void)?
         private var commandsInstalled = false
+        private var lastRate: Double = 1.0
 
         private init() {}
 
@@ -115,6 +123,7 @@ struct NowPlayingArgs: Decodable {
                     info[MPMediaItemPropertyArtist] = sub
                 }
                 let rate = args.rate ?? 1.0
+                self.lastRate = rate
                 info[MPNowPlayingInfoPropertyPlaybackRate] = args.playing ? rate : 0.0
                 info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = rate
                 if let elapsedMs = args.elapsedMs, elapsedMs.isFinite {
@@ -123,6 +132,16 @@ struct NowPlayingArgs: Decodable {
                 if let durationMs = args.durationMs, durationMs.isFinite, durationMs > 0 {
                     info[MPMediaItemPropertyPlaybackDuration] = durationMs / 1000.0
                 }
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            }
+        }
+
+        func setPlaybackState(playing: Bool) {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+                guard !info.isEmpty else { return }
+                info[MPNowPlayingInfoPropertyPlaybackRate] = playing ? self.lastRate : 0.0
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             }
         }

@@ -3,6 +3,7 @@ import {
   createBroadcasterRole,
   createNarratorRole,
   createStation,
+  resetRadioStation,
   type AnnouncerEvent,
   type BroadcastSegment,
   type Program,
@@ -334,4 +335,68 @@ test("Station integrates LongSpeechBridge for playhead timing, Now Playing sync,
   });
   await new Promise((r) => setTimeout(r, 0));
   expect(station.getSnapshot().status).toBe("paused");
+
+  await station.dispose();
+  await resetRadioStation();
+});
+
+test("Announcer rejects stale concurrent submitUtterance response after newer utterance takes over", async () => {
+  const calls: string[] = [];
+  let unregistered = 0;
+  let releaseFirstPause!: () => void;
+  let pauseCount = 0;
+
+  const longSpeechBridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push(command);
+      if (command === SPEAK_BEGIN) return 1 as T;
+      if (command === SPEAK_PUSH_BATCH) return (((args?.texts as string[]) ?? []).length) as T;
+      if (command === "plugin:voice|speak_stop") {
+        pauseCount += 1;
+        if (pauseCount === 1) {
+          await new Promise<void>((r) => {
+            releaseFirstPause = r;
+          });
+        }
+      }
+      return undefined as T;
+    },
+    async subscribe() {
+      return {
+        async unregister() {
+          unregistered += 1;
+        },
+      };
+    },
+  };
+
+  const asked: string[] = [];
+  const station = createStation({
+    arbiter: createVoiceArbiter(),
+    longSpeechBridge,
+  });
+
+  await station.tune(
+    makeProgram([{ id: "s1", text: "第一段。" }], {
+      role: createBroadcasterRole({
+        onUtterance: async (text) => {
+          asked.push(text);
+          return { action: "pause" };
+        },
+      }),
+    }),
+  );
+
+  const pA = station.submitUtterance("问题A");
+  await new Promise((r) => setTimeout(r, 0));
+  const pB = station.submitUtterance("问题B");
+  releaseFirstPause();
+
+  const [resA, resB] = await Promise.all([pA, pB]);
+  expect(resA).toBeNull();
+  expect(resB).toEqual({ action: "pause" });
+  expect(asked).toEqual(["问题B"]);
+
+  await station.dispose();
+  expect(unregistered).toBe(2);
 });

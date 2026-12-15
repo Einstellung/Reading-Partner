@@ -169,8 +169,12 @@ final class SpeechOut {
     /// that arrive as completion handlers.
     private let queue = DispatchQueue(label: "com.readingpartner.voice.speech")
 
+    private let teardownLock = NSLock()
+    private var tornDownPlayers = Set<ObjectIdentifier>()
+
     private var player: AVAudioPlayerNode?
     private var speaking = false
+    private var remotePaused = false
     private var utterance: UInt64 = 0
     /// Bumped before every `stop()`. `stop()` calls the completion handler of
     /// every buffer it discards, and the handler cannot tell "played" from
@@ -600,12 +604,14 @@ final class SpeechOut {
                 sentenceStartFrame[index] = startFrame
                 sentenceFrames[index] = frames
             } else {
-                sentenceFrames[index, default: 0] += frames
+                let firstFrame = sentenceStartFrame[index] ?? startFrame
+                sentenceFrames[index] = max(
+                    sentenceFrames[index] ?? 0, (startFrame + frames) - firstFrame)
             }
             if part == 0 || complete {
                 let firstFrame = sentenceStartFrame[index] ?? startFrame
                 let startsInMs =
-                    Double(max(0, firstFrame - playedFrameLocked())) / SpeechOut.sampleRate * 1000
+                    Double(firstFrame - playedFrameLocked()) / SpeechOut.sampleRate * 1000
                 let durationMs =
                     Double(sentenceFrames[index] ?? frames) / SpeechOut.sampleRate * 1000
                 onPlayhead?(
@@ -678,8 +684,11 @@ final class SpeechOut {
     /// away, the app leaving the screen. The queue goes; nothing is replayed and
     /// nothing resumes. What comes after an interruption is a new turn
     /// (docs/33).
-    func lost() {
+    func lost(forNode node: AVAudioPlayerNode? = nil, cutActiveUtterance: Bool = false) {
         queue.async {
+            if let node = node, self.player !== node {
+                return
+            }
             guard self.speaking || self.player != nil else { return }
             // The node is not touched on the way out. It is no longer detached
             // by the time this runs — teardown stopped detaching anything
@@ -687,11 +696,47 @@ final class SpeechOut {
             // dropped, and the only safe thing to do with such a pointer is let
             // go of it.
             self.generation &+= 1
+            if cutActiveUtterance, self.utterance > 0 {
+                self.cutUtterance = max(self.cutUtterance ?? 0, self.utterance)
+            }
+            self.remotePaused = false
             self.player = nil
             self.pending = 0
             self.stops.append("lost")
             self.finishLocked(reason: "lost")
         }
+    }
+
+    func pauseFromRemote() -> Bool {
+        queue.sync {
+            guard speaking, !remotePaused, let node = player else { return false }
+            remotePaused = true
+            node.pause()
+            AudioFront.shared.pauseSpeakerEngineForRemote()
+            return true
+        }
+    }
+
+    func resumeFromRemote() -> Bool {
+        queue.sync {
+            guard speaking, remotePaused, let node = player else { return false }
+            guard (try? AudioFront.shared.speakerEngine())?.isRunning == true else { return false }
+            remotePaused = false
+            node.play()
+            return true
+        }
+    }
+
+    private func markPlayerTornDown(_ node: AVAudioPlayerNode) {
+        teardownLock.lock()
+        tornDownPlayers.insert(ObjectIdentifier(node))
+        teardownLock.unlock()
+    }
+
+    private func isPlayerTornDown(_ node: AVAudioPlayerNode) -> Bool {
+        teardownLock.lock()
+        defer { teardownLock.unlock() }
+        return tornDownPlayers.contains(ObjectIdentifier(node))
     }
 
     // MARK: - The call
@@ -981,12 +1026,16 @@ final class SpeechOut {
     /// — trades an abort nobody has seen for a deadlock everybody would: AVFAudio
     /// calls back into this object from inside `play()`.
     private func attachedPlayer() throws -> AVAudioPlayerNode {
-        if let player = player, AudioFront.shared.isCurrentSpeaker(player) { return player }
+        if let player = player, AudioFront.shared.reclaimSpeaker(player) { return player }
         // Whatever it was pointing at belongs to a graph that no longer exists.
         player = nil
-        let speaker = try AudioFront.shared.acquireSpeaker { [weak self] in
-            self?.lost()
-        }
+        let speaker = try AudioFront.shared.acquireSpeaker(
+            onWillTeardown: { [weak self] node in
+                self?.markPlayerTornDown(node)
+            },
+            onLost: { [weak self] node, cutActive in
+                self?.lost(forNode: node, cutActiveUtterance: cutActive)
+            })
         let node = speaker.player
         // format: nil, always. This bus is already connected to the main mixer
         // and installing a tap with an explicit format on a connected bus is
@@ -1002,6 +1051,7 @@ final class SpeechOut {
 
     private func beginLocked(utterance: UInt64) {
         speaking = true
+        remotePaused = false
         audioCaptureAllowed = false
         self.utterance = utterance
         generation &+= 1
@@ -1040,6 +1090,7 @@ final class SpeechOut {
         // Before stop(), so that the handlers stop() runs for the buffers it
         // discards are already stale when they arrive.
         generation &+= 1
+        remotePaused = false
         node.stop()
         pending = 0
         openIndex = nil
@@ -1054,11 +1105,13 @@ final class SpeechOut {
     /// connection would cost what AudioFront's pause is there to avoid.
     private func finishLocked(reason: String) {
         speaking = false
+        remotePaused = false
         AudioFront.shared.releaseSpeaker()
         playbackEndedMs = CFAbsoluteTimeGetCurrent() * 1000
         turn?.playbackStopped(atMs: playbackEndedMs)
         emit(kind: "level", value: 0, reason: nil)
         emit(kind: "speaking", value: 0, reason: reason)
+        onPlayhead?(PlayheadEvent.ended(utterance: utterance, reason: reason))
         if !cutting {
             onSpoken?(utterance, reason)
         }
@@ -1107,7 +1160,9 @@ final class SpeechOut {
         generation: UInt64, index: Int, chars: Int, bytes: Int, frames: Int, startFrame: Int,
         enqueuedAtMs: Double, complete: Bool
     ) {
-        guard generation == self.generation, speaking else { return }
+        guard generation == self.generation, speaking, let node = self.player,
+            !isPlayerTornDown(node)
+        else { return }
         pending -= 1
         if complete {
             onPlayhead?(PlayheadEvent.played(utterance: utterance, index: index))

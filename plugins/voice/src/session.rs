@@ -330,10 +330,27 @@ impl SpeechSession {
 
     /// Hand the open turn a batch of sentences in order (skipping blank entries).
     pub async fn push_batch(&self, texts: Vec<String>) -> Result<usize> {
+        self.push_batch_for(texts, None).await
+    }
+
+    /// Hand a specific turn a batch of sentences, no-oping if `expected_utterance`
+    /// is set and no longer matches the open turn.
+    pub async fn push_batch_for(
+        &self,
+        texts: Vec<String>,
+        expected_utterance: Option<u64>,
+    ) -> Result<usize> {
         let turn = self.turn.lock().await;
         let Some(turn) = turn.as_ref() else {
-            return Err(Error::Speech("No turn of speech is open.".to_string()));
+            return if expected_utterance.is_some() {
+                Ok(0)
+            } else {
+                Err(Error::Speech("No turn of speech is open.".to_string()))
+            };
         };
+        if expected_utterance.is_some_and(|u| turn.utterance != u) {
+            return Ok(0);
+        }
         let mut pushed = 0usize;
         for text in texts {
             if text.trim().is_empty() {
@@ -360,9 +377,15 @@ impl SpeechSession {
     /// that happens — so the ordinary interruption ends with a close on nothing,
     /// and it has nowhere to show a rejection.
     pub async fn close(&self) -> Result<()> {
+        self.close_for(None).await
+    }
+
+    pub async fn close_for(&self, expected_utterance: Option<u64>) -> Result<()> {
         let turn = self.turn.lock().await;
         if let Some(turn) = turn.as_ref() {
-            turn.relay.close();
+            if expected_utterance.is_none_or(|u| turn.utterance == u) {
+                turn.relay.close();
+            }
         }
         Ok(())
     }
@@ -382,7 +405,17 @@ impl SpeechSession {
     /// over, the audio still playing — answers the same way, through the player
     /// the turn kept. Only a turn that is not there at all answers `UNKNOWN`.
     pub async fn stop(&self) -> Result<SpeechStopped> {
+        self.stop_for(None).await
+    }
+
+    pub async fn stop_for(&self, expected_utterance: Option<u64>) -> Result<SpeechStopped> {
         let mut turn = self.turn.lock().await;
+        if turn
+            .as_ref()
+            .is_some_and(|t| expected_utterance.is_some_and(|u| t.utterance != u))
+        {
+            return Ok(SpeechStopped::UNKNOWN);
+        }
         let Some(turn) = turn.take() else {
             return Ok(SpeechStopped::UNKNOWN);
         };
@@ -1078,5 +1111,44 @@ mod tests {
         assert_eq!(*texts.lock().unwrap(), vec!["alpha", "beta", "gamma"]);
         let rows = stage.player_for(utterance).sentences();
         assert_eq!(rows.iter().map(|r| r.2).collect::<Vec<_>>(), vec![false, false, true]);
+    }
+
+    #[tokio::test]
+    async fn stale_utterance_commands_do_not_affect_newer_turn() {
+        let stage = Arc::new(Stage::default());
+        let backend = Arc::new(Fake::default());
+        let texts = backend.texts.clone();
+        let session = session_with(stage.clone(), backend);
+
+        let u1 = session.begin().await.unwrap();
+        let u2 = session.begin().await.unwrap();
+
+        // Stale targeted commands for u1 must be ignored without stopping u2.
+        assert_eq!(
+            session
+                .push_batch_for(vec!["stale".to_string()], Some(u1))
+                .await
+                .unwrap(),
+            0
+        );
+        session.close_for(Some(u1)).await.unwrap();
+        let stopped_stale = session.stop_for(Some(u1)).await.unwrap();
+        assert_eq!(stopped_stale, SpeechStopped::UNKNOWN);
+
+        // u2 still accepts batches, closes cleanly, and finishes speaking.
+        assert_eq!(
+            session
+                .push_batch_for(vec!["fresh".to_string()], Some(u2))
+                .await
+                .unwrap(),
+            1
+        );
+        session.close_for(Some(u2)).await.unwrap();
+        assert!(until(|| stage.player_for(u2).sentences().len() == 1).await);
+        assert_eq!(*texts.lock().unwrap(), vec!["fresh"]);
+
+        // Targeted stop for u2 stops u2.
+        let stopped_u2 = session.stop_for(Some(u2)).await.unwrap();
+        assert_eq!(stopped_u2.utterance, u2);
     }
 }

@@ -40,6 +40,12 @@ export function hasNativeSpeech(): boolean {
 	return voiceCallCapable();
 }
 
+export function hasPlayheadLongSpeech(): boolean {
+	if (!hasNativeSpeech()) return false;
+	const os = currentPlatform();
+	return os === "ios" || os === "macos";
+}
+
 // Whether the host can render an article in a hidden webview
 // (src-tauri/src/webview_fetch, docs/17): the command is compiled `#[cfg(desktop)]`,
 // and behind it is a bridge into the hidden page's DOM, which exists for

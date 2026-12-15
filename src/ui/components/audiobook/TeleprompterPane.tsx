@@ -226,6 +226,7 @@ export function TeleprompterPane({
     anchorRef,
     detached,
     onContainerScroll,
+    onUserInteract,
     scrollToAnchor,
     jumpToLive,
   } = useTranscriptFollow();
@@ -357,6 +358,8 @@ export function TeleprompterPane({
       <div
         ref={scrollRef}
         onScroll={onContainerScroll}
+        onWheel={onUserInteract}
+        onTouchMove={onUserInteract}
         data-audiobook="teleprompter-scroll"
         className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5"
       >
@@ -460,22 +463,7 @@ export function TeleprompterPane({
                     <div className="pl-4">{renderInlinePins(pins)}</div>
                   )}
 
-                  {detached && !qaOpen && (
-        <div className="pointer-events-none absolute right-5 bottom-4 z-10 flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={jumpToLive}
-            data-audiobook-action="jump-to-live"
-            className="pointer-events-auto rounded-full border-border bg-popover px-3 text-caption font-medium text-foreground shadow-overlay"
-          >
-            {tr("audiobook.jumpToLive", "回到正在讲")}
-          </Button>
-        </div>
-      )}
-
-      {qaOpen && (
+                  {qaOpen && (
                     <div
                       ref={qaEndRef}
                       data-audiobook="qa-drawer"

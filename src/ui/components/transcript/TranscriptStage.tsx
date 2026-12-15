@@ -108,13 +108,14 @@ export function TranscriptStage({
     anchorRef,
     detached,
     onContainerScroll,
+    onUserInteract,
     scrollToAnchor,
     jumpToLive,
   } = useTranscriptFollow();
 
   useEffect(() => {
     scrollToAnchor(false);
-  }, [activeIndex, holdPreview, scrollToAnchor]);
+  }, [activeIndex, activeId, holdPreview, scrollToAnchor]);
 
   const blocks = useMemo(
     () =>
@@ -164,6 +165,8 @@ export function TranscriptStage({
       <div
         ref={scrollRef}
         onScroll={onContainerScroll}
+        onWheel={onUserInteract}
+        onTouchMove={onUserInteract}
         data-transcript="scroll"
         className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5"
       >
@@ -217,13 +220,14 @@ export function TranscriptStage({
                           <button
                             type="button"
                             onClick={() => onToggleStar(entry)}
+                            aria-label={entry.starred ? "取消收藏该句" : "收藏该句"}
                             aria-pressed={Boolean(entry.starred)}
                             data-transcript-star={entry.id}
                             className={cn(
                               "ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-meta transition-opacity",
                               entry.starred
                                 ? "text-accent-line opacity-100"
-                                : "text-muted-foreground opacity-0 group-hover/sent:opacity-80",
+                                : "text-muted-foreground opacity-0 group-hover/sent:opacity-80 focus:opacity-100",
                             )}
                           >
                             {entry.starred ? "★" : "☆"}
@@ -293,6 +297,23 @@ export function TranscriptStage({
                         </span>
                       ))}
                     </span>
+                    {onToggleStar && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleStar(entry)}
+                        aria-label={entry.starred ? "取消收藏该句" : "收藏该句"}
+                        aria-pressed={Boolean(entry.starred)}
+                        data-transcript-star={entry.id}
+                        className={cn(
+                          "ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-meta transition-opacity",
+                          entry.starred
+                            ? "text-accent-line opacity-100"
+                            : "text-muted-foreground opacity-0 group-hover/sent:opacity-80 focus:opacity-100",
+                        )}
+                      >
+                        {entry.starred ? "★" : "☆"}
+                      </button>
+                    )}
                   </p>
                   {entry.exchanges?.map(renderExchange)}
                   {renderActiveFooter?.(entry)}

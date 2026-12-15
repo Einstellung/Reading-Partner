@@ -108,6 +108,24 @@ class VoicePlugin: Plugin {
             self?.emitPlayhead(event)
         }
         NowPlayingBridge.shared.setRemoteHandler { [weak self] action in
+            switch action {
+            case "pause":
+                if SpeechOut.shared.pauseFromRemote() {
+                    NowPlayingBridge.shared.setPlaybackState(playing: false)
+                }
+            case "play":
+                if SpeechOut.shared.resumeFromRemote() {
+                    NowPlayingBridge.shared.setPlaybackState(playing: true)
+                }
+            case "toggle":
+                if SpeechOut.shared.pauseFromRemote() {
+                    NowPlayingBridge.shared.setPlaybackState(playing: false)
+                } else if SpeechOut.shared.resumeFromRemote() {
+                    NowPlayingBridge.shared.setPlaybackState(playing: true)
+                }
+            default:
+                break
+            }
             self?.emitPlayhead(.remote(action))
         }
         AudioFront.shared.setLifecycleHandler { [weak self] event in

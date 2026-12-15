@@ -22,6 +22,7 @@ export interface Station {
   setDuplex(enabled: boolean): Promise<void>;
   submitUtterance(text: string): Promise<UtteranceOutcome | null>;
   stop(): Promise<void>;
+  dispose(): Promise<void>;
   syncFromNative(): Promise<void>;
   getSnapshot(): StationSnapshot;
   subscribe(fn: () => void): () => void;
@@ -53,6 +54,7 @@ export function createStation(options?: AnnouncerOptions): Station {
     setDuplex: (enabled) => announcer.setDuplex(enabled),
     submitUtterance: (text) => announcer.submitUtterance(text),
     stop: () => announcer.stop(),
+    dispose: () => announcer.dispose(),
     syncFromNative: () => announcer.syncFromNative(),
     getSnapshot: () => announcer.getSnapshot(),
     subscribe: (fn) => announcer.subscribe(fn),
@@ -63,6 +65,6 @@ export function createStation(options?: AnnouncerOptions): Station {
 export let radioStation: Station = createStation();
 
 export async function resetRadioStation(): Promise<void> {
-  await radioStation.stop();
+  await radioStation.dispose();
   radioStation = createStation();
 }

@@ -15,6 +15,7 @@ import {
 } from "../../../src/voice/conversation";
 import {
   PLAYHEAD_EVENT,
+  SET_NOW_PLAYING,
   SPEAK_POSITION,
   SPEAK_PUSH_BATCH,
   type LongSpeechBridge,
@@ -495,7 +496,7 @@ test("AudiobookPlayer with longSpeechBridge batches ready acts, appends streamin
   await flush();
 
   expect(calls.filter((c) => c.command === SPEAK_PUSH_BATCH).map((c) => c.args)).toEqual([
-    { texts: ["第一幕第一句。", "第一幕第二句。"] },
+    { texts: ["第一幕第一句。", "第一幕第二句。"], utterance: 1 },
   ]);
   expect(calls.some((c) => c.command === SPEAK_CLOSE)).toBe(false);
 
@@ -510,8 +511,8 @@ test("AudiobookPlayer with longSpeechBridge batches ready acts, appends streamin
 
   expect(calls.filter((c) => c.command === SPEAK_BEGIN).length).toBe(1);
   expect(calls.filter((c) => c.command === SPEAK_PUSH_BATCH).map((c) => c.args)).toEqual([
-    { texts: ["第一幕第一句。", "第一幕第二句。"] },
-    { texts: ["第二幕开场。"] },
+    { texts: ["第一幕第一句。", "第一幕第二句。"], utterance: 1 },
+    { texts: ["第二幕开场。"], utterance: 1 },
   ]);
   expect(calls.some((c) => c.command === SPEAK_CLOSE)).toBe(true);
 
@@ -538,6 +539,72 @@ test("AudiobookPlayer with longSpeechBridge batches ready acts, appends streamin
   });
   await flush();
   expect(player.getSnapshot().cursor).toMatchObject({ actIndex: 1, sentenceIndex: 0 });
+
+  player.dispose();
+});
+
+test("AudiobookPlayer seeks non-contiguous ready acts, advances waiting cursor past finished act, and honors canRemoteControl + clearNowPlaying", async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  let playheadCb: ((event: unknown) => void) | null = null;
+  let utterance = 0;
+  let remoteAllowed = false;
+
+  const longSpeechBridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args });
+      if (command === SPEAK_BEGIN) return ++utterance as T;
+      if (command === SPEAK_PUSH_BATCH) return (((args?.texts as string[]) ?? []).length) as T;
+      return undefined as T;
+    },
+    async subscribe(_plugin, event, cb) {
+      if (event === PLAYHEAD_EVENT) playheadCb = cb;
+      return { async unregister() {} };
+    },
+  };
+
+  const player = new AudiobookPlayer({
+    lecture: lecture([
+      act(0, "ready", "第一幕。"),
+      act(1, "generating"),
+      act(2, "ready", "跳过第二幕先听第三幕。"),
+    ]),
+    longSpeechBridge,
+    canRemoteControl: () => remoteAllowed,
+  });
+
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  // Remote play ignored when canRemoteControl returns false
+  (playheadCb as ((ev: NativePlayheadEvent) => void) | null)?.({ kind: "remote", action: "play" });
+  await flush();
+  expect(player.getSnapshot().status).toBe("idle");
+
+  remoteAllowed = true;
+  player.play();
+  await flush();
+  // Act 0 ends while Act 1 is generating -> waiting cursor advances to Act 1 (does not replay Act 0!)
+  (playheadCb as ((ev: NativePlayheadEvent) => void) | null)?.({
+    kind: "played",
+    utterance: 1,
+    index: 0,
+  });
+  await flush();
+  expect(player.getSnapshot().status).toBe("waiting");
+  expect(player.getSnapshot().cursor).toMatchObject({ actIndex: 1, sentenceIndex: 0 });
+
+  // Seeking directly to non-contiguous ready Act 2 plays Act 2 instead of stalling on generating Act 1
+  player.seekToAct(2);
+  await flush();
+  expect(calls.filter((c) => c.command === SPEAK_PUSH_BATCH).pop()?.args).toEqual({
+    texts: ["跳过第二幕先听第三幕。"],
+    utterance: 2,
+  });
+
+  player.clearNowPlaying();
+  expect(calls[calls.length - 1]).toEqual({
+    command: SET_NOW_PLAYING,
+    args: { title: null, subtitle: null, playing: false, rate: 1 },
+  });
 
   player.dispose();
 });
