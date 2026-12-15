@@ -58,6 +58,9 @@ private final class MacVoiceBridge {
         SpeechOut.shared.setEmitter { [weak self] kind, value, reason in
             self?.emitEncodable("speech", SpeechEventPayload(kind: kind, value: value, reason: reason))
         }
+        SpeechOut.shared.setPlayheadEmitter { [weak self] event in
+            self?.emitEncodable("playhead", event)
+        }
     }
 
     func setEventCallback(_ cb: RpVoiceEventCb) {
@@ -320,6 +323,18 @@ private final class MacVoiceBridge {
                 let position = SpeechOut.shared.stop(reason: reason)
                 self?.replyEncodable(reqId, position, replyCb)
             }
+
+        case "speech_position":
+            serial { [weak self] in
+                let position =
+                    SpeechOut.shared.position()
+                    ?? SpeechPosition(
+                        speaking: false, utterance: 0, index: -1, charOffset: 0, playedMs: 0)
+                self?.replyEncodable(reqId, position, replyCb)
+            }
+
+        case "set_now_playing":
+            replyOk(reqId, "null", replyCb)
 
         default:
             replyErr(reqId, "Unknown macOS voice command: \(method)", replyCb)

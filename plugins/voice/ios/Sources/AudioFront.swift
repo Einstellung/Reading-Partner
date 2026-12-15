@@ -179,6 +179,7 @@ final class AudioFront {
     /// the teardown runs with `lock` held and the speaker's answer to being lost
     /// is a call back into this object.
     private var onSpeakerLost: (() -> Void)?
+    private var onAudioLifecycle: ((PlayheadEvent) -> Void)?
 
     /// True when this stack was built for the silent bench (VoiceHarness.swift):
     /// no input node, a fed sink, a muted main mixer. A stack built one way is
@@ -757,19 +758,32 @@ final class AudioFront {
                 ) { [weak self] note in
                     guard
                         let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                        let type = AVAudioSession.InterruptionType(rawValue: raw),
-                        type == .began
+                        let type = AVAudioSession.InterruptionType(rawValue: raw)
                     else { return }
-                    // Only `.began` is acted on. Nothing here resumes on `.ended`:
-                    // iOS refuses to start recording from the background (docs/33),
-                    // and a press is what the next microphone waits for.
-                    self?.lose("an interruption began")
+                    switch type {
+                    case .began:
+                        self?.lose("an interruption began")
+                        self?.notifyLifecycle(.interruption(state: "began", shouldResume: false))
+                    case .ended:
+                        let optsRaw =
+                            (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0
+                        let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optsRaw)
+                            .contains(.shouldResume)
+                        self?.notifyLifecycle(
+                            .interruption(state: "ended", shouldResume: shouldResume))
+                    @unknown default:
+                        break
+                    }
                 })
 
             lifecycleObservers.append(
                 center.addObserver(
                     forName: AVAudioSession.routeChangeNotification, object: session, queue: nil
-                ) { [weak self] _ in
+                ) { [weak self] note in
+                    let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                    if reasonRaw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                        self?.loseIfPlaybackRouteDisconnected()
+                    }
                     self?.loseIfInputRouteWentAway()
                 })
 
@@ -792,6 +806,20 @@ final class AudioFront {
                     self?.lose("the Mac is going to sleep")
                 })
         #endif
+    }
+
+    func setLifecycleHandler(_ cb: @escaping (PlayheadEvent) -> Void) {
+        lock.lock()
+        onAudioLifecycle = cb
+        lock.unlock()
+    }
+
+    private func notifyLifecycle(_ event: PlayheadEvent) {
+        lock.lock()
+        let cb = onAudioLifecycle
+        lock.unlock()
+        guard let cb = cb else { return }
+        DispatchQueue.global().async { cb(event) }
     }
 
     private func lose(_ why: String) {
@@ -818,6 +846,21 @@ final class AudioFront {
                 defer { self.lock.unlock() }
                 guard !self.playbackOnlyBuilt else { return }
                 self.loseLocked("the app left the screen")
+            }
+        }
+
+        private func loseIfPlaybackRouteDisconnected() {
+            lifecycleQueue.async { [weak self] in
+                guard let self = self else { return }
+                self.lock.lock()
+                let shouldPause = self.playbackOnlyBuilt && self.speakerHeld
+                if shouldPause {
+                    self.loseLocked("headphones unplugged")
+                }
+                self.lock.unlock()
+                if shouldPause {
+                    self.notifyLifecycle(.routePause(reason: "headphones-unplugged"))
+                }
             }
         }
 

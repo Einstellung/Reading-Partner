@@ -38,3 +38,21 @@ export {
   type DuplexInputController,
   type DuplexInputOptions,
 } from "./duplex-input";
+
+export {
+  buildTranscriptBlocks,
+  createFollowState,
+  INK_FEATHER_WIDTH,
+  inkGlyphOpacity,
+  resolveInkFrontier,
+  toPlaybackRate,
+  type BuildTranscriptBlocksOptions,
+  type FollowState,
+  type ScrollFollowMode,
+  type TranscriptBlock,
+  type TranscriptEntry,
+  type TranscriptExchange,
+  type TranscriptExchangeTurn,
+  type TranscriptPresentationMode,
+  type TranscriptSpeaker,
+} from "./transcript";

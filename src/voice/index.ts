@@ -102,6 +102,26 @@ export {
 } from "./tts-engine";
 
 export {
+  PLAYHEAD_EVENT,
+  SET_NOW_PLAYING,
+  SPEAK_POSITION,
+  SPEAK_PUSH_BATCH,
+  createLongSpeechSession,
+  playheadProgressAt,
+  type LongSpeechBridge,
+  type LongSpeechClock,
+  type LongSpeechOptions,
+  type LongSpeechSession,
+  type LongSpeechStatus,
+  type NativePlayheadEvent,
+  type NativeSpeechPosition,
+  type NowPlayingMeta,
+  type PlayheadSnapshot,
+  type QueuedSpeechSegment,
+  type RemoteControlAction,
+} from "./long-speech";
+
+export {
   createVoiceReadiness,
   resetVoiceReadiness,
   voiceReadiness,

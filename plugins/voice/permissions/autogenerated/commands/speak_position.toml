@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-speak-position"
+description = "Enables the speak_position command without any pre-configured scope."
+commands.allow = ["speak_position"]
+
+[[permission]]
+identifier = "deny-speak-position"
+description = "Denies the speak_position command without any pre-configured scope."
+commands.deny = ["speak_position"]

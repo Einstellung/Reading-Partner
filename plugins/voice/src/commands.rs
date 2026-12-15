@@ -204,6 +204,46 @@ pub(crate) async fn speak_stop<R: Runtime>(app: AppHandle<R>) -> Result<SpeechSt
     app.state::<SpeechSession>().stop().await
 }
 
+/// Queue a batch of sentences in order into the currently open turn.
+#[command]
+pub(crate) async fn speak_push_batch<R: Runtime>(
+    app: AppHandle<R>,
+    texts: Vec<String>,
+) -> Result<usize> {
+    crate::harness::mark("speak-push-batch", serde_json::json!({ "count": texts.len() }));
+    app.state::<SpeechSession>().push_batch(texts).await
+}
+
+/// Read the native player's current sentence index and position.
+#[command]
+pub(crate) async fn speak_position<R: Runtime>(app: AppHandle<R>) -> Result<SpeechPosition> {
+    app.voice().speech_position().await
+}
+
+/// Sync lock-screen and control-center metadata (iOS MPNowPlayingInfoCenter).
+#[command]
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn set_now_playing<R: Runtime>(
+    app: AppHandle<R>,
+    title: Option<String>,
+    subtitle: Option<String>,
+    playing: bool,
+    rate: Option<f64>,
+    elapsed_ms: Option<f64>,
+    duration_ms: Option<f64>,
+) -> Result<()> {
+    app.voice()
+        .set_now_playing(NowPlayingArgs {
+            title,
+            subtitle,
+            playing,
+            rate: rate.unwrap_or(1.0),
+            elapsed_ms,
+            duration_ms,
+        })
+        .await
+}
+
 /// Make the program's own short lines in `lang` (`zh`, `en`) ahead of need,
 /// and answer how many are ready (tts/cues.rs). Called when a call opens.
 #[command]

@@ -8,6 +8,16 @@ import {
   type Program,
 } from "../../src/radio-station";
 import { createVoiceArbiter } from "../../src/voice/arbiter";
+import {
+  PLAYHEAD_EVENT,
+  SET_NOW_PLAYING,
+  SPEAK_BEGIN,
+  SPEAK_CLOSE,
+  SPEAK_POSITION,
+  SPEAK_PUSH_BATCH,
+  type LongSpeechBridge,
+  type NativePlayheadEvent,
+} from "../../src/voice";
 import type { PlaybackRate, SpeakSentenceFn } from "../../src/voice/playback";
 
 function createControlledSpeaker() {
@@ -257,4 +267,71 @@ test("setDuplex upgrades and downgrades the active radio lease without preemptin
   await station.setDuplex(false);
   expect(arbiter.current()).toEqual({ owner: "radio", mode: "playback" });
   expect(events.some((e) => e.kind === "interrupted")).toBe(false);
+});
+
+test("Station integrates LongSpeechBridge for playhead timing, Now Playing sync, remote controls, and syncFromNative", async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  let playheadCb: ((event: unknown) => void) | null = null;
+  let now = 2000;
+
+  const longSpeechBridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args });
+      if (command === SPEAK_BEGIN) return 10 as T;
+      if (command === SPEAK_PUSH_BATCH) {
+        return (((args?.texts as string[]) ?? []).length) as T;
+      }
+      if (command === SPEAK_POSITION) {
+        return { speaking: true, utterance: 10, index: 1, charOffset: 0, playedMs: 600 } as T;
+      }
+      return undefined as T;
+    },
+    async subscribe(_plugin, event, cb) {
+      if (event === PLAYHEAD_EVENT) playheadCb = cb;
+      return { async unregister() {} };
+    },
+  };
+
+  const station = createStation({
+    arbiter: createVoiceArbiter(),
+    longSpeechBridge,
+    longSpeechClock: { now: () => now },
+  });
+
+  await station.tune(
+    makeProgram([
+      { id: "s1", text: "第一段。" },
+      { id: "s2", text: "第二段。" },
+    ]),
+  );
+
+  expect(calls.some((c) => c.command === SPEAK_PUSH_BATCH)).toBe(true);
+  expect(calls.some((c) => c.command === SPEAK_CLOSE)).toBe(true);
+  expect(calls.some((c) => c.command === SET_NOW_PLAYING && c.args?.playing === true)).toBe(true);
+
+  (playheadCb as ((ev: NativePlayheadEvent) => void) | null)?.({
+    kind: "scheduled",
+    utterance: 10,
+    index: 0,
+    startsInMs: 0,
+    durationMs: 900,
+    complete: true,
+  });
+
+  expect(station.getSnapshot().playhead).toMatchObject({
+    status: "playing",
+    segmentId: "s1",
+    startedAtMs: 2000,
+    durationMs: 900,
+  });
+
+  await station.syncFromNative();
+  expect(station.getSnapshot().segmentIndex).toBe(1);
+
+  (playheadCb as ((ev: NativePlayheadEvent) => void) | null)?.({
+    kind: "remote",
+    action: "pause",
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  expect(station.getSnapshot().status).toBe("paused");
 });

@@ -142,13 +142,15 @@ impl<R: Runtime> Voice<R> {
     /// Silence, like `release_microphone`: stopping a voice that never started
     /// is what a teardown asks for, and it has nowhere to show a rejection.
     pub async fn stop_speaking(&self, _reason: String) -> crate::Result<SpeechPosition> {
-        Ok(SpeechPosition {
-            speaking: false,
-            utterance: 0,
-            index: -1,
-            char_offset: 0,
-            played_ms: 0.0,
-        })
+        Ok(SpeechPosition::idle())
+    }
+
+    pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
+        Ok(SpeechPosition::idle())
+    }
+
+    pub async fn set_now_playing(&self, _args: NowPlayingArgs) -> crate::Result<()> {
+        Ok(())
     }
 
     pub async fn speech_probe(&self, _args: serde_json::Value) -> crate::Result<SpeechReport> {

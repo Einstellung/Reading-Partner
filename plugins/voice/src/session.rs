@@ -328,6 +328,27 @@ impl SpeechSession {
         Ok(())
     }
 
+    /// Hand the open turn a batch of sentences in order (skipping blank entries).
+    pub async fn push_batch(&self, texts: Vec<String>) -> Result<usize> {
+        let turn = self.turn.lock().await;
+        let Some(turn) = turn.as_ref() else {
+            return Err(Error::Speech("No turn of speech is open.".to_string()));
+        };
+        let mut pushed = 0usize;
+        for text in texts {
+            if text.trim().is_empty() {
+                continue;
+            }
+            if !turn.relay.push(text) {
+                return Err(Error::Speech(
+                    "That turn has already stopped speaking.".to_string(),
+                ));
+            }
+            pushed += 1;
+        }
+        Ok(pushed)
+    }
+
     /// No more sentences are coming in this turn. What was pushed is still being
     /// synthesised and will still be spoken; the relay ends itself once the
     /// last of it has been handed over, which is not the same moment as the
@@ -413,6 +434,7 @@ mod tests {
         /// Answers `max_in_flight` with one, the way an on-device engine does.
         serial: bool,
         rates: Arc<StdMutex<Vec<f32>>>,
+        texts: Arc<StdMutex<Vec<String>>>,
     }
 
     struct Cancelled(Arc<AtomicUsize>, bool);
@@ -449,6 +471,7 @@ mod tests {
         ) -> std::result::Result<(), TtsError> {
             self.started.fetch_add(1, Ordering::SeqCst);
             self.rates.lock().unwrap().push(request.rate);
+            self.texts.lock().unwrap().push(request.text.clone());
             let mut guard = Cancelled(self.cancelled.clone(), false);
             if request.text.starts_with("slow") {
                 tokio::time::sleep(Duration::from_millis(SLOW_MS)).await;
@@ -1030,5 +1053,30 @@ mod tests {
         assert!(until(|| stage.player_for(u4).sentences().len() == 1).await);
 
         assert_eq!(*rates.lock().unwrap(), vec![1.5, 1.0, 2.0, 1.0]);
+    }
+
+    #[tokio::test]
+    async fn push_batch_queues_all_sentences_in_order_and_skips_empty() {
+        let stage = Arc::new(Stage::default());
+        let backend = Arc::new(Fake::default());
+        let texts = backend.texts.clone();
+        let session = session_with(stage.clone(), backend);
+
+        let utterance = session.begin().await.unwrap();
+        let count = session
+            .push_batch(vec![
+                "alpha".to_string(),
+                "   ".to_string(),
+                "beta".to_string(),
+                "gamma".to_string(),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(count, 3);
+        session.close().await.unwrap();
+        assert!(until(|| stage.player_for(utterance).sentences().len() == 3).await);
+        assert_eq!(*texts.lock().unwrap(), vec!["alpha", "beta", "gamma"]);
+        let rows = stage.player_for(utterance).sentences();
+        assert_eq!(rows.iter().map(|r| r.2).collect::<Vec<_>>(), vec![false, false, true]);
     }
 }

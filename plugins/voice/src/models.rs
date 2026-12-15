@@ -41,6 +41,17 @@ fn conversation_args_use_apple_bridge_keys() {
     );
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NowPlayingArgs {
+    pub title: Option<String>,
+    pub subtitle: Option<String>,
+    pub playing: bool,
+    pub rate: f64,
+    pub elapsed_ms: Option<f64>,
+    pub duration_ms: Option<f64>,
+}
+
 /// Answer to `stop_dictation`. An object rather than a bare string because the
 /// webview reads `res?.transcript ?? ""` — a bare string would degrade to the
 /// empty transcript silently, and the hold would fall back to the streamed text
@@ -151,6 +162,18 @@ pub struct SpeechPosition {
     /// Characters into that sentence, linearly interpolated.
     pub char_offset: i64,
     pub played_ms: f64,
+}
+
+impl SpeechPosition {
+    pub fn idle() -> Self {
+        Self {
+            speaking: false,
+            utterance: 0,
+            index: -1,
+            char_offset: 0,
+            played_ms: 0.0,
+        }
+    }
 }
 
 /// The bench's measurement record, carried across whole rather than typed.

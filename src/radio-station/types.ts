@@ -1,3 +1,4 @@
+import type { PlayheadSnapshot } from "../voice/long-speech";
 import type { PlaybackRate } from "../voice/playback";
 
 export type RoleKind = "narrator" | "broadcaster" | "call-in-host" | "roundtable";
@@ -103,4 +104,5 @@ export interface StationSnapshot {
   readonly currentSegment: BroadcastSegment | null;
   readonly error: string | null;
   readonly nowPlaying: NowPlayingMetadata | null;
+  readonly playhead: PlayheadSnapshot | null;
 }

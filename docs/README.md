@@ -83,6 +83,7 @@
 - [136 混合语音架构](./companion/136-混合语音架构.md) — 快的前台陪聊、难题 delegate 给后台，结果落盒再念
 - [1021 macOS原生语音与下线云端STT](./companion/1021-macOS原生语音与下线云端STT.md) — macOS 26+ 补齐苹果原生语音，全 PC 下线硅基流动与 cpal 录音
 - [1036 电台与统一声音底座](./companion/1036-电台与统一声音底座.md) — 统一声学底座 src/voice（capability）与电台领域 src/radio-station（domain）：声道仲裁、Announcer 与可插拔角色、分阶段迁移切片
+- [1037 长期播音与声画锁相文字底座](./companion/1037-长期播音与声画锁相文字底座.md) — 原生批量队列与滑动预合成、`playhead` 权威播放头、iOS 锁屏/线控/中断恢复、通用声画锁相文字流底座
 
 ## ui
 

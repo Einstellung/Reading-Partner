@@ -277,6 +277,20 @@ impl<R: Runtime> Voice<R> {
             .map_err(Into::into)
     }
 
+    pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
+        self.0
+            .run_mobile_plugin_async("speech_position", ())
+            .await
+            .map_err(Into::into)
+    }
+
+    pub async fn set_now_playing(&self, args: NowPlayingArgs) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async("set_now_playing", args)
+            .await
+            .map_err(Into::into)
+    }
+
     pub async fn speech_probe(&self, args: serde_json::Value) -> crate::Result<SpeechReport> {
         self.0
             .run_mobile_plugin_async("speech_probe", args)

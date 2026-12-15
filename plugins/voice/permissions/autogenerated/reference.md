@@ -15,8 +15,11 @@ Dictate on the device: start, stop and cancel a hold, let the microphone go when
 - `allow-speech-report`
 - `allow-speak-begin`
 - `allow-speak-push`
+- `allow-speak-push-batch`
 - `allow-speak-close`
 - `allow-speak-stop`
+- `allow-speak-position`
+- `allow-set-now-playing`
 - `allow-prime-speech-cues`
 - `allow-speak-cue`
 - `allow-start-conversation`
@@ -333,6 +336,32 @@ Denies the set_indicator_probe command without any pre-configured scope.
 <tr>
 <td>
 
+`voice:allow-set-now-playing`
+
+</td>
+<td>
+
+Enables the set_now_playing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-set-now-playing`
+
+</td>
+<td>
+
+Denies the set_now_playing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `voice:allow-set-speech-volume`
 
 </td>
@@ -437,6 +466,32 @@ Denies the speak_cue command without any pre-configured scope.
 <tr>
 <td>
 
+`voice:allow-speak-position`
+
+</td>
+<td>
+
+Enables the speak_position command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-speak-position`
+
+</td>
+<td>
+
+Denies the speak_position command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `voice:allow-speak-push`
 
 </td>
@@ -456,6 +511,32 @@ Enables the speak_push command without any pre-configured scope.
 <td>
 
 Denies the speak_push command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-speak-push-batch`
+
+</td>
+<td>
+
+Enables the speak_push_batch command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-speak-push-batch`
+
+</td>
+<td>
+
+Denies the speak_push_batch command without any pre-configured scope.
 
 </td>
 </tr>

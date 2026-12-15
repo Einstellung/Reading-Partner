@@ -270,6 +270,14 @@ impl<R: Runtime> Voice<R> {
         call_swift("stop_speaking", &StopSpeakingArgs { reason }).await
     }
 
+    pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
+        call_swift("speech_position", &serde_json::json!({})).await
+    }
+
+    pub async fn set_now_playing(&self, args: NowPlayingArgs) -> crate::Result<()> {
+        call_swift("set_now_playing", &args).await
+    }
+
     pub async fn speech_probe(&self, _args: serde_json::Value) -> crate::Result<SpeechReport> {
         Err(Error::Unsupported("Not supported on macOS.".to_string()))
     }

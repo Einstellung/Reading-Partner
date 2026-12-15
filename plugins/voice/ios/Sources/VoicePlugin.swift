@@ -104,6 +104,15 @@ class VoicePlugin: Plugin {
         SpeechOut.shared.setEmitter { [weak self] kind, value, reason in
             self?.emitSpeech(kind: kind, value: value, reason: reason)
         }
+        SpeechOut.shared.setPlayheadEmitter { [weak self] event in
+            self?.emitPlayhead(event)
+        }
+        NowPlayingBridge.shared.setRemoteHandler { [weak self] action in
+            self?.emitPlayhead(.remote(action))
+        }
+        AudioFront.shared.setLifecycleHandler { [weak self] event in
+            self?.emitPlayhead(event)
+        }
     }
 
     private func serial(_ body: @escaping () async -> Void) {
@@ -519,6 +528,30 @@ class VoicePlugin: Plugin {
         }
     }
 
+    @objc(speech_position:)
+    public func speechPosition(_ invoke: Invoke) {
+        serial {
+            let position =
+                SpeechOut.shared.position()
+                ?? SpeechPosition(
+                    speaking: false, utterance: 0, index: -1, charOffset: 0, playedMs: 0)
+            invoke.resolve(position)
+        }
+    }
+
+    @objc(set_now_playing:)
+    public func setNowPlaying(_ invoke: Invoke) {
+        let args: NowPlayingArgs
+        do {
+            args = try invoke.parseArgs(NowPlayingArgs.self)
+        } catch {
+            invoke.reject("That now-playing payload did not parse: \(DictationError.describe(error))")
+            return
+        }
+        NowPlayingBridge.shared.update(args)
+        invoke.resolve()
+    }
+
     /// The bench: play the fixture on the device's own disk through the same
     /// path a real turn takes. Resolves the moment the run is started, never
     /// when it finishes — a command that waited out seventy-five seconds of
@@ -709,6 +742,13 @@ class VoicePlugin: Plugin {
         if let reason = reason { payload["reason"] = reason }
         DispatchQueue.main.async { [weak self] in
             self?.trigger("speech", data: payload)
+        }
+    }
+
+    private func emitPlayhead(_ event: PlayheadEvent) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            try? self.trigger("playhead", data: event)
         }
     }
 

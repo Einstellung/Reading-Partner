@@ -207,6 +207,9 @@ final class SpeechOut {
     /// goes. Both called on `queue`.
     private var onVerdict: ((TurnVerdict) -> Void)?
     private var onSpoken: ((UInt64, String) -> Void)?
+    private var onPlayhead: ((PlayheadEvent) -> Void)?
+    private var sentenceStartFrame: [Int: Int] = [:]
+    private var sentenceFrames: [Int: Int] = [:]
     /// One sentence's envelope, handed over as it is queued: the turn, the
     /// sentence's index, how long until the listener hears its first sample,
     /// and the 0..1 values themselves.
@@ -335,6 +338,12 @@ final class SpeechOut {
     #endif
 
     private init() {}
+
+    func setPlayheadEmitter(_ cb: @escaping (PlayheadEvent) -> Void) {
+        queue.sync {
+            onPlayhead = cb
+        }
+    }
 
     func setEmitter(_ emitter: @escaping (String, Double, String?) -> Void) {
         queue.async { self.emitter = emitter }
@@ -547,7 +556,7 @@ final class SpeechOut {
                     self?.completed(
                         generation: scheduledGeneration, index: index, chars: chars_,
                         bytes: bytes_, frames: frames, startFrame: startFrame,
-                        enqueuedAtMs: enqueuedAt)
+                        enqueuedAtMs: enqueuedAt, complete: complete)
                     if complete {
                         NSLog(
                             "RP-TTS played utt=%llu idx=%d at=%.1f", utterance_, index,
@@ -585,6 +594,24 @@ final class SpeechOut {
                         "req": marks.requestedMs, "firstAudio": marks.firstAudioMs,
                         "handed": marks.handedMs, "startsInMs": startsIn,
                     ])
+            }
+
+            if part == 0 {
+                sentenceStartFrame[index] = startFrame
+                sentenceFrames[index] = frames
+            } else {
+                sentenceFrames[index, default: 0] += frames
+            }
+            if part == 0 || complete {
+                let firstFrame = sentenceStartFrame[index] ?? startFrame
+                let startsInMs =
+                    Double(max(0, firstFrame - playedFrameLocked())) / SpeechOut.sampleRate * 1000
+                let durationMs =
+                    Double(sentenceFrames[index] ?? frames) / SpeechOut.sampleRate * 1000
+                onPlayhead?(
+                    PlayheadEvent.scheduled(
+                        utterance: utterance, index: index, startsInMs: startsInMs,
+                        durationMs: durationMs, complete: complete))
             }
 
             // Ahead of the listener and not ahead of the node: `playedFrameLocked`
@@ -988,6 +1015,8 @@ final class SpeechOut {
         // live bench synthesises in Rust and only ever arrives here.
         lastError = nil
         clock.reset(sampleRate: SpeechOut.sampleRate, baseMs: 0)
+        sentenceStartFrame.removeAll(keepingCapacity: true)
+        sentenceFrames.removeAll(keepingCapacity: true)
         rows.removeAll(keepingCapacity: true)
         levelDb.removeAll(keepingCapacity: true)
         levelAt.removeAll(keepingCapacity: true)
@@ -1076,10 +1105,13 @@ final class SpeechOut {
 
     private func completed(
         generation: UInt64, index: Int, chars: Int, bytes: Int, frames: Int, startFrame: Int,
-        enqueuedAtMs: Double
+        enqueuedAtMs: Double, complete: Bool
     ) {
         guard generation == self.generation, speaking else { return }
         pending -= 1
+        if complete {
+            onPlayhead?(PlayheadEvent.played(utterance: utterance, index: index))
+        }
 
         let completionFrame = playedFrameLocked()
         let endFrame = startFrame + frames

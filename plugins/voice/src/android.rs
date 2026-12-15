@@ -234,6 +234,14 @@ impl<R: Runtime> Voice<R> {
         SpeechOut::stop_speaking(&self.link, reason).await
     }
 
+    pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
+        Ok(SpeechPosition::idle())
+    }
+
+    pub async fn set_now_playing(&self, _args: NowPlayingArgs) -> crate::Result<()> {
+        Ok(())
+    }
+
     pub async fn speech_probe(&self, args: serde_json::Value) -> crate::Result<SpeechReport> {
         self.desktop.speech_probe(args).await
     }
