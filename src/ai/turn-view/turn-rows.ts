@@ -119,10 +119,27 @@ export function refusalRow(
 //     that sentence is in `notice`.
 //   - a card row is persisted with no text of its own (chatParts), and an empty
 //     message is one some providers reject outright.
+export type VisualStateContextFormatter = (visualId: string) => string | null;
+
+let defaultVisualStateFormatter: VisualStateContextFormatter | null = null;
+
+/** Registered by the visuals domain so history replay includes active visual state without violating layering. */
+export function registerVisualStateContextFormatter(formatter: VisualStateContextFormatter | null): void {
+  defaultVisualStateFormatter = formatter;
+}
+
+export interface HistoryTextOptions {
+  formatVisualState?: VisualStateContextFormatter;
+}
+
 export function replayableHistory(
   rows: readonly HistoryRow[],
+  options?: HistoryTextOptions,
 ): { role: "user" | "ai"; text: string }[] {
-  return rows.filter((m) => !m.failed).map((m) => ({ role: m.role, text: historyText(m) })).filter((m) => m.text.trim() !== "");
+  return rows
+    .filter((m) => !m.failed)
+    .map((m) => ({ role: m.role, text: historyText(m, m.text, options) }))
+    .filter((m) => m.text.trim() !== "");
 }
 
 interface HistoryRow {
@@ -134,9 +151,10 @@ interface HistoryRow {
   parts?: readonly unknown[];
 }
 
-/** Replay a visual as its summary and display sources, without frame code or data. */
-export function historyText(row: HistoryRow, text = row.text): string {
+/** Replay a visual as its summary, display sources, and live semantic state (without frame code or data). */
+export function historyText(row: HistoryRow, text = row.text, options?: HistoryTextOptions): string {
   if (row.role !== "ai") return text;
+  const formatLive = options?.formatVisualState ?? defaultVisualStateFormatter;
   const traces = row.parts?.flatMap<PersistedToolStatus | ToolStatus>((part) => {
     const p = part as (PersistedPart | { type: "tool-trace"; tools: ToolStatus[] }) | null;
     return (p?.type === "trace" || p?.type === "tool-trace") && Array.isArray(p.tools) ? p.tools : [];
@@ -153,7 +171,12 @@ export function historyText(row: HistoryRow, text = row.text): string {
       const label = (source as { label?: unknown } | null)?.label;
       return typeof label === "string" ? [label] : [];
     }) : [];
-    return [`[Interactive graphic] ${receipt.summary}${labels.length > 0 ? `\nSources: ${labels.join("; ")}` : ""}`];
+    const liveState = formatLive?.(link.id) ?? "";
+    return [[
+      `[Interactive graphic] ${receipt.summary}`,
+      labels.length > 0 ? `Sources: ${labels.join("; ")}` : "",
+      liveState,
+    ].filter(Boolean).join("\n")];
   });
   return summaries.length > 0 ? [text, ...summaries].filter(Boolean).join("\n\n") : text;
 }

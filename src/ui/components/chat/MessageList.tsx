@@ -235,6 +235,7 @@ const MessageBubble = memo(function MessageBubble({
 	size,
 	surface,
 	onCardAction,
+	onAskVisualStep,
 	stickKey,
 	historyPending,
 }: {
@@ -242,6 +243,7 @@ const MessageBubble = memo(function MessageBubble({
 	size: 'sm' | 'lg';
 	surface: CardSurface;
 	onCardAction?: CardActionHandler;
+	onAskVisualStep?: (question: string) => void;
 	stickKey?: string | number;
 	historyPending: boolean;
 }) {
@@ -345,7 +347,7 @@ const MessageBubble = memo(function MessageBubble({
 				) : p.type === 'picture' ? (
 					<PicturePart key={p.pictureId} pictureId={p.pictureId} caption={p.caption} size={size} />
 				) : p.type === 'visual' ? (
-					p.body ? <VisualPart key={p.id} body={p.body} /> : <p key={p.id} className="text-sm text-muted-foreground">{p.summary}</p>
+					p.body ? <VisualPart key={p.id} body={p.body} onAskStep={onAskVisualStep} /> : <p key={p.id} className="text-sm text-muted-foreground">{p.summary}</p>
 				) : (
 					<ReceiptPart
 						key={i}
@@ -436,6 +438,7 @@ export function MessageList({
 	className = '',
 	surface = 'call',
 	onCardAction,
+	onAskVisualStep,
 	stickKey,
 	historyPending = false,
 	revealLatest,
@@ -451,6 +454,8 @@ export function MessageList({
 	surface?: CardSurface;
 	// The card action dispatcher. Absent on chats with no cards (the reader).
 	onCardAction?: CardActionHandler;
+	// Optional handler when a reader taps "问这一步" on an interactive visual.
+	onAskVisualStep?: (question: string) => void;
 	// Identifies the conversation on display. Changing it pins the list back to
 	// the bottom, so switching threads starts at the newest message rather than
 	// wherever the previous one had been scrolled to. A keyed list is also
@@ -478,6 +483,12 @@ export function MessageList({
 	useLayoutEffect(() => { cardAction.current = onCardAction; }, [onCardAction]);
 	const dispatchCardAction = useCallback<CardActionHandler>(
 		(id, action) => cardAction.current?.(id, action),
+		[],
+	);
+	const askVisualStepRef = useRef(onAskVisualStep);
+	useLayoutEffect(() => { askVisualStepRef.current = onAskVisualStep; }, [onAskVisualStep]);
+	const dispatchAskVisualStep = useCallback(
+		(question: string) => askVisualStepRef.current?.(question),
 		[],
 	);
 	// Whether there is new content below what the reader can see: the arrow.
@@ -563,6 +574,7 @@ export function MessageList({
 						size={size}
 						surface={surface}
 						onCardAction={onCardAction ? dispatchCardAction : undefined}
+						onAskVisualStep={onAskVisualStep ? dispatchAskVisualStep : undefined}
 						stickKey={m.role === 'user' ? stickKey : undefined}
 						historyPending={m.role === 'user' && historyPending}
 					/>

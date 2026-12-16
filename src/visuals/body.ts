@@ -5,10 +5,12 @@ import {
   VISUAL_LIBRARIES,
   VISUAL_RUNTIME_VERSION,
   type VisualBody,
+  type VisualGuidedStep,
   type VisualLibrary,
   type VisualSnapshotRef,
   type VisualSource,
 } from "./contract";
+import { isVisualGuidedSteps } from "./frame/protocol";
 
 export const VISUAL_LIBRARY_VERSIONS = { d3: "7.9.2", three: "r187", katex: "0.17.0" } satisfies Record<VisualLibrary, string>;
 export const VISUAL_REF = /^vs-[a-f0-9]{32}$/;
@@ -45,6 +47,10 @@ export function visualJson(value: unknown): string | null {
   }
 }
 
+export function visualSteps(value: unknown): value is VisualGuidedStep[] {
+  return isVisualGuidedSteps(value) && visualJson(value) !== null;
+}
+
 function isSource(value: unknown): value is VisualSource {
   return isObject(value) && typeof value.ref === "string" && VISUAL_REF.test(value.ref) &&
     typeof value.label === "string" && value.label.trim() !== "";
@@ -69,11 +75,19 @@ export function parseVisualBody(value: unknown): VisualBody | null {
   if (!Array.isArray(spec.data) || spec.data.length !== sources.length || !visualJson(spec.data) ||
     !spec.data.every((entry, index) => isSource(entry) && entry.ref === sources[index].ref &&
       entry.label === sources[index].label && Object.prototype.hasOwnProperty.call(entry, "value"))) return null;
+  if (spec.steps !== undefined && !visualSteps(spec.steps)) return null;
   if (snapshot !== undefined && !isVisualSnapshot(snapshot)) return null;
   return {
     runtime: value.runtime,
     id: value.id,
-    spec: { code: spec.code, libraries: spec.libraries, caption: spec.caption, summary: spec.summary, data: spec.data },
+    spec: {
+      code: spec.code,
+      libraries: spec.libraries,
+      caption: spec.caption,
+      summary: spec.summary,
+      data: spec.data,
+      ...(spec.steps ? { steps: spec.steps } : {}),
+    },
     sources: sources.map(({ ref, label }) => ({ ref, label })),
     libVersions,
     ...(snapshot ? { snapshot } : {}),

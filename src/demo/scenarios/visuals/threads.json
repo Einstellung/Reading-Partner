@@ -3,6 +3,623 @@
     "book": [
       {
         "role": "user",
+        "text": "为什么相似变换 T_A = A⁻¹TA 左右两边都要乘？一维不是抵消了吗，二维为什么不行？",
+        "minutesAgo": 30
+      },
+      {
+        "role": "ai",
+        "text": "### 1D 尺子 → 2D 换基：$T_A = A^{-1} T A$\n\n先用常识锁定答案：一根 **2 米** 的木棍拉长 **3 倍** 变成 **6 米**。换成 **1 格 = 2 米** 的新尺子，拉伸前读作 **1 格**，拉伸后必须读作 **3 格**（依然是 3 倍）。\n\n| 尺子 | 拉伸前 | 同一个物理动作 | 拉伸后 |\n|---|---:|:---:|---:|\n| 旧尺子（1 格 = 1 米） | 2 米 | ×3 → | 6 米 |\n| 新尺子（1 格 = 2 米） | 1 格 | ×3 → | 3 格 |\n\n你手里只有新尺子的读数 1 格，旧规则 $T$ 接收的是米，所以必须三步走：\n$$1\\text{ 格} \\xrightarrow{A} 2\\text{ 米} \\xrightarrow{T} 6\\text{ 米} \\xrightarrow{A^{-1}} 3\\text{ 格}$$\n如果漏掉右边的 $A$（只算 $A^{-1}T$），会得到违背常识的 **1.5 格**。\n\n**升到二维与严格边界**：在二维斜基 $A = \\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$ 下，横向拉伸 $T = \\begin{pmatrix}3&0\\\\0&1\\end{pmatrix}$ 变成 $T_A = A^{-1}TA = \\begin{pmatrix}3&2\\\\0&1\\end{pmatrix} \\neq T$。但高维并不是永远抵消不了——严格条件是 $A^{-1}TA = T \\iff AT = TA$（例如各向同性拉伸 $T=3I$，换基后仍为 $3I$）。\n\n点图下方「**带我走一遍**」可以按步骤高亮讲解，拖动或点击图中控件会立即暂停讲解并保留你的状态。",
+        "minutesAgo": 29,
+        "visuals": [
+          {
+            "runtime": 1,
+            "spec": {
+              "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const MODES = [\n    { id: \"1d-ruler\", label: \"1D 双尺子\" },\n    { id: \"2d-general\", label: \"2D 斜基 (AT≠TA)\" },\n    { id: \"2d-commute\", label: \"2D 边界 (AT=TA)\" },\n  ];\n\n  root.innerHTML = `\n    <style>\n      .rb {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .rb-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n      .rb-tabs { display: flex; flex-wrap: wrap; gap: 6px; }\n      .rb-btn {\n        min-height: 44px; padding: 0 10px; border-radius: 6px;\n        border: 1px solid var(--viz-line); background: var(--viz-bg); color: var(--viz-fg);\n        cursor: pointer; font: 14px/1 system-ui, sans-serif;\n      }\n      .rb-btn[aria-pressed=\"true\"] {\n        border-color: var(--viz-accent); color: var(--viz-accent); font-weight: 600;\n      }\n      .rb-stage { flex: 1; min-height: 110px; position: relative; }\n      .rb-stage svg { display: block; width: 100%; height: 100%; }\n      .rb-note {\n        margin: 0; font-size: 14px; color: var(--viz-muted);\n        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n      }\n    </style>\n    <div class=\"rb\">\n      <div class=\"rb-top\">\n        <div class=\"rb-tabs\" role=\"group\" aria-label=\"切换对照模式\"></div>\n      </div>\n      <div class=\"rb-stage\"><svg role=\"img\" aria-label=\"一维双尺子到二维换基对照图\"></svg></div>\n      <p class=\"rb-note\"></p>\n    </div>`;\n\n  const tabs = root.querySelector(\".rb-tabs\");\n  const svg = root.querySelector(\"svg\");\n  const note = root.querySelector(\".rb-note\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  const buttons = MODES.map((m) => {\n    const btn = document.createElement(\"button\");\n    btn.type = \"button\";\n    btn.className = \"rb-btn\";\n    btn.id = \"mode-\" + m.id;\n    btn.textContent = m.label;\n    btn.setAttribute(\"data-viz-object\", m.id);\n    tabs.append(btn);\n    return { id: m.id, btn };\n  });\n\n  let mode = \"1d-ruler\";\n  let highlight = \"物理木棍（2米 → 6米）\";\n  let phase = \"compare\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function currentState() {\n    if (mode === \"1d-ruler\") {\n      return {\n        stepId: phase === \"pipeline\" ? \"ruler-three-hops\" : \"ruler-commonsense\",\n        progress: phase === \"pipeline\" ? 0.25 : 0,\n        highlight,\n        selectedObject: phase === \"pipeline\" ? \"pipeline\" : \"stick\",\n        params: { mode, phase, A: model.ruler.newUnitMeters, T: model.ruler.stretchFactor, TA: model.ruler.stretchFactor, wrongAinvT: 1.5, commutes: true },\n        observation: phase === \"pipeline\"\n          ? \"1格 —(×A)→ 2米 —(×T)→ 6米 —(×A⁻¹)→ 3格；漏掉右边的 A 会算出错误的 1.5 格。\"\n          : \"同一根木棍拉长 3 倍，换 2 米一格的新尺子后仍从 1 格变成 3 格。\",\n      };\n    }\n    if (mode === \"2d-general\") {\n      return {\n        stepId: \"2d-basis-action\",\n        progress: 0.6,\n        highlight,\n        selectedObject: \"2d-general\",\n        params: { mode, T: \"[[3,0],[0,1]]\", A: \"[[1,1],[0,1]]\", TA: \"[[3,2],[0,1]]\", commutes: false },\n        observation: \"二维斜基下 AT ≠ TA，同一拉伸动作的新坐标矩阵变为 [[3,2],[0,1]] ≠ T。\",\n      };\n    }\n    return {\n      stepId: \"2d-commute-boundary\",\n      progress: 1,\n      highlight,\n      selectedObject: \"2d-commute\",\n      params: { mode, T: \"[[3,0],[0,3]]\", A: \"[[1,1],[0,1]]\", TA: \"[[3,0],[0,3]]\", commutes: true },\n      observation: \"当 T = 3I 时满足 AT = TA，因此即使在二维斜基下也有 A⁻¹TA = T = 3I。\",\n    };\n  }\n\n  function render1D(w, h) {\n    const padX = 16;\n    const usableW = Math.max(220, w - padX * 2);\n    const barW = usableW - 16;\n    const unitPx = barW / 7;\n    const y1 = Math.max(30, h * 0.24);\n    const y2 = Math.max(y1 + 42, h * 0.56);\n    const yPipe = Math.min(h - 14, Math.max(y2 + 34, h * 0.86));\n\n    // Old ruler: 1 grid = 1m\n    svg.append(\n      el(\"line\", { x1: padX, y1, x2: padX + unitPx * 6.4, y2: y1, stroke: \"var(--viz-line)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y1 - 8, width: unitPx * 2, height: 16, rx: 3, fill: \"var(--viz-muted)\", opacity: 0.35, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y1 - 5, width: unitPx * 6, height: 10, rx: 3, fill: \"var(--viz-accent)\", opacity: 0.8, \"data-viz-overlap\": \"allow\" }),\n      el(\"text\", { x: padX, y: y1 - 12, fill: \"var(--viz-fg)\", \"font-size\": 14 }, \"旧尺(1格=1米): 2米 → 6米 (×3)\"),\n    );\n\n    // New ruler: 1 grid = 2m\n    svg.append(\n      el(\"line\", { x1: padX, y1: y2, x2: padX + unitPx * 6.4, y2: y2, stroke: \"var(--viz-line)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y2 - 8, width: unitPx * 2, height: 16, rx: 3, fill: \"var(--viz-muted)\", opacity: 0.35, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y2 - 5, width: unitPx * 6, height: 10, rx: 3, fill: \"var(--viz-accent)\", opacity: 0.8, \"data-viz-overlap\": \"allow\" }),\n      el(\"text\", { x: padX, y: y2 - 12, fill: \"var(--viz-fg)\", \"font-size\": 14 }, \"新尺(1格=2米): 1格 → 3格 (×3)\"),\n    );\n\n    const pipeText = phase === \"pipeline\"\n      ? \"1格 —A→ 2米 —T→ 6米 —A⁻¹→ 3格  |  错用 A⁻¹T 得 1.5 格\"\n      : \"T_A = A⁻¹TA = 3  |  错用 A⁻¹T = 1.5（违背常识）\";\n    svg.append(\n      el(\"text\", { x: padX, y: yPipe, fill: \"var(--viz-accent)\", \"font-size\": 14, \"font-weight\": 600 }, pipeText),\n    );\n    note.textContent = \"示例 · 不变量：物理木棍长度 2米→6米 不变\";\n  }\n\n  function render2D(w, h, commute) {\n    const cfg = commute ? model.commute2d : model.general2d;\n    const plotW = Math.min(w * 0.46, 220);\n    const ox = 24;\n    const oy = h - 22;\n    const scale = Math.min((plotW - 30) / 4.2, (h - 40) / 3.4);\n    const pt = (x, y) => [ox + x * scale, oy - y * scale];\n\n    // Axes + oblique basis A = [[1,1],[0,1]]\n    const [x0, y0] = pt(0, 0);\n    const [ex, ey] = pt(3.8, 0);\n    const [fx, fy] = pt(0, 3.2);\n    const [ax, ay] = pt(1, 1);\n    const [vx, vy] = pt(1, 1);\n    const [tvx, tvy] = commute ? pt(3, 3) : pt(3, 1);\n\n    svg.append(\n      el(\"line\", { x1: x0, y1: y0, x2: ex, y2: ey, stroke: \"var(--viz-line)\", \"stroke-width\": 1.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: fx, y2: fy, stroke: \"var(--viz-line)\", \"stroke-width\": 1.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: ax, y2: ay, stroke: \"var(--viz-muted)\", \"stroke-width\": 2, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: vx, y2: vy, stroke: \"var(--viz-muted)\", \"stroke-width\": 2.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: tvx, y2: tvy, stroke: \"var(--viz-accent)\", \"stroke-width\": 3, \"data-viz-overlap\": \"allow\" }),\n      el(\"circle\", { cx: tvx, cy: tvy, r: 4, fill: \"var(--viz-accent)\", \"data-viz-overlap\": \"allow\" }),\n    );\n\n    const tx = Math.max(plotW + 14, w * 0.48);\n    const lines = commute\n      ? [\n          \"T = 3I（各向同性 ×3）\",\n          \"斜基 A = [[1,1],[0,1]]\",\n          \"AT = TA  ⇒  T_A = 3I\",\n          \"v_A=(0,1) → v'_A=(0,3)\",\n        ]\n      : [\n          \"T = diag(3,1)（仅横拉 ×3）\",\n          \"斜基 A = [[1,1],[0,1]]\",\n          \"AT ≠ TA  ⇒  T_A = [[3,2],[0,1]]\",\n          \"v_A=(0,1) → v'_A=(2,1)\",\n        ];\n    const gap = Math.max(22, Math.min(30, (h - 24) / lines.length));\n    lines.forEach((text, i) => {\n      svg.append(el(\"text\", {\n        x: tx,\n        y: 22 + i * gap,\n        fill: i === 2 ? \"var(--viz-accent)\" : \"var(--viz-fg)\",\n        \"font-size\": 14,\n        \"font-weight\": i === 2 ? 600 : 400,\n      }, text));\n    });\n    note.textContent = commute\n      ? \"边界：A⁻¹TA = T ⟺ AT = TA（T=3I 可交换，矩阵不变）\"\n      : \"示例：物理箭头 v→Tv 不变，斜基下矩阵变为 T_A = [[3,2],[0,1]]\";\n  }\n\n  function render() {\n    buttons.forEach(({ id, btn }) => btn.setAttribute(\"aria-pressed\", String(id === mode)));\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(110, Math.round(svg.clientHeight || (view.height - 110)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n    if (mode === \"1d-ruler\") render1D(w, h);\n    else render2D(w, h, mode === \"2d-commute\");\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && typeof state.params.mode === \"string\") {\n      if (MODES.some((m) => m.id === state.params.mode)) mode = state.params.mode;\n    }\n    if (state.params && typeof state.params.phase === \"string\") {\n      phase = state.params.phase;\n    } else if (state.stepId === \"ruler-three-hops\") {\n      mode = \"1d-ruler\";\n      phase = \"pipeline\";\n    } else if (state.stepId === \"ruler-commonsense\") {\n      mode = \"1d-ruler\";\n      phase = \"compare\";\n    } else if (state.stepId === \"2d-basis-action\") {\n      mode = \"2d-general\";\n    } else if (state.stepId === \"2d-commute-boundary\") {\n      mode = \"2d-commute\";\n    }\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    render();\n  }\n\n  function seek(t) {\n    const p = Math.min(1, Math.max(0, t));\n    if (p < 0.2) { mode = \"1d-ruler\"; phase = \"compare\"; highlight = \"物理木棍（2米 → 6米）\"; }\n    else if (p < 0.45) { mode = \"1d-ruler\"; phase = \"pipeline\"; highlight = \"三步路径 1格 → 2米 → 6米 → 3格\"; }\n    else if (p < 0.8) { mode = \"2d-general\"; highlight = \"T_A = [[3,2],[0,1]] ≠ T\"; }\n    else { mode = \"2d-commute\"; highlight = \"边界条件 AT = TA\"; }\n    render();\n    reportState(currentState(), \"program\");\n  }\n\n  const handlers = buttons.map(({ id, btn }) => {\n    const onClick = () => {\n      mode = id;\n      phase = id === \"1d-ruler\" ? \"pipeline\" : \"compare\";\n      highlight = id === \"1d-ruler\" ? \"三步路径 1格 → 2米 → 6米 → 3格\"\n        : id === \"2d-general\" ? \"T_A = [[3,2],[0,1]] ≠ T\"\n        : \"边界条件 AT = TA\";\n      render();\n      reportState(currentState(), \"user\");\n    };\n    btn.addEventListener(\"click\", onClick);\n    return { btn, onClick };\n  });\n\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek,\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() {\n      handlers.forEach(({ btn, onClick }) => btn.removeEventListener(\"click\", onClick));\n      root.replaceChildren();\n    },\n  };\n}",
+              "libraries": [],
+              "caption": "1D 尺子 → 2D 换基：T_A = A⁻¹TA 与边界条件 AT = TA（示例）",
+              "summary": "先用 1D 双尺子常识检验输入输出两端换算，再切到 2D 斜基对比 AT ≠ TA 与边界 AT = TA。",
+              "data": [
+                {
+                  "ref": "vs-11111111111111111111111111111111",
+                  "label": "示例 · 1D双尺子与2D斜基换基",
+                  "value": {
+                    "ruler": {
+                      "oldUnitMeters": 1,
+                      "newUnitMeters": 2,
+                      "stretchFactor": 3,
+                      "stickMetersBefore": 2
+                    },
+                    "general2d": {
+                      "T": [
+                        [
+                          3,
+                          0
+                        ],
+                        [
+                          0,
+                          1
+                        ]
+                      ],
+                      "A": [
+                        [
+                          1,
+                          1
+                        ],
+                        [
+                          0,
+                          1
+                        ]
+                      ],
+                      "Ainv": [
+                        [
+                          1,
+                          -1
+                        ],
+                        [
+                          0,
+                          1
+                        ]
+                      ],
+                      "TA": [
+                        [
+                          3,
+                          2
+                        ],
+                        [
+                          0,
+                          1
+                        ]
+                      ],
+                      "vNew": [
+                        0,
+                        1
+                      ]
+                    },
+                    "commute2d": {
+                      "T": [
+                        [
+                          3,
+                          0
+                        ],
+                        [
+                          0,
+                          3
+                        ]
+                      ],
+                      "A": [
+                        [
+                          1,
+                          1
+                        ],
+                        [
+                          0,
+                          1
+                        ]
+                      ],
+                      "Ainv": [
+                        [
+                          1,
+                          -1
+                        ],
+                        [
+                          0,
+                          1
+                        ]
+                      ],
+                      "TA": [
+                        [
+                          3,
+                          0
+                        ],
+                        [
+                          0,
+                          3
+                        ]
+                      ],
+                      "vNew": [
+                        0,
+                        1
+                      ]
+                    }
+                  }
+                }
+              ],
+              "steps": [
+                {
+                  "id": "ruler-commonsense",
+                  "title": "1D 双尺子常识",
+                  "narration": "先看一维木棍。2 米的木棍拉长 3 倍变成 6 米。换一把 1 格等于 2 米的新尺子，拉前读 1 格，拉后必须读 3 格，仍是 3 倍。",
+                  "seek": 0,
+                  "highlight": "物理木棍（2米 → 6米）",
+                  "state": {
+                    "stepId": "ruler-commonsense",
+                    "progress": 0,
+                    "highlight": "物理木棍（2米 → 6米）",
+                    "selectedObject": "stick",
+                    "params": {
+                      "mode": "1d-ruler",
+                      "phase": "compare",
+                      "A": 2,
+                      "T": 3,
+                      "TA": 3,
+                      "wrongAinvT": 1.5,
+                      "commutes": true
+                    },
+                    "observation": "同一根木棍拉长 3 倍，换 2 米一格的新尺子后仍从 1 格变成 3 格。"
+                  },
+                  "takeaway": "物理动作本身不变，新尺子下的结果必须是 3 格，而不是 1.5 格。"
+                },
+                {
+                  "id": "ruler-three-hops",
+                  "title": "两端换算 A⁻¹TA",
+                  "narration": "你手里只有新尺子读数 1 格。旧规则 T 吃的是米，所以先乘 A 变回 2 米，拉长 3 倍到 6 米，再乘 A 逆变回 3 格。只乘 A 逆 T 会得出矛盾的 1.5 格。",
+                  "seek": 0.25,
+                  "highlight": "三步路径 1格 → 2米 → 6米 → 3格",
+                  "state": {
+                    "stepId": "ruler-three-hops",
+                    "progress": 0.25,
+                    "highlight": "三步路径 1格 → 2米 → 6米 → 3格",
+                    "selectedObject": "pipeline",
+                    "params": {
+                      "mode": "1d-ruler",
+                      "phase": "pipeline",
+                      "A": 2,
+                      "T": 3,
+                      "TA": 3,
+                      "wrongAinvT": 1.5,
+                      "commutes": true
+                    },
+                    "observation": "1格 —(×A)→ 2米 —(×T)→ 6米 —(×A⁻¹)→ 3格；漏掉右边的 A 会算出错误的 1.5 格。"
+                  },
+                  "takeaway": "右边乘 A 负责把输入翻译回旧坐标，左边乘 A⁻¹ 负责把输出翻译回新坐标。"
+                },
+                {
+                  "id": "2d-basis-action",
+                  "title": "2D 斜基换基",
+                  "narration": "升到二维，看横向拉长 3 倍、纵向不变的 T，配上一组斜基 A。同一个点先用 A 翻译回旧坐标，做拉伸，再用 A 逆读回新坐标，得到的新矩阵 T_A 变成了 [[3,2],[0,1]]，不再等于 T。",
+                  "seek": 0.6,
+                  "highlight": "T_A = [[3,2],[0,1]] ≠ T",
+                  "state": {
+                    "stepId": "2d-basis-action",
+                    "progress": 0.6,
+                    "highlight": "T_A = [[3,2],[0,1]] ≠ T",
+                    "selectedObject": "2d-general",
+                    "params": {
+                      "mode": "2d-general",
+                      "T": "[[3,0],[0,1]]",
+                      "A": "[[1,1],[0,1]]",
+                      "TA": "[[3,2],[0,1]]",
+                      "commutes": false
+                    },
+                    "observation": "二维斜基下 AT ≠ TA，同一拉伸动作的新坐标矩阵变为 [[3,2],[0,1]] ≠ T。"
+                  },
+                  "takeaway": "不同方向伸缩比例不同时，AT ≠ TA，换基后的矩阵通常会改变。"
+                },
+                {
+                  "id": "2d-commute-boundary",
+                  "title": "显式边界 AT = TA",
+                  "narration": "注意一维类比的边界：并不是高维永远抵消不了！只要把 T 换成各方向等比拉长 3 倍的 3I，这时 AT 等于 TA，即使在二维斜基下，T_A 依然抵消回 3I。",
+                  "seek": 1,
+                  "highlight": "边界条件 AT = TA",
+                  "state": {
+                    "stepId": "2d-commute-boundary",
+                    "progress": 1,
+                    "highlight": "边界条件 AT = TA",
+                    "selectedObject": "2d-commute",
+                    "params": {
+                      "mode": "2d-commute",
+                      "T": "[[3,0],[0,3]]",
+                      "A": "[[1,1],[0,1]]",
+                      "TA": "[[3,0],[0,3]]",
+                      "commutes": true
+                    },
+                    "observation": "当 T = 3I 时满足 AT = TA，因此即使在二维斜基下也有 A⁻¹TA = T = 3I。"
+                  },
+                  "takeaway": "严格边界是 A⁻¹TA = T ⟺ AT = TA；只有不满足可交换时，矩阵才会变。"
+                }
+              ]
+            },
+            "sources": [
+              {
+                "ref": "vs-11111111111111111111111111111111",
+                "label": "示例 · 1D双尺子与2D斜基换基"
+              }
+            ],
+            "libVersions": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "text": "我把投影方向转到 53° 时方差变成 4.88，为什么书上说总方差换基不变？",
+        "minutesAgo": 22
+      },
+      {
+        "role": "ai",
+        "text": "### 投影方差 vs 总方差：不要把单方向读数当成总方差\n\n设二维点云在主方向上的特征值为 $\\lambda_1 = 10$、$\\lambda_2 = 2$。无论怎么旋转正交坐标轴，**点云本身一个点都不移动**。\n\n- **单方向投影方差（会变）**：沿单位方向 $u(\\theta) = (\\cos\\theta, \\sin\\theta)$ 投影后，该方向的方差是 $u^T\\Sigma u = 10\\cos^2\\theta + 2\\sin^2\\theta$。当 $\\theta \\approx 53.1^\\circ$（$\\cos\\theta=0.6,\\sin\\theta=0.8$）时，这个数等于 **$4.88$**。\n- **正交方向互补（同步变）**：沿正交方向 $u_\\perp$ 的投影方差同时升到 $10\\sin^2\\theta + 2\\cos^2\\theta = 7.12$。\n- **总方差（严格守恒）**：总方差是所有正交方向方差之和，等于协方差矩阵的迹：\n$$\\mathrm{Tr}(\\Sigma) = u^T\\Sigma u + u_\\perp^T\\Sigma u_\\perp = 4.88 + 7.12 = 10 + 2 = 12$$\n\n记住这条边界：**随角度变化的 4.88 是单方向投影方差；恒定为 12 的才是总方差。**\n\n点图下方「**带我走一遍**」可以按步骤高亮讲解，拖动或点击图中控件会立即暂停讲解并保留你的状态。",
+        "minutesAgo": 21,
+        "visuals": [
+          {
+            "runtime": 1,
+            "spec": {
+              "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const l1 = model.lambda1;\n  const l2 = model.lambda2;\n  const total = l1 + l2;\n  const points = model.points;\n\n  root.innerHTML = `\n    <style>\n      .pv {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .pv-stage { flex: 1; min-height: 120px; }\n      .pv-stage svg { display: block; width: 100%; height: 100%; }\n      .pv-ctrl {\n        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;\n      }\n      .pv-ctrl input[type=\"range\"] { flex: 1; min-width: 110px; min-height: 44px; margin: 0; }\n      .pv-readout { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--viz-muted); }\n    </style>\n    <div class=\"pv\">\n      <div class=\"pv-stage\"><svg role=\"img\" aria-label=\"投影方差与总方差守恒对照图\"></svg></div>\n      <label class=\"pv-ctrl\">\n        <span>旋转角 θ</span>\n        <input id=\"angle-slider\" type=\"range\" min=\"0\" max=\"180\" step=\"0.1\" value=\"0\" aria-label=\"投影方向角度\">\n        <span class=\"pv-readout\"></span>\n      </label>\n    </div>`;\n\n  const svg = root.querySelector(\"svg\");\n  const slider = root.querySelector(\"#angle-slider\");\n  const readout = root.querySelector(\".pv-readout\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  let angleDeg = 0;\n  let stepId = \"fixed-cloud\";\n  let highlight = \"静止点云（λ₁=10, λ₂=2）\";\n  let selectedObject = \"point-cloud\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function stats(deg) {\n    const rad = (deg * Math.PI) / 180;\n    const c = Math.cos(rad);\n    const s = Math.sin(rad);\n    const proj = l1 * c * c + l2 * s * s;\n    const orth = l1 * s * s + l2 * c * c;\n    return {\n      c, s,\n      proj: Number(proj.toFixed(2)),\n      orth: Number(orth.toFixed(2)),\n      total: Number((proj + orth).toFixed(2)),\n    };\n  }\n\n  function currentState() {\n    const st = stats(angleDeg);\n    return {\n      stepId,\n      progress: Number((angleDeg / 180).toFixed(4)),\n      highlight,\n      selectedObject,\n      params: {\n        angleDeg: Number(angleDeg.toFixed(1)),\n        projectedVariance: st.proj,\n        orthogonalVariance: st.orth,\n        totalVariance: st.total,\n      },\n      observation: \"方向 \" + angleDeg.toFixed(1) + \"° 时单方向投影方差 uᵀΣu = \" + st.proj.toFixed(2)\n        + \"，正交方向 u⊥ᵀΣu⊥ = \" + st.orth.toFixed(2)\n        + \"；总方差 Tr(Σ) = \" + st.total.toFixed(2) + \" 保持不变。\",\n    };\n  }\n\n  function render() {\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(120, Math.round(svg.clientHeight || (view.height - 92)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n\n    const st = stats(angleDeg);\n    const narrow = w < 420;\n    const plotW = narrow ? Math.round(w * 0.44) : Math.round(w * 0.48);\n    const cx = plotW / 2;\n    const cy = h / 2;\n    const scale = Math.min((plotW - 24) / 14, (h - 24) / 10);\n\n    // Rotating orthogonal axes u and u_perp\n    const axisR = Math.min(plotW, h) * 0.42;\n    svg.append(\n      el(\"line\", {\n        x1: cx - st.c * axisR, y1: cy + st.s * axisR,\n        x2: cx + st.c * axisR, y2: cy - st.s * axisR,\n        stroke: \"var(--viz-accent)\", \"stroke-width\": 2.5, \"data-viz-overlap\": \"allow\",\n      }),\n      el(\"line\", {\n        x1: cx + st.s * axisR, y1: cy + st.c * axisR,\n        x2: cx - st.s * axisR, y2: cy - st.c * axisR,\n        stroke: \"var(--viz-muted)\", \"stroke-width\": 1.6, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\",\n      }),\n    );\n\n    // Fixed point cloud (never moves) + projection ticks on u\n    for (const [px, py] of points) {\n      const sx = cx + px * scale;\n      const sy = cy - py * scale;\n      const dot = px * st.c + py * st.s;\n      const jx = cx + dot * st.c * scale;\n      const jy = cy - dot * st.s * scale;\n      svg.append(\n        el(\"line\", { x1: sx, y1: sy, x2: jx, y2: jy, stroke: \"var(--viz-line)\", \"stroke-width\": 0.9, opacity: 0.7, \"data-viz-overlap\": \"allow\" }),\n        el(\"circle\", { cx: sx, cy: sy, r: 3, fill: \"var(--viz-fg)\", opacity: 0.85, \"data-viz-overlap\": \"allow\" }),\n      );\n    }\n\n    // Bars on right: explicitly separate single-direction projected variance vs invariant total variance\n    const bx = plotW + 10;\n    const bw = Math.max(90, w - bx - 8);\n    const rowH = Math.max(36, Math.floor((h - 8) / 3));\n    const barH = 10;\n\n    const bars = [\n      { id: \"projected-bar\", label: \"投影 uᵀΣu: \" + st.proj.toFixed(2), val: st.proj, color: \"var(--viz-accent)\", stacked: false },\n      { id: \"orthogonal-bar\", label: \"正交 u⊥ᵀΣu⊥: \" + st.orth.toFixed(2), val: st.orth, color: \"var(--viz-muted)\", stacked: false },\n      { id: \"total-variance-bar\", label: \"总方差 Tr(Σ): \" + st.total.toFixed(2) + \" (不变)\", val: st.total, color: \"var(--viz-fg)\", stacked: true },\n    ];\n\n    bars.forEach((b, i) => {\n      const y = 16 + i * rowH;\n      const active = selectedObject === b.id;\n      svg.append(\n        el(\"text\", {\n          x: bx, y, fill: active ? \"var(--viz-accent)\" : \"var(--viz-fg)\",\n          \"font-size\": 14, \"font-weight\": active || b.stacked ? 600 : 400,\n        }, b.label),\n        el(\"rect\", { x: bx, y: y + 6, width: bw, height: barH, rx: 4, fill: \"var(--viz-line)\", opacity: 0.4, \"data-viz-overlap\": \"allow\" }),\n      );\n      if (b.stacked) {\n        const w1 = (st.proj / total) * bw;\n        const w2 = Math.max(0, bw - w1);\n        svg.append(\n          el(\"rect\", { x: bx, y: y + 6, width: w1, height: barH, rx: 4, fill: \"var(--viz-accent)\", \"data-viz-overlap\": \"allow\" }),\n          el(\"rect\", { x: bx + w1, y: y + 6, width: w2, height: barH, rx: 4, fill: \"var(--viz-muted)\", \"data-viz-overlap\": \"allow\" }),\n        );\n      } else {\n        svg.append(\n          el(\"rect\", { x: bx, y: y + 6, width: (b.val / total) * bw, height: barH, rx: 4, fill: b.color, \"data-viz-overlap\": \"allow\" }),\n        );\n      }\n    });\n\n    slider.value = String(Number(angleDeg.toFixed(1)));\n    readout.textContent = \"θ=\" + angleDeg.toFixed(1) + \"° · 示例\";\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && typeof state.params.angleDeg === \"number\" && Number.isFinite(state.params.angleDeg)) {\n      angleDeg = Math.min(180, Math.max(0, state.params.angleDeg));\n    } else if (typeof state.progress === \"number\" && Number.isFinite(state.progress)) {\n      angleDeg = Math.min(180, Math.max(0, state.progress * 180));\n    }\n    if (typeof state.stepId === \"string\") stepId = state.stepId;\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    if (typeof state.selectedObject === \"string\") selectedObject = state.selectedObject;\n    render();\n  }\n\n  function onInput() {\n    angleDeg = Math.min(180, Math.max(0, Number(slider.value) || 0));\n    selectedObject = \"projected-bar\";\n    highlight = \"单方向投影方差 uᵀΣu = \" + stats(angleDeg).proj.toFixed(2);\n    render();\n    reportState(currentState(), \"user\");\n  }\n\n  slider.addEventListener(\"input\", onInput);\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek(t) {\n      angleDeg = Math.min(180, Math.max(0, t * 180));\n      render();\n      reportState(currentState(), \"program\");\n    },\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() { slider.removeEventListener(\"input\", onInput); root.replaceChildren(); },\n  };\n}",
+              "libraries": [],
+              "caption": "投影方差 vs 总方差：单方向 uᵀΣu 变化，总方差 Tr(Σ)=12 守恒（示例）",
+              "summary": "旋转正交轴时，点云本身不动；单方向投影方差 uᵀΣu 在 2 与 10 之间变化，而正交两轴之和即总方差 Tr(Σ)=10+2=12 始终不变。",
+              "data": [
+                {
+                  "ref": "vs-22222222222222222222222222222222",
+                  "label": "示例 · 特征值 10 与 2 的二维点云",
+                  "value": {
+                    "lambda1": 10,
+                    "lambda2": 2,
+                    "totalVariance": 12,
+                    "points": [
+                      [
+                        2.6833,
+                        0
+                      ],
+                      [
+                        1.8974,
+                        0.8485
+                      ],
+                      [
+                        0,
+                        1.2
+                      ],
+                      [
+                        -1.8974,
+                        0.8485
+                      ],
+                      [
+                        -2.6833,
+                        0
+                      ],
+                      [
+                        -1.8974,
+                        -0.8485
+                      ],
+                      [
+                        0,
+                        -1.2
+                      ],
+                      [
+                        1.8974,
+                        -0.8485
+                      ],
+                      [
+                        5.2912,
+                        0.9801
+                      ],
+                      [
+                        2.1917,
+                        2.3663
+                      ],
+                      [
+                        -2.1917,
+                        2.3663
+                      ],
+                      [
+                        -5.2912,
+                        0.9801
+                      ],
+                      [
+                        -5.2912,
+                        -0.9801
+                      ],
+                      [
+                        -2.1917,
+                        -2.3663
+                      ],
+                      [
+                        2.1917,
+                        -2.3663
+                      ],
+                      [
+                        5.2912,
+                        -0.9801
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "steps": [
+                {
+                  "id": "fixed-cloud",
+                  "title": "点云本身不动",
+                  "narration": "先看左边的点云。主方向特征值是 10，次方向是 2。接下来无论我们怎么旋转坐标轴，点云里没有任何一个点会移动。",
+                  "seek": 0,
+                  "highlight": "静止点云（λ₁=10, λ₂=2）",
+                  "state": {
+                    "stepId": "fixed-cloud",
+                    "progress": 0,
+                    "highlight": "静止点云（λ₁=10, λ₂=2）",
+                    "selectedObject": "point-cloud",
+                    "params": {
+                      "angleDeg": 0,
+                      "projectedVariance": 10,
+                      "orthogonalVariance": 2,
+                      "totalVariance": 12
+                    },
+                    "observation": "0° 时沿 u 方向投影方差 = 10.00，正交方向 u⊥ = 2.00，总方差 Tr(Σ) = 12.00。"
+                  },
+                  "takeaway": "旋转只是更换观察角度，原始数据点云完全静止。"
+                },
+                {
+                  "id": "rotate-projected",
+                  "title": "单方向投影方差变化",
+                  "narration": "现在把方向角旋到 53.1 度。沿方向 u 的投影方差从 10 降到了 4.88。注意：4.88 只是这一个方向上的投影方差，不是总方差！",
+                  "seek": 0.2951666666666667,
+                  "highlight": "单方向投影方差 uᵀΣu = 4.88",
+                  "state": {
+                    "stepId": "rotate-projected",
+                    "progress": 0.2952,
+                    "highlight": "单方向投影方差 uᵀΣu = 4.88",
+                    "selectedObject": "projected-bar",
+                    "params": {
+                      "angleDeg": 53.1,
+                      "projectedVariance": 4.88,
+                      "orthogonalVariance": 7.12,
+                      "totalVariance": 12
+                    },
+                    "observation": "方向 53.1° 时单方向投影方差 uᵀΣu = 4.88（在 2 与 10 之间），而非总方差。"
+                  },
+                  "takeaway": "4.88 是单方向 u 的投影方差 uᵀΣu，会随角度在 λ₂=2 与 λ₁=10 之间变化。"
+                },
+                {
+                  "id": "orthogonal-balance",
+                  "title": "方差转移到正交轴",
+                  "narration": "那减少的方差去哪了？看中间这根正交方向 u⊥ 的方差条，它同步升到了 7.12。一个方向变小，正交方向就等量补上。",
+                  "seek": 0.2951666666666667,
+                  "highlight": "正交方向投影方差 u⊥ᵀΣu⊥ = 7.12",
+                  "state": {
+                    "stepId": "orthogonal-balance",
+                    "progress": 0.2952,
+                    "highlight": "正交方向投影方差 u⊥ᵀΣu⊥ = 7.12",
+                    "selectedObject": "orthogonal-bar",
+                    "params": {
+                      "angleDeg": 53.1,
+                      "projectedVariance": 4.88,
+                      "orthogonalVariance": 7.12,
+                      "totalVariance": 12
+                    },
+                    "observation": "u 方向降到 4.88 的同时，正交方向 u⊥ 升到 7.12，两者严格互补。"
+                  },
+                  "takeaway": "旋转正交轴只是重新分配两个正交方向的方差，不会凭空损失信息。"
+                },
+                {
+                  "id": "invariant-trace",
+                  "title": "总方差 Tr(Σ) 恒定",
+                  "narration": "看最底下的总方差条：4.88 加上 7.12 始终等于 12，也就是 λ₁ 加 λ₂ 等于协方差矩阵的迹 Tr(Σ)。你可以自己拖动滑块验证它纹丝不动。",
+                  "seek": 0.5,
+                  "highlight": "总方差 Tr(Σ) = 12.00（恒定不变）",
+                  "state": {
+                    "stepId": "invariant-trace",
+                    "progress": 0.5,
+                    "highlight": "总方差 Tr(Σ) = 12.00（恒定不变）",
+                    "selectedObject": "total-variance-bar",
+                    "params": {
+                      "angleDeg": 90,
+                      "projectedVariance": 2,
+                      "orthogonalVariance": 10,
+                      "totalVariance": 12
+                    },
+                    "observation": "即使转到 90°（uᵀΣu=2.00, u⊥ᵀΣu⊥=10.00），总方差 Tr(Σ) = 12.00 始终守恒。"
+                  },
+                  "takeaway": "总方差 Tr(Σ) = uᵀΣu + u⊥ᵀΣu⊥ = λ₁ + λ₂ = 12，在任意正交换基下严格不变。"
+                }
+              ]
+            },
+            "sources": [
+              {
+                "ref": "vs-22222222222222222222222222222222",
+                "label": "示例 · 特征值 10 与 2 的二维点云"
+              }
+            ],
+            "libVersions": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "text": "PCA 里的 X、Σ、U、Λ、Z 我总混在一起，换坐标到底是乘 Σ 还是乘 U？",
+        "minutesAgo": 14
+      },
+      {
+        "role": "ai",
+        "text": "### PCA 五个对象的角色表：$X, \\Sigma, U, \\Lambda, Z$\n\n| 对象 | 它是什么 | 它负责什么 |\n|---|---|---|\n| $X$ | 中心化后的原始数据 | 被分析、被投影，本身位置不动 |\n| $\\Sigma$ | 数据的协方差矩阵 | 描述各方向分散程度，**只用来找轴，不拿来换坐标** |\n| $U$ | 从 $\\Sigma$ 求出的正交特征向量 | 提供新坐标轴（新尺子） |\n| $\\Lambda$ | 对应的特征值 | 描述各主方向的方差大小 |\n| $Z$ | 新坐标下的数据 | 作为换基后的结果 |\n\n记住两条独立路线：\n1. **先从数据里找尺子**：$X \\longrightarrow \\Sigma \\longrightarrow U$（顺带得到方差 $\\Lambda$）。\n2. **再用找到的尺子量原数据**：$X U = Z$。\n\n**检验是否分清 $\\Sigma$ 与 $U$**：若 $\\Sigma = \\begin{pmatrix}9&0\\\\0&1\\end{pmatrix}$、$U = I$，点 $(3,1)$ 换完坐标后依然是 **$(3,1)$**（算 $xU$），而不是被 $\\Sigma$ 拉成 $(27,1)$。\n\n点图下方「**带我走一遍**」可以按步骤高亮讲解，拖动或点击图中控件会立即暂停讲解并保留你的状态。",
+        "minutesAgo": 13,
+        "visuals": [
+          {
+            "runtime": 1,
+            "spec": {
+              "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const roles = model.roles;\n  const presets = model.presets;\n\n  root.innerHTML = `\n    <style>\n      .pca {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .pca-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n      .pca-bar { display: flex; flex-wrap: wrap; gap: 6px; }\n      .pca-btn {\n        min-height: 44px; padding: 0 10px; border-radius: 6px;\n        border: 1px solid var(--viz-line); background: var(--viz-bg); color: var(--viz-fg);\n        cursor: pointer; font: 14px/1 system-ui, sans-serif;\n      }\n      .pca-btn[aria-pressed=\"true\"] {\n        border-color: var(--viz-accent); color: var(--viz-accent); font-weight: 600;\n      }\n      .pca-stage { flex: 1; min-height: 112px; }\n      .pca-stage svg { display: block; width: 100%; height: 100%; }\n      .pca-foot {\n        margin: 0; font-size: 14px; color: var(--viz-muted);\n        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n      }\n    </style>\n    <div class=\"pca\">\n      <div class=\"pca-top\">\n        <div class=\"pca-bar\" role=\"group\" aria-label=\"选择 PCA 对象\"></div>\n        <button id=\"pca-preset\" type=\"button\" class=\"pca-btn\" data-viz-object=\"preset\"></button>\n      </div>\n      <div class=\"pca-stage\"><svg role=\"img\" aria-label=\"PCA 五个对象与两条核心路线关系图\"></svg></div>\n      <p class=\"pca-foot\"></p>\n    </div>`;\n\n  const bar = root.querySelector(\".pca-bar\");\n  const presetBtn = root.querySelector(\"#pca-preset\");\n  const svg = root.querySelector(\"svg\");\n  const foot = root.querySelector(\".pca-foot\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  const roleButtons = roles.map((r) => {\n    const btn = document.createElement(\"button\");\n    btn.type = \"button\";\n    btn.className = \"pca-btn\";\n    btn.id = \"role-btn-\" + r.id;\n    btn.textContent = r.symbol;\n    btn.setAttribute(\"aria-label\", r.symbol + \" \" + r.what);\n    btn.setAttribute(\"data-viz-object\", r.id);\n    bar.append(btn);\n    return { role: r, btn };\n  });\n\n  let selectedRole = \"X\";\n  let preset = \"rotated\";\n  let stepId = \"role-X\";\n  let highlight = \"X（中心化原始数据）\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function currentState() {\n    const r = roles.find((item) => item.id === selectedRole) || roles[0];\n    const p = presets[preset];\n    const idx = roles.findIndex((item) => item.id === selectedRole);\n    return {\n      stepId,\n      progress: preset === \"aligned\" ? 1 : Number((Math.max(0, idx) / Math.max(1, roles.length)).toFixed(2)),\n      highlight,\n      selectedObject: selectedRole,\n      params: {\n        preset,\n        selectedRole,\n        Sigma: p.Sigma,\n        U: p.U,\n        inputPoint: p.inputPoint,\n        outputPoint: p.outputPoint,\n        wrongSigmaPoint: p.wrongSigmaPoint,\n      },\n      observation: r.symbol + \"（\" + r.what + \"）：\" + r.job + \"。当前 \" + p.inputPoint + \"·U=\" + p.outputPoint + \"（误乘Σ得\" + p.wrongSigmaPoint + \"）。\",\n    };\n  }\n\n  function drawNode(x, y, bw, bh, id, title, sub) {\n    const active = selectedRole === id;\n    svg.append(\n      el(\"rect\", {\n        x, y, width: bw, height: bh, rx: 8,\n        fill: active ? \"color-mix(in srgb, var(--viz-accent) 16%, var(--viz-bg))\" : \"var(--viz-bg)\",\n        stroke: active ? \"var(--viz-accent)\" : \"var(--viz-line)\",\n        \"stroke-width\": active ? 2.5 : 1.4,\n        \"data-viz-overlap\": \"allow\",\n      }),\n      el(\"text\", {\n        x: x + bw / 2, y: y + bh * 0.44, \"text-anchor\": \"middle\",\n        fill: active ? \"var(--viz-accent)\" : \"var(--viz-fg)\", \"font-size\": 15, \"font-weight\": 700,\n      }, title),\n      el(\"text\", {\n        x: x + bw / 2, y: y + bh * 0.8, \"text-anchor\": \"middle\",\n        fill: \"var(--viz-muted)\", \"font-size\": 14,\n      }, sub),\n    );\n  }\n\n  function render() {\n    roleButtons.forEach(({ role, btn }) => btn.setAttribute(\"aria-pressed\", String(role.id === selectedRole)));\n    const p = presets[preset];\n    presetBtn.textContent = preset === \"aligned\" ? \"U=I 检验\" : \"斜向示例\";\n    presetBtn.setAttribute(\"aria-pressed\", String(preset === \"aligned\"));\n\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(112, Math.round(svg.clientHeight || (view.height - 110)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n\n    // Simultaneous 2-row architecture:\n    // Row 1 (找尺子): X -> Σ -> U  (+ Λ)\n    // Row 2 (量数据): X × U = Z\n    const colGap = 14;\n    const bw = Math.max(58, Math.floor((w - colGap * 3 - 8) / 4));\n    const bh = Math.max(40, Math.min(48, Math.floor((h - 24) / 2)));\n    const y1 = 4;\n    const y2 = y1 + bh + 16;\n    const xs = [4, 4 + bw + colGap, 4 + (bw + colGap) * 2, 4 + (bw + colGap) * 3];\n\n    // Row 1 arrows\n    const mid1 = y1 + bh / 2;\n    svg.append(\n      el(\"line\", { x1: xs[0] + bw, y1: mid1, x2: xs[1], y2: mid1, stroke: \"var(--viz-accent)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: xs[1] + bw, y1: mid1, x2: xs[2], y2: mid1, stroke: \"var(--viz-accent)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: xs[2] + bw, y1: mid1, x2: xs[3], y2: mid1, stroke: \"var(--viz-muted)\", \"stroke-width\": 1.6, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\" }),\n    );\n    drawNode(xs[0], y1, bw, bh, \"X\", \"X\", \"原数据\");\n    drawNode(xs[1], y1, bw, bh, \"Sigma\", \"Σ\", \"协方差\");\n    drawNode(xs[2], y1, bw, bh, \"U\", \"U\", \"新正交轴\");\n    drawNode(xs[3], y1, bw, bh, \"Lambda\", \"Λ\", \"主方差\");\n\n    // Row 2: X * U = Z\n    const mid2 = y2 + bh / 2;\n    svg.append(\n      el(\"text\", { x: xs[0] + bw + colGap / 2, y: mid2 + 5, \"text-anchor\": \"middle\", fill: \"var(--viz-fg)\", \"font-size\": 15, \"font-weight\": 600 }, \"×\"),\n      el(\"text\", { x: xs[1] + bw + colGap / 2, y: mid2 + 5, \"text-anchor\": \"middle\", fill: \"var(--viz-accent)\", \"font-size\": 15, \"font-weight\": 700 }, \"=\"),\n    );\n    drawNode(xs[0], y2, bw, bh, \"X\", \"X\", \"原数据\");\n    drawNode(xs[1], y2, bw, bh, \"U\", \"U\", \"新尺子\");\n    drawNode(xs[2], y2, bw, bh, \"Z\", \"Z\", \"新坐标\");\n\n    // Numeric check on bottom-right slot\n    svg.append(\n      el(\"text\", { x: xs[3], y: y2 + 16, fill: \"var(--viz-accent)\", \"font-size\": 14, \"font-weight\": 600 }, \"xU=\" + p.outputPoint),\n      el(\"text\", { x: xs[3], y: y2 + 36, fill: \"var(--viz-muted)\", \"font-size\": 14 }, \"xΣ≠\" + p.wrongSigmaPoint),\n    );\n\n    const activeRole = roles.find((item) => item.id === selectedRole) || roles[0];\n    foot.textContent = activeRole.symbol + \"：\" + activeRole.job + \"（示例）\";\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && (state.params.preset === \"rotated\" || state.params.preset === \"aligned\")) {\n      preset = state.params.preset;\n    }\n    if (state.params && typeof state.params.selectedRole === \"string\" && roles.some((r) => r.id === state.params.selectedRole)) {\n      selectedRole = state.params.selectedRole;\n    } else if (typeof state.selectedObject === \"string\" && roles.some((r) => r.id === state.selectedObject)) {\n      selectedRole = state.selectedObject;\n    }\n    if (typeof state.stepId === \"string\") stepId = state.stepId;\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    render();\n  }\n\n  const cleanups = roleButtons.map(({ role, btn }) => {\n    const onClick = () => {\n      selectedRole = role.id;\n      highlight = role.symbol + \"（\" + role.what + \"）\";\n      stepId = role.id === \"Lambda\" ? \"role-U-Lambda\" : \"role-\" + role.id;\n      render();\n      reportState(currentState(), \"user\");\n    };\n    btn.addEventListener(\"click\", onClick);\n    return () => btn.removeEventListener(\"click\", onClick);\n  });\n\n  const onPreset = () => {\n    preset = preset === \"rotated\" ? \"aligned\" : \"rotated\";\n    if (preset === \"aligned\") {\n      stepId = \"transfer-check\";\n      selectedRole = \"U\";\n      highlight = \"检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)\";\n    } else {\n      stepId = \"role-Z\";\n    }\n    render();\n    reportState(currentState(), \"user\");\n  };\n  presetBtn.addEventListener(\"click\", onPreset);\n\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek(t) {\n      const p = Math.min(1, Math.max(0, t));\n      if (p < 0.2) { preset = \"rotated\"; selectedRole = \"X\"; stepId = \"role-X\"; }\n      else if (p < 0.45) { preset = \"rotated\"; selectedRole = \"Sigma\"; stepId = \"role-Sigma\"; }\n      else if (p < 0.65) { preset = \"rotated\"; selectedRole = \"U\"; stepId = \"role-U-Lambda\"; }\n      else if (p < 0.9) { preset = \"rotated\"; selectedRole = \"Z\"; stepId = \"role-Z\"; }\n      else { preset = \"aligned\"; selectedRole = \"U\"; stepId = \"transfer-check\"; }\n      render();\n      reportState(currentState(), \"program\");\n    },\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() {\n      cleanups.forEach((fn) => fn());\n      presetBtn.removeEventListener(\"click\", onPreset);\n      root.replaceChildren();\n    },\n  };\n}",
+              "libraries": [],
+              "caption": "PCA 五个对象的职责分工：X → Σ → U 与 XU = Z（示例）",
+              "summary": "同屏展示 X, Σ, U, Λ, Z 的分工：第一条路线从 X 算出 Σ 再求正交轴 U（附方差 Λ），第二条路线只用 U 计算新坐标 Z = XU。",
+              "data": [
+                {
+                  "ref": "vs-33333333333333333333333333333333",
+                  "label": "示例 · PCA 对象关系与 U=I 检验",
+                  "value": {
+                    "roles": [
+                      {
+                        "id": "X",
+                        "symbol": "X",
+                        "what": "中心化后的原始数据",
+                        "job": "被分析、被投影，本身位置不动"
+                      },
+                      {
+                        "id": "Sigma",
+                        "symbol": "Σ",
+                        "what": "数据的协方差矩阵",
+                        "job": "描述各方向分散度，只用来找主轴 U，不直接乘 X 换坐标"
+                      },
+                      {
+                        "id": "U",
+                        "symbol": "U",
+                        "what": "Σ 的正交特征向量矩阵",
+                        "job": "提供新的正交坐标轴（新尺子），用来算 Z = XU"
+                      },
+                      {
+                        "id": "Lambda",
+                        "symbol": "Λ",
+                        "what": "对应的特征值对角阵",
+                        "job": "记录各主方向的方差大小（λ₁=9, λ₂=1）"
+                      },
+                      {
+                        "id": "Z",
+                        "symbol": "Z",
+                        "what": "新坐标下的数据",
+                        "job": "换基后的坐标读数 Z = XU，点到原点距离不变"
+                      }
+                    ],
+                    "presets": {
+                      "rotated": {
+                        "label": "斜向数据 (U=45°旋转)",
+                        "Sigma": "[[5,4],[4,5]]",
+                        "U": "45°正交旋转矩阵",
+                        "Lambda": "diag(9, 1)",
+                        "inputPoint": "(3, 1)",
+                        "outputPoint": "(2.83, -1.41)",
+                        "wrongSigmaPoint": "(19, 17)"
+                      },
+                      "aligned": {
+                        "label": "迁移检验 (U=I)",
+                        "Sigma": "[[9,0],[0,1]]",
+                        "U": "I = [[1,0],[0,1]]",
+                        "Lambda": "diag(9, 1)",
+                        "inputPoint": "(3, 1)",
+                        "outputPoint": "(3, 1)",
+                        "wrongSigmaPoint": "(27, 1)"
+                      }
+                    }
+                  }
+                }
+              ],
+              "steps": [
+                {
+                  "id": "role-X",
+                  "title": "X：原始数据",
+                  "narration": "先看同屏五个对象的起点 X。X 是中心化后的原始数据，整个 PCA 里它既是被分析的对象，也是最后被投影的对象，数据点本身在空间里不动。",
+                  "seek": 0,
+                  "highlight": "X（中心化原始数据）",
+                  "state": {
+                    "stepId": "role-X",
+                    "progress": 0,
+                    "highlight": "X（中心化原始数据）",
+                    "selectedObject": "X",
+                    "params": {
+                      "preset": "rotated",
+                      "selectedRole": "X",
+                      "inputPoint": "(3, 1)",
+                      "outputPoint": "(2.83, -1.41)"
+                    },
+                    "observation": "X 是中心化后的原始数据，它是两条路线共同的起点。"
+                  },
+                  "takeaway": "X 是数据本体：第一条路线从它身上找尺子，第二条路线拿尺子重新量它。"
+                },
+                {
+                  "id": "role-Sigma",
+                  "title": "Σ：协方差矩阵",
+                  "narration": "第一条路线是找尺子：X 算出协方差矩阵 Σ。Σ 只负责描述各个方向的分散程度，帮我们找出主方向，千万别拿 Σ 直接去乘 X 当成换坐标！",
+                  "seek": 0.25,
+                  "highlight": "Σ（协方差矩阵：只找轴，不换坐标）",
+                  "state": {
+                    "stepId": "role-Sigma",
+                    "progress": 0.25,
+                    "highlight": "Σ（协方差矩阵：只找轴，不换坐标）",
+                    "selectedObject": "Sigma",
+                    "params": {
+                      "preset": "rotated",
+                      "selectedRole": "Sigma",
+                      "Sigma": "[[5,4],[4,5]]",
+                      "wrongSigmaPoint": "(19, 17)"
+                    },
+                    "observation": "Σ 描述各方向分散程度；若误用 xΣ 会把 (3,1) 拉歪成 (19,17)。"
+                  },
+                  "takeaway": "Σ 的职责是「描述方差并求解主轴」，不是做换基投影的矩阵。"
+                },
+                {
+                  "id": "role-U-Lambda",
+                  "title": "U 与 Λ：尺子与方差",
+                  "narration": "对 Σ 做特征分解，同时得到两个东西：正交特征向量 U 是我们要找的新坐标轴，也就是新尺子；特征值 Λ 则告诉你每根主轴上的方差有多大。",
+                  "seek": 0.5,
+                  "highlight": "U（正交新轴）与 Λ（主方向方差）",
+                  "state": {
+                    "stepId": "role-U-Lambda",
+                    "progress": 0.5,
+                    "highlight": "U（正交新轴）与 Λ（主方向方差）",
+                    "selectedObject": "U",
+                    "params": {
+                      "preset": "rotated",
+                      "selectedRole": "U",
+                      "Lambda": "diag(9, 1)",
+                      "U": "45°正交旋转矩阵"
+                    },
+                    "observation": "X → Σ → U 找到正交新坐标轴 U，同时得到各主方向方差 Λ = diag(9,1)。"
+                  },
+                  "takeaway": "U 提供正交新坐标轴，Λ 记录每个主方向上的方差大小。"
+                },
+                {
+                  "id": "role-Z",
+                  "title": "XU = Z：用尺子量原数据",
+                  "narration": "看下面第二条路线：XU 等于 Z。拿着刚才找到的正交尺子 U 重新量原数据 X，得到的新坐标就是 Z。因为 U 是正交阵，每个点只换了读数，不会被拉长。",
+                  "seek": 0.75,
+                  "highlight": "Z = XU（新坐标下的数据）",
+                  "state": {
+                    "stepId": "role-Z",
+                    "progress": 0.75,
+                    "highlight": "Z = XU（新坐标下的数据）",
+                    "selectedObject": "Z",
+                    "params": {
+                      "preset": "rotated",
+                      "selectedRole": "Z",
+                      "inputPoint": "(3, 1)",
+                      "outputPoint": "(2.83, -1.41)"
+                    },
+                    "observation": "Z = XU 把 (3,1) 旋成 (2.83, -1.41)，到原点距离平方仍为 10。"
+                  },
+                  "takeaway": "换基投影用的是 Z = XU，只旋转坐标读数而不拉伸点云。"
+                },
+                {
+                  "id": "transfer-check",
+                  "title": "检验：原轴即主轴",
+                  "narration": "做一个检验：如果 Σ 已经是 diag(9, 1)，说明原坐标轴恰好就是主方向，所以 U 是单位矩阵 I。那点 (3, 1) 换完坐标后依然是 (3, 1)，绝不会变成 (27, 1)！",
+                  "seek": 1,
+                  "highlight": "检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)",
+                  "state": {
+                    "stepId": "transfer-check",
+                    "progress": 1,
+                    "highlight": "检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)",
+                    "selectedObject": "U",
+                    "params": {
+                      "preset": "aligned",
+                      "selectedRole": "U",
+                      "Sigma": "[[9,0],[0,1]]",
+                      "U": "I",
+                      "inputPoint": "(3, 1)",
+                      "outputPoint": "(3, 1)",
+                      "wrongSigmaPoint": "(27, 1)"
+                    },
+                    "observation": "当 Σ=diag(9,1)、U=I 时，xU = (3,1) 保持不变；若误乘 Σ 会错成 (27,1)。"
+                  },
+                  "takeaway": "原轴已是主方向时 U=I，点 (3,1) 仍是 (3,1)，这验证了 Σ 与 U 的角色彻底分开。"
+                }
+              ]
+            },
+            "sources": [
+              {
+                "ref": "vs-33333333333333333333333333333333",
+                "label": "示例 · PCA 对象关系与 U=I 检验"
+              }
+            ],
+            "libVersions": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
         "text": "Can you show me what a shear does to a square grid?",
         "minutesAgo": 5
       },
@@ -68,6 +685,954 @@
           }
         ]
       }
-    ]
+    ],
+    "marks": {
+      "f38ce51c-55e2-44cb-b32e-7068994bf16e": [
+        {
+          "role": "user",
+          "text": "为什么相似变换 T_A = A⁻¹TA 左右两边都要乘？一维不是抵消了吗，二维为什么不行？",
+          "minutesAgo": 30
+        },
+        {
+          "role": "ai",
+          "text": "### 1D 尺子 → 2D 换基：$T_A = A^{-1} T A$\n\n先用常识锁定答案：一根 **2 米** 的木棍拉长 **3 倍** 变成 **6 米**。换成 **1 格 = 2 米** 的新尺子，拉伸前读作 **1 格**，拉伸后必须读作 **3 格**（依然是 3 倍）。\n\n| 尺子 | 拉伸前 | 同一个物理动作 | 拉伸后 |\n|---|---:|:---:|---:|\n| 旧尺子（1 格 = 1 米） | 2 米 | ×3 → | 6 米 |\n| 新尺子（1 格 = 2 米） | 1 格 | ×3 → | 3 格 |\n\n你手里只有新尺子的读数 1 格，旧规则 $T$ 接收的是米，所以必须三步走：\n$$1\\text{ 格} \\xrightarrow{A} 2\\text{ 米} \\xrightarrow{T} 6\\text{ 米} \\xrightarrow{A^{-1}} 3\\text{ 格}$$\n如果漏掉右边的 $A$（只算 $A^{-1}T$），会得到违背常识的 **1.5 格**。\n\n**升到二维与严格边界**：在二维斜基 $A = \\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$ 下，横向拉伸 $T = \\begin{pmatrix}3&0\\\\0&1\\end{pmatrix}$ 变成 $T_A = A^{-1}TA = \\begin{pmatrix}3&2\\\\0&1\\end{pmatrix} \\neq T$。但高维并不是永远抵消不了——严格条件是 $A^{-1}TA = T \\iff AT = TA$（例如各向同性拉伸 $T=3I$，换基后仍为 $3I$）。",
+          "minutesAgo": 29
+        },
+        {
+          "role": "ai",
+          "text": "### 1D 尺子 → 2D 换基：$T_A = A^{-1} T A$\n\n先用常识锁定答案：一根 **2 米** 的木棍拉长 **3 倍** 变成 **6 米**。换成 **1 格 = 2 米** 的新尺子，拉伸前读作 **1 格**，拉伸后必须读作 **3 格**（依然是 3 倍）。\n\n| 尺子 | 拉伸前 | 同一个物理动作 | 拉伸后 |\n|---|---:|:---:|---:|\n| 旧尺子（1 格 = 1 米） | 2 米 | ×3 → | 6 米 |\n| 新尺子（1 格 = 2 米） | 1 格 | ×3 → | 3 格 |\n\n你手里只有新尺子的读数 1 格，旧规则 $T$ 接收的是米，所以必须三步走：\n$$1\\text{ 格} \\xrightarrow{A} 2\\text{ 米} \\xrightarrow{T} 6\\text{ 米} \\xrightarrow{A^{-1}} 3\\text{ 格}$$\n如果漏掉右边的 $A$（只算 $A^{-1}T$），会得到违背常识的 **1.5 格**。\n\n**升到二维与严格边界**：在二维斜基 $A = \\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$ 下，横向拉伸 $T = \\begin{pmatrix}3&0\\\\0&1\\end{pmatrix}$ 变成 $T_A = A^{-1}TA = \\begin{pmatrix}3&2\\\\0&1\\end{pmatrix} \\neq T$。但高维并不是永远抵消不了——严格条件是 $A^{-1}TA = T \\iff AT = TA$（例如各向同性拉伸 $T=3I$，换基后仍为 $3I$）。",
+          "minutesAgo": 29,
+          "visuals": [
+            {
+              "runtime": 1,
+              "spec": {
+                "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const MODES = [\n    { id: \"1d-ruler\", label: \"1D 双尺子\" },\n    { id: \"2d-general\", label: \"2D 斜基 (AT≠TA)\" },\n    { id: \"2d-commute\", label: \"2D 边界 (AT=TA)\" },\n  ];\n\n  root.innerHTML = `\n    <style>\n      .rb {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .rb-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n      .rb-tabs { display: flex; flex-wrap: wrap; gap: 6px; }\n      .rb-btn {\n        min-height: 44px; padding: 0 10px; border-radius: 6px;\n        border: 1px solid var(--viz-line); background: var(--viz-bg); color: var(--viz-fg);\n        cursor: pointer; font: 14px/1 system-ui, sans-serif;\n      }\n      .rb-btn[aria-pressed=\"true\"] {\n        border-color: var(--viz-accent); color: var(--viz-accent); font-weight: 600;\n      }\n      .rb-stage { flex: 1; min-height: 110px; position: relative; }\n      .rb-stage svg { display: block; width: 100%; height: 100%; }\n      .rb-note {\n        margin: 0; font-size: 14px; color: var(--viz-muted);\n        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n      }\n    </style>\n    <div class=\"rb\">\n      <div class=\"rb-top\">\n        <div class=\"rb-tabs\" role=\"group\" aria-label=\"切换对照模式\"></div>\n      </div>\n      <div class=\"rb-stage\"><svg role=\"img\" aria-label=\"一维双尺子到二维换基对照图\"></svg></div>\n      <p class=\"rb-note\"></p>\n    </div>`;\n\n  const tabs = root.querySelector(\".rb-tabs\");\n  const svg = root.querySelector(\"svg\");\n  const note = root.querySelector(\".rb-note\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  const buttons = MODES.map((m) => {\n    const btn = document.createElement(\"button\");\n    btn.type = \"button\";\n    btn.className = \"rb-btn\";\n    btn.id = \"mode-\" + m.id;\n    btn.textContent = m.label;\n    btn.setAttribute(\"data-viz-object\", m.id);\n    tabs.append(btn);\n    return { id: m.id, btn };\n  });\n\n  let mode = \"1d-ruler\";\n  let highlight = \"物理木棍（2米 → 6米）\";\n  let phase = \"compare\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function currentState() {\n    if (mode === \"1d-ruler\") {\n      return {\n        stepId: phase === \"pipeline\" ? \"ruler-three-hops\" : \"ruler-commonsense\",\n        progress: phase === \"pipeline\" ? 0.25 : 0,\n        highlight,\n        selectedObject: phase === \"pipeline\" ? \"pipeline\" : \"stick\",\n        params: { mode, phase, A: model.ruler.newUnitMeters, T: model.ruler.stretchFactor, TA: model.ruler.stretchFactor, wrongAinvT: 1.5, commutes: true },\n        observation: phase === \"pipeline\"\n          ? \"1格 —(×A)→ 2米 —(×T)→ 6米 —(×A⁻¹)→ 3格；漏掉右边的 A 会算出错误的 1.5 格。\"\n          : \"同一根木棍拉长 3 倍，换 2 米一格的新尺子后仍从 1 格变成 3 格。\",\n      };\n    }\n    if (mode === \"2d-general\") {\n      return {\n        stepId: \"2d-basis-action\",\n        progress: 0.6,\n        highlight,\n        selectedObject: \"2d-general\",\n        params: { mode, T: \"[[3,0],[0,1]]\", A: \"[[1,1],[0,1]]\", TA: \"[[3,2],[0,1]]\", commutes: false },\n        observation: \"二维斜基下 AT ≠ TA，同一拉伸动作的新坐标矩阵变为 [[3,2],[0,1]] ≠ T。\",\n      };\n    }\n    return {\n      stepId: \"2d-commute-boundary\",\n      progress: 1,\n      highlight,\n      selectedObject: \"2d-commute\",\n      params: { mode, T: \"[[3,0],[0,3]]\", A: \"[[1,1],[0,1]]\", TA: \"[[3,0],[0,3]]\", commutes: true },\n      observation: \"当 T = 3I 时满足 AT = TA，因此即使在二维斜基下也有 A⁻¹TA = T = 3I。\",\n    };\n  }\n\n  function render1D(w, h) {\n    const padX = 16;\n    const usableW = Math.max(220, w - padX * 2);\n    const barW = usableW - 16;\n    const unitPx = barW / 7;\n    const y1 = Math.max(30, h * 0.24);\n    const y2 = Math.max(y1 + 42, h * 0.56);\n    const yPipe = Math.min(h - 14, Math.max(y2 + 34, h * 0.86));\n\n    // Old ruler: 1 grid = 1m\n    svg.append(\n      el(\"line\", { x1: padX, y1, x2: padX + unitPx * 6.4, y2: y1, stroke: \"var(--viz-line)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y1 - 8, width: unitPx * 2, height: 16, rx: 3, fill: \"var(--viz-muted)\", opacity: 0.35, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y1 - 5, width: unitPx * 6, height: 10, rx: 3, fill: \"var(--viz-accent)\", opacity: 0.8, \"data-viz-overlap\": \"allow\" }),\n      el(\"text\", { x: padX, y: y1 - 12, fill: \"var(--viz-fg)\", \"font-size\": 14 }, \"旧尺(1格=1米): 2米 → 6米 (×3)\"),\n    );\n\n    // New ruler: 1 grid = 2m\n    svg.append(\n      el(\"line\", { x1: padX, y1: y2, x2: padX + unitPx * 6.4, y2: y2, stroke: \"var(--viz-line)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y2 - 8, width: unitPx * 2, height: 16, rx: 3, fill: \"var(--viz-muted)\", opacity: 0.35, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y2 - 5, width: unitPx * 6, height: 10, rx: 3, fill: \"var(--viz-accent)\", opacity: 0.8, \"data-viz-overlap\": \"allow\" }),\n      el(\"text\", { x: padX, y: y2 - 12, fill: \"var(--viz-fg)\", \"font-size\": 14 }, \"新尺(1格=2米): 1格 → 3格 (×3)\"),\n    );\n\n    const pipeText = phase === \"pipeline\"\n      ? \"1格 —A→ 2米 —T→ 6米 —A⁻¹→ 3格  |  错用 A⁻¹T 得 1.5 格\"\n      : \"T_A = A⁻¹TA = 3  |  错用 A⁻¹T = 1.5（违背常识）\";\n    svg.append(\n      el(\"text\", { x: padX, y: yPipe, fill: \"var(--viz-accent)\", \"font-size\": 14, \"font-weight\": 600 }, pipeText),\n    );\n    note.textContent = \"示例 · 不变量：物理木棍长度 2米→6米 不变\";\n  }\n\n  function render2D(w, h, commute) {\n    const cfg = commute ? model.commute2d : model.general2d;\n    const plotW = Math.min(w * 0.46, 220);\n    const ox = 24;\n    const oy = h - 22;\n    const scale = Math.min((plotW - 30) / 4.2, (h - 40) / 3.4);\n    const pt = (x, y) => [ox + x * scale, oy - y * scale];\n\n    // Axes + oblique basis A = [[1,1],[0,1]]\n    const [x0, y0] = pt(0, 0);\n    const [ex, ey] = pt(3.8, 0);\n    const [fx, fy] = pt(0, 3.2);\n    const [ax, ay] = pt(1, 1);\n    const [vx, vy] = pt(1, 1);\n    const [tvx, tvy] = commute ? pt(3, 3) : pt(3, 1);\n\n    svg.append(\n      el(\"line\", { x1: x0, y1: y0, x2: ex, y2: ey, stroke: \"var(--viz-line)\", \"stroke-width\": 1.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: fx, y2: fy, stroke: \"var(--viz-line)\", \"stroke-width\": 1.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: ax, y2: ay, stroke: \"var(--viz-muted)\", \"stroke-width\": 2, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: vx, y2: vy, stroke: \"var(--viz-muted)\", \"stroke-width\": 2.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: tvx, y2: tvy, stroke: \"var(--viz-accent)\", \"stroke-width\": 3, \"data-viz-overlap\": \"allow\" }),\n      el(\"circle\", { cx: tvx, cy: tvy, r: 4, fill: \"var(--viz-accent)\", \"data-viz-overlap\": \"allow\" }),\n    );\n\n    const tx = Math.max(plotW + 14, w * 0.48);\n    const lines = commute\n      ? [\n          \"T = 3I（各向同性 ×3）\",\n          \"斜基 A = [[1,1],[0,1]]\",\n          \"AT = TA  ⇒  T_A = 3I\",\n          \"v_A=(0,1) → v'_A=(0,3)\",\n        ]\n      : [\n          \"T = diag(3,1)（仅横拉 ×3）\",\n          \"斜基 A = [[1,1],[0,1]]\",\n          \"AT ≠ TA  ⇒  T_A = [[3,2],[0,1]]\",\n          \"v_A=(0,1) → v'_A=(2,1)\",\n        ];\n    const gap = Math.max(22, Math.min(30, (h - 24) / lines.length));\n    lines.forEach((text, i) => {\n      svg.append(el(\"text\", {\n        x: tx,\n        y: 22 + i * gap,\n        fill: i === 2 ? \"var(--viz-accent)\" : \"var(--viz-fg)\",\n        \"font-size\": 14,\n        \"font-weight\": i === 2 ? 600 : 400,\n      }, text));\n    });\n    note.textContent = commute\n      ? \"边界：A⁻¹TA = T ⟺ AT = TA（T=3I 可交换，矩阵不变）\"\n      : \"示例：物理箭头 v→Tv 不变，斜基下矩阵变为 T_A = [[3,2],[0,1]]\";\n  }\n\n  function render() {\n    buttons.forEach(({ id, btn }) => btn.setAttribute(\"aria-pressed\", String(id === mode)));\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(110, Math.round(svg.clientHeight || (view.height - 110)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n    if (mode === \"1d-ruler\") render1D(w, h);\n    else render2D(w, h, mode === \"2d-commute\");\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && typeof state.params.mode === \"string\") {\n      if (MODES.some((m) => m.id === state.params.mode)) mode = state.params.mode;\n    }\n    if (state.params && typeof state.params.phase === \"string\") {\n      phase = state.params.phase;\n    } else if (state.stepId === \"ruler-three-hops\") {\n      mode = \"1d-ruler\";\n      phase = \"pipeline\";\n    } else if (state.stepId === \"ruler-commonsense\") {\n      mode = \"1d-ruler\";\n      phase = \"compare\";\n    } else if (state.stepId === \"2d-basis-action\") {\n      mode = \"2d-general\";\n    } else if (state.stepId === \"2d-commute-boundary\") {\n      mode = \"2d-commute\";\n    }\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    render();\n  }\n\n  function seek(t) {\n    const p = Math.min(1, Math.max(0, t));\n    if (p < 0.2) { mode = \"1d-ruler\"; phase = \"compare\"; highlight = \"物理木棍（2米 → 6米）\"; }\n    else if (p < 0.45) { mode = \"1d-ruler\"; phase = \"pipeline\"; highlight = \"三步路径 1格 → 2米 → 6米 → 3格\"; }\n    else if (p < 0.8) { mode = \"2d-general\"; highlight = \"T_A = [[3,2],[0,1]] ≠ T\"; }\n    else { mode = \"2d-commute\"; highlight = \"边界条件 AT = TA\"; }\n    render();\n    reportState(currentState(), \"program\");\n  }\n\n  const handlers = buttons.map(({ id, btn }) => {\n    const onClick = () => {\n      mode = id;\n      phase = id === \"1d-ruler\" ? \"pipeline\" : \"compare\";\n      highlight = id === \"1d-ruler\" ? \"三步路径 1格 → 2米 → 6米 → 3格\"\n        : id === \"2d-general\" ? \"T_A = [[3,2],[0,1]] ≠ T\"\n        : \"边界条件 AT = TA\";\n      render();\n      reportState(currentState(), \"user\");\n    };\n    btn.addEventListener(\"click\", onClick);\n    return { btn, onClick };\n  });\n\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek,\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() {\n      handlers.forEach(({ btn, onClick }) => btn.removeEventListener(\"click\", onClick));\n      root.replaceChildren();\n    },\n  };\n}",
+                "libraries": [],
+                "caption": "1D 尺子 → 2D 换基：T_A = A⁻¹TA 与边界条件 AT = TA（示例）",
+                "summary": "先用 1D 双尺子常识检验输入输出两端换算，再切到 2D 斜基对比 AT ≠ TA 与边界 AT = TA。",
+                "data": [
+                  {
+                    "ref": "vs-11111111111111111111111111111111",
+                    "label": "示例 · 1D双尺子与2D斜基换基",
+                    "value": {
+                      "ruler": {
+                        "oldUnitMeters": 1,
+                        "newUnitMeters": 2,
+                        "stretchFactor": 3,
+                        "stickMetersBefore": 2
+                      },
+                      "general2d": {
+                        "T": [
+                          [
+                            3,
+                            0
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "A": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "Ainv": [
+                          [
+                            1,
+                            -1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "TA": [
+                          [
+                            3,
+                            2
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "vNew": [
+                          0,
+                          1
+                        ]
+                      },
+                      "commute2d": {
+                        "T": [
+                          [
+                            3,
+                            0
+                          ],
+                          [
+                            0,
+                            3
+                          ]
+                        ],
+                        "A": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "Ainv": [
+                          [
+                            1,
+                            -1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "TA": [
+                          [
+                            3,
+                            0
+                          ],
+                          [
+                            0,
+                            3
+                          ]
+                        ],
+                        "vNew": [
+                          0,
+                          1
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "sources": [
+                {
+                  "ref": "vs-11111111111111111111111111111111",
+                  "label": "示例 · 1D双尺子与2D斜基换基"
+                }
+              ],
+              "libVersions": {}
+            }
+          ]
+        },
+        {
+          "role": "ai",
+          "text": "### 1D 尺子 → 2D 换基：$T_A = A^{-1} T A$\n\n先用常识锁定答案：一根 **2 米** 的木棍拉长 **3 倍** 变成 **6 米**。换成 **1 格 = 2 米** 的新尺子，拉伸前读作 **1 格**，拉伸后必须读作 **3 格**（依然是 3 倍）。\n\n| 尺子 | 拉伸前 | 同一个物理动作 | 拉伸后 |\n|---|---:|:---:|---:|\n| 旧尺子（1 格 = 1 米） | 2 米 | ×3 → | 6 米 |\n| 新尺子（1 格 = 2 米） | 1 格 | ×3 → | 3 格 |\n\n你手里只有新尺子的读数 1 格，旧规则 $T$ 接收的是米，所以必须三步走：\n$$1\\text{ 格} \\xrightarrow{A} 2\\text{ 米} \\xrightarrow{T} 6\\text{ 米} \\xrightarrow{A^{-1}} 3\\text{ 格}$$\n如果漏掉右边的 $A$（只算 $A^{-1}T$），会得到违背常识的 **1.5 格**。\n\n**升到二维与严格边界**：在二维斜基 $A = \\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$ 下，横向拉伸 $T = \\begin{pmatrix}3&0\\\\0&1\\end{pmatrix}$ 变成 $T_A = A^{-1}TA = \\begin{pmatrix}3&2\\\\0&1\\end{pmatrix} \\neq T$。但高维并不是永远抵消不了——严格条件是 $A^{-1}TA = T \\iff AT = TA$（例如各向同性拉伸 $T=3I$，换基后仍为 $3I$）。\n\n点图下方「**带我走一遍**」可以按步骤高亮讲解，拖动或点击图中控件会立即暂停讲解并保留你的状态。",
+          "minutesAgo": 29,
+          "visuals": [
+            {
+              "runtime": 1,
+              "spec": {
+                "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const MODES = [\n    { id: \"1d-ruler\", label: \"1D 双尺子\" },\n    { id: \"2d-general\", label: \"2D 斜基 (AT≠TA)\" },\n    { id: \"2d-commute\", label: \"2D 边界 (AT=TA)\" },\n  ];\n\n  root.innerHTML = `\n    <style>\n      .rb {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .rb-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n      .rb-tabs { display: flex; flex-wrap: wrap; gap: 6px; }\n      .rb-btn {\n        min-height: 44px; padding: 0 10px; border-radius: 6px;\n        border: 1px solid var(--viz-line); background: var(--viz-bg); color: var(--viz-fg);\n        cursor: pointer; font: 14px/1 system-ui, sans-serif;\n      }\n      .rb-btn[aria-pressed=\"true\"] {\n        border-color: var(--viz-accent); color: var(--viz-accent); font-weight: 600;\n      }\n      .rb-stage { flex: 1; min-height: 110px; position: relative; }\n      .rb-stage svg { display: block; width: 100%; height: 100%; }\n      .rb-note {\n        margin: 0; font-size: 14px; color: var(--viz-muted);\n        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n      }\n    </style>\n    <div class=\"rb\">\n      <div class=\"rb-top\">\n        <div class=\"rb-tabs\" role=\"group\" aria-label=\"切换对照模式\"></div>\n      </div>\n      <div class=\"rb-stage\"><svg role=\"img\" aria-label=\"一维双尺子到二维换基对照图\"></svg></div>\n      <p class=\"rb-note\"></p>\n    </div>`;\n\n  const tabs = root.querySelector(\".rb-tabs\");\n  const svg = root.querySelector(\"svg\");\n  const note = root.querySelector(\".rb-note\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  const buttons = MODES.map((m) => {\n    const btn = document.createElement(\"button\");\n    btn.type = \"button\";\n    btn.className = \"rb-btn\";\n    btn.id = \"mode-\" + m.id;\n    btn.textContent = m.label;\n    btn.setAttribute(\"data-viz-object\", m.id);\n    tabs.append(btn);\n    return { id: m.id, btn };\n  });\n\n  let mode = \"1d-ruler\";\n  let highlight = \"物理木棍（2米 → 6米）\";\n  let phase = \"compare\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function currentState() {\n    if (mode === \"1d-ruler\") {\n      return {\n        stepId: phase === \"pipeline\" ? \"ruler-three-hops\" : \"ruler-commonsense\",\n        progress: phase === \"pipeline\" ? 0.25 : 0,\n        highlight,\n        selectedObject: phase === \"pipeline\" ? \"pipeline\" : \"stick\",\n        params: { mode, phase, A: model.ruler.newUnitMeters, T: model.ruler.stretchFactor, TA: model.ruler.stretchFactor, wrongAinvT: 1.5, commutes: true },\n        observation: phase === \"pipeline\"\n          ? \"1格 —(×A)→ 2米 —(×T)→ 6米 —(×A⁻¹)→ 3格；漏掉右边的 A 会算出错误的 1.5 格。\"\n          : \"同一根木棍拉长 3 倍，换 2 米一格的新尺子后仍从 1 格变成 3 格。\",\n      };\n    }\n    if (mode === \"2d-general\") {\n      return {\n        stepId: \"2d-basis-action\",\n        progress: 0.6,\n        highlight,\n        selectedObject: \"2d-general\",\n        params: { mode, T: \"[[3,0],[0,1]]\", A: \"[[1,1],[0,1]]\", TA: \"[[3,2],[0,1]]\", commutes: false },\n        observation: \"二维斜基下 AT ≠ TA，同一拉伸动作的新坐标矩阵变为 [[3,2],[0,1]] ≠ T。\",\n      };\n    }\n    return {\n      stepId: \"2d-commute-boundary\",\n      progress: 1,\n      highlight,\n      selectedObject: \"2d-commute\",\n      params: { mode, T: \"[[3,0],[0,3]]\", A: \"[[1,1],[0,1]]\", TA: \"[[3,0],[0,3]]\", commutes: true },\n      observation: \"当 T = 3I 时满足 AT = TA，因此即使在二维斜基下也有 A⁻¹TA = T = 3I。\",\n    };\n  }\n\n  function render1D(w, h) {\n    const padX = 16;\n    const usableW = Math.max(220, w - padX * 2);\n    const barW = usableW - 16;\n    const unitPx = barW / 7;\n    const y1 = Math.max(30, h * 0.24);\n    const y2 = Math.max(y1 + 42, h * 0.56);\n    const yPipe = Math.min(h - 14, Math.max(y2 + 34, h * 0.86));\n\n    // Old ruler: 1 grid = 1m\n    svg.append(\n      el(\"line\", { x1: padX, y1, x2: padX + unitPx * 6.4, y2: y1, stroke: \"var(--viz-line)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y1 - 8, width: unitPx * 2, height: 16, rx: 3, fill: \"var(--viz-muted)\", opacity: 0.35, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y1 - 5, width: unitPx * 6, height: 10, rx: 3, fill: \"var(--viz-accent)\", opacity: 0.8, \"data-viz-overlap\": \"allow\" }),\n      el(\"text\", { x: padX, y: y1 - 12, fill: \"var(--viz-fg)\", \"font-size\": 14 }, \"旧尺(1格=1米): 2米 → 6米 (×3)\"),\n    );\n\n    // New ruler: 1 grid = 2m\n    svg.append(\n      el(\"line\", { x1: padX, y1: y2, x2: padX + unitPx * 6.4, y2: y2, stroke: \"var(--viz-line)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y2 - 8, width: unitPx * 2, height: 16, rx: 3, fill: \"var(--viz-muted)\", opacity: 0.35, \"data-viz-overlap\": \"allow\" }),\n      el(\"rect\", { x: padX, y: y2 - 5, width: unitPx * 6, height: 10, rx: 3, fill: \"var(--viz-accent)\", opacity: 0.8, \"data-viz-overlap\": \"allow\" }),\n      el(\"text\", { x: padX, y: y2 - 12, fill: \"var(--viz-fg)\", \"font-size\": 14 }, \"新尺(1格=2米): 1格 → 3格 (×3)\"),\n    );\n\n    const pipeText = phase === \"pipeline\"\n      ? \"1格 —A→ 2米 —T→ 6米 —A⁻¹→ 3格  |  错用 A⁻¹T 得 1.5 格\"\n      : \"T_A = A⁻¹TA = 3  |  错用 A⁻¹T = 1.5（违背常识）\";\n    svg.append(\n      el(\"text\", { x: padX, y: yPipe, fill: \"var(--viz-accent)\", \"font-size\": 14, \"font-weight\": 600 }, pipeText),\n    );\n    note.textContent = \"示例 · 不变量：物理木棍长度 2米→6米 不变\";\n  }\n\n  function render2D(w, h, commute) {\n    const cfg = commute ? model.commute2d : model.general2d;\n    const plotW = Math.min(w * 0.46, 220);\n    const ox = 24;\n    const oy = h - 22;\n    const scale = Math.min((plotW - 30) / 4.2, (h - 40) / 3.4);\n    const pt = (x, y) => [ox + x * scale, oy - y * scale];\n\n    // Axes + oblique basis A = [[1,1],[0,1]]\n    const [x0, y0] = pt(0, 0);\n    const [ex, ey] = pt(3.8, 0);\n    const [fx, fy] = pt(0, 3.2);\n    const [ax, ay] = pt(1, 1);\n    const [vx, vy] = pt(1, 1);\n    const [tvx, tvy] = commute ? pt(3, 3) : pt(3, 1);\n\n    svg.append(\n      el(\"line\", { x1: x0, y1: y0, x2: ex, y2: ey, stroke: \"var(--viz-line)\", \"stroke-width\": 1.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: fx, y2: fy, stroke: \"var(--viz-line)\", \"stroke-width\": 1.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: ax, y2: ay, stroke: \"var(--viz-muted)\", \"stroke-width\": 2, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: vx, y2: vy, stroke: \"var(--viz-muted)\", \"stroke-width\": 2.5, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: x0, y1: y0, x2: tvx, y2: tvy, stroke: \"var(--viz-accent)\", \"stroke-width\": 3, \"data-viz-overlap\": \"allow\" }),\n      el(\"circle\", { cx: tvx, cy: tvy, r: 4, fill: \"var(--viz-accent)\", \"data-viz-overlap\": \"allow\" }),\n    );\n\n    const tx = Math.max(plotW + 14, w * 0.48);\n    const lines = commute\n      ? [\n          \"T = 3I（各向同性 ×3）\",\n          \"斜基 A = [[1,1],[0,1]]\",\n          \"AT = TA  ⇒  T_A = 3I\",\n          \"v_A=(0,1) → v'_A=(0,3)\",\n        ]\n      : [\n          \"T = diag(3,1)（仅横拉 ×3）\",\n          \"斜基 A = [[1,1],[0,1]]\",\n          \"AT ≠ TA  ⇒  T_A = [[3,2],[0,1]]\",\n          \"v_A=(0,1) → v'_A=(2,1)\",\n        ];\n    const gap = Math.max(22, Math.min(30, (h - 24) / lines.length));\n    lines.forEach((text, i) => {\n      svg.append(el(\"text\", {\n        x: tx,\n        y: 22 + i * gap,\n        fill: i === 2 ? \"var(--viz-accent)\" : \"var(--viz-fg)\",\n        \"font-size\": 14,\n        \"font-weight\": i === 2 ? 600 : 400,\n      }, text));\n    });\n    note.textContent = commute\n      ? \"边界：A⁻¹TA = T ⟺ AT = TA（T=3I 可交换，矩阵不变）\"\n      : \"示例：物理箭头 v→Tv 不变，斜基下矩阵变为 T_A = [[3,2],[0,1]]\";\n  }\n\n  function render() {\n    buttons.forEach(({ id, btn }) => btn.setAttribute(\"aria-pressed\", String(id === mode)));\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(110, Math.round(svg.clientHeight || (view.height - 110)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n    if (mode === \"1d-ruler\") render1D(w, h);\n    else render2D(w, h, mode === \"2d-commute\");\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && typeof state.params.mode === \"string\") {\n      if (MODES.some((m) => m.id === state.params.mode)) mode = state.params.mode;\n    }\n    if (state.params && typeof state.params.phase === \"string\") {\n      phase = state.params.phase;\n    } else if (state.stepId === \"ruler-three-hops\") {\n      mode = \"1d-ruler\";\n      phase = \"pipeline\";\n    } else if (state.stepId === \"ruler-commonsense\") {\n      mode = \"1d-ruler\";\n      phase = \"compare\";\n    } else if (state.stepId === \"2d-basis-action\") {\n      mode = \"2d-general\";\n    } else if (state.stepId === \"2d-commute-boundary\") {\n      mode = \"2d-commute\";\n    }\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    render();\n  }\n\n  function seek(t) {\n    const p = Math.min(1, Math.max(0, t));\n    if (p < 0.2) { mode = \"1d-ruler\"; phase = \"compare\"; highlight = \"物理木棍（2米 → 6米）\"; }\n    else if (p < 0.45) { mode = \"1d-ruler\"; phase = \"pipeline\"; highlight = \"三步路径 1格 → 2米 → 6米 → 3格\"; }\n    else if (p < 0.8) { mode = \"2d-general\"; highlight = \"T_A = [[3,2],[0,1]] ≠ T\"; }\n    else { mode = \"2d-commute\"; highlight = \"边界条件 AT = TA\"; }\n    render();\n    reportState(currentState(), \"program\");\n  }\n\n  const handlers = buttons.map(({ id, btn }) => {\n    const onClick = () => {\n      mode = id;\n      phase = id === \"1d-ruler\" ? \"pipeline\" : \"compare\";\n      highlight = id === \"1d-ruler\" ? \"三步路径 1格 → 2米 → 6米 → 3格\"\n        : id === \"2d-general\" ? \"T_A = [[3,2],[0,1]] ≠ T\"\n        : \"边界条件 AT = TA\";\n      render();\n      reportState(currentState(), \"user\");\n    };\n    btn.addEventListener(\"click\", onClick);\n    return { btn, onClick };\n  });\n\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek,\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() {\n      handlers.forEach(({ btn, onClick }) => btn.removeEventListener(\"click\", onClick));\n      root.replaceChildren();\n    },\n  };\n}",
+                "libraries": [],
+                "caption": "1D 尺子 → 2D 换基：T_A = A⁻¹TA 与边界条件 AT = TA（示例）",
+                "summary": "先用 1D 双尺子常识检验输入输出两端换算，再切到 2D 斜基对比 AT ≠ TA 与边界 AT = TA。",
+                "data": [
+                  {
+                    "ref": "vs-11111111111111111111111111111111",
+                    "label": "示例 · 1D双尺子与2D斜基换基",
+                    "value": {
+                      "ruler": {
+                        "oldUnitMeters": 1,
+                        "newUnitMeters": 2,
+                        "stretchFactor": 3,
+                        "stickMetersBefore": 2
+                      },
+                      "general2d": {
+                        "T": [
+                          [
+                            3,
+                            0
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "A": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "Ainv": [
+                          [
+                            1,
+                            -1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "TA": [
+                          [
+                            3,
+                            2
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "vNew": [
+                          0,
+                          1
+                        ]
+                      },
+                      "commute2d": {
+                        "T": [
+                          [
+                            3,
+                            0
+                          ],
+                          [
+                            0,
+                            3
+                          ]
+                        ],
+                        "A": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "Ainv": [
+                          [
+                            1,
+                            -1
+                          ],
+                          [
+                            0,
+                            1
+                          ]
+                        ],
+                        "TA": [
+                          [
+                            3,
+                            0
+                          ],
+                          [
+                            0,
+                            3
+                          ]
+                        ],
+                        "vNew": [
+                          0,
+                          1
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "id": "ruler-commonsense",
+                    "title": "1D 双尺子常识",
+                    "narration": "先看一维木棍。2 米的木棍拉长 3 倍变成 6 米。换一把 1 格等于 2 米的新尺子，拉前读 1 格，拉后必须读 3 格，仍是 3 倍。",
+                    "seek": 0,
+                    "highlight": "物理木棍（2米 → 6米）",
+                    "state": {
+                      "stepId": "ruler-commonsense",
+                      "progress": 0,
+                      "highlight": "物理木棍（2米 → 6米）",
+                      "selectedObject": "stick",
+                      "params": {
+                        "mode": "1d-ruler",
+                        "phase": "compare",
+                        "A": 2,
+                        "T": 3,
+                        "TA": 3,
+                        "wrongAinvT": 1.5,
+                        "commutes": true
+                      },
+                      "observation": "同一根木棍拉长 3 倍，换 2 米一格的新尺子后仍从 1 格变成 3 格。"
+                    },
+                    "takeaway": "物理动作本身不变，新尺子下的结果必须是 3 格，而不是 1.5 格。"
+                  },
+                  {
+                    "id": "ruler-three-hops",
+                    "title": "两端换算 A⁻¹TA",
+                    "narration": "你手里只有新尺子读数 1 格。旧规则 T 吃的是米，所以先乘 A 变回 2 米，拉长 3 倍到 6 米，再乘 A 逆变回 3 格。只乘 A 逆 T 会得出矛盾的 1.5 格。",
+                    "seek": 0.25,
+                    "highlight": "三步路径 1格 → 2米 → 6米 → 3格",
+                    "state": {
+                      "stepId": "ruler-three-hops",
+                      "progress": 0.25,
+                      "highlight": "三步路径 1格 → 2米 → 6米 → 3格",
+                      "selectedObject": "pipeline",
+                      "params": {
+                        "mode": "1d-ruler",
+                        "phase": "pipeline",
+                        "A": 2,
+                        "T": 3,
+                        "TA": 3,
+                        "wrongAinvT": 1.5,
+                        "commutes": true
+                      },
+                      "observation": "1格 —(×A)→ 2米 —(×T)→ 6米 —(×A⁻¹)→ 3格；漏掉右边的 A 会算出错误的 1.5 格。"
+                    },
+                    "takeaway": "右边乘 A 负责把输入翻译回旧坐标，左边乘 A⁻¹ 负责把输出翻译回新坐标。"
+                  },
+                  {
+                    "id": "2d-basis-action",
+                    "title": "2D 斜基换基",
+                    "narration": "升到二维，看横向拉长 3 倍、纵向不变的 T，配上一组斜基 A。同一个点先用 A 翻译回旧坐标，做拉伸，再用 A 逆读回新坐标，得到的新矩阵 T_A 变成了 [[3,2],[0,1]]，不再等于 T。",
+                    "seek": 0.6,
+                    "highlight": "T_A = [[3,2],[0,1]] ≠ T",
+                    "state": {
+                      "stepId": "2d-basis-action",
+                      "progress": 0.6,
+                      "highlight": "T_A = [[3,2],[0,1]] ≠ T",
+                      "selectedObject": "2d-general",
+                      "params": {
+                        "mode": "2d-general",
+                        "T": "[[3,0],[0,1]]",
+                        "A": "[[1,1],[0,1]]",
+                        "TA": "[[3,2],[0,1]]",
+                        "commutes": false
+                      },
+                      "observation": "二维斜基下 AT ≠ TA，同一拉伸动作的新坐标矩阵变为 [[3,2],[0,1]] ≠ T。"
+                    },
+                    "takeaway": "不同方向伸缩比例不同时，AT ≠ TA，换基后的矩阵通常会改变。"
+                  },
+                  {
+                    "id": "2d-commute-boundary",
+                    "title": "显式边界 AT = TA",
+                    "narration": "注意一维类比的边界：并不是高维永远抵消不了！只要把 T 换成各方向等比拉长 3 倍的 3I，这时 AT 等于 TA，即使在二维斜基下，T_A 依然抵消回 3I。",
+                    "seek": 1,
+                    "highlight": "边界条件 AT = TA",
+                    "state": {
+                      "stepId": "2d-commute-boundary",
+                      "progress": 1,
+                      "highlight": "边界条件 AT = TA",
+                      "selectedObject": "2d-commute",
+                      "params": {
+                        "mode": "2d-commute",
+                        "T": "[[3,0],[0,3]]",
+                        "A": "[[1,1],[0,1]]",
+                        "TA": "[[3,0],[0,3]]",
+                        "commutes": true
+                      },
+                      "observation": "当 T = 3I 时满足 AT = TA，因此即使在二维斜基下也有 A⁻¹TA = T = 3I。"
+                    },
+                    "takeaway": "严格边界是 A⁻¹TA = T ⟺ AT = TA；只有不满足可交换时，矩阵才会变。"
+                  }
+                ]
+              },
+              "sources": [
+                {
+                  "ref": "vs-11111111111111111111111111111111",
+                  "label": "示例 · 1D双尺子与2D斜基换基"
+                }
+              ],
+              "libVersions": {}
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "text": "我把投影方向转到 53° 时方差变成 4.88，为什么书上说总方差换基不变？",
+          "minutesAgo": 22
+        },
+        {
+          "role": "ai",
+          "text": "### 投影方差 vs 总方差：不要把单方向读数当成总方差\n\n设二维点云在主方向上的特征值为 $\\lambda_1 = 10$、$\\lambda_2 = 2$。无论怎么旋转正交坐标轴，**点云本身一个点都不移动**。\n\n- **单方向投影方差（会变）**：沿单位方向 $u(\\theta) = (\\cos\\theta, \\sin\\theta)$ 投影后，该方向的方差是 $u^T\\Sigma u = 10\\cos^2\\theta + 2\\sin^2\\theta$。当 $\\theta \\approx 53.1^\\circ$（$\\cos\\theta=0.6,\\sin\\theta=0.8$）时，这个数等于 **$4.88$**。\n- **正交方向互补（同步变）**：沿正交方向 $u_\\perp$ 的投影方差同时升到 $10\\sin^2\\theta + 2\\cos^2\\theta = 7.12$。\n- **总方差（严格守恒）**：总方差是所有正交方向方差之和，等于协方差矩阵的迹：\n$$\\mathrm{Tr}(\\Sigma) = u^T\\Sigma u + u_\\perp^T\\Sigma u_\\perp = 4.88 + 7.12 = 10 + 2 = 12$$\n\n记住这条边界：**随角度变化的 4.88 是单方向投影方差；恒定为 12 的才是总方差。**",
+          "minutesAgo": 21
+        },
+        {
+          "role": "ai",
+          "text": "### 投影方差 vs 总方差：不要把单方向读数当成总方差\n\n设二维点云在主方向上的特征值为 $\\lambda_1 = 10$、$\\lambda_2 = 2$。无论怎么旋转正交坐标轴，**点云本身一个点都不移动**。\n\n- **单方向投影方差（会变）**：沿单位方向 $u(\\theta) = (\\cos\\theta, \\sin\\theta)$ 投影后，该方向的方差是 $u^T\\Sigma u = 10\\cos^2\\theta + 2\\sin^2\\theta$。当 $\\theta \\approx 53.1^\\circ$（$\\cos\\theta=0.6,\\sin\\theta=0.8$）时，这个数等于 **$4.88$**。\n- **正交方向互补（同步变）**：沿正交方向 $u_\\perp$ 的投影方差同时升到 $10\\sin^2\\theta + 2\\cos^2\\theta = 7.12$。\n- **总方差（严格守恒）**：总方差是所有正交方向方差之和，等于协方差矩阵的迹：\n$$\\mathrm{Tr}(\\Sigma) = u^T\\Sigma u + u_\\perp^T\\Sigma u_\\perp = 4.88 + 7.12 = 10 + 2 = 12$$\n\n记住这条边界：**随角度变化的 4.88 是单方向投影方差；恒定为 12 的才是总方差。**",
+          "minutesAgo": 21,
+          "visuals": [
+            {
+              "runtime": 1,
+              "spec": {
+                "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const l1 = model.lambda1;\n  const l2 = model.lambda2;\n  const total = l1 + l2;\n  const points = model.points;\n\n  root.innerHTML = `\n    <style>\n      .pv {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .pv-stage { flex: 1; min-height: 120px; }\n      .pv-stage svg { display: block; width: 100%; height: 100%; }\n      .pv-ctrl {\n        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;\n      }\n      .pv-ctrl input[type=\"range\"] { flex: 1; min-width: 110px; min-height: 44px; margin: 0; }\n      .pv-readout { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--viz-muted); }\n    </style>\n    <div class=\"pv\">\n      <div class=\"pv-stage\"><svg role=\"img\" aria-label=\"投影方差与总方差守恒对照图\"></svg></div>\n      <label class=\"pv-ctrl\">\n        <span>旋转角 θ</span>\n        <input id=\"angle-slider\" type=\"range\" min=\"0\" max=\"180\" step=\"0.1\" value=\"0\" aria-label=\"投影方向角度\">\n        <span class=\"pv-readout\"></span>\n      </label>\n    </div>`;\n\n  const svg = root.querySelector(\"svg\");\n  const slider = root.querySelector(\"#angle-slider\");\n  const readout = root.querySelector(\".pv-readout\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  let angleDeg = 0;\n  let stepId = \"fixed-cloud\";\n  let highlight = \"静止点云（λ₁=10, λ₂=2）\";\n  let selectedObject = \"point-cloud\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function stats(deg) {\n    const rad = (deg * Math.PI) / 180;\n    const c = Math.cos(rad);\n    const s = Math.sin(rad);\n    const proj = l1 * c * c + l2 * s * s;\n    const orth = l1 * s * s + l2 * c * c;\n    return {\n      c, s,\n      proj: Number(proj.toFixed(2)),\n      orth: Number(orth.toFixed(2)),\n      total: Number((proj + orth).toFixed(2)),\n    };\n  }\n\n  function currentState() {\n    const st = stats(angleDeg);\n    return {\n      stepId,\n      progress: Number((angleDeg / 180).toFixed(4)),\n      highlight,\n      selectedObject,\n      params: {\n        angleDeg: Number(angleDeg.toFixed(1)),\n        projectedVariance: st.proj,\n        orthogonalVariance: st.orth,\n        totalVariance: st.total,\n      },\n      observation: \"方向 \" + angleDeg.toFixed(1) + \"° 时单方向投影方差 uᵀΣu = \" + st.proj.toFixed(2)\n        + \"，正交方向 u⊥ᵀΣu⊥ = \" + st.orth.toFixed(2)\n        + \"；总方差 Tr(Σ) = \" + st.total.toFixed(2) + \" 保持不变。\",\n    };\n  }\n\n  function render() {\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(120, Math.round(svg.clientHeight || (view.height - 92)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n\n    const st = stats(angleDeg);\n    const narrow = w < 420;\n    const plotW = narrow ? Math.round(w * 0.44) : Math.round(w * 0.48);\n    const cx = plotW / 2;\n    const cy = h / 2;\n    const scale = Math.min((plotW - 24) / 14, (h - 24) / 10);\n\n    // Rotating orthogonal axes u and u_perp\n    const axisR = Math.min(plotW, h) * 0.42;\n    svg.append(\n      el(\"line\", {\n        x1: cx - st.c * axisR, y1: cy + st.s * axisR,\n        x2: cx + st.c * axisR, y2: cy - st.s * axisR,\n        stroke: \"var(--viz-accent)\", \"stroke-width\": 2.5, \"data-viz-overlap\": \"allow\",\n      }),\n      el(\"line\", {\n        x1: cx + st.s * axisR, y1: cy + st.c * axisR,\n        x2: cx - st.s * axisR, y2: cy - st.c * axisR,\n        stroke: \"var(--viz-muted)\", \"stroke-width\": 1.6, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\",\n      }),\n    );\n\n    // Fixed point cloud (never moves) + projection ticks on u\n    for (const [px, py] of points) {\n      const sx = cx + px * scale;\n      const sy = cy - py * scale;\n      const dot = px * st.c + py * st.s;\n      const jx = cx + dot * st.c * scale;\n      const jy = cy - dot * st.s * scale;\n      svg.append(\n        el(\"line\", { x1: sx, y1: sy, x2: jx, y2: jy, stroke: \"var(--viz-line)\", \"stroke-width\": 0.9, opacity: 0.7, \"data-viz-overlap\": \"allow\" }),\n        el(\"circle\", { cx: sx, cy: sy, r: 3, fill: \"var(--viz-fg)\", opacity: 0.85, \"data-viz-overlap\": \"allow\" }),\n      );\n    }\n\n    // Bars on right: explicitly separate single-direction projected variance vs invariant total variance\n    const bx = plotW + 10;\n    const bw = Math.max(90, w - bx - 8);\n    const rowH = Math.max(36, Math.floor((h - 8) / 3));\n    const barH = 10;\n\n    const bars = [\n      { id: \"projected-bar\", label: \"投影 uᵀΣu: \" + st.proj.toFixed(2), val: st.proj, color: \"var(--viz-accent)\", stacked: false },\n      { id: \"orthogonal-bar\", label: \"正交 u⊥ᵀΣu⊥: \" + st.orth.toFixed(2), val: st.orth, color: \"var(--viz-muted)\", stacked: false },\n      { id: \"total-variance-bar\", label: \"总方差 Tr(Σ): \" + st.total.toFixed(2) + \" (不变)\", val: st.total, color: \"var(--viz-fg)\", stacked: true },\n    ];\n\n    bars.forEach((b, i) => {\n      const y = 16 + i * rowH;\n      const active = selectedObject === b.id;\n      svg.append(\n        el(\"text\", {\n          x: bx, y, fill: active ? \"var(--viz-accent)\" : \"var(--viz-fg)\",\n          \"font-size\": 14, \"font-weight\": active || b.stacked ? 600 : 400,\n        }, b.label),\n        el(\"rect\", { x: bx, y: y + 6, width: bw, height: barH, rx: 4, fill: \"var(--viz-line)\", opacity: 0.4, \"data-viz-overlap\": \"allow\" }),\n      );\n      if (b.stacked) {\n        const w1 = (st.proj / total) * bw;\n        const w2 = Math.max(0, bw - w1);\n        svg.append(\n          el(\"rect\", { x: bx, y: y + 6, width: w1, height: barH, rx: 4, fill: \"var(--viz-accent)\", \"data-viz-overlap\": \"allow\" }),\n          el(\"rect\", { x: bx + w1, y: y + 6, width: w2, height: barH, rx: 4, fill: \"var(--viz-muted)\", \"data-viz-overlap\": \"allow\" }),\n        );\n      } else {\n        svg.append(\n          el(\"rect\", { x: bx, y: y + 6, width: (b.val / total) * bw, height: barH, rx: 4, fill: b.color, \"data-viz-overlap\": \"allow\" }),\n        );\n      }\n    });\n\n    slider.value = String(Number(angleDeg.toFixed(1)));\n    readout.textContent = \"θ=\" + angleDeg.toFixed(1) + \"° · 示例\";\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && typeof state.params.angleDeg === \"number\" && Number.isFinite(state.params.angleDeg)) {\n      angleDeg = Math.min(180, Math.max(0, state.params.angleDeg));\n    } else if (typeof state.progress === \"number\" && Number.isFinite(state.progress)) {\n      angleDeg = Math.min(180, Math.max(0, state.progress * 180));\n    }\n    if (typeof state.stepId === \"string\") stepId = state.stepId;\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    if (typeof state.selectedObject === \"string\") selectedObject = state.selectedObject;\n    render();\n  }\n\n  function onInput() {\n    angleDeg = Math.min(180, Math.max(0, Number(slider.value) || 0));\n    selectedObject = \"projected-bar\";\n    highlight = \"单方向投影方差 uᵀΣu = \" + stats(angleDeg).proj.toFixed(2);\n    render();\n    reportState(currentState(), \"user\");\n  }\n\n  slider.addEventListener(\"input\", onInput);\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek(t) {\n      angleDeg = Math.min(180, Math.max(0, t * 180));\n      render();\n      reportState(currentState(), \"program\");\n    },\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() { slider.removeEventListener(\"input\", onInput); root.replaceChildren(); },\n  };\n}",
+                "libraries": [],
+                "caption": "投影方差 vs 总方差：单方向 uᵀΣu 变化，总方差 Tr(Σ)=12 守恒（示例）",
+                "summary": "旋转正交轴时，点云本身不动；单方向投影方差 uᵀΣu 在 2 与 10 之间变化，而正交两轴之和即总方差 Tr(Σ)=10+2=12 始终不变。",
+                "data": [
+                  {
+                    "ref": "vs-22222222222222222222222222222222",
+                    "label": "示例 · 特征值 10 与 2 的二维点云",
+                    "value": {
+                      "lambda1": 10,
+                      "lambda2": 2,
+                      "totalVariance": 12,
+                      "points": [
+                        [
+                          2.6833,
+                          0
+                        ],
+                        [
+                          1.8974,
+                          0.8485
+                        ],
+                        [
+                          0,
+                          1.2
+                        ],
+                        [
+                          -1.8974,
+                          0.8485
+                        ],
+                        [
+                          -2.6833,
+                          0
+                        ],
+                        [
+                          -1.8974,
+                          -0.8485
+                        ],
+                        [
+                          0,
+                          -1.2
+                        ],
+                        [
+                          1.8974,
+                          -0.8485
+                        ],
+                        [
+                          5.2912,
+                          0.9801
+                        ],
+                        [
+                          2.1917,
+                          2.3663
+                        ],
+                        [
+                          -2.1917,
+                          2.3663
+                        ],
+                        [
+                          -5.2912,
+                          0.9801
+                        ],
+                        [
+                          -5.2912,
+                          -0.9801
+                        ],
+                        [
+                          -2.1917,
+                          -2.3663
+                        ],
+                        [
+                          2.1917,
+                          -2.3663
+                        ],
+                        [
+                          5.2912,
+                          -0.9801
+                        ]
+                      ]
+                    }
+                  }
+                ]
+              },
+              "sources": [
+                {
+                  "ref": "vs-22222222222222222222222222222222",
+                  "label": "示例 · 特征值 10 与 2 的二维点云"
+                }
+              ],
+              "libVersions": {}
+            }
+          ]
+        },
+        {
+          "role": "ai",
+          "text": "### 投影方差 vs 总方差：不要把单方向读数当成总方差\n\n设二维点云在主方向上的特征值为 $\\lambda_1 = 10$、$\\lambda_2 = 2$。无论怎么旋转正交坐标轴，**点云本身一个点都不移动**。\n\n- **单方向投影方差（会变）**：沿单位方向 $u(\\theta) = (\\cos\\theta, \\sin\\theta)$ 投影后，该方向的方差是 $u^T\\Sigma u = 10\\cos^2\\theta + 2\\sin^2\\theta$。当 $\\theta \\approx 53.1^\\circ$（$\\cos\\theta=0.6,\\sin\\theta=0.8$）时，这个数等于 **$4.88$**。\n- **正交方向互补（同步变）**：沿正交方向 $u_\\perp$ 的投影方差同时升到 $10\\sin^2\\theta + 2\\cos^2\\theta = 7.12$。\n- **总方差（严格守恒）**：总方差是所有正交方向方差之和，等于协方差矩阵的迹：\n$$\\mathrm{Tr}(\\Sigma) = u^T\\Sigma u + u_\\perp^T\\Sigma u_\\perp = 4.88 + 7.12 = 10 + 2 = 12$$\n\n记住这条边界：**随角度变化的 4.88 是单方向投影方差；恒定为 12 的才是总方差。**\n\n点图下方「**带我走一遍**」可以按步骤高亮讲解，拖动或点击图中控件会立即暂停讲解并保留你的状态。",
+          "minutesAgo": 21,
+          "visuals": [
+            {
+              "runtime": 1,
+              "spec": {
+                "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const l1 = model.lambda1;\n  const l2 = model.lambda2;\n  const total = l1 + l2;\n  const points = model.points;\n\n  root.innerHTML = `\n    <style>\n      .pv {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .pv-stage { flex: 1; min-height: 120px; }\n      .pv-stage svg { display: block; width: 100%; height: 100%; }\n      .pv-ctrl {\n        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;\n      }\n      .pv-ctrl input[type=\"range\"] { flex: 1; min-width: 110px; min-height: 44px; margin: 0; }\n      .pv-readout { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--viz-muted); }\n    </style>\n    <div class=\"pv\">\n      <div class=\"pv-stage\"><svg role=\"img\" aria-label=\"投影方差与总方差守恒对照图\"></svg></div>\n      <label class=\"pv-ctrl\">\n        <span>旋转角 θ</span>\n        <input id=\"angle-slider\" type=\"range\" min=\"0\" max=\"180\" step=\"0.1\" value=\"0\" aria-label=\"投影方向角度\">\n        <span class=\"pv-readout\"></span>\n      </label>\n    </div>`;\n\n  const svg = root.querySelector(\"svg\");\n  const slider = root.querySelector(\"#angle-slider\");\n  const readout = root.querySelector(\".pv-readout\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  let angleDeg = 0;\n  let stepId = \"fixed-cloud\";\n  let highlight = \"静止点云（λ₁=10, λ₂=2）\";\n  let selectedObject = \"point-cloud\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function stats(deg) {\n    const rad = (deg * Math.PI) / 180;\n    const c = Math.cos(rad);\n    const s = Math.sin(rad);\n    const proj = l1 * c * c + l2 * s * s;\n    const orth = l1 * s * s + l2 * c * c;\n    return {\n      c, s,\n      proj: Number(proj.toFixed(2)),\n      orth: Number(orth.toFixed(2)),\n      total: Number((proj + orth).toFixed(2)),\n    };\n  }\n\n  function currentState() {\n    const st = stats(angleDeg);\n    return {\n      stepId,\n      progress: Number((angleDeg / 180).toFixed(4)),\n      highlight,\n      selectedObject,\n      params: {\n        angleDeg: Number(angleDeg.toFixed(1)),\n        projectedVariance: st.proj,\n        orthogonalVariance: st.orth,\n        totalVariance: st.total,\n      },\n      observation: \"方向 \" + angleDeg.toFixed(1) + \"° 时单方向投影方差 uᵀΣu = \" + st.proj.toFixed(2)\n        + \"，正交方向 u⊥ᵀΣu⊥ = \" + st.orth.toFixed(2)\n        + \"；总方差 Tr(Σ) = \" + st.total.toFixed(2) + \" 保持不变。\",\n    };\n  }\n\n  function render() {\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(120, Math.round(svg.clientHeight || (view.height - 92)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n\n    const st = stats(angleDeg);\n    const narrow = w < 420;\n    const plotW = narrow ? Math.round(w * 0.44) : Math.round(w * 0.48);\n    const cx = plotW / 2;\n    const cy = h / 2;\n    const scale = Math.min((plotW - 24) / 14, (h - 24) / 10);\n\n    // Rotating orthogonal axes u and u_perp\n    const axisR = Math.min(plotW, h) * 0.42;\n    svg.append(\n      el(\"line\", {\n        x1: cx - st.c * axisR, y1: cy + st.s * axisR,\n        x2: cx + st.c * axisR, y2: cy - st.s * axisR,\n        stroke: \"var(--viz-accent)\", \"stroke-width\": 2.5, \"data-viz-overlap\": \"allow\",\n      }),\n      el(\"line\", {\n        x1: cx + st.s * axisR, y1: cy + st.c * axisR,\n        x2: cx - st.s * axisR, y2: cy - st.c * axisR,\n        stroke: \"var(--viz-muted)\", \"stroke-width\": 1.6, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\",\n      }),\n    );\n\n    // Fixed point cloud (never moves) + projection ticks on u\n    for (const [px, py] of points) {\n      const sx = cx + px * scale;\n      const sy = cy - py * scale;\n      const dot = px * st.c + py * st.s;\n      const jx = cx + dot * st.c * scale;\n      const jy = cy - dot * st.s * scale;\n      svg.append(\n        el(\"line\", { x1: sx, y1: sy, x2: jx, y2: jy, stroke: \"var(--viz-line)\", \"stroke-width\": 0.9, opacity: 0.7, \"data-viz-overlap\": \"allow\" }),\n        el(\"circle\", { cx: sx, cy: sy, r: 3, fill: \"var(--viz-fg)\", opacity: 0.85, \"data-viz-overlap\": \"allow\" }),\n      );\n    }\n\n    // Bars on right: explicitly separate single-direction projected variance vs invariant total variance\n    const bx = plotW + 10;\n    const bw = Math.max(90, w - bx - 8);\n    const rowH = Math.max(36, Math.floor((h - 8) / 3));\n    const barH = 10;\n\n    const bars = [\n      { id: \"projected-bar\", label: \"投影 uᵀΣu: \" + st.proj.toFixed(2), val: st.proj, color: \"var(--viz-accent)\", stacked: false },\n      { id: \"orthogonal-bar\", label: \"正交 u⊥ᵀΣu⊥: \" + st.orth.toFixed(2), val: st.orth, color: \"var(--viz-muted)\", stacked: false },\n      { id: \"total-variance-bar\", label: \"总方差 Tr(Σ): \" + st.total.toFixed(2) + \" (不变)\", val: st.total, color: \"var(--viz-fg)\", stacked: true },\n    ];\n\n    bars.forEach((b, i) => {\n      const y = 16 + i * rowH;\n      const active = selectedObject === b.id;\n      svg.append(\n        el(\"text\", {\n          x: bx, y, fill: active ? \"var(--viz-accent)\" : \"var(--viz-fg)\",\n          \"font-size\": 14, \"font-weight\": active || b.stacked ? 600 : 400,\n        }, b.label),\n        el(\"rect\", { x: bx, y: y + 6, width: bw, height: barH, rx: 4, fill: \"var(--viz-line)\", opacity: 0.4, \"data-viz-overlap\": \"allow\" }),\n      );\n      if (b.stacked) {\n        const w1 = (st.proj / total) * bw;\n        const w2 = Math.max(0, bw - w1);\n        svg.append(\n          el(\"rect\", { x: bx, y: y + 6, width: w1, height: barH, rx: 4, fill: \"var(--viz-accent)\", \"data-viz-overlap\": \"allow\" }),\n          el(\"rect\", { x: bx + w1, y: y + 6, width: w2, height: barH, rx: 4, fill: \"var(--viz-muted)\", \"data-viz-overlap\": \"allow\" }),\n        );\n      } else {\n        svg.append(\n          el(\"rect\", { x: bx, y: y + 6, width: (b.val / total) * bw, height: barH, rx: 4, fill: b.color, \"data-viz-overlap\": \"allow\" }),\n        );\n      }\n    });\n\n    slider.value = String(Number(angleDeg.toFixed(1)));\n    readout.textContent = \"θ=\" + angleDeg.toFixed(1) + \"° · 示例\";\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && typeof state.params.angleDeg === \"number\" && Number.isFinite(state.params.angleDeg)) {\n      angleDeg = Math.min(180, Math.max(0, state.params.angleDeg));\n    } else if (typeof state.progress === \"number\" && Number.isFinite(state.progress)) {\n      angleDeg = Math.min(180, Math.max(0, state.progress * 180));\n    }\n    if (typeof state.stepId === \"string\") stepId = state.stepId;\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    if (typeof state.selectedObject === \"string\") selectedObject = state.selectedObject;\n    render();\n  }\n\n  function onInput() {\n    angleDeg = Math.min(180, Math.max(0, Number(slider.value) || 0));\n    selectedObject = \"projected-bar\";\n    highlight = \"单方向投影方差 uᵀΣu = \" + stats(angleDeg).proj.toFixed(2);\n    render();\n    reportState(currentState(), \"user\");\n  }\n\n  slider.addEventListener(\"input\", onInput);\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek(t) {\n      angleDeg = Math.min(180, Math.max(0, t * 180));\n      render();\n      reportState(currentState(), \"program\");\n    },\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() { slider.removeEventListener(\"input\", onInput); root.replaceChildren(); },\n  };\n}",
+                "libraries": [],
+                "caption": "投影方差 vs 总方差：单方向 uᵀΣu 变化，总方差 Tr(Σ)=12 守恒（示例）",
+                "summary": "旋转正交轴时，点云本身不动；单方向投影方差 uᵀΣu 在 2 与 10 之间变化，而正交两轴之和即总方差 Tr(Σ)=10+2=12 始终不变。",
+                "data": [
+                  {
+                    "ref": "vs-22222222222222222222222222222222",
+                    "label": "示例 · 特征值 10 与 2 的二维点云",
+                    "value": {
+                      "lambda1": 10,
+                      "lambda2": 2,
+                      "totalVariance": 12,
+                      "points": [
+                        [
+                          2.6833,
+                          0
+                        ],
+                        [
+                          1.8974,
+                          0.8485
+                        ],
+                        [
+                          0,
+                          1.2
+                        ],
+                        [
+                          -1.8974,
+                          0.8485
+                        ],
+                        [
+                          -2.6833,
+                          0
+                        ],
+                        [
+                          -1.8974,
+                          -0.8485
+                        ],
+                        [
+                          0,
+                          -1.2
+                        ],
+                        [
+                          1.8974,
+                          -0.8485
+                        ],
+                        [
+                          5.2912,
+                          0.9801
+                        ],
+                        [
+                          2.1917,
+                          2.3663
+                        ],
+                        [
+                          -2.1917,
+                          2.3663
+                        ],
+                        [
+                          -5.2912,
+                          0.9801
+                        ],
+                        [
+                          -5.2912,
+                          -0.9801
+                        ],
+                        [
+                          -2.1917,
+                          -2.3663
+                        ],
+                        [
+                          2.1917,
+                          -2.3663
+                        ],
+                        [
+                          5.2912,
+                          -0.9801
+                        ]
+                      ]
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "id": "fixed-cloud",
+                    "title": "点云本身不动",
+                    "narration": "先看左边的点云。主方向特征值是 10，次方向是 2。接下来无论我们怎么旋转坐标轴，点云里没有任何一个点会移动。",
+                    "seek": 0,
+                    "highlight": "静止点云（λ₁=10, λ₂=2）",
+                    "state": {
+                      "stepId": "fixed-cloud",
+                      "progress": 0,
+                      "highlight": "静止点云（λ₁=10, λ₂=2）",
+                      "selectedObject": "point-cloud",
+                      "params": {
+                        "angleDeg": 0,
+                        "projectedVariance": 10,
+                        "orthogonalVariance": 2,
+                        "totalVariance": 12
+                      },
+                      "observation": "0° 时沿 u 方向投影方差 = 10.00，正交方向 u⊥ = 2.00，总方差 Tr(Σ) = 12.00。"
+                    },
+                    "takeaway": "旋转只是更换观察角度，原始数据点云完全静止。"
+                  },
+                  {
+                    "id": "rotate-projected",
+                    "title": "单方向投影方差变化",
+                    "narration": "现在把方向角旋到 53.1 度。沿方向 u 的投影方差从 10 降到了 4.88。注意：4.88 只是这一个方向上的投影方差，不是总方差！",
+                    "seek": 0.2951666666666667,
+                    "highlight": "单方向投影方差 uᵀΣu = 4.88",
+                    "state": {
+                      "stepId": "rotate-projected",
+                      "progress": 0.2952,
+                      "highlight": "单方向投影方差 uᵀΣu = 4.88",
+                      "selectedObject": "projected-bar",
+                      "params": {
+                        "angleDeg": 53.1,
+                        "projectedVariance": 4.88,
+                        "orthogonalVariance": 7.12,
+                        "totalVariance": 12
+                      },
+                      "observation": "方向 53.1° 时单方向投影方差 uᵀΣu = 4.88（在 2 与 10 之间），而非总方差。"
+                    },
+                    "takeaway": "4.88 是单方向 u 的投影方差 uᵀΣu，会随角度在 λ₂=2 与 λ₁=10 之间变化。"
+                  },
+                  {
+                    "id": "orthogonal-balance",
+                    "title": "方差转移到正交轴",
+                    "narration": "那减少的方差去哪了？看中间这根正交方向 u⊥ 的方差条，它同步升到了 7.12。一个方向变小，正交方向就等量补上。",
+                    "seek": 0.2951666666666667,
+                    "highlight": "正交方向投影方差 u⊥ᵀΣu⊥ = 7.12",
+                    "state": {
+                      "stepId": "orthogonal-balance",
+                      "progress": 0.2952,
+                      "highlight": "正交方向投影方差 u⊥ᵀΣu⊥ = 7.12",
+                      "selectedObject": "orthogonal-bar",
+                      "params": {
+                        "angleDeg": 53.1,
+                        "projectedVariance": 4.88,
+                        "orthogonalVariance": 7.12,
+                        "totalVariance": 12
+                      },
+                      "observation": "u 方向降到 4.88 的同时，正交方向 u⊥ 升到 7.12，两者严格互补。"
+                    },
+                    "takeaway": "旋转正交轴只是重新分配两个正交方向的方差，不会凭空损失信息。"
+                  },
+                  {
+                    "id": "invariant-trace",
+                    "title": "总方差 Tr(Σ) 恒定",
+                    "narration": "看最底下的总方差条：4.88 加上 7.12 始终等于 12，也就是 λ₁ 加 λ₂ 等于协方差矩阵的迹 Tr(Σ)。你可以自己拖动滑块验证它纹丝不动。",
+                    "seek": 0.5,
+                    "highlight": "总方差 Tr(Σ) = 12.00（恒定不变）",
+                    "state": {
+                      "stepId": "invariant-trace",
+                      "progress": 0.5,
+                      "highlight": "总方差 Tr(Σ) = 12.00（恒定不变）",
+                      "selectedObject": "total-variance-bar",
+                      "params": {
+                        "angleDeg": 90,
+                        "projectedVariance": 2,
+                        "orthogonalVariance": 10,
+                        "totalVariance": 12
+                      },
+                      "observation": "即使转到 90°（uᵀΣu=2.00, u⊥ᵀΣu⊥=10.00），总方差 Tr(Σ) = 12.00 始终守恒。"
+                    },
+                    "takeaway": "总方差 Tr(Σ) = uᵀΣu + u⊥ᵀΣu⊥ = λ₁ + λ₂ = 12，在任意正交换基下严格不变。"
+                  }
+                ]
+              },
+              "sources": [
+                {
+                  "ref": "vs-22222222222222222222222222222222",
+                  "label": "示例 · 特征值 10 与 2 的二维点云"
+                }
+              ],
+              "libVersions": {}
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "text": "PCA 里的 X、Σ、U、Λ、Z 我总混在一起，换坐标到底是乘 Σ 还是乘 U？",
+          "minutesAgo": 14
+        },
+        {
+          "role": "ai",
+          "text": "### PCA 五个对象的角色表：$X, \\Sigma, U, \\Lambda, Z$\n\n| 对象 | 它是什么 | 它负责什么 |\n|---|---|---|\n| $X$ | 中心化后的原始数据 | 被分析、被投影，本身位置不动 |\n| $\\Sigma$ | 数据的协方差矩阵 | 描述各方向分散程度，**只用来找轴，不拿来换坐标** |\n| $U$ | 从 $\\Sigma$ 求出的正交特征向量 | 提供新坐标轴（新尺子） |\n| $\\Lambda$ | 对应的特征值 | 描述各主方向的方差大小 |\n| $Z$ | 新坐标下的数据 | 作为换基后的结果 |\n\n记住两条独立路线：\n1. **先从数据里找尺子**：$X \\longrightarrow \\Sigma \\longrightarrow U$（顺带得到方差 $\\Lambda$）。\n2. **再用找到的尺子量原数据**：$X U = Z$。\n\n**检验是否分清 $\\Sigma$ 与 $U$**：若 $\\Sigma = \\begin{pmatrix}9&0\\\\0&1\\end{pmatrix}$、$U = I$，点 $(3,1)$ 换完坐标后依然是 **$(3,1)$**（算 $xU$），而不是被 $\\Sigma$ 拉成 $(27,1)$。",
+          "minutesAgo": 13
+        },
+        {
+          "role": "ai",
+          "text": "### PCA 五个对象的角色表：$X, \\Sigma, U, \\Lambda, Z$\n\n| 对象 | 它是什么 | 它负责什么 |\n|---|---|---|\n| $X$ | 中心化后的原始数据 | 被分析、被投影，本身位置不动 |\n| $\\Sigma$ | 数据的协方差矩阵 | 描述各方向分散程度，**只用来找轴，不拿来换坐标** |\n| $U$ | 从 $\\Sigma$ 求出的正交特征向量 | 提供新坐标轴（新尺子） |\n| $\\Lambda$ | 对应的特征值 | 描述各主方向的方差大小 |\n| $Z$ | 新坐标下的数据 | 作为换基后的结果 |\n\n记住两条独立路线：\n1. **先从数据里找尺子**：$X \\longrightarrow \\Sigma \\longrightarrow U$（顺带得到方差 $\\Lambda$）。\n2. **再用找到的尺子量原数据**：$X U = Z$。\n\n**检验是否分清 $\\Sigma$ 与 $U$**：若 $\\Sigma = \\begin{pmatrix}9&0\\\\0&1\\end{pmatrix}$、$U = I$，点 $(3,1)$ 换完坐标后依然是 **$(3,1)$**（算 $xU$），而不是被 $\\Sigma$ 拉成 $(27,1)$。",
+          "minutesAgo": 13,
+          "visuals": [
+            {
+              "runtime": 1,
+              "spec": {
+                "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const roles = model.roles;\n  const presets = model.presets;\n\n  root.innerHTML = `\n    <style>\n      .pca {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .pca-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n      .pca-bar { display: flex; flex-wrap: wrap; gap: 6px; }\n      .pca-btn {\n        min-height: 44px; padding: 0 10px; border-radius: 6px;\n        border: 1px solid var(--viz-line); background: var(--viz-bg); color: var(--viz-fg);\n        cursor: pointer; font: 14px/1 system-ui, sans-serif;\n      }\n      .pca-btn[aria-pressed=\"true\"] {\n        border-color: var(--viz-accent); color: var(--viz-accent); font-weight: 600;\n      }\n      .pca-stage { flex: 1; min-height: 112px; }\n      .pca-stage svg { display: block; width: 100%; height: 100%; }\n      .pca-foot {\n        margin: 0; font-size: 14px; color: var(--viz-muted);\n        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n      }\n    </style>\n    <div class=\"pca\">\n      <div class=\"pca-top\">\n        <div class=\"pca-bar\" role=\"group\" aria-label=\"选择 PCA 对象\"></div>\n        <button id=\"pca-preset\" type=\"button\" class=\"pca-btn\" data-viz-object=\"preset\"></button>\n      </div>\n      <div class=\"pca-stage\"><svg role=\"img\" aria-label=\"PCA 五个对象与两条核心路线关系图\"></svg></div>\n      <p class=\"pca-foot\"></p>\n    </div>`;\n\n  const bar = root.querySelector(\".pca-bar\");\n  const presetBtn = root.querySelector(\"#pca-preset\");\n  const svg = root.querySelector(\"svg\");\n  const foot = root.querySelector(\".pca-foot\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  const roleButtons = roles.map((r) => {\n    const btn = document.createElement(\"button\");\n    btn.type = \"button\";\n    btn.className = \"pca-btn\";\n    btn.id = \"role-btn-\" + r.id;\n    btn.textContent = r.symbol;\n    btn.setAttribute(\"aria-label\", r.symbol + \" \" + r.what);\n    btn.setAttribute(\"data-viz-object\", r.id);\n    bar.append(btn);\n    return { role: r, btn };\n  });\n\n  let selectedRole = \"X\";\n  let preset = \"rotated\";\n  let stepId = \"role-X\";\n  let highlight = \"X（中心化原始数据）\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function currentState() {\n    const r = roles.find((item) => item.id === selectedRole) || roles[0];\n    const p = presets[preset];\n    const idx = roles.findIndex((item) => item.id === selectedRole);\n    return {\n      stepId,\n      progress: preset === \"aligned\" ? 1 : Number((Math.max(0, idx) / Math.max(1, roles.length)).toFixed(2)),\n      highlight,\n      selectedObject: selectedRole,\n      params: {\n        preset,\n        selectedRole,\n        Sigma: p.Sigma,\n        U: p.U,\n        inputPoint: p.inputPoint,\n        outputPoint: p.outputPoint,\n        wrongSigmaPoint: p.wrongSigmaPoint,\n      },\n      observation: r.symbol + \"（\" + r.what + \"）：\" + r.job + \"。当前 \" + p.inputPoint + \"·U=\" + p.outputPoint + \"（误乘Σ得\" + p.wrongSigmaPoint + \"）。\",\n    };\n  }\n\n  function drawNode(x, y, bw, bh, id, title, sub) {\n    const active = selectedRole === id;\n    svg.append(\n      el(\"rect\", {\n        x, y, width: bw, height: bh, rx: 8,\n        fill: active ? \"color-mix(in srgb, var(--viz-accent) 16%, var(--viz-bg))\" : \"var(--viz-bg)\",\n        stroke: active ? \"var(--viz-accent)\" : \"var(--viz-line)\",\n        \"stroke-width\": active ? 2.5 : 1.4,\n        \"data-viz-overlap\": \"allow\",\n      }),\n      el(\"text\", {\n        x: x + bw / 2, y: y + bh * 0.44, \"text-anchor\": \"middle\",\n        fill: active ? \"var(--viz-accent)\" : \"var(--viz-fg)\", \"font-size\": 15, \"font-weight\": 700,\n      }, title),\n      el(\"text\", {\n        x: x + bw / 2, y: y + bh * 0.8, \"text-anchor\": \"middle\",\n        fill: \"var(--viz-muted)\", \"font-size\": 14,\n      }, sub),\n    );\n  }\n\n  function render() {\n    roleButtons.forEach(({ role, btn }) => btn.setAttribute(\"aria-pressed\", String(role.id === selectedRole)));\n    const p = presets[preset];\n    presetBtn.textContent = preset === \"aligned\" ? \"U=I 检验\" : \"斜向示例\";\n    presetBtn.setAttribute(\"aria-pressed\", String(preset === \"aligned\"));\n\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(112, Math.round(svg.clientHeight || (view.height - 110)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n\n    // Simultaneous 2-row architecture:\n    // Row 1 (找尺子): X -> Σ -> U  (+ Λ)\n    // Row 2 (量数据): X × U = Z\n    const colGap = 14;\n    const bw = Math.max(58, Math.floor((w - colGap * 3 - 8) / 4));\n    const bh = Math.max(40, Math.min(48, Math.floor((h - 24) / 2)));\n    const y1 = 4;\n    const y2 = y1 + bh + 16;\n    const xs = [4, 4 + bw + colGap, 4 + (bw + colGap) * 2, 4 + (bw + colGap) * 3];\n\n    // Row 1 arrows\n    const mid1 = y1 + bh / 2;\n    svg.append(\n      el(\"line\", { x1: xs[0] + bw, y1: mid1, x2: xs[1], y2: mid1, stroke: \"var(--viz-accent)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: xs[1] + bw, y1: mid1, x2: xs[2], y2: mid1, stroke: \"var(--viz-accent)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: xs[2] + bw, y1: mid1, x2: xs[3], y2: mid1, stroke: \"var(--viz-muted)\", \"stroke-width\": 1.6, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\" }),\n    );\n    drawNode(xs[0], y1, bw, bh, \"X\", \"X\", \"原数据\");\n    drawNode(xs[1], y1, bw, bh, \"Sigma\", \"Σ\", \"协方差\");\n    drawNode(xs[2], y1, bw, bh, \"U\", \"U\", \"新正交轴\");\n    drawNode(xs[3], y1, bw, bh, \"Lambda\", \"Λ\", \"主方差\");\n\n    // Row 2: X * U = Z\n    const mid2 = y2 + bh / 2;\n    svg.append(\n      el(\"text\", { x: xs[0] + bw + colGap / 2, y: mid2 + 5, \"text-anchor\": \"middle\", fill: \"var(--viz-fg)\", \"font-size\": 15, \"font-weight\": 600 }, \"×\"),\n      el(\"text\", { x: xs[1] + bw + colGap / 2, y: mid2 + 5, \"text-anchor\": \"middle\", fill: \"var(--viz-accent)\", \"font-size\": 15, \"font-weight\": 700 }, \"=\"),\n    );\n    drawNode(xs[0], y2, bw, bh, \"X\", \"X\", \"原数据\");\n    drawNode(xs[1], y2, bw, bh, \"U\", \"U\", \"新尺子\");\n    drawNode(xs[2], y2, bw, bh, \"Z\", \"Z\", \"新坐标\");\n\n    // Numeric check on bottom-right slot\n    svg.append(\n      el(\"text\", { x: xs[3], y: y2 + 16, fill: \"var(--viz-accent)\", \"font-size\": 14, \"font-weight\": 600 }, \"xU=\" + p.outputPoint),\n      el(\"text\", { x: xs[3], y: y2 + 36, fill: \"var(--viz-muted)\", \"font-size\": 14 }, \"xΣ≠\" + p.wrongSigmaPoint),\n    );\n\n    const activeRole = roles.find((item) => item.id === selectedRole) || roles[0];\n    foot.textContent = activeRole.symbol + \"：\" + activeRole.job + \"（示例）\";\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && (state.params.preset === \"rotated\" || state.params.preset === \"aligned\")) {\n      preset = state.params.preset;\n    }\n    if (state.params && typeof state.params.selectedRole === \"string\" && roles.some((r) => r.id === state.params.selectedRole)) {\n      selectedRole = state.params.selectedRole;\n    } else if (typeof state.selectedObject === \"string\" && roles.some((r) => r.id === state.selectedObject)) {\n      selectedRole = state.selectedObject;\n    }\n    if (typeof state.stepId === \"string\") stepId = state.stepId;\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    render();\n  }\n\n  const cleanups = roleButtons.map(({ role, btn }) => {\n    const onClick = () => {\n      selectedRole = role.id;\n      highlight = role.symbol + \"（\" + role.what + \"）\";\n      stepId = role.id === \"Lambda\" ? \"role-U-Lambda\" : \"role-\" + role.id;\n      render();\n      reportState(currentState(), \"user\");\n    };\n    btn.addEventListener(\"click\", onClick);\n    return () => btn.removeEventListener(\"click\", onClick);\n  });\n\n  const onPreset = () => {\n    preset = preset === \"rotated\" ? \"aligned\" : \"rotated\";\n    if (preset === \"aligned\") {\n      stepId = \"transfer-check\";\n      selectedRole = \"U\";\n      highlight = \"检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)\";\n    } else {\n      stepId = \"role-Z\";\n    }\n    render();\n    reportState(currentState(), \"user\");\n  };\n  presetBtn.addEventListener(\"click\", onPreset);\n\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek(t) {\n      const p = Math.min(1, Math.max(0, t));\n      if (p < 0.2) { preset = \"rotated\"; selectedRole = \"X\"; stepId = \"role-X\"; }\n      else if (p < 0.45) { preset = \"rotated\"; selectedRole = \"Sigma\"; stepId = \"role-Sigma\"; }\n      else if (p < 0.65) { preset = \"rotated\"; selectedRole = \"U\"; stepId = \"role-U-Lambda\"; }\n      else if (p < 0.9) { preset = \"rotated\"; selectedRole = \"Z\"; stepId = \"role-Z\"; }\n      else { preset = \"aligned\"; selectedRole = \"U\"; stepId = \"transfer-check\"; }\n      render();\n      reportState(currentState(), \"program\");\n    },\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() {\n      cleanups.forEach((fn) => fn());\n      presetBtn.removeEventListener(\"click\", onPreset);\n      root.replaceChildren();\n    },\n  };\n}",
+                "libraries": [],
+                "caption": "PCA 五个对象的职责分工：X → Σ → U 与 XU = Z（示例）",
+                "summary": "同屏展示 X, Σ, U, Λ, Z 的分工：第一条路线从 X 算出 Σ 再求正交轴 U（附方差 Λ），第二条路线只用 U 计算新坐标 Z = XU。",
+                "data": [
+                  {
+                    "ref": "vs-33333333333333333333333333333333",
+                    "label": "示例 · PCA 对象关系与 U=I 检验",
+                    "value": {
+                      "roles": [
+                        {
+                          "id": "X",
+                          "symbol": "X",
+                          "what": "中心化后的原始数据",
+                          "job": "被分析、被投影，本身位置不动"
+                        },
+                        {
+                          "id": "Sigma",
+                          "symbol": "Σ",
+                          "what": "数据的协方差矩阵",
+                          "job": "描述各方向分散度，只用来找主轴 U，不直接乘 X 换坐标"
+                        },
+                        {
+                          "id": "U",
+                          "symbol": "U",
+                          "what": "Σ 的正交特征向量矩阵",
+                          "job": "提供新的正交坐标轴（新尺子），用来算 Z = XU"
+                        },
+                        {
+                          "id": "Lambda",
+                          "symbol": "Λ",
+                          "what": "对应的特征值对角阵",
+                          "job": "记录各主方向的方差大小（λ₁=9, λ₂=1）"
+                        },
+                        {
+                          "id": "Z",
+                          "symbol": "Z",
+                          "what": "新坐标下的数据",
+                          "job": "换基后的坐标读数 Z = XU，点到原点距离不变"
+                        }
+                      ],
+                      "presets": {
+                        "rotated": {
+                          "label": "斜向数据 (U=45°旋转)",
+                          "Sigma": "[[5,4],[4,5]]",
+                          "U": "45°正交旋转矩阵",
+                          "Lambda": "diag(9, 1)",
+                          "inputPoint": "(3, 1)",
+                          "outputPoint": "(2.83, -1.41)",
+                          "wrongSigmaPoint": "(19, 17)"
+                        },
+                        "aligned": {
+                          "label": "迁移检验 (U=I)",
+                          "Sigma": "[[9,0],[0,1]]",
+                          "U": "I = [[1,0],[0,1]]",
+                          "Lambda": "diag(9, 1)",
+                          "inputPoint": "(3, 1)",
+                          "outputPoint": "(3, 1)",
+                          "wrongSigmaPoint": "(27, 1)"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "sources": [
+                {
+                  "ref": "vs-33333333333333333333333333333333",
+                  "label": "示例 · PCA 对象关系与 U=I 检验"
+                }
+              ],
+              "libVersions": {}
+            }
+          ]
+        },
+        {
+          "role": "ai",
+          "text": "### PCA 五个对象的角色表：$X, \\Sigma, U, \\Lambda, Z$\n\n| 对象 | 它是什么 | 它负责什么 |\n|---|---|---|\n| $X$ | 中心化后的原始数据 | 被分析、被投影，本身位置不动 |\n| $\\Sigma$ | 数据的协方差矩阵 | 描述各方向分散程度，**只用来找轴，不拿来换坐标** |\n| $U$ | 从 $\\Sigma$ 求出的正交特征向量 | 提供新坐标轴（新尺子） |\n| $\\Lambda$ | 对应的特征值 | 描述各主方向的方差大小 |\n| $Z$ | 新坐标下的数据 | 作为换基后的结果 |\n\n记住两条独立路线：\n1. **先从数据里找尺子**：$X \\longrightarrow \\Sigma \\longrightarrow U$（顺带得到方差 $\\Lambda$）。\n2. **再用找到的尺子量原数据**：$X U = Z$。\n\n**检验是否分清 $\\Sigma$ 与 $U$**：若 $\\Sigma = \\begin{pmatrix}9&0\\\\0&1\\end{pmatrix}$、$U = I$，点 $(3,1)$ 换完坐标后依然是 **$(3,1)$**（算 $xU$），而不是被 $\\Sigma$ 拉成 $(27,1)$。\n\n点图下方「**带我走一遍**」可以按步骤高亮讲解，拖动或点击图中控件会立即暂停讲解并保留你的状态。",
+          "minutesAgo": 13,
+          "visuals": [
+            {
+              "runtime": 1,
+              "spec": {
+                "code": "function mount({ root, data, viewport, initialState, reportState }) {\n  const model = Array.isArray(data) && data[0] && data[0].value ? data[0].value : data;\n  const roles = model.roles;\n  const presets = model.presets;\n\n  root.innerHTML = `\n    <style>\n      .pca {\n        box-sizing: border-box; padding: 16px; width: 100%; height: 100%;\n        display: flex; flex-direction: column; gap: 8px;\n        background: var(--viz-bg); color: var(--viz-fg);\n        font: 14px/1.35 system-ui, sans-serif;\n      }\n      .pca-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n      .pca-bar { display: flex; flex-wrap: wrap; gap: 6px; }\n      .pca-btn {\n        min-height: 44px; padding: 0 10px; border-radius: 6px;\n        border: 1px solid var(--viz-line); background: var(--viz-bg); color: var(--viz-fg);\n        cursor: pointer; font: 14px/1 system-ui, sans-serif;\n      }\n      .pca-btn[aria-pressed=\"true\"] {\n        border-color: var(--viz-accent); color: var(--viz-accent); font-weight: 600;\n      }\n      .pca-stage { flex: 1; min-height: 112px; }\n      .pca-stage svg { display: block; width: 100%; height: 100%; }\n      .pca-foot {\n        margin: 0; font-size: 14px; color: var(--viz-muted);\n        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n      }\n    </style>\n    <div class=\"pca\">\n      <div class=\"pca-top\">\n        <div class=\"pca-bar\" role=\"group\" aria-label=\"选择 PCA 对象\"></div>\n        <button id=\"pca-preset\" type=\"button\" class=\"pca-btn\" data-viz-object=\"preset\"></button>\n      </div>\n      <div class=\"pca-stage\"><svg role=\"img\" aria-label=\"PCA 五个对象与两条核心路线关系图\"></svg></div>\n      <p class=\"pca-foot\"></p>\n    </div>`;\n\n  const bar = root.querySelector(\".pca-bar\");\n  const presetBtn = root.querySelector(\"#pca-preset\");\n  const svg = root.querySelector(\"svg\");\n  const foot = root.querySelector(\".pca-foot\");\n  const NS = \"http://www.w3.org/2000/svg\";\n\n  const roleButtons = roles.map((r) => {\n    const btn = document.createElement(\"button\");\n    btn.type = \"button\";\n    btn.className = \"pca-btn\";\n    btn.id = \"role-btn-\" + r.id;\n    btn.textContent = r.symbol;\n    btn.setAttribute(\"aria-label\", r.symbol + \" \" + r.what);\n    btn.setAttribute(\"data-viz-object\", r.id);\n    bar.append(btn);\n    return { role: r, btn };\n  });\n\n  let selectedRole = \"X\";\n  let preset = \"rotated\";\n  let stepId = \"role-X\";\n  let highlight = \"X（中心化原始数据）\";\n  let view = viewport;\n\n  function el(tag, attrs, text) {\n    const node = document.createElementNS(NS, tag);\n    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n\n  function currentState() {\n    const r = roles.find((item) => item.id === selectedRole) || roles[0];\n    const p = presets[preset];\n    const idx = roles.findIndex((item) => item.id === selectedRole);\n    return {\n      stepId,\n      progress: preset === \"aligned\" ? 1 : Number((Math.max(0, idx) / Math.max(1, roles.length)).toFixed(2)),\n      highlight,\n      selectedObject: selectedRole,\n      params: {\n        preset,\n        selectedRole,\n        Sigma: p.Sigma,\n        U: p.U,\n        inputPoint: p.inputPoint,\n        outputPoint: p.outputPoint,\n        wrongSigmaPoint: p.wrongSigmaPoint,\n      },\n      observation: r.symbol + \"（\" + r.what + \"）：\" + r.job + \"。当前 \" + p.inputPoint + \"·U=\" + p.outputPoint + \"（误乘Σ得\" + p.wrongSigmaPoint + \"）。\",\n    };\n  }\n\n  function drawNode(x, y, bw, bh, id, title, sub) {\n    const active = selectedRole === id;\n    svg.append(\n      el(\"rect\", {\n        x, y, width: bw, height: bh, rx: 8,\n        fill: active ? \"color-mix(in srgb, var(--viz-accent) 16%, var(--viz-bg))\" : \"var(--viz-bg)\",\n        stroke: active ? \"var(--viz-accent)\" : \"var(--viz-line)\",\n        \"stroke-width\": active ? 2.5 : 1.4,\n        \"data-viz-overlap\": \"allow\",\n      }),\n      el(\"text\", {\n        x: x + bw / 2, y: y + bh * 0.44, \"text-anchor\": \"middle\",\n        fill: active ? \"var(--viz-accent)\" : \"var(--viz-fg)\", \"font-size\": 15, \"font-weight\": 700,\n      }, title),\n      el(\"text\", {\n        x: x + bw / 2, y: y + bh * 0.8, \"text-anchor\": \"middle\",\n        fill: \"var(--viz-muted)\", \"font-size\": 14,\n      }, sub),\n    );\n  }\n\n  function render() {\n    roleButtons.forEach(({ role, btn }) => btn.setAttribute(\"aria-pressed\", String(role.id === selectedRole)));\n    const p = presets[preset];\n    presetBtn.textContent = preset === \"aligned\" ? \"U=I 检验\" : \"斜向示例\";\n    presetBtn.setAttribute(\"aria-pressed\", String(preset === \"aligned\"));\n\n    const w = Math.max(280, Math.round(svg.clientWidth || (view.width - 32)));\n    const h = Math.max(112, Math.round(svg.clientHeight || (view.height - 110)));\n    svg.setAttribute(\"viewBox\", \"0 0 \" + w + \" \" + h);\n    svg.replaceChildren();\n\n    // Simultaneous 2-row architecture:\n    // Row 1 (找尺子): X -> Σ -> U  (+ Λ)\n    // Row 2 (量数据): X × U = Z\n    const colGap = 14;\n    const bw = Math.max(58, Math.floor((w - colGap * 3 - 8) / 4));\n    const bh = Math.max(40, Math.min(48, Math.floor((h - 24) / 2)));\n    const y1 = 4;\n    const y2 = y1 + bh + 16;\n    const xs = [4, 4 + bw + colGap, 4 + (bw + colGap) * 2, 4 + (bw + colGap) * 3];\n\n    // Row 1 arrows\n    const mid1 = y1 + bh / 2;\n    svg.append(\n      el(\"line\", { x1: xs[0] + bw, y1: mid1, x2: xs[1], y2: mid1, stroke: \"var(--viz-accent)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: xs[1] + bw, y1: mid1, x2: xs[2], y2: mid1, stroke: \"var(--viz-accent)\", \"stroke-width\": 2, \"data-viz-overlap\": \"allow\" }),\n      el(\"line\", { x1: xs[2] + bw, y1: mid1, x2: xs[3], y2: mid1, stroke: \"var(--viz-muted)\", \"stroke-width\": 1.6, \"stroke-dasharray\": \"4 3\", \"data-viz-overlap\": \"allow\" }),\n    );\n    drawNode(xs[0], y1, bw, bh, \"X\", \"X\", \"原数据\");\n    drawNode(xs[1], y1, bw, bh, \"Sigma\", \"Σ\", \"协方差\");\n    drawNode(xs[2], y1, bw, bh, \"U\", \"U\", \"新正交轴\");\n    drawNode(xs[3], y1, bw, bh, \"Lambda\", \"Λ\", \"主方差\");\n\n    // Row 2: X * U = Z\n    const mid2 = y2 + bh / 2;\n    svg.append(\n      el(\"text\", { x: xs[0] + bw + colGap / 2, y: mid2 + 5, \"text-anchor\": \"middle\", fill: \"var(--viz-fg)\", \"font-size\": 15, \"font-weight\": 600 }, \"×\"),\n      el(\"text\", { x: xs[1] + bw + colGap / 2, y: mid2 + 5, \"text-anchor\": \"middle\", fill: \"var(--viz-accent)\", \"font-size\": 15, \"font-weight\": 700 }, \"=\"),\n    );\n    drawNode(xs[0], y2, bw, bh, \"X\", \"X\", \"原数据\");\n    drawNode(xs[1], y2, bw, bh, \"U\", \"U\", \"新尺子\");\n    drawNode(xs[2], y2, bw, bh, \"Z\", \"Z\", \"新坐标\");\n\n    // Numeric check on bottom-right slot\n    svg.append(\n      el(\"text\", { x: xs[3], y: y2 + 16, fill: \"var(--viz-accent)\", \"font-size\": 14, \"font-weight\": 600 }, \"xU=\" + p.outputPoint),\n      el(\"text\", { x: xs[3], y: y2 + 36, fill: \"var(--viz-muted)\", \"font-size\": 14 }, \"xΣ≠\" + p.wrongSigmaPoint),\n    );\n\n    const activeRole = roles.find((item) => item.id === selectedRole) || roles[0];\n    foot.textContent = activeRole.symbol + \"：\" + activeRole.job + \"（示例）\";\n  }\n\n  function applyState(state) {\n    if (!state) return;\n    if (state.params && (state.params.preset === \"rotated\" || state.params.preset === \"aligned\")) {\n      preset = state.params.preset;\n    }\n    if (state.params && typeof state.params.selectedRole === \"string\" && roles.some((r) => r.id === state.params.selectedRole)) {\n      selectedRole = state.params.selectedRole;\n    } else if (typeof state.selectedObject === \"string\" && roles.some((r) => r.id === state.selectedObject)) {\n      selectedRole = state.selectedObject;\n    }\n    if (typeof state.stepId === \"string\") stepId = state.stepId;\n    if (typeof state.highlight === \"string\") highlight = state.highlight;\n    render();\n  }\n\n  const cleanups = roleButtons.map(({ role, btn }) => {\n    const onClick = () => {\n      selectedRole = role.id;\n      highlight = role.symbol + \"（\" + role.what + \"）\";\n      stepId = role.id === \"Lambda\" ? \"role-U-Lambda\" : \"role-\" + role.id;\n      render();\n      reportState(currentState(), \"user\");\n    };\n    btn.addEventListener(\"click\", onClick);\n    return () => btn.removeEventListener(\"click\", onClick);\n  });\n\n  const onPreset = () => {\n    preset = preset === \"rotated\" ? \"aligned\" : \"rotated\";\n    if (preset === \"aligned\") {\n      stepId = \"transfer-check\";\n      selectedRole = \"U\";\n      highlight = \"检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)\";\n    } else {\n      stepId = \"role-Z\";\n    }\n    render();\n    reportState(currentState(), \"user\");\n  };\n  presetBtn.addEventListener(\"click\", onPreset);\n\n  if (initialState) applyState(initialState);\n  else render();\n  reportState(currentState(), \"program\");\n\n  return {\n    seek(t) {\n      const p = Math.min(1, Math.max(0, t));\n      if (p < 0.2) { preset = \"rotated\"; selectedRole = \"X\"; stepId = \"role-X\"; }\n      else if (p < 0.45) { preset = \"rotated\"; selectedRole = \"Sigma\"; stepId = \"role-Sigma\"; }\n      else if (p < 0.65) { preset = \"rotated\"; selectedRole = \"U\"; stepId = \"role-U-Lambda\"; }\n      else if (p < 0.9) { preset = \"rotated\"; selectedRole = \"Z\"; stepId = \"role-Z\"; }\n      else { preset = \"aligned\"; selectedRole = \"U\"; stepId = \"transfer-check\"; }\n      render();\n      reportState(currentState(), \"program\");\n    },\n    setState(next) { applyState(next); reportState(currentState(), \"program\"); },\n    getState: currentState,\n    resize(next) { view = next; render(); },\n    dispose() {\n      cleanups.forEach((fn) => fn());\n      presetBtn.removeEventListener(\"click\", onPreset);\n      root.replaceChildren();\n    },\n  };\n}",
+                "libraries": [],
+                "caption": "PCA 五个对象的职责分工：X → Σ → U 与 XU = Z（示例）",
+                "summary": "同屏展示 X, Σ, U, Λ, Z 的分工：第一条路线从 X 算出 Σ 再求正交轴 U（附方差 Λ），第二条路线只用 U 计算新坐标 Z = XU。",
+                "data": [
+                  {
+                    "ref": "vs-33333333333333333333333333333333",
+                    "label": "示例 · PCA 对象关系与 U=I 检验",
+                    "value": {
+                      "roles": [
+                        {
+                          "id": "X",
+                          "symbol": "X",
+                          "what": "中心化后的原始数据",
+                          "job": "被分析、被投影，本身位置不动"
+                        },
+                        {
+                          "id": "Sigma",
+                          "symbol": "Σ",
+                          "what": "数据的协方差矩阵",
+                          "job": "描述各方向分散度，只用来找主轴 U，不直接乘 X 换坐标"
+                        },
+                        {
+                          "id": "U",
+                          "symbol": "U",
+                          "what": "Σ 的正交特征向量矩阵",
+                          "job": "提供新的正交坐标轴（新尺子），用来算 Z = XU"
+                        },
+                        {
+                          "id": "Lambda",
+                          "symbol": "Λ",
+                          "what": "对应的特征值对角阵",
+                          "job": "记录各主方向的方差大小（λ₁=9, λ₂=1）"
+                        },
+                        {
+                          "id": "Z",
+                          "symbol": "Z",
+                          "what": "新坐标下的数据",
+                          "job": "换基后的坐标读数 Z = XU，点到原点距离不变"
+                        }
+                      ],
+                      "presets": {
+                        "rotated": {
+                          "label": "斜向数据 (U=45°旋转)",
+                          "Sigma": "[[5,4],[4,5]]",
+                          "U": "45°正交旋转矩阵",
+                          "Lambda": "diag(9, 1)",
+                          "inputPoint": "(3, 1)",
+                          "outputPoint": "(2.83, -1.41)",
+                          "wrongSigmaPoint": "(19, 17)"
+                        },
+                        "aligned": {
+                          "label": "迁移检验 (U=I)",
+                          "Sigma": "[[9,0],[0,1]]",
+                          "U": "I = [[1,0],[0,1]]",
+                          "Lambda": "diag(9, 1)",
+                          "inputPoint": "(3, 1)",
+                          "outputPoint": "(3, 1)",
+                          "wrongSigmaPoint": "(27, 1)"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "id": "role-X",
+                    "title": "X：原始数据",
+                    "narration": "先看同屏五个对象的起点 X。X 是中心化后的原始数据，整个 PCA 里它既是被分析的对象，也是最后被投影的对象，数据点本身在空间里不动。",
+                    "seek": 0,
+                    "highlight": "X（中心化原始数据）",
+                    "state": {
+                      "stepId": "role-X",
+                      "progress": 0,
+                      "highlight": "X（中心化原始数据）",
+                      "selectedObject": "X",
+                      "params": {
+                        "preset": "rotated",
+                        "selectedRole": "X",
+                        "inputPoint": "(3, 1)",
+                        "outputPoint": "(2.83, -1.41)"
+                      },
+                      "observation": "X 是中心化后的原始数据，它是两条路线共同的起点。"
+                    },
+                    "takeaway": "X 是数据本体：第一条路线从它身上找尺子，第二条路线拿尺子重新量它。"
+                  },
+                  {
+                    "id": "role-Sigma",
+                    "title": "Σ：协方差矩阵",
+                    "narration": "第一条路线是找尺子：X 算出协方差矩阵 Σ。Σ 只负责描述各个方向的分散程度，帮我们找出主方向，千万别拿 Σ 直接去乘 X 当成换坐标！",
+                    "seek": 0.25,
+                    "highlight": "Σ（协方差矩阵：只找轴，不换坐标）",
+                    "state": {
+                      "stepId": "role-Sigma",
+                      "progress": 0.25,
+                      "highlight": "Σ（协方差矩阵：只找轴，不换坐标）",
+                      "selectedObject": "Sigma",
+                      "params": {
+                        "preset": "rotated",
+                        "selectedRole": "Sigma",
+                        "Sigma": "[[5,4],[4,5]]",
+                        "wrongSigmaPoint": "(19, 17)"
+                      },
+                      "observation": "Σ 描述各方向分散程度；若误用 xΣ 会把 (3,1) 拉歪成 (19,17)。"
+                    },
+                    "takeaway": "Σ 的职责是「描述方差并求解主轴」，不是做换基投影的矩阵。"
+                  },
+                  {
+                    "id": "role-U-Lambda",
+                    "title": "U 与 Λ：尺子与方差",
+                    "narration": "对 Σ 做特征分解，同时得到两个东西：正交特征向量 U 是我们要找的新坐标轴，也就是新尺子；特征值 Λ 则告诉你每根主轴上的方差有多大。",
+                    "seek": 0.5,
+                    "highlight": "U（正交新轴）与 Λ（主方向方差）",
+                    "state": {
+                      "stepId": "role-U-Lambda",
+                      "progress": 0.5,
+                      "highlight": "U（正交新轴）与 Λ（主方向方差）",
+                      "selectedObject": "U",
+                      "params": {
+                        "preset": "rotated",
+                        "selectedRole": "U",
+                        "Lambda": "diag(9, 1)",
+                        "U": "45°正交旋转矩阵"
+                      },
+                      "observation": "X → Σ → U 找到正交新坐标轴 U，同时得到各主方向方差 Λ = diag(9,1)。"
+                    },
+                    "takeaway": "U 提供正交新坐标轴，Λ 记录每个主方向上的方差大小。"
+                  },
+                  {
+                    "id": "role-Z",
+                    "title": "XU = Z：用尺子量原数据",
+                    "narration": "看下面第二条路线：XU 等于 Z。拿着刚才找到的正交尺子 U 重新量原数据 X，得到的新坐标就是 Z。因为 U 是正交阵，每个点只换了读数，不会被拉长。",
+                    "seek": 0.75,
+                    "highlight": "Z = XU（新坐标下的数据）",
+                    "state": {
+                      "stepId": "role-Z",
+                      "progress": 0.75,
+                      "highlight": "Z = XU（新坐标下的数据）",
+                      "selectedObject": "Z",
+                      "params": {
+                        "preset": "rotated",
+                        "selectedRole": "Z",
+                        "inputPoint": "(3, 1)",
+                        "outputPoint": "(2.83, -1.41)"
+                      },
+                      "observation": "Z = XU 把 (3,1) 旋成 (2.83, -1.41)，到原点距离平方仍为 10。"
+                    },
+                    "takeaway": "换基投影用的是 Z = XU，只旋转坐标读数而不拉伸点云。"
+                  },
+                  {
+                    "id": "transfer-check",
+                    "title": "检验：原轴即主轴",
+                    "narration": "做一个检验：如果 Σ 已经是 diag(9, 1)，说明原坐标轴恰好就是主方向，所以 U 是单位矩阵 I。那点 (3, 1) 换完坐标后依然是 (3, 1)，绝不会变成 (27, 1)！",
+                    "seek": 1,
+                    "highlight": "检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)",
+                    "state": {
+                      "stepId": "transfer-check",
+                      "progress": 1,
+                      "highlight": "检验：Σ=diag(9,1), U=I ⇒ (3,1) 仍是 (3,1)",
+                      "selectedObject": "U",
+                      "params": {
+                        "preset": "aligned",
+                        "selectedRole": "U",
+                        "Sigma": "[[9,0],[0,1]]",
+                        "U": "I",
+                        "inputPoint": "(3, 1)",
+                        "outputPoint": "(3, 1)",
+                        "wrongSigmaPoint": "(27, 1)"
+                      },
+                      "observation": "当 Σ=diag(9,1)、U=I 时，xU = (3,1) 保持不变；若误乘 Σ 会错成 (27,1)。"
+                    },
+                    "takeaway": "原轴已是主方向时 U=I，点 (3,1) 仍是 (3,1)，这验证了 Σ 与 U 的角色彻底分开。"
+                  }
+                ]
+              },
+              "sources": [
+                {
+                  "ref": "vs-33333333333333333333333333333333",
+                  "label": "示例 · PCA 对象关系与 U=I 检验"
+                }
+              ],
+              "libVersions": {}
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -7,6 +7,7 @@ import {
   visualJson,
   visualLibraries,
   visualSourceRefs,
+  visualSteps,
   visualText,
   VISUAL_LIBRARY_VERSIONS,
 } from "./body";
@@ -49,17 +50,39 @@ export function buildRenderVisualTool(deps: VisualToolDeps): AgentTool {
     captureProgramResult,
     description:
       "Place one interactive explanation under this answer when coordinates, scales, or changing states matter. " +
-      "Define mount({ root, data, libs, viewport }). Use sourceRefs issued by read_pages or run_code in this turn. " +
+      "Define mount({ root, data, libs, viewport, initialState, reportState }). Use sourceRefs issued by read_pages or run_code in this turn. " +
       "data has one { ref, label, value } entry per sourceRefs item, in the same order. Read data[index].value. " +
       "A page value contains documentId, revision, from, to and text. Use `return` in run_code to publish a JSON value. " +
       "Compute factual values from reads, or return worked-example parameters and label the example. " +
-      "Keep numerical source values out of mount code. Wait for ready or precheck feedback, then finish the explanation.",
+      "Keep numerical source values out of mount code. Optionally include structured steps for guided walkthrough playback. " +
+      "Wait for ready or precheck feedback, then finish the explanation.",
     parameters: Type.Object({
       code: Type.String({ description: "JavaScript defining mount. Up to 32 KiB of UTF-8." }),
       libraries: Type.Array(Type.String({ description: "One of d3, three, katex." })),
       caption: Type.String({ description: "The title shown under the answer, in the reader's language." }),
       summary: Type.String({ description: "One or two sentences explaining what the graphic shows, in the reader's language." }),
       sourceRefs: Type.Array(Type.String({ description: "A host-issued visual source handle from this turn." })),
+      steps: Type.Optional(Type.Array(Type.Object({
+        id: Type.String({ description: "Unique identifier for this guided step." }),
+        title: Type.Optional(Type.String({ description: "Short label for the step." })),
+        narration: Type.String({ description: "Spoken or captioned explanation for this step." }),
+        seek: Type.Optional(Type.Number({ description: "Normalized visual progress in 0..1." })),
+        highlight: Type.Optional(Type.String({ description: "Object id or label highlighted in this step." })),
+        takeaway: Type.String({ description: "One-sentence observation the reader should verify at this step." }),
+        state: Type.Optional(Type.Object({
+          stepId: Type.Optional(Type.String()),
+          selectedObject: Type.Optional(Type.String()),
+          observation: Type.Optional(Type.String()),
+          progress: Type.Optional(Type.Number()),
+          highlight: Type.Optional(Type.String()),
+          params: Type.Optional(Type.Record(Type.String(), Type.Union([
+            Type.String(),
+            Type.Number(),
+            Type.Boolean(),
+            Type.Null(),
+          ]))),
+        }, { additionalProperties: false })),
+      }, { additionalProperties: false }), { description: "Optional ordered walkthrough steps synchronized with the graphic." })),
     }, { additionalProperties: false }),
     async execute(args, call) {
       if (!call) return { text: `This turn has no visual context. ${NO_VISUAL}`, receipt: null };
@@ -106,9 +129,19 @@ async function render(args: Record<string, unknown>, call: TurnToolCall, deps: V
   if (data.length === 0 || data.some((source) => source === undefined)) {
     return reject("Pass distinct host sourceRefs from this turn. Read the pages or return JSON with run_code first.");
   }
+  if (args.steps !== undefined && !visualSteps(args.steps)) {
+    return reject("steps must be a non-empty list of unique guided steps with id, narration, and takeaway.");
+  }
   const json = visualJson(data);
   if (json === null) return reject("The resolved data exceeds 16 KiB in UTF-8. Use run_code to return a smaller value.");
-  const spec: VisualSpec = { code: args.code, libraries: args.libraries, caption: args.caption, summary: args.summary, data: JSON.parse(json) };
+  const spec: VisualSpec = {
+    code: args.code,
+    libraries: args.libraries,
+    caption: args.caption,
+    summary: args.summary,
+    data: JSON.parse(json),
+    ...(args.steps !== undefined ? { steps: JSON.parse(JSON.stringify(args.steps)) } : {}),
+  };
   try {
     const check = await checkDraft(spec, deps.precheck ?? livePrecheck({ acquireSlot: reserveVisualPrecheck }), deps.budgetMs ?? PRECHECK_BUDGET_MS, call.signal);
     if (!check.ok) return reject(formatIssues(check.issues));
