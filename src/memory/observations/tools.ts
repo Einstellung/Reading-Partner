@@ -6,6 +6,13 @@
 import { Type } from "typebox";
 import type { AgentTool } from "../../legion/durable/contract";
 import type { ObservationAdapter } from "./adapter";
+import { formatConceptAnchor } from "./continuity";
+import {
+  blockingGuardrailIssues,
+  normalizeConceptAnchors,
+  validateObservationWrite,
+  warningGuardrailIssues,
+} from "./guardrails";
 import { anchorSiblings, buildAnchorIndex, mentionedIds, resolveReferences } from "./links";
 import {
   allEntries,
@@ -17,8 +24,13 @@ import {
 } from "./recall";
 import { coveredDays, transcriptAnchors, type TranscriptLine } from "./transcript";
 import {
+  MASTERY_EVIDENCE_LEVELS,
   OBSERVATION_TYPES,
+  PAPER_ANCHOR_FIELDS,
+  isMasteryEvidenceLevel,
   isObservationType,
+  type ConceptAnchor,
+  type MasteryEvidenceLevel,
   type Observation,
   type ObservationHit,
 } from "./types";
@@ -169,6 +181,11 @@ export interface ObservationToolOptions {
   // same descriptions, same write path. That is what the distillation tests and
   // any mount with no topic list behind it get.
   otherTopics?: () => Promise<readonly TopicObservations[]>;
+  // Explicit opt-in for callers without `messageLines` that already verified a
+  // reader message backs a `verified-transfer` write. Absent defaults to false
+  // so unverified live/marks passes record provisional progress instead of
+  // closing stuck points directly.
+  hasReaderEvidence?: boolean;
 }
 
 // How many neighbours one read prints per section. The widest body on one real
@@ -228,14 +245,25 @@ function describeEntry(
   const { resolved, dangling } = resolveReferences(e, unionById(all, others));
   const siblings = anchorSiblings(buildAnchorIndex(allEntries(all, others)), e);
   const foreign = where.get(e.id);
+  const metadata: string[] = [];
+  if (e.mastery) metadata.push(`mastery: ${e.mastery}`);
+  if (e.unverified) metadata.push(`unverified: ${e.unverified}`);
+  if (e.analogy) metadata.push(`analogy: ${e.analogy}`);
+  if (e.analogyBoundary) metadata.push(`analogy-boundary: ${e.analogyBoundary}`);
+  const anchorLines =
+    e.conceptAnchors && e.conceptAnchors.length > 0
+      ? ["", "Concept anchors:", ...e.conceptAnchors.map((a) => `- ${formatConceptAnchor(a)}`)]
+      : [];
   return [
     `id: ${e.id}`,
     ...(foreign ? [`topic: ${foreign} — another topic, not the one you are in`] : []),
     `type: ${e.type}`,
     `created: ${e.created}, updated: ${e.updated}`,
+    ...metadata,
     ...anchors,
     "",
     e.body || e.summary,
+    ...anchorLines,
     ...linkSection("Observations this one mentions:", resolved, "mentioned in the body above", where),
     // Named so the model stops chasing them: an id it can read is worth a
     // call, an id observation_read would answer "no observation" for is not.
@@ -254,6 +282,8 @@ function describeEntry(
 }
 
 const TYPE_LIST = OBSERVATION_TYPES.join(" | ");
+const MASTERY_LIST = MASTERY_EVIDENCE_LEVELS.join(" | ");
+const PAPER_ASPECT_LIST = PAPER_ANCHOR_FIELDS.join(" | ");
 
 export function buildObservationTools(adapter: ObservationAdapter, opts: ObservationToolOptions = {}): AgentTool[] {
   const lines = opts.messageLines ?? [];
@@ -460,7 +490,8 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
           ? " Every observation you create must cite its evidence: the annotationIds" +
             (anchors.length > 0 ? " and/or the messageIndices" : "") +
             " it came from."
-          : ""),
+          : "") +
+        " For understood-concept, set explicit `mastery` (only reader-backed verified-transfer closes a stuck-point; partial recall needs `unverified`). Pair every `analogy` with `analogyBoundary`, and distinguish local/projected vs global/total quantities.",
       parameters: Type.Object({
         action: Type.String({
           description: relations
@@ -523,6 +554,43 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
               ? "Full markdown body (required for create)."
               : "Full markdown body (required for create; replaces on update).",
           }),
+        ),
+        mastery: Type.Optional(
+          Type.String({
+            description: `Mastery level (required for understood-concept): ${MASTERY_LIST}.`,
+          }),
+        ),
+        unverified: Type.Optional(
+          Type.String({
+            description: 'What remains unverified (required for "reader-recalled-one-relation").',
+          }),
+        ),
+        analogy: Type.Optional(
+          Type.String({
+            description: "Effective analogy that clicked (requires analogyBoundary).",
+          }),
+        ),
+        analogyBoundary: Type.Optional(
+          Type.String({
+            description: "Validity boundary of `analogy` (required with analogy).",
+          }),
+        ),
+        conceptAnchors: Type.Optional(
+          Type.Array(
+            Type.Object({
+              kind: Type.String({ description: '"math" | "paper"' }),
+              symbol: Type.Optional(Type.String({ description: "math symbol (case-sensitive)" })),
+              object: Type.Optional(Type.String({ description: "math object" })),
+              role: Type.Optional(Type.String({ description: "math role" })),
+              aspect: Type.Optional(Type.String({ description: `paper: ${PAPER_ASPECT_LIST}` })),
+              label: Type.Optional(Type.String({ description: "paper label" })),
+              detail: Type.Optional(Type.String({ description: "paper detail" })),
+              source: Type.Optional(Type.String({ description: "page/section" })),
+            }),
+            {
+              description: "Optional book-scoped math/paper role anchors.",
+            },
+          ),
         ),
         annotationIds: Type.Optional(Type.Array(Type.String(), { description: "Evidence: annotation ids this observation came from." })),
         // Bounded by the schema so an out-of-range or invented line is refused
@@ -621,6 +689,29 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
           }
         };
 
+        const parseMastery = (raw: unknown): MasteryEvidenceLevel | undefined => {
+          if (raw === undefined) return undefined;
+          const v = String(raw).trim();
+          if (!v) return undefined;
+          if (!isMasteryEvidenceLevel(v)) {
+            throw new Error(`mastery must be one of: ${MASTERY_LIST}`);
+          }
+          return v;
+        };
+        const parseOptionalText = (raw: unknown): string | undefined =>
+          raw === undefined ? undefined : String(raw).trim();
+        const parseConceptAnchors = (raw: unknown): ConceptAnchor[] | undefined => {
+          if (raw === undefined) return undefined;
+          const parsed = normalizeConceptAnchors(raw);
+          if (parsed.error) throw new Error(parsed.error);
+          return parsed.anchors;
+        };
+
+        const hasReaderEvidence =
+          lines.length > 0
+            ? Boolean(indices?.some((i) => lines[i - 1]?.role === "user"))
+            : opts.hasReaderEvidence === true;
+
         if (action === "create") {
           // Not a gate rejection: nothing was handed in to resolve. The gate
           // counts ids that name nothing, and this call named none.
@@ -636,11 +727,31 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
           const summary = String(args.summary ?? "").trim();
           const body = String(args.body ?? "").trim();
           if (!summary || !body) throw new Error("create requires summary and body");
+          const mastery = parseMastery(args.mastery);
+          const unverified = parseOptionalText(args.unverified);
+          const analogy = parseOptionalText(args.analogy);
+          const analogyBoundary = parseOptionalText(args.analogyBoundary);
+          const conceptAnchors = parseConceptAnchors(args.conceptAnchors);
           // Read before anything is written: an observation created and only
           // then found to name a statement that is not there would be on disk
           // with the edge it declared missing, and nothing afterwards says so.
           const relation = relations ? readRelation(relations, args) : undefined;
           await gate(`${summary}\n${body}`);
+          const issues = validateObservationWrite({
+            type,
+            summary,
+            body,
+            mastery,
+            unverified,
+            analogy,
+            analogyBoundary,
+            hasReaderEvidence,
+          });
+          const errors = blockingGuardrailIssues(issues);
+          if (errors.length > 0) {
+            throw new Error(errors.map((i) => i.message).join(" "));
+          }
+          const warnings = warningGuardrailIssues(issues);
           const entry = await adapter.retain({
             type,
             summary,
@@ -648,6 +759,11 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             anchors: evidence,
             ...(opts.bookId ? { bookId: opts.bookId } : {}),
             ...(observed ? { observed } : {}),
+            ...(mastery ? { mastery } : {}),
+            ...(unverified ? { unverified } : {}),
+            ...(analogy ? { analogy } : {}),
+            ...(analogyBoundary ? { analogyBoundary } : {}),
+            ...(conceptAnchors && conceptAnchors.length > 0 ? { conceptAnchors } : {}),
           });
           if (relations && relation && relation.kind !== "new") {
             if (relation.kind === "predicted-by") {
@@ -657,8 +773,10 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             }
           }
           opts.onWrite?.("create", relation?.kind);
+          const warningTail =
+            warnings.length > 0 ? `\n${warnings.map((w) => w.message).join("\n")}` : "";
           return {
-            text: `Created ${entry.id}.`,
+            text: `Created ${entry.id}.${warningTail}`,
             receipt: {
               label: t("chat.observations.wroteReceipt"),
               summary: entry.summary,
@@ -668,13 +786,24 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
         }
 
         if (relations && action === "same-as") {
-          // Refused rather than ignored: a model that passed a body meant to
-          // change what the observation says, and silently keeping the old text
-          // would leave it believing it had said something it did not.
-          if (args.summary !== undefined || args.body !== undefined || args.type !== undefined) {
+          // Refused rather than ignored: a model that passed text or metadata
+          // meant to change what the observation says or record new progress,
+          // and silently keeping the old record would leave it believing it had
+          // saved the new analogy, boundary, mastery, or anchors.
+          if (
+            args.summary !== undefined ||
+            args.body !== undefined ||
+            args.type !== undefined ||
+            args.mastery !== undefined ||
+            args.unverified !== undefined ||
+            args.analogy !== undefined ||
+            args.analogyBoundary !== undefined ||
+            args.conceptAnchors !== undefined
+          ) {
             throw new Error(
-              "same-as adds evidence to an observation that already says this; it never " +
-                'rewrites it. Drop summary/body/type, or create a new observation with relation "new".',
+              "same-as only adds evidence to an observation that already says this; it never " +
+                "modifies summary/body/type/mastery/unverified/analogy/analogyBoundary/conceptAnchors. " +
+                'Drop those fields, or create a new observation with relation "new" to record new progress, analogies, or anchors.',
             );
           }
           const target = pickIndex(relations.observations, args.observation, "observation");
@@ -719,9 +848,37 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
         }
 
         if (!relations && action === "update") {
+          const foreign = await otherTopicOwner(id);
+          if (foreign) return { text: notYours(id, foreign), receipt: null };
           const type = args.type === undefined ? undefined : String(args.type);
           if (type !== undefined && !isObservationType(type)) {
             throw new Error(`type must be one of: ${TYPE_LIST}`);
+          }
+          const mastery = parseMastery(args.mastery);
+          const unverified = parseOptionalText(args.unverified);
+          const analogy = parseOptionalText(args.analogy);
+          const analogyBoundary = parseOptionalText(args.analogyBoundary);
+          const conceptAnchors = parseConceptAnchors(args.conceptAnchors);
+          const existing = (await adapter.listObservations()).find((e) => e.id === id);
+          let warnings: ReturnType<typeof warningGuardrailIssues> = [];
+          if (existing) {
+            const issues = validateObservationWrite({
+              type: type ?? existing.type,
+              previousType: existing.type,
+              summary: args.summary === undefined ? existing.summary : String(args.summary).trim(),
+              body: args.body === undefined ? existing.body : String(args.body).trim(),
+              mastery: mastery ?? existing.mastery,
+              unverified: unverified !== undefined ? unverified : existing.unverified,
+              analogy: analogy !== undefined ? analogy : existing.analogy,
+              analogyBoundary:
+                analogyBoundary !== undefined ? analogyBoundary : existing.analogyBoundary,
+              hasReaderEvidence,
+            });
+            const errors = blockingGuardrailIssues(issues);
+            if (errors.length > 0) {
+              throw new Error(errors.map((i) => i.message).join(" "));
+            }
+            warnings = warningGuardrailIssues(issues);
           }
           const entry = await adapter.correct(id, {
             type,
@@ -729,17 +886,23 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             body: args.body === undefined ? undefined : String(args.body),
             anchors: evidence,
             ...(observed ? { observed } : {}),
+            ...(mastery !== undefined ? { mastery } : {}),
+            ...(unverified !== undefined ? { unverified } : {}),
+            ...(analogy !== undefined ? { analogy } : {}),
+            ...(analogyBoundary !== undefined ? { analogyBoundary } : {}),
+            ...(conceptAnchors !== undefined ? { conceptAnchors } : {}),
           });
           if (!entry) {
-            const foreign = await otherTopicOwner(id);
             return {
-              text: foreign ? notYours(id, foreign) : `No observation with id "${id}".`,
+              text: `No observation with id "${id}".`,
               receipt: null,
             };
           }
           opts.onWrite?.("update");
+          const warningTail =
+            warnings.length > 0 ? `\n${warnings.map((w) => w.message).join("\n")}` : "";
           return {
-            text: `Updated ${entry.id}.`,
+            text: `Updated ${entry.id}.${warningTail}`,
             receipt: {
               label: t("chat.observations.updatedReceipt"),
               summary: entry.summary,

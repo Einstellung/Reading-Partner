@@ -372,6 +372,15 @@ export class ObservationFileStore {
       anchors: cleaned.anchors,
       ...(input.bookId ? { bookId: input.bookId } : {}),
       ...(input.topic ? { topic: input.topic } : {}),
+      ...(input.mastery ? { mastery: input.mastery } : {}),
+      ...(input.unverified?.trim() ? { unverified: oneLine(input.unverified) } : {}),
+      ...(input.analogy?.trim() ? { analogy: oneLine(input.analogy) } : {}),
+      ...(input.analogyBoundary?.trim()
+        ? { analogyBoundary: oneLine(input.analogyBoundary) }
+        : {}),
+      ...(input.conceptAnchors && input.conceptAnchors.length > 0
+        ? { conceptAnchors: input.conceptAnchors }
+        : {}),
     };
     await this.fs.write(this.entryPath(entry.id), serializeObservation(entry));
     await this.rebuildIndex();
@@ -397,8 +406,26 @@ export class ObservationFileStore {
       patch.body !== undefined ? patch.body.trim() : "",
       patch.anchors !== undefined ? normalizeAnchors(patch.anchors) : prev.anchors,
     );
+    const nextMastery = patch.mastery ?? prev.mastery;
+    const nextMasteryUnknown = patch.mastery !== undefined ? undefined : prev.masteryUnknown;
+    const nextUnverified =
+      patch.unverified !== undefined ? oneLine(patch.unverified) : prev.unverified;
+    const nextAnalogy = patch.analogy !== undefined ? oneLine(patch.analogy) : prev.analogy;
+    const nextAnalogyBoundary =
+      patch.analogyBoundary !== undefined ? oneLine(patch.analogyBoundary) : prev.analogyBoundary;
+    const nextConceptAnchors =
+      patch.conceptAnchors !== undefined ? patch.conceptAnchors : prev.conceptAnchors;
+    const {
+      mastery: _m,
+      masteryUnknown: _mu,
+      unverified: _u,
+      analogy: _a,
+      analogyBoundary: _ab,
+      conceptAnchors: _ca,
+      ...base
+    } = prev;
     const entry: Observation = {
-      ...prev,
+      ...base,
       type: patch.type ?? prev.type,
       summary: patch.summary !== undefined ? oneLine(patch.summary) : prev.summary,
       body: patch.body !== undefined ? cleaned.body : prev.body,
@@ -406,6 +433,14 @@ export class ObservationFileStore {
       // Filled in when the entry predates the field; never overwritten, because
       // the session correcting an observation is not always the one it is about.
       ...(prev.bookId ?? patch.bookId ? { bookId: prev.bookId ?? patch.bookId } : {}),
+      ...(nextMastery ? { mastery: nextMastery } : {}),
+      ...(nextMasteryUnknown ? { masteryUnknown: nextMasteryUnknown } : {}),
+      ...(nextUnverified ? { unverified: nextUnverified } : {}),
+      ...(nextAnalogy ? { analogy: nextAnalogy } : {}),
+      ...(nextAnalogyBoundary ? { analogyBoundary: nextAnalogyBoundary } : {}),
+      ...(nextConceptAnchors && nextConceptAnchors.length > 0
+        ? { conceptAnchors: nextConceptAnchors }
+        : {}),
       updated:
         patch.observed === undefined ? isoDate(this.now()) : laterDay(prev.updated, patch.observed.last),
     };

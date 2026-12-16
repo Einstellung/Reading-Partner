@@ -88,11 +88,11 @@ export function observationPromptSection(snapshot: string, hasTools: boolean): s
   if (snapshot || hasTools) {
     if (lines.length > 0) lines.push("");
     lines.push(
-      "When you are about to explain something an observation says this reader got",
-      "stuck on, change the angle, not the wording: go down to the mechanism — what",
-      "produces what, what reads what — and start from something they already have.",
-      "The same paragraph reworded is not a second explanation. Where an observation",
-      "records what worked for them or what did not, follow it.",
+      "On a recorded stuck point, match your move to the gap instead of rewording:",
+      "keep the same example if arithmetic/steps broke; lower the dimensionality or",
+      "switch analogy if the representation itself is opaque; test their hypothesis",
+      "directly if they propose a wrong rule; when stuck again, name the hidden",
+      "premise first. Reuse any working analogy within its stated validity boundary.",
     );
   }
   if (hasTools) {

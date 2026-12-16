@@ -221,6 +221,7 @@ test("distillation writes the evolution as a new observation and deletes what wa
               action: "create",
               relation: "new",
               type: "understood-concept",
+              mastery: "verified-transfer",
               summary: "Worked out why attention is quadratic",
               body: `Resolved on 2026-07-17 what ${stuck.id} was stuck on.`,
               messageIndices: [1],

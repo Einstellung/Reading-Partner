@@ -18,11 +18,22 @@
 // selecting of its own: what comes back is reading/lecture/stuck.ts's judgement
 // and is not changed here.
 
+import {
+  DEFAULT_ANALOGY_CAP,
+  DEFAULT_ANCHOR_CAP,
+  DEFAULT_CONTINUITY_CHAR_BUDGET,
+  conceptAnchorsForBook,
+  effectiveAnalogiesForBook,
+  formatConceptAnchor,
+  provisionalProgressByStuckId,
+  relevantBookObservations,
+} from "../observations/continuity";
 import { mentionedIds } from "../observations/links";
 import { openStuckPoints } from "../observations/open-stuck";
 import { observationPromptSection } from "../observations/select";
 import type { Observation } from "../observations/types";
 import { coveredObservationIds } from "../statements/links";
+import { formatStatementLine } from "../statements/section";
 import type { Statement } from "../statements/types";
 
 export interface MemorySectionInput {
@@ -67,14 +78,22 @@ export function memorySectionWithIds(input: MemorySectionInput): MemorySectionRe
   const profile = profileBlock(input.statements);
   const open = anchor ? openBlock(anchor.observations, anchor.bookId) : EMPTY_BLOCK;
   const snapshot = anchor ? dropCoveredObservations(anchor.observationSnapshot, covered) : "";
+  const snapIds = snapshotIds(snapshot);
+  const activeIds = new Set<string>([...open.ids, ...snapIds]);
+  const continuity = anchor
+    ? continuityBlock(anchor.observations, anchor.bookId, activeIds)
+    : EMPTY_BLOCK;
   const blocks = [
     profile.text,
     open.text,
+    continuity.text,
     observationPromptSection(snapshot, input.hasObservationTools),
   ];
+  const openSet = new Set(open.ids);
+  const continuityOnlyIds = continuity.ids.filter((id) => !openSet.has(id));
   return {
     text: blocks.filter((b) => b !== "").join("\n\n"),
-    shown: [...profile.ids, ...open.ids, ...snapshotIds(snapshot)],
+    shown: [...profile.ids, ...open.ids, ...continuityOnlyIds, ...snapIds],
   };
 }
 
@@ -120,7 +139,7 @@ function profileBlock(statements: readonly Statement[]): Block {
     text: [
       "What is known about this reader — what they have said about themselves first,",
       "then what has been concluded from how they read:",
-      ...ordered.map((s) => `- ${s.text.trim()} (id ${s.id})`),
+      ...ordered.map(formatStatementLine),
       "",
       "Pitch your explanations to these: match the depth to the background they state,",
       "explain things the way they have asked to have them explained, and connect to an",
@@ -135,17 +154,89 @@ function profileBlock(statements: readonly Statement[]): Block {
 function openBlock(observations: readonly Observation[], bookId: string): Block {
   const open = openStuckPoints(observations, bookId);
   if (open.length === 0) return EMPTY_BLOCK;
+  const progress = provisionalProgressByStuckId(observations, bookId);
+  const lines = open.map((o) => {
+    const p = progress.get(o.id);
+    if (!p) return `- ${o.summary.trim()} (id ${o.id})`;
+    const parts = [p.mastery, p.summary];
+    if (p.unverified) parts.push(`unverified: ${p.unverified}`);
+    return `- ${o.summary.trim()} (id ${o.id}) [provisional: ${parts.join("; ")}]`;
+  });
   const text = [
     "Still open in this book — stuck points nothing has recorded this reader getting",
     "past yet:",
-    ...open.map((o) => `- ${o.summary.trim()} (id ${o.id})`),
+    ...lines,
     "",
-    "One of these closes on evidence from the reader — they answer it, they say it",
-    "back, they say they have it — and not on your having explained it again. Some of",
-    "them are stale for that reason, so check where they are before re-explaining one",
-    "rather than opening with the same ground twice.",
+    "Mastery closes ONLY on verified-transfer (applied on a new case), never on",
+    'explained-to-reader or reader-said-understood ("懂了" / formula parroting).',
+    "Record reader-recalled-one-relation as provisional with `unverified`, and check",
+    "where they are before re-explaining an open point.",
   ].join("\n");
   return { text, ids: open.map((o) => o.id) };
+}
+
+// Cross-thread continuity for the book in hand: tightly capped to observations
+// relevant to this turn (open stuck points, their provisional progress, or the
+// turn's retrieved snapshot) and bounded by DEFAULT_CONTINUITY_CHAR_BUDGET so
+// continuity never bloats the prompt with unrelated anchors.
+function continuityBlock(
+  observations: readonly Observation[],
+  bookId: string,
+  activeIds: ReadonlySet<string>,
+): Block {
+  const relevant = relevantBookObservations(observations, bookId, activeIds);
+  if (relevant.length === 0) return EMPTY_BLOCK;
+  const analogies = effectiveAnalogiesForBook(relevant, bookId, DEFAULT_ANALOGY_CAP);
+  const anchors = conceptAnchorsForBook(relevant, bookId, DEFAULT_ANCHOR_CAP);
+  if (analogies.length === 0 && anchors.length === 0) return EMPTY_BLOCK;
+
+  const lines: string[] = [];
+  const ids: string[] = [];
+  const seenIds = new Set<string>();
+  let used = 0;
+  const pushLine = (line: string, obsId?: string): boolean => {
+    const cost = line.length + 1;
+    if (lines.length > 0 && used + cost > DEFAULT_CONTINUITY_CHAR_BUDGET) return false;
+    lines.push(line);
+    used += cost;
+    if (obsId && !seenIds.has(obsId)) {
+      seenIds.add(obsId);
+      ids.push(obsId);
+    }
+    return true;
+  };
+
+  if (analogies.length > 0) {
+    const head = "Working analogies (keep each boundary intact):";
+    const first = `- ${analogies[0].analogy} | Boundary: ${analogies[0].boundary} (id ${analogies[0].observationId})`;
+    if (used + head.length + first.length + 2 <= DEFAULT_CONTINUITY_CHAR_BUDGET) {
+      pushLine(head);
+      for (const a of analogies) {
+        if (!pushLine(`- ${a.analogy} | Boundary: ${a.boundary} (id ${a.observationId})`, a.observationId)) {
+          break;
+        }
+      }
+    }
+  }
+  if (anchors.length > 0) {
+    const head = "Key concept/symbol roles (this book):";
+    const first = `- ${formatConceptAnchor(anchors[0].anchor)} (id ${anchors[0].observationId})`;
+    const sepCost = lines.length > 0 ? 1 : 0;
+    if (used + sepCost + head.length + first.length + 2 <= DEFAULT_CONTINUITY_CHAR_BUDGET) {
+      if (lines.length > 0) {
+        lines.push("");
+        used += 1;
+      }
+      pushLine(head);
+      for (const item of anchors) {
+        if (!pushLine(`- ${formatConceptAnchor(item.anchor)} (id ${item.observationId})`, item.observationId)) {
+          break;
+        }
+      }
+    }
+  }
+  if (ids.length === 0) return EMPTY_BLOCK;
+  return { text: lines.join("\n"), ids };
 }
 
 // The ids of the entries left in a snapshot. Read off the printed text rather

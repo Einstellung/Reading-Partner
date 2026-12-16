@@ -1,15 +1,55 @@
 // Public surface of the per-topic AI observations module (docs/02 part 2, M8).
 
 export type {
+  ConceptAnchor,
   EvidenceAnchors,
+  MasteryEvidenceLevel,
+  MathSymbolAnchor,
   Observation,
   ObservationHit,
   ObservationIndexEntry,
   ObservationPatch,
   ObservationType,
+  PaperAnchorField,
+  PaperElementAnchor,
   RetainInput,
 } from "./observations/types";
-export { OBSERVATION_TYPES, isObservationType } from "./observations/types";
+export {
+  MASTERY_EVIDENCE_LEVELS,
+  OBSERVATION_TYPES,
+  PAPER_ANCHOR_FIELDS,
+  closesStuckPoint,
+  isMasteryEvidenceLevel,
+  isObservationType,
+  isPaperAnchorField,
+} from "./observations/types";
+export {
+  DEFAULT_ANALOGY_CAP,
+  DEFAULT_ANCHOR_CAP,
+  DEFAULT_CONTINUITY_CHAR_BUDGET,
+  conceptAnchorsForBook,
+  effectiveAnalogiesForBook,
+  formatConceptAnchor,
+  provisionalProgressByStuckId,
+  relevantBookObservations,
+  type BookConceptAnchor,
+  type EffectiveAnalogy,
+  type ProvisionalProgress,
+} from "./observations/continuity";
+export {
+  blockingGuardrailIssues,
+  checkTextSemanticGuardrails,
+  isWeakMasteryLevel,
+  normalizeConceptAnchors,
+  validateObservationWrite,
+  validateStatementWrite,
+  warningGuardrailIssues,
+  type GuardrailIssue,
+  type GuardrailIssueCode,
+  type GuardrailSeverity,
+  type ObservationGuardrailInput,
+  type StatementGuardrailInput,
+} from "./observations/guardrails";
 export {
   isoDate,
   localDate,
@@ -205,7 +245,7 @@ export {
   type ReaderMessage,
   type StatementToolContext,
 } from "./statements/tools";
-export { readerStatementSection } from "./statements/section";
+export { formatStatementLine, readerStatementSection } from "./statements/section";
 export {
   dropCoveredObservations,
   memorySection,

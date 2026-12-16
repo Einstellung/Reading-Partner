@@ -15,8 +15,11 @@
 
 import { parseRecordIds } from "../../platform/app/record-lines";
 import { oneLine } from "../../platform/std/text";
+import { normalizeConceptAnchors } from "./guardrails";
 import {
+  isMasteryEvidenceLevel,
   isObservationType,
+  type ConceptAnchor,
   type Observation,
   type ObservationIndexEntry,
 } from "./types";
@@ -82,6 +85,11 @@ const KNOWN_KEYS = new Set([
   "topic",
   "annotations",
   "messages",
+  "mastery",
+  "unverified",
+  "analogy",
+  "analogy-boundary",
+  "concept-anchors",
 ]);
 
 // Unknown pairs, sorted by key and appended after the known lines. Two
@@ -110,6 +118,26 @@ function extraLines(extra: Observation["extra"]): string[] {
     .map(([key, value]) => (value === "" ? `${key}:` : `${key}: ${value}`));
 }
 
+function serializeConceptAnchors(anchors?: readonly ConceptAnchor[]): string {
+  if (!anchors || anchors.length === 0) return "";
+  const normalized = normalizeConceptAnchors(anchors);
+  if (normalized.error || normalized.anchors.length === 0) return "";
+  return JSON.stringify(normalized.anchors);
+}
+
+function parseConceptAnchors(raw: string): ConceptAnchor[] | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    const normalized = normalizeConceptAnchors(parsed);
+    if (normalized.error || normalized.anchors.length === 0) return undefined;
+    return normalized.anchors;
+  } catch {
+    return undefined;
+  }
+}
+
 export function serializeObservation(entry: Observation): string {
   const lines = [
     line("id", entry.id),
@@ -121,6 +149,11 @@ export function serializeObservation(entry: Observation): string {
     line("topic", entry.topic ?? ""),
     line("annotations", entry.anchors.annotationIds.join(", ")),
     line("messages", entry.anchors.messageIds.join(", ")),
+    line("mastery", entry.mastery ?? entry.masteryUnknown ?? ""),
+    line("unverified", entry.unverified ? oneLine(entry.unverified) : ""),
+    line("analogy", entry.analogy ? oneLine(entry.analogy) : ""),
+    line("analogy-boundary", entry.analogyBoundary ? oneLine(entry.analogyBoundary) : ""),
+    line("concept-anchors", serializeConceptAnchors(entry.conceptAnchors)),
   ].filter((l): l is string => l !== null);
   lines.push(...extraLines(entry.extra));
   return `---\n${lines.join("\n")}\n---\n\n${entry.body.trim()}\n`;
@@ -147,6 +180,13 @@ export function parseObservation(text: string): Observation | null {
   if (!id || !isObservationType(type)) return null;
   const bookId = fields.get("book") ?? "";
   const topic = fields.get("topic") ?? "";
+  const rawMastery = fields.get("mastery") ?? "";
+  const mastery = isMasteryEvidenceLevel(rawMastery) ? rawMastery : undefined;
+  const masteryUnknown = rawMastery !== "" && mastery === undefined ? rawMastery : undefined;
+  const unverified = fields.get("unverified") ?? "";
+  const analogy = fields.get("analogy") ?? "";
+  const analogyBoundary = fields.get("analogy-boundary") ?? "";
+  const conceptAnchors = parseConceptAnchors(fields.get("concept-anchors") ?? "");
   // A key repeated in the file was already last-one-wins for the known fields
   // (Map.set), and stays that way here: the Map carries one entry per key, so a
   // duplicate unknown key comes back as one pair with the last value.
@@ -160,6 +200,12 @@ export function parseObservation(text: string): Observation | null {
     // and "" would have to be special-cased at every asking.
     ...(bookId ? { bookId } : {}),
     ...(topic ? { topic } : {}),
+    ...(mastery ? { mastery } : {}),
+    ...(masteryUnknown ? { masteryUnknown } : {}),
+    ...(unverified ? { unverified } : {}),
+    ...(analogy ? { analogy } : {}),
+    ...(analogyBoundary ? { analogyBoundary } : {}),
+    ...(conceptAnchors ? { conceptAnchors } : {}),
     body: text.slice(m[0].length).trim(),
     created: fields.get("created") ?? "",
     updated: fields.get("updated") ?? "",

@@ -26,11 +26,20 @@ export function standingStatements(statements: readonly Statement[], kind: State
   return [...live.filter((s) => s.author === "reader"), ...live.filter((s) => s.author !== "reader")];
 }
 
+export function formatStatementLine(s: Statement): string {
+  const tags: string[] = [];
+  if (s.mastery) tags.push(`mastery: ${s.mastery}`);
+  if (s.unverified?.trim()) tags.push(`unverified: ${s.unverified.trim()}`);
+  if (s.boundary?.trim()) tags.push(`boundary: ${s.boundary.trim()}`);
+  const meta = tags.length > 0 ? ` [${tags.join("; ")}]` : "";
+  return `- ${s.text.trim()}${meta} (id ${s.id})`;
+}
+
 function block(heading: readonly string[], statements: readonly Statement[]): string[] {
   if (statements.length === 0) return [];
   // Every line carries its id so the model can name one when it acts on it, and
   // so the reader can be told which line to argue with.
-  return [...heading, ...statements.map((s) => `- ${s.text.trim()} (id ${s.id})`)];
+  return [...heading, ...statements.map(formatStatementLine)];
 }
 
 /**

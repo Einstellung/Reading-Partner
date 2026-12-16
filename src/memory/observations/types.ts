@@ -27,6 +27,81 @@ export function isObservationType(v: string): v is ObservationType {
   return (OBSERVATION_TYPES as readonly string[]).includes(v);
 }
 
+// How strong the evidence of understanding actually is (backported from retell
+// examiner rigor into ordinary reading memory):
+// - explained-to-reader: the AI explained it; never mastery evidence.
+// - reader-said-understood: the reader said "懂了" / "got it" or parroted a
+//   formula form; never sufficient to close a stuck point as mastered.
+// - reader-recalled-one-relation: the reader explained one relation in their
+//   own words — provisional/partial progress; keep unverified gaps recorded.
+// - verified-transfer: the reader applied the idea accurately on a new example
+//   or case — sufficient to close a stuck point.
+export const MASTERY_EVIDENCE_LEVELS = [
+  "explained-to-reader",
+  "reader-said-understood",
+  "reader-recalled-one-relation",
+  "verified-transfer",
+] as const;
+
+export type MasteryEvidenceLevel = (typeof MASTERY_EVIDENCE_LEVELS)[number];
+
+export function isMasteryEvidenceLevel(v: string): v is MasteryEvidenceLevel {
+  return (MASTERY_EVIDENCE_LEVELS as readonly string[]).includes(v);
+}
+
+// Whether an understood-concept observation carries strong enough mastery
+// evidence to close a stuck point.
+// - Explicit `verified-transfer` closes.
+// - Explicit weaker/partial levels (`explained-to-reader`,
+//   `reader-said-understood`, `reader-recalled-one-relation`) NEVER close.
+// - Unrecognized `mastery:` frontmatter values (`masteryUnknown`) NEVER close.
+// - Absent `mastery` (no `mastery:` key at all) is accepted ONLY as historical
+//   read-compat for legacy files written before mastery grading existed; new
+//   writes through observation_update must specify `mastery` explicitly.
+export function closesStuckPoint(
+  input?: MasteryEvidenceLevel | Pick<Observation, "mastery" | "masteryUnknown">,
+): boolean {
+  if (typeof input === "string") return input === "verified-transfer";
+  if (input === undefined) return true;
+  if (input.mastery !== undefined) return input.mastery === "verified-transfer";
+  if (input.masteryUnknown !== undefined) return false;
+  return true;
+}
+
+// Book-scoped structured concept/symbol/paper role anchors so adjacent pages
+// and threads keep a consistent mental map of who does what.
+export const PAPER_ANCHOR_FIELDS = [
+  "problem",
+  "assumption",
+  "method",
+  "evidence",
+  "limitation",
+] as const;
+
+export type PaperAnchorField = (typeof PAPER_ANCHOR_FIELDS)[number];
+
+export function isPaperAnchorField(v: string): v is PaperAnchorField {
+  return (PAPER_ANCHOR_FIELDS as readonly string[]).includes(v);
+}
+
+export interface MathSymbolAnchor {
+  kind: "math";
+  symbol: string;
+  object: string;
+  role: string;
+  source?: string;
+}
+
+export interface PaperElementAnchor {
+  kind: "paper";
+  aspect: PaperAnchorField;
+  label: string;
+  detail: string;
+  source?: string;
+}
+
+export type ConceptAnchor = MathSymbolAnchor | PaperElementAnchor;
+
 // Evidence anchors: an observation points back to its sources — annotation ids
 // and/or message anchors — so it can be traced to the original marks and
 // conversation turns. A message anchor is "<messageId>@<threadId>:<ts>", or
@@ -78,6 +153,22 @@ export interface Observation {
   // Optional because the field is younger than the files. Everything written
   // through the adapter carries it; entries older than the field have none.
   topic?: string;
+  // Mastery evidence level for understanding / progress observations. Absent on
+  // older files and on observations where mastery grading does not apply.
+  mastery?: MasteryEvidenceLevel;
+  // Raw unrecognized `mastery:` value from a file written by a newer/corrupted
+  // build. Preserved on rewrite and never treated as legacy closing-eligible.
+  masteryUnknown?: string;
+  // What remains unverified when progress is partial or provisional.
+  unverified?: string;
+  // An analogy or intuition that clicked for this reader (e.g. 1D dual-ruler),
+  // always paired with `analogyBoundary` so later turns do not over-generalize.
+  analogy?: string;
+  // Explicit validity boundary of `analogy` (where the intuition stops applying).
+  analogyBoundary?: string;
+  // Book-scoped key symbol/object/paper role anchors recorded during reading so
+  // adjacent pages and threads reconnect seamlessly.
+  conceptAnchors?: ConceptAnchor[];
   // Frontmatter pairs this build has no field for, kept so it can write them
   // back out (files.ts). Opaque above the file format: nothing reads a value
   // here, and the store carries it through an update only because it spreads
@@ -121,6 +212,11 @@ export interface RetainInput {
   // Stamped by the adapter from the topic it is mounted on, never asked of the
   // model. Same rule as bookId above.
   topic?: string;
+  mastery?: MasteryEvidenceLevel;
+  unverified?: string;
+  analogy?: string;
+  analogyBoundary?: string;
+  conceptAnchors?: ConceptAnchor[];
 }
 
 // A correction patch; every field optional, anchors replace when given.
@@ -133,6 +229,11 @@ export interface ObservationPatch {
   // The days this correction's evidence covers. `updated` moves to its last day
   // rather than to today; see ObservationFileStore.update.
   observed?: EvidenceDates;
+  mastery?: MasteryEvidenceLevel;
+  unverified?: string;
+  analogy?: string;
+  analogyBoundary?: string;
+  conceptAnchors?: ConceptAnchor[];
 }
 
 export interface ObservationHit {

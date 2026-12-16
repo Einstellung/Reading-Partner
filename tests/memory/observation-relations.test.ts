@@ -247,6 +247,8 @@ test("an id in the body that does name an observation goes through", async () =>
   await again.execute({
     action: "create",
     type: "understood-concept",
+    mastery: "reader-recalled-one-relation",
+    unverified: "transfer on a fresh example",
     summary: "Worked out the key/query split",
     body: `Answers ${first.id} on 2026-07-17.`,
     relation: "new",

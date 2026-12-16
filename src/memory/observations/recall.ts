@@ -20,6 +20,7 @@
 
 import { bm25Search } from "../../fulltext/bm25";
 import { FULLTEXT_VERSION, type SearchDoc } from "../../fulltext/types";
+import { formatConceptAnchor } from "./continuity";
 import type { Observation, ObservationHit } from "./types";
 
 // One topic's observations, named. The name is not decoration: an unqualified
@@ -52,6 +53,17 @@ export const CROSS_RECALL_LIMIT = 3;
 // unlikely at today's 143 (about one chance in 400,000) and zero times so far,
 // but a map keyed by id would answer that case by dropping a hit, and a list
 // spanning topics is the first list wide enough for it to matter.
+function searchableText(e: Observation): string {
+  const parts = [e.summary, e.body];
+  if (e.analogy) parts.push(`Analogy: ${e.analogy}`);
+  if (e.analogyBoundary) parts.push(`Boundary: ${e.analogyBoundary}`);
+  if (e.unverified) parts.push(`Unverified: ${e.unverified}`);
+  if (e.conceptAnchors && e.conceptAnchors.length > 0) {
+    parts.push(...e.conceptAnchors.map(formatConceptAnchor));
+  }
+  return parts.join("\n");
+}
+
 function rank(
   entries: readonly Observation[],
   query: string,
@@ -62,7 +74,7 @@ function rank(
     fulltext: {
       version: FULLTEXT_VERSION,
       status: "ok",
-      pages: [`${e.summary}\n${e.body}`],
+      pages: [searchableText(e)],
       outline: [],
     },
   }));
