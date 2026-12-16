@@ -58,9 +58,8 @@ test("the files the app writes are classified by what they hold", () => {
   // device comes back from the other unless its tombstone travels and unions.
   expect(strategyFor("observations/deleted-observations.jsonl")).toBe("records");
   expect(strategyFor("statements.json")).toBe("records");
-  // Named for the device that writes it, so its row matches a pattern rather
-  // than a fixed name.
-  expect(strategyFor("memory-usage-device1.jsonl")).toBe("records");
+  // Local-only diagnostic log: out of sync range, so no merge strategy row.
+  expect(strategyFor("memory-usage-device1.jsonl")).toBe("opaque");
   expect(strategyFor("settings.json")).toBe("fields");
   // One device writes each of these and nobody else touches it, so there is
   // nothing to merge; a crossing pair leaves a conflict copy nobody reads.
@@ -412,17 +411,10 @@ test("two devices growing different statements keep both, with no conflict copy"
   expect(out.contested).toBe(false);
 });
 
-// The same append on ONE statement from both sides. A record is atomic under
-// this strategy, so there is no union of the two evidence lists: one whole
-// version of the record wins, chosen by content so both devices choose the
-// same one, and the loser goes to the journal. The append that lost is
-// recoverable from sync-trash and is not in the file.
-//
-// This is the accepted cost of a whole-record merge, not an oversight. The
-// alternative — merging the arrays field by field — would have to hold for
-// every field of every record file, and `text` is a field where blending two
-// versions produces a sentence neither device wrote.
-test("one statement appended to from both sides keeps one version and journals the other", () => {
+// The same append on ONE statement from both sides. Evidence and contradictions
+// are append-only sets, so both sides' additions union deterministically without
+// dropping either side or marking the record contested.
+test("one statement appended to from both sides unions evidence deterministically", () => {
   const base = statements(statement("s-1", ["m-a"]));
   const local = statements(statement("s-1", ["m-a", "m-desk"]));
   const remote = statements(statement("s-1", ["m-a", "m-ipad"]));
@@ -430,15 +422,10 @@ test("one statement appended to from both sides keeps one version and journals t
 
   const kept = (JSON.parse(text(out.merged)) as { statements: Record<string, unknown>[] }).statements;
   expect(kept.length).toBe(1);
-  // Which of the two wins is decided by content and is stable; what matters is
-  // that exactly one is in the file and the other is in the journal.
-  expect([
-    JSON.stringify(statement("s-1", ["m-a", "m-desk"])),
-    JSON.stringify(statement("s-1", ["m-a", "m-ipad"])),
-  ]).toContain(JSON.stringify(kept[0]));
-  expect(out.dropped.map((d) => d.id)).toEqual(["s-1"]);
-  expect(JSON.stringify(out.dropped[0].record)).not.toBe(JSON.stringify(kept[0]));
-  expect(out.contested).toBe(true);
+  expect((kept[0].evidence as string[])[0]).toBe("m-a");
+  expect([...(kept[0].evidence as string[])].sort()).toEqual(["m-a", "m-desk", "m-ipad"]);
+  expect(out.dropped).toEqual([]);
+  expect(out.contested).toBe(false);
   expect(out.copies).toEqual([]);
 
   // Both devices run this with themselves as local and must land on the same
@@ -447,14 +434,14 @@ test("one statement appended to from both sides keeps one version and journals t
   expect(text(swapped.merged)).toBe(text(out.merged));
 });
 
-const usageLine = (ts: number) => JSON.stringify({ at: ts, device: "d1", statementId: `s${ts}` });
+const ledgerLine = (ts: number) => JSON.stringify({ at: ts, device: "d1", runId: `r${ts}` });
 
 test("a line log unions its lines and keeps the trailing newline", () => {
-  const line = usageLine;
+  const line = ledgerLine;
   const base = bytes(`${line(1)}\n`);
   const local = bytes(`${line(1)}\n${line(2)}\n`);
   const remote = bytes(`${line(1)}\n${line(3)}\n`);
-  const out = merge("memory-usage-d1.jsonl", base, local, remote);
+  const out = merge("legion/ledger/2026-09-15.jsonl", base, local, remote);
   const lines = text(out.merged).trimEnd().split("\n");
   expect(lines[0]).toBe(line(1));
   expect(lines.slice(1).sort()).toEqual([line(2), line(3)].sort());
@@ -467,17 +454,17 @@ test("a line log unions its lines and keeps the trailing newline", () => {
 // when there is no base. With one, lines this device no longer has are deletes,
 // and they come off the other device too.
 test("a line log that lost lines does not get them back from the other device", () => {
-  const line = usageLine;
+  const line = ledgerLine;
   const full = `${line(1)}\n${line(2)}\n${line(3)}\n`;
   // The desk truncated its log to one new line; the iPad still has all three.
-  const out = merge("memory-usage-d1.jsonl", bytes(full), bytes(`${line(4)}\n`), bytes(full));
+  const out = merge("legion/ledger/2026-09-15.jsonl", bytes(full), bytes(`${line(4)}\n`), bytes(full));
   expect(text(out.merged).trimEnd().split("\n")).toEqual([line(4)]);
   // Recoverable from the journal, but gone from the file on both devices.
   expect(out.dropped.map((d) => d.id)).toEqual([line(1), line(2), line(3)]);
 
   // Without a base the same pair is a union: nothing here can be told apart from
   // an addition, so nothing is removed.
-  const noBase = merge("memory-usage-d1.jsonl", null, bytes(`${line(4)}\n`), bytes(full));
+  const noBase = merge("legion/ledger/2026-09-15.jsonl", null, bytes(`${line(4)}\n`), bytes(full));
   expect(text(noBase.merged).trimEnd().split("\n").sort()).toEqual(
     [line(1), line(2), line(3), line(4)].sort(),
   );
@@ -1117,10 +1104,25 @@ const CASES: Case[] = [
   },
   {
     name: "a line log both sides appended to",
-    path: "memory-usage-d1.jsonl",
+    path: "legion/ledger/2026-09-15.jsonl",
     base: bytes('{"ts":1}\n'),
     local: bytes('{"ts":1}\n{"ts":2}\n'),
     remote: bytes('{"ts":1}\n{"ts":3}\n'),
+    identified: false,
+  },
+  {
+    name: "a statement one side added evidence to and the other contradicted",
+    path: "statements.json",
+    base: statements(statement("s-1", ["m-a"])),
+    local: statements({
+      ...statement("s-1", ["m-a", "m-desk"]),
+      lastSupported: "2026-09-10",
+    }),
+    remote: statements({
+      ...statement("s-1", ["m-a", "m-ipad"]),
+      contradictedBy: ["m-contra"],
+      lastSupported: "2026-09-12",
+    }),
     identified: false,
   },
   {

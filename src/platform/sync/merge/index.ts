@@ -27,8 +27,8 @@ import {
   lineCollection,
   mergeCollection,
   readCollection,
-  recencyFor,
   recordShape,
+  settleFor,
   writeCollection,
   type SettleRecord,
 } from "./records";
@@ -96,7 +96,7 @@ export function mergeFile(input: MergeInput): MergeOutput {
   const strategy = strategyFor(input.path);
   const merged =
     strategy === "records"
-      ? mergeRecordFile(input, recencyFor(input.path))
+      ? mergeRecordFile(input, settleFor(input.path))
       : strategy === "messages"
         ? mergeRecordFile(input, mergeThread)
         : strategy === "topics"

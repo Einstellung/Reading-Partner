@@ -10,7 +10,8 @@
 
 import { beforeEach, expect, spyOn, test } from "bun:test";
 import * as fs from "@tauri-apps/plugin-fs";
-import { tauriSyncFs, unseen } from "../../../src/platform/sync/syncFs";
+import { PALACE } from "../../../src/palace";
+import { tauriSyncFs, unseen, worthDescending } from "../../../src/platform/sync/syncFs";
 
 function entry(name: string, isDirectory: boolean): fs.DirEntry {
   return { name, isFile: !isDirectory, isDirectory, isSymlink: false };
@@ -48,15 +49,19 @@ const TREE: Record<string, fs.DirEntry[]> = {
     entry("library.json", false),
     entry("fulltext-abc.json", false),
     entry("observations", true),
+    entry("dream-runs", true),
     entry("prep-abc", true),
   ],
   "observations": [entry("index.json", false)],
+  "dream-runs": [entry("4d9f1b0a.json", false), entry("nested", true)],
+  "dream-runs/nested": [entry("9999.json", false)],
   "prep-abc": [entry("pdf", true), entry("state.json", false)],
 };
 
 const STATS: Record<string, fs.FileInfo> = {
   "topics.json": info(new Date(1_700_000_000_123), 12),
   "observations/index.json": info(new Date(1_700_000_111_000), 34),
+  "dream-runs/4d9f1b0a.json": info(new Date(1_700_000_222_000), 258),
   "prep-abc/state.json": info(null, 56),
 };
 
@@ -74,6 +79,7 @@ test("list returns every in-range file with its mtime in milliseconds", async ()
   expect([...files]).toEqual([
     { path: "topics.json", mtime: 1_700_000_000_123, size: 12 },
     { path: "observations/index.json", mtime: 1_700_000_111_000, size: 34 },
+    { path: "dream-runs/4d9f1b0a.json", mtime: 1_700_000_222_000, size: 258 },
     // A host that reports no modification time reads as 0, not as a skip.
     { path: "prep-abc/state.json", mtime: 0, size: 56 },
   ]);
@@ -82,7 +88,7 @@ test("list returns every in-range file with its mtime in milliseconds", async ()
 test("a file that will not stat is left out of the files and named as unseen", async () => {
   const files = await tauriSyncFs.list();
   expect(files.map((f) => f.path)).not.toContain("library.json");
-  expect(files.length).toBe(3);
+  expect(files.length).toBe(4);
   expect(files.unreadable).toEqual(["library.json"]);
 });
 
@@ -120,7 +126,29 @@ test("the walk does not descend into a directory that holds no in-range file", a
     (c) => c[0],
   );
   expect(asked).toContain("observations");
+  expect(asked).toContain("dream-runs");
+  expect(asked).not.toContain("dream-runs/nested");
   expect(asked).not.toContain("prep-abc/pdf");
+});
+
+// Every synced kind that lives under a directory must be reachable by the
+// walker, or inSyncRange says true while list() never enters its folder
+// (the dream-runs/ silent-omission bug).
+test("every synced palace sample under a directory is reachable by worthDescending", () => {
+  const unreachable: string[] = [];
+  for (const row of PALACE) {
+    if (row.sync !== "data") continue;
+    for (const sample of row.samples) {
+      const parts = sample.split("/");
+      for (let i = 1; i < parts.length; i++) {
+        const dir = parts.slice(0, i).join("/");
+        if (!worthDescending(dir)) {
+          unreachable.push(`${row.kind}: ${sample} blocked at ${dir}`);
+        }
+      }
+    }
+  }
+  expect(unreachable).toEqual([]);
 });
 
 test("stat answers null for a file it cannot read", async () => {

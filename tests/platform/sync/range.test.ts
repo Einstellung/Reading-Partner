@@ -63,6 +63,11 @@ test("caches, logs, sync internals, and book blobs are out of range", () => {
     // The structured-output log rides the same naming under a reserved topic id
     // (src/platform/app/structured-output.ts) and is just as local.
     "events-ai.jsonl",
+    // Per-device diagnostic logs stay local and bounded on each machine.
+    "memory-usage-4d9f1b0a.jsonl",
+    "model-calls-4d9f1b0a.jsonl",
+    // dream-runs/ is one level deep; nested paths under it are out of range.
+    "dream-runs/sub/4d9f1b0a.json",
     "sync-auth.json",
     "sync-state.json",
     // The merge base mirrors the whole sync range under sync-base/. Syncing
