@@ -12,6 +12,8 @@ export type VisualLibrary = (typeof VISUAL_LIBRARIES)[number];
 /** Per-visual caps (docs/reading/1007 工具与保存). */
 export const VISUAL_CODE_MAX_BYTES = 32 * 1024;
 export const VISUAL_DATA_MAX_BYTES = 16 * 1024;
+export const VISUAL_STEPS_MAX = 16;
+export const VISUAL_STATE_MAX_BYTES = 4 * 1024;
 
 /** Precheck viewports: two widths, two themes. */
 export const PRECHECK_WIDTHS = [320, 680] as const;
@@ -48,10 +50,33 @@ export interface VisualViewport {
   reducedMotion: boolean;
 }
 
+export type VisualParamValue = string | number | boolean | null;
+
+/** Live semantic state reported by a mounted visual or restored by the host. */
+export interface VisualSemanticState {
+  stepId?: string;
+  params?: Record<string, VisualParamValue>;
+  selectedObject?: string;
+  observation?: string;
+  progress?: number;
+  highlight?: string;
+}
+
+/** One structured step in a guided walkthrough ("带我走一遍"). */
+export interface VisualGuidedStep {
+  id: string;
+  title?: string;
+  narration: string;
+  seek?: number;
+  state?: VisualSemanticState;
+  highlight?: string;
+  takeaway: string;
+}
+
 /**
  * What the model's code is. `code` defines a global
- * `mount({ root, data, libs, viewport })`; `mount` may return
- * `{ resize?(viewport), seek?(t), dispose?() }`, where `t` is a progress in 0..1.
+ * `mount({ root, data, libs, viewport, initialState?, reportState? })`; `mount` may return
+ * `{ resize?(viewport), seek?(t), setState?(state), getState?(), dispose?() }`, where `t` is a progress in 0..1.
  * `libs` holds the requested libraries by name (`libs.d3`, `libs.THREE`,
  * `libs.katex`).
  */
@@ -62,6 +87,8 @@ export interface VisualSpec {
   summary: string;
   /** Resolved by the host from the call's sourceRefs; never typed by the model. */
   data: unknown;
+  /** Optional guided explanation steps synchronized with the visual state. */
+  steps?: VisualGuidedStep[];
 }
 
 /** A source the host resolved for display beside the visual (e.g. "p.17"). */
@@ -127,9 +154,10 @@ export type Precheck = (spec: VisualSpec, options?: { signal?: AbortSignal }) =>
 
 /** Messages between a frame and its host (event.source checked, schema checked). */
 export type HostToFrame =
-  | { type: "init"; session: string; spec: VisualSpec; viewport: VisualViewport }
+  | { type: "init"; session: string; spec: VisualSpec; viewport: VisualViewport; initialState?: VisualSemanticState }
   | { type: "viewport"; session: string; viewport: VisualViewport }
   | { type: "seek"; session: string; t: number }
+  | { type: "state"; session: string; state: VisualSemanticState }
   | { type: "capture"; session: string }
   | { type: "probe"; session: string; actions: ProbeAction[] }
   | { type: "dispose"; session: string };
@@ -176,8 +204,11 @@ export interface FrameMeasure {
   fingerprint: string;
 }
 
+export type VisualStateSource = "user" | "program";
+
 export type FrameToHost =
-  | { type: "ready"; session: string; height?: number; probe?: ProbeInventory }
+  | { type: "ready"; session: string; height?: number; probe?: ProbeInventory; state?: VisualSemanticState }
+  | { type: "state"; session: string; state: VisualSemanticState; source: VisualStateSource }
   | { type: "error"; session: string; message: string; line?: number; code?: "mount-missing" }
   | { type: "measured"; session: string; measures: FrameMeasure[] }
   | { type: "captured"; session: string; png: string; width: number; height: number }

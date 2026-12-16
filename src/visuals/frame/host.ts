@@ -1,7 +1,23 @@
-import { PRECHECK_BUDGET_MS, type FrameToHost, type HostToFrame, type VisualSpec, type VisualViewport } from "../contract";
+import {
+  PRECHECK_BUDGET_MS,
+  type FrameToHost,
+  type HostToFrame,
+  type VisualSemanticState,
+  type VisualSpec,
+  type VisualStateSource,
+  type VisualViewport,
+} from "../contract";
 import { visualBudget, visualPixelRatio } from "./budget";
 import { buildFrameDocument } from "./document";
 import { isFrameMessage } from "./protocol";
+import {
+  isSemanticStateEmpty,
+  mergeSemanticState,
+  sanitizeSemanticState,
+  stepContextFrom,
+  visualStateStore,
+  type VisualStateStore,
+} from "./state-store";
 
 const HEARTBEAT_MS = 5_000;
 const DISPOSE_MS = 150;
@@ -25,7 +41,10 @@ function readViewport(box: HTMLElement, motion: MediaQueryList): VisualViewport 
 }
 
 interface LiveVisualOptions {
+  initialState?: VisualSemanticState;
+  buildFrameDocument?: typeof buildFrameDocument;
   ready(): void;
+  state?(state: VisualSemanticState, source: VisualStateSource): void;
   failed(error: Extract<FrameToHost, { type: "error" }>): void;
 }
 
@@ -36,7 +55,7 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
   iframe.setAttribute("sandbox", "allow-scripts");
   iframe.title = spec.caption || "Interactive visual";
   iframe.className = "absolute inset-0 block size-full border-0 invisible";
-  iframe.srcdoc = buildFrameDocument(spec, readViewport(box, motion), session);
+  iframe.srcdoc = (options.buildFrameDocument ?? buildFrameDocument)(spec, readViewport(box, motion), session);
 
   let loaded = false;
   let ready = false;
@@ -44,6 +63,7 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
   let finished = false;
   let failed = false;
   let lastViewport = "";
+  let pendingCommand: { kind: "seek"; t: number } | { kind: "state"; state: VisualSemanticState } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let waitingForHeartbeat = false;
@@ -67,7 +87,12 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
       return;
     }
     loaded = true;
-    send({ type: "init", spec, viewport: readViewport(box, motion) });
+    send({
+      type: "init",
+      spec,
+      viewport: readViewport(box, motion),
+      ...(options.initialState && !isSemanticStateEmpty(options.initialState) ? { initialState: options.initialState } : {}),
+    });
   }
   function update() {
     if (!ready || failed || disposing) return;
@@ -77,6 +102,13 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
     if (description === lastViewport) return;
     lastViewport = description;
     send({ type: "viewport", viewport });
+  }
+  function flushPending() {
+    if (!ready || failed || disposing || !pendingCommand) return;
+    const next = pendingCommand;
+    pendingCommand = undefined;
+    if (next.kind === "seek") send({ type: "seek", t: next.t });
+    else send({ type: "state", state: next.state });
   }
   function message(event: MessageEvent<unknown>) {
     if (event.source !== iframe.contentWindow || !isFrameMessage(event.data, session)) return;
@@ -88,6 +120,8 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
         ready = true;
         clearTimeout(timer);
         update();
+        if (event.data.state) options.state?.(event.data.state, "program");
+        flushPending();
         iframe.classList.remove("invisible");
         options.ready();
         heartbeat = setInterval(() => {
@@ -97,6 +131,9 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
             send({ type: "probe", actions: [] });
           }
         }, HEARTBEAT_MS);
+        break;
+      case "state":
+        options.state?.(event.data.state, event.data.source);
         break;
       case "measured": waitingForHeartbeat = false; break;
       case "error": fail(event.data); break;
@@ -121,6 +158,16 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
     pause(next: boolean) {
       paused = next;
       update();
+    },
+    seek(t: number) {
+      const clamped = Math.min(1, Math.max(0, t));
+      if (ready && !failed && !disposing) send({ type: "seek", t: clamped });
+      else pendingCommand = { kind: "seek", t: clamped };
+    },
+    setState(state: VisualSemanticState) {
+      const clean = sanitizeSemanticState(state);
+      if (ready && !failed && !disposing) send({ type: "state", state: clean });
+      else pendingCommand = { kind: "state", state: clean };
     },
     dispose() {
       if (disposing) return disposing;
@@ -179,24 +226,74 @@ function retainLifecycle() {
 
 export type LiveVisualStatus = "placeholder" | "loading" | "ready" | "failed";
 
+export interface WatchLiveVisualOptions {
+  id?: string;
+  initialState?: VisualSemanticState;
+  store?: VisualStateStore;
+  buildFrameDocument?: typeof buildFrameDocument;
+  onStatus: (state: LiveVisualStatus) => void;
+  onState?: (state: VisualSemanticState, source: VisualStateSource) => void;
+}
+
+export interface LiveVisualHandle {
+  activate(): void;
+  seek(t: number): void;
+  setState(state: VisualSemanticState): void;
+  getState(): VisualSemanticState | undefined;
+  dispose(): void;
+}
+
 /** Bind a chat card to the page budget and construct an iframe when granted a slot. */
-export function watchLiveVisual(box: HTMLElement, spec: VisualSpec, status: (state: LiveVisualStatus) => void) {
+export function watchLiveVisual(
+  box: HTMLElement,
+  spec: VisualSpec,
+  statusOrOptions: ((state: LiveVisualStatus) => void) | WatchLiveVisualOptions,
+): LiveVisualHandle {
+  const options: WatchLiveVisualOptions = typeof statusOrOptions === "function"
+    ? { onStatus: statusOrOptions }
+    : statusOrOptions;
+  const store = options.store ?? visualStateStore;
   const releaseLifecycle = retainLifecycle();
   let visible = false;
   let broken = false;
   let closed = false;
   let live: ReturnType<typeof mountFrame> | undefined;
+  let currentState: VisualSemanticState | undefined = options.initialState
+    ? sanitizeSemanticState(options.initialState)
+    : options.id
+      ? store.get(options.id)?.state
+      : undefined;
+
+  function persistState(patch: VisualSemanticState, source: VisualStateSource) {
+    currentState = mergeSemanticState(currentState, patch);
+    if (options.id) {
+      store.patch(options.id, currentState, {
+        source,
+        caption: spec.caption,
+        summary: spec.summary,
+        step: stepContextFrom(spec.steps, currentState.stepId),
+      });
+    }
+    return currentState;
+  }
+
   const slot = visualBudget.add({
     webgl: spec.libraries.includes("three"),
     mount() {
-      status("loading");
+      options.onStatus("loading");
       try {
         live = mountFrame(box, spec, {
-          ready: () => status("ready"),
+          initialState: currentState,
+          buildFrameDocument: options.buildFrameDocument,
+          ready: () => options.onStatus("ready"),
+          state: (next, source) => {
+            const merged = persistState(next, source);
+            options.onState?.(merged, source);
+          },
           failed: () => {
             broken = true;
             slot.surrender();
-            status("failed");
+            options.onStatus("failed");
           },
         });
       } catch {
@@ -204,7 +301,7 @@ export function watchLiveVisual(box: HTMLElement, spec: VisualSpec, status: (sta
         queueMicrotask(() => {
           if (closed) return;
           slot.surrender();
-          status("failed");
+          options.onStatus("failed");
         });
       }
     },
@@ -212,7 +309,7 @@ export function watchLiveVisual(box: HTMLElement, spec: VisualSpec, status: (sta
     unmount() {
       const frame = live;
       live = undefined;
-      if (!closed && !broken) status("placeholder");
+      if (!closed && !broken) options.onStatus("placeholder");
       return frame?.dispose();
     },
   });
@@ -225,6 +322,18 @@ export function watchLiveVisual(box: HTMLElement, spec: VisualSpec, status: (sta
     activate() {
       broken = false;
       slot.activate();
+    },
+    seek(t: number) {
+      const clamped = Math.min(1, Math.max(0, t));
+      persistState({ progress: clamped }, "program");
+      live?.seek(clamped);
+    },
+    setState(state: VisualSemanticState) {
+      const merged = persistState(state, "program");
+      live?.setState(merged);
+    },
+    getState() {
+      return currentState;
     },
     dispose() {
       closed = true;

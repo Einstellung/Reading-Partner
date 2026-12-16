@@ -250,6 +250,7 @@ const LAYER: Record<string, Layer> = {
   "visuals/frame": "domain",
   "visuals/precheck": "domain",
   "visuals/guide": "domain",
+  "visuals/guided": "domain",
   "radio-station": "domain",
   reading: "domain",
   "reading/audiobook": "domain",

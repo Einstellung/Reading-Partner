@@ -1,13 +1,23 @@
-import { PRECHECK_BUDGET_MS, type FrameToHost, type HostToFrame, type ProbeAction, type VisualViewport } from "../contract";
+import {
+  PRECHECK_BUDGET_MS,
+  type FrameToHost,
+  type HostToFrame,
+  type ProbeAction,
+  type VisualSemanticState,
+  type VisualStateSource,
+  type VisualViewport,
+} from "../contract";
 import { controlAnimation } from "./animation";
 import { captureFrame } from "./capture";
 import { inspectProbeControls, measureFrame, monitorCanvasNumbers } from "./measure";
-import { isHostMessage } from "./protocol";
+import { isHostMessage, isSemanticStateEmpty, mergeSemanticState, sanitizeSemanticState } from "./protocol";
 import { limitWebGL, manageThree } from "./webgl";
 
 type Hooks = {
   resize?(viewport: VisualViewport): void;
   seek?(t: number): void;
+  setState?(state: VisualSemanticState): void;
+  getState?(): VisualSemanticState | undefined;
   dispose?(): void;
 };
 
@@ -18,6 +28,8 @@ declare function mount(options: {
   data: unknown;
   libs: Record<string, unknown>;
   viewport: VisualViewport;
+  initialState?: VisualSemanticState;
+  reportState: (state: VisualSemanticState, source?: VisualStateSource) => void;
 }): void | Hooks | Promise<void | Hooks>;
 
 type Outbound = FrameToHost extends infer Message ? Message extends FrameToHost ? Omit<Message, "session"> : never : never;
@@ -40,10 +52,89 @@ let hooks: Hooks | void;
 let phase: "waiting" | "mounting" | "ready" | "disposed" = "waiting";
 let earlyError: Extract<Outbound, { type: "error" }> | undefined;
 let pending = Promise.resolve();
+let inProgrammaticUpdate = false;
+let reportedDuringOp = false;
+let userReportTick = 0;
+let latestState: VisualSemanticState | undefined;
 
 function send(message: Outbound) {
   parent.postMessage({ ...message, session }, "*");
 }
+
+function reportState(raw: VisualSemanticState, explicitSource?: VisualStateSource) {
+  const clean = sanitizeSemanticState(raw);
+  latestState = mergeSemanticState(latestState, clean);
+  reportedDuringOp = true;
+  const source: VisualStateSource = explicitSource ?? (inProgrammaticUpdate ? "program" : "user");
+  if (source === "user") userReportTick++;
+  if (phase === "ready") {
+    send({ type: "state", state: latestState, source });
+  }
+}
+
+function inferControlState(target: EventTarget | null): VisualSemanticState | undefined {
+  if (!(target instanceof Element)) return undefined;
+  if (target instanceof HTMLInputElement && (target.type === "range" || target.type === "number")) {
+    const val = Number(target.value);
+    if (!Number.isFinite(val)) return undefined;
+    const min = target.min !== "" ? Number(target.min) : 0;
+    const max = target.max !== "" ? Number(target.max) : 100;
+    const progress = Number.isFinite(min) && Number.isFinite(max) && max > min
+      ? Math.min(1, Math.max(0, (val - min) / (max - min)))
+      : undefined;
+    const key = target.id || target.name || "value";
+    return sanitizeSemanticState({
+      ...(progress !== undefined ? { progress } : {}),
+      params: { [key]: val },
+      selectedObject: target.getAttribute("aria-label") || key,
+    });
+  }
+  if (target instanceof HTMLSelectElement) {
+    const key = target.id || target.name || "selection";
+    const selectedText = target.selectedOptions[0]?.textContent?.trim() || target.value;
+    return sanitizeSemanticState({
+      params: { [key]: selectedText },
+      selectedObject: selectedText,
+    });
+  }
+  const control = target.closest("button, [role=button], [data-viz-object], canvas");
+  if (control) {
+    const label = control.getAttribute("data-viz-object") ||
+      control.getAttribute("aria-label") ||
+      control.textContent?.trim().slice(0, 60) ||
+      control.localName;
+    return sanitizeSemanticState({ selectedObject: label });
+  }
+  return undefined;
+}
+
+function noteUserInteraction(event: Event) {
+  if (phase !== "ready" || inProgrammaticUpdate) return;
+  const before = userReportTick;
+  const target = event.target;
+  queueMicrotask(() => {
+    if (phase !== "ready" || inProgrammaticUpdate || userReportTick !== before) return;
+    const fromHook = hooks?.getState?.();
+    const inferred = inferControlState(target);
+    const merged = mergeSemanticState(latestState, {
+      ...(inferred ?? {}),
+      ...(fromHook ? sanitizeSemanticState(fromHook) : {}),
+    });
+    if (!isSemanticStateEmpty(merged)) {
+      latestState = merged;
+      send({ type: "state", state: merged, source: "user" });
+    }
+  });
+}
+
+root.addEventListener("input", noteUserInteraction, true);
+root.addEventListener("change", noteUserInteraction, true);
+root.addEventListener("click", noteUserInteraction, true);
+root.addEventListener("pointerdown", (event) => {
+  if (event.target instanceof Element && event.target.closest("canvas, svg, input[type=range]")) {
+    noteUserInteraction(event);
+  }
+}, true);
 
 function relativeLine(line: number | undefined): number | undefined {
   const relative = (line ?? 0) - modelOffset;
@@ -141,10 +232,34 @@ async function initialize(message: Extract<HostToFrame, { type: "init" }>) {
     send({ type: "error", code: "mount-missing", message: "The visual code must define mount({ root, data, libs, viewport })" });
     return;
   }
-  hooks = await mount({ root, data: message.spec.data, libs, viewport });
-  if (disposed()) {
-    hooks?.dispose?.();
-    return;
+  inProgrammaticUpdate = true;
+  reportedDuringOp = false;
+  try {
+    hooks = await mount({
+      root,
+      data: message.spec.data,
+      libs,
+      viewport,
+      ...(message.initialState ? { initialState: message.initialState } : {}),
+      reportState,
+    });
+    if (disposed()) {
+      hooks?.dispose?.();
+      return;
+    }
+    if (message.initialState && !reportedDuringOp) {
+      if (typeof hooks?.setState === "function") {
+        hooks.setState(message.initialState);
+      } else if (typeof message.initialState.progress === "number" && typeof hooks?.seek === "function") {
+        hooks.seek(message.initialState.progress);
+      }
+      latestState = mergeSemanticState(latestState, hooks?.getState?.() ?? message.initialState);
+    } else if (!reportedDuringOp && typeof hooks?.getState === "function") {
+      const initial = hooks.getState();
+      if (initial) latestState = sanitizeSemanticState(initial);
+    }
+  } finally {
+    inProgrammaticUpdate = false;
   }
   checkCanvas();
   // Give a model's initial drawing callback and bundled fonts a chance to settle.
@@ -152,7 +267,12 @@ async function initialize(message: Extract<HostToFrame, { type: "init" }>) {
   await waitForPaint(2);
   if (disposed()) return;
   phase = "ready";
-  send({ type: "ready", height: root.scrollHeight, probe: inspectProbeControls(root, typeof hooks?.seek === "function") });
+  send({
+    type: "ready",
+    height: root.scrollHeight,
+    probe: inspectProbeControls(root, typeof hooks?.seek === "function"),
+    ...(latestState && !isSemanticStateEmpty(latestState) ? { state: latestState } : {}),
+  });
 }
 
 async function probe(actions: ProbeAction[]) {
@@ -215,8 +335,52 @@ async function handle(message: Exclude<HostToFrame, { type: "dispose" }>) {
       applyViewport(message.viewport);
       if (message.viewport.width > 0 && message.viewport.height > 0) hooks?.resize?.(viewport);
       break;
-    case "seek": hooks?.seek?.(message.t); break;
-    case "probe": await probe(message.actions); break;
+    case "seek": {
+      inProgrammaticUpdate = true;
+      reportedDuringOp = false;
+      try {
+        hooks?.seek?.(message.t);
+        if (!reportedDuringOp) {
+          const next = mergeSemanticState(latestState, {
+            ...(hooks?.getState?.() ?? {}),
+            progress: message.t,
+          });
+          latestState = next;
+          send({ type: "state", state: next, source: "program" });
+        }
+      } finally {
+        inProgrammaticUpdate = false;
+      }
+      break;
+    }
+    case "state": {
+      inProgrammaticUpdate = true;
+      reportedDuringOp = false;
+      try {
+        if (typeof hooks?.setState === "function") {
+          hooks.setState(message.state);
+        } else if (typeof message.state.progress === "number" && typeof hooks?.seek === "function") {
+          hooks.seek(message.state.progress);
+        }
+        if (!reportedDuringOp) {
+          const next = mergeSemanticState(latestState, hooks?.getState?.() ?? message.state);
+          latestState = next;
+          send({ type: "state", state: next, source: "program" });
+        }
+      } finally {
+        inProgrammaticUpdate = false;
+      }
+      break;
+    }
+    case "probe": {
+      inProgrammaticUpdate = true;
+      try {
+        await probe(message.actions);
+      } finally {
+        inProgrammaticUpdate = false;
+      }
+      break;
+    }
     case "capture": {
       const result = await captureFrame(root);
       if (!disposed()) send({ type: "captured", ...result });
