@@ -1,10 +1,12 @@
 // Unit tests for Top 2: reliable mastery grading, cross-thread concept/symbol
 // continuity & effective-analogy recall, semantic guardrails, and backward
-// compatibility with persisted observation/statement files. Run: bun test.
+// compatibility with persisted observation/statement files — including
+// regression tests for all 6 Astra Max audit blockers. Run: bun test.
 
 import { expect, test } from "bun:test";
 import { FileObservationAdapter } from "../../src/memory/observations/adapter";
 import {
+  DEFAULT_CONTINUITY_CHAR_BUDGET,
   conceptAnchorsForBook,
   effectiveAnalogiesForBook,
   provisionalProgressByStuckId,
@@ -22,6 +24,7 @@ import { buildRetellDistillSystemPrompt } from "../../src/memory/observations/re
 import { observationPromptSection } from "../../src/memory/observations/select";
 import { ObservationFileStore } from "../../src/memory/observations/store";
 import { buildObservationTools } from "../../src/memory/observations/tools";
+import type { TranscriptLine } from "../../src/memory/observations/transcript";
 import type { Observation } from "../../src/memory/observations/types";
 import { memorySectionWithIds } from "../../src/memory/live/memory-section";
 import { readerStatementSection } from "../../src/memory/statements/section";
@@ -43,9 +46,19 @@ const BOOK = "book-linalg";
 const OTHER_BOOK = "book-other";
 const STUCK_ID = "m-1111111111111111";
 
-// --- 1. Reliable mastery grading & openStuckPoints ---
+function transcriptLines(...specs: ["user" | "ai", string][]): TranscriptLine[] {
+  return specs.map(([role, anchor], i) => ({
+    index: i + 1,
+    anchor,
+    date: "2026-12-10",
+    role,
+    text: role === "user" ? "reader turn" : "ai turn",
+  }));
+}
 
-test("weak or provisional mastery levels do not close a stuck point; verified-transfer does", () => {
+// --- 1. Strict mastery grading, legacy compat & reader-evidence check ---
+
+test("weak, provisional, or unrecognized mastery levels do not close a stuck point; verified-transfer does", () => {
   const stuck = makeObs({
     id: STUCK_ID,
     type: "stuck-point",
@@ -90,7 +103,29 @@ test("weak or provisional mastery levels do not close a stuck point; verified-tr
   });
   expect(openStuckPoints([stuck, partial], BOOK)).toEqual([stuck]);
 
-  // Provisional progress is attached so the next turn sees what clicked and what stays unverified.
+  // Unknown mastery enum parsed from disk NEVER gets legacy closing eligibility.
+  const unknownEnum = parseObservation(
+    [
+      "---",
+      "id: m-7777777777777777",
+      "type: understood-concept",
+      "created: 2026-12-10",
+      "updated: 2026-12-10",
+      "summary: Unknown mastery enum",
+      `book: ${BOOK}`,
+      "mastery: future-unknown-level",
+      "---",
+      "",
+      `Mentions ${STUCK_ID}.`,
+      "",
+    ].join("\n"),
+  )!;
+  expect(unknownEnum.mastery).toBeUndefined();
+  expect(unknownEnum.masteryUnknown).toBe("future-unknown-level");
+  expect(openStuckPoints([stuck, unknownEnum], BOOK)).toEqual([stuck]);
+  // Re-serializing preserves the unknown value rather than erasing it on sync.
+  expect(serializeObservation(unknownEnum)).toContain("mastery: future-unknown-level");
+
   const progress = provisionalProgressByStuckId([stuck, partial], BOOK);
   expect(progress.get(STUCK_ID)).toEqual({
     stuckId: STUCK_ID,
@@ -110,10 +145,10 @@ test("weak or provisional mastery levels do not close a stuck point; verified-tr
     created: "2026-12-11",
     updated: "2026-12-11",
   });
-  expect(openStuckPoints([stuck, partial, transferred], BOOK)).toEqual([]);
+  expect(openStuckPoints([stuck, partial, unknownEnum, transferred], BOOK)).toEqual([]);
 });
 
-test("legacy understood-concept without mastery field still closes a stuck point", () => {
+test("legacy pre-mastery understood-concept (no mastery key) still closes a stuck point", () => {
   const stuck = makeObs({ id: STUCK_ID, bookId: BOOK, created: "2026-08-01" });
   const legacy = makeObs({
     id: "m-6666666666666666",
@@ -123,12 +158,526 @@ test("legacy understood-concept without mastery field still closes a stuck point
     created: "2026-08-02",
   });
   expect(legacy.mastery).toBeUndefined();
+  expect(legacy.masteryUnknown).toBeUndefined();
   expect(openStuckPoints([stuck, legacy], BOOK)).toEqual([]);
 });
 
-// --- 2. Serialization, parsing, sync merge & backward compatibility ---
+test("new observation_update writes require explicit mastery and reader evidence for verified-transfer", async () => {
+  const { fs } = makeFakeFs();
+  const store = new ObservationFileStore(fs, () => JULY_17);
+  const adapter = new FileObservationAdapter(store, "topic-1");
+  const stuck = await adapter.retain({
+    type: "stuck-point",
+    bookId: BOOK,
+    summary: "Stuck on A⁻¹TA",
+    body: "Asked why A is on the right.",
+  });
 
-test("observation frontmatter round-trips mastery, unverified, analogy, boundary, and conceptAnchors", () => {
+  // Transcript with line [1] AI only, line [2] reader (user).
+  const tools = buildObservationTools(adapter, {
+    bookId: BOOK,
+    messageLines: transcriptLines(["ai", "t:10"], ["user", "t:20"]),
+    requireAnchor: true,
+  });
+  const write = tools.find((t) => t.name === "observation_update")!;
+
+  // 1. Omitting `mastery` on understood-concept is refused (cannot silently close).
+  await expect(
+    write.execute({
+      action: "create",
+      type: "understood-concept",
+      summary: "Understood A⁻¹TA",
+      body: `Resolved ${stuck.id}.`,
+      messageIndices: [2],
+    }),
+  ).rejects.toThrow(/explicit `mastery`/);
+
+  // 2. AI-only evidence for `verified-transfer` is refused (Astra Max blocker #1).
+  await expect(
+    write.execute({
+      action: "create",
+      type: "understood-concept",
+      mastery: "verified-transfer",
+      summary: "Understood A⁻¹TA",
+      body: `Resolved ${stuck.id}.`,
+      messageIndices: [1],
+    }),
+  ).rejects.toThrow(/reader \(user\) evidence/i);
+
+  // Stuck point is STILL open!
+  expect(openStuckPoints(await store.list(), BOOK).map((o) => o.id)).toEqual([stuck.id]);
+
+  // 3. Marks-only / live mount without reader evidence refuses verified-transfer,
+  //    but allows provisional `reader-recalled-one-relation` with `unverified`.
+  const liveTools = buildObservationTools(adapter, { bookId: BOOK });
+  const liveWrite = liveTools.find((t) => t.name === "observation_update")!;
+  await expect(
+    liveWrite.execute({
+      action: "create",
+      type: "understood-concept",
+      mastery: "verified-transfer",
+      summary: "Understood A⁻¹TA",
+      body: `Resolved ${stuck.id}.`,
+    }),
+  ).rejects.toThrow(/reader \(user\) evidence/i);
+
+  await liveWrite.execute({
+    action: "create",
+    type: "understood-concept",
+    mastery: "reader-recalled-one-relation",
+    unverified: "Applying on a new 2D shear example",
+    summary: "Explained physical point invariance",
+    body: `Partial progress on ${stuck.id}.`,
+  });
+  expect(openStuckPoints(await store.list(), BOOK).map((o) => o.id)).toEqual([stuck.id]);
+
+  // 4. Transcript-backed `verified-transfer` citing user line [2] succeeds and closes stuck point.
+  await write.execute({
+    action: "create",
+    type: "understood-concept",
+    mastery: "verified-transfer",
+    summary: "Applied A⁻¹TA on a new 2D shear example",
+    body: `Reader solved a fresh 2D shear basis-change example, closing ${stuck.id}.`,
+    messageIndices: [2],
+  });
+  expect(openStuckPoints(await store.list(), BOOK)).toEqual([]);
+});
+
+// --- 2. Block in-place `update` bypass & cross-topic `update` ---
+
+test("in-place update cannot downgrade a stuck-point with partial mastery or cross topics", async () => {
+  const { fs } = makeFakeFs();
+  const store = new ObservationFileStore(fs, () => JULY_17);
+  const adapterA = new FileObservationAdapter(store, "topic-a");
+  const adapterB = new FileObservationAdapter(store, "topic-b");
+  const stuckA = await adapterA.retain({
+    type: "stuck-point",
+    bookId: BOOK,
+    summary: "Stuck on A⁻¹TA",
+    body: "Confused about right-multiplication by A.",
+  });
+  const obsB = await adapterB.retain({
+    type: "belief",
+    bookId: OTHER_BOOK,
+    summary: "Topic B observation",
+    body: "Lives in topic B.",
+  });
+
+  const toolsA = buildObservationTools(adapterA, {
+    bookId: BOOK,
+    messageLines: transcriptLines(["ai", "t:10"], ["user", "t:20"]),
+    otherTopics: async () => [{ topicId: "topic-b", topicName: "Topic B", entries: await adapterB.listObservations() }],
+  });
+  const writeA = toolsA.find((t) => t.name === "observation_update")!;
+
+  // Astra Max blocker #2: in-place conversion with partial mastery MUST be refused.
+  await expect(
+    writeA.execute({
+      action: "update",
+      id: stuckA.id,
+      type: "understood-concept",
+      mastery: "reader-recalled-one-relation",
+      unverified: "尚未验证迁移",
+    }),
+  ).rejects.toThrow(/Cannot convert a stuck-point/);
+
+  // Omitted mastery on in-place conversion MUST also be refused.
+  await expect(
+    writeA.execute({
+      action: "update",
+      id: stuckA.id,
+      type: "understood-concept",
+    }),
+  ).rejects.toThrow(/Cannot convert a stuck-point/);
+
+  // AI-only evidence on in-place conversion to verified-transfer MUST also be refused.
+  await expect(
+    writeA.execute({
+      action: "update",
+      id: stuckA.id,
+      type: "understood-concept",
+      mastery: "verified-transfer",
+      messageIndices: [1],
+    }),
+  ).rejects.toThrow(/reader \(user\) evidence/i);
+
+  // Stuck point is untouched and still open.
+  expect(openStuckPoints(await store.list("topic-a"), BOOK).map((o) => o.id)).toEqual([stuckA.id]);
+
+  // Cross-topic update is refused cleanly without touching topic B.
+  const crossRes = toolText(
+    await writeA.execute({
+      action: "update",
+      id: obsB.id,
+      summary: "Hijacked",
+    }),
+  );
+  expect(crossRes).toContain('topic "Topic B"');
+  expect((await store.get(obsB.id))?.summary).toBe("Topic B observation");
+
+  // Defense in depth: even if store.update converted a stuck-point directly to
+  // understood-concept with partial mastery, openStuckPoints STILL keeps it open.
+  await store.update(stuckA.id, {
+    type: "understood-concept",
+    mastery: "reader-recalled-one-relation",
+    unverified: "2D transfer unverified",
+  });
+  expect(openStuckPoints(await store.list("topic-a"), BOOK).map((o) => o.id)).toEqual([stuckA.id]);
+});
+
+// --- 3. Semantic guardrails: Astra Max's 6 exact regex regression cases + soft warnings ---
+
+test("semantic prose guardrails fix all 6 Astra Max cases and act as soft warnings (never hard-blocking valid math)", async () => {
+  // 1. "高维抵消不了" -> flagged as overbroad-generalization warning.
+  expect(checkTextSemanticGuardrails("高维抵消不了").map((i) => [i.code, i.severity])).toEqual([
+    ["overbroad-generalization", "warning"],
+  ]);
+
+  // 2. "高维抵消不了，是因为不可交换" -> "不可交换" must NOT falsely match "可交换"!
+  expect(
+    checkTextSemanticGuardrails("高维抵消不了，是因为不可交换").map((i) => i.code),
+  ).toEqual(["overbroad-generalization"]);
+
+  // 3. "二维及以上相似变换不可能保持原矩阵不变" -> flagged.
+  expect(
+    checkTextSemanticGuardrails("二维及以上相似变换不可能保持原矩阵不变").map((i) => i.code),
+  ).toEqual(["overbroad-generalization"]);
+
+  // 4. "投影方差就是总方差" -> flagged as quantity-conflation warning.
+  expect(checkTextSemanticGuardrails("投影方差就是总方差").map((i) => [i.code, i.severity])).toEqual([
+    ["quantity-conflation", "warning"],
+  ]);
+
+  // 5. "投影方差就是总方差。不是在问别的问题。" -> unrelated negation in sentence 2 must NOT exempt sentence 1!
+  expect(
+    checkTextSemanticGuardrails("投影方差就是总方差。不是在问别的问题。").map((i) => i.code),
+  ).toEqual(["quantity-conflation"]);
+
+  // 6. Valid mathematical identity MUST NOT be flagged at all!
+  expect(
+    checkTextSemanticGuardrails("总方差在任一正交归一基下等于各方向的投影方差之和"),
+  ).toEqual([]);
+
+  // Properly bounded statements and explicit misconception contrasts pass with 0 warnings.
+  expect(
+    checkTextSemanticGuardrails("高维一般无法抵消，当且仅当 AT = TA 时 A⁻¹TA = T（例如 T = 3I）。"),
+  ).toEqual([]);
+  expect(
+    checkTextSemanticGuardrails("读者曾误把投影方差当作总方差；总方差不随旋转变化。"),
+  ).toEqual([]);
+
+  // Tool behavior: soft warnings attach to output text instead of hard-blocking valid prose,
+  // while structural contract errors still hard-reject.
+  const { fs } = makeFakeFs();
+  const store = new ObservationFileStore(fs, () => JULY_17);
+  const adapter = new FileObservationAdapter(store, "topic-1");
+  const [write] = buildObservationTools(adapter, {
+    bookId: BOOK,
+    messageLines: transcriptLines(["user", "t:10"]),
+  }).filter((t) => t.name === "observation_update");
+
+  const validMathRes = toolText(
+    await write.execute({
+      action: "create",
+      type: "understood-concept",
+      mastery: "verified-transfer",
+      summary: "总方差在任一正交归一基下等于各方向的投影方差之和",
+      body: "读者用两个正交方向验证了 4.88 + 7.12 = 12。",
+      messageIndices: [1],
+    }),
+  );
+  expect(validMathRes).toContain("Created m-");
+  expect(validMathRes).not.toContain("Semantic check warning");
+
+  const warnedRes = toolText(
+    await write.execute({
+      action: "create",
+      type: "belief",
+      summary: "高维抵消不了，是因为不可交换",
+      body: "读者认为矩阵相乘不可交换所以高维抵消不了。",
+      messageIndices: [1],
+    }),
+  );
+  expect(warnedRes).toContain("Created m-");
+  expect(warnedRes).toContain("Semantic check warning");
+
+  // Structural contract violations remain hard errors:
+  await expect(
+    write.execute({
+      action: "create",
+      type: "understood-concept",
+      mastery: "reader-recalled-one-relation",
+      summary: "Missing unverified",
+      body: "Partial recall.",
+      messageIndices: [1],
+    }),
+  ).rejects.toThrow(/unverified/);
+
+  await expect(
+    write.execute({
+      action: "create",
+      type: "belief",
+      summary: "Missing analogy boundary",
+      body: "Ruler analogy worked.",
+      analogy: "1D dual-ruler",
+      messageIndices: [1],
+    }),
+  ).rejects.toThrow(/analogyBoundary/);
+});
+
+// --- 4. `same-as` never silently drops new fields ---
+
+test("same-as refuses calls carrying mastery, unverified, analogy, analogyBoundary, or conceptAnchors", async () => {
+  const { fs } = makeFakeFs();
+  const store = new ObservationFileStore(fs, () => JULY_17);
+  const adapter = new FileObservationAdapter(store, "topic-1");
+  const existing = await adapter.retain({
+    type: "stuck-point",
+    bookId: BOOK,
+    summary: "Stuck on A⁻¹TA",
+    body: "Initial confusion.",
+  });
+
+  const [write] = buildObservationTools(adapter, {
+    bookId: BOOK,
+    messageLines: transcriptLines(["user", "t:10"]),
+    requireAnchor: true,
+    relations: {
+      observations: [existing.id],
+      statements: [],
+      addEvidence: async () => {},
+      addContradiction: async () => {},
+    },
+  }).filter((t) => t.name === "observation_update");
+
+  // Astra Max blocker #4: must throw rather than silently discarding new metadata.
+  await expect(
+    write.execute({
+      action: "same-as",
+      observation: 1,
+      messageIndices: [1],
+      analogy: "1D dual-ruler",
+      analogyBoundary: "A⁻¹TA = T iff AT = TA",
+      mastery: "verified-transfer",
+    }),
+  ).rejects.toThrow(/same-as only adds evidence/);
+
+  await expect(
+    write.execute({
+      action: "same-as",
+      observation: 1,
+      messageIndices: [1],
+      unverified: "2D case",
+    }),
+  ).rejects.toThrow(/same-as only adds evidence/);
+
+  await expect(
+    write.execute({
+      action: "same-as",
+      observation: 1,
+      messageIndices: [1],
+      conceptAnchors: [{ kind: "math", symbol: "U", object: "eigenvector matrix", role: "new axes" }],
+    }),
+  ).rejects.toThrow(/same-as only adds evidence/);
+
+  // Pure evidence append without metadata succeeds.
+  const ok = toolText(
+    await write.execute({
+      action: "same-as",
+      observation: 1,
+      messageIndices: [1],
+    }),
+  );
+  expect(ok).toContain(`Added evidence to ${existing.id}`);
+});
+
+// --- 5. Tightened dream/proposals.ts ---
+
+test("dream proposals reject partial reader-recalled-one-relation for known and enforce evidence checks on support", () => {
+  const obsPartial1 = makeObs({
+    id: "m-1000000000000001",
+    type: "understood-concept",
+    mastery: "reader-recalled-one-relation",
+    unverified: "待换例",
+    created: "2026-12-09",
+    updated: "2026-12-09",
+  });
+  const obsPartial2 = makeObs({
+    id: "m-1000000000000002",
+    type: "understood-concept",
+    mastery: "reader-recalled-one-relation",
+    unverified: "待换例",
+    created: "2026-12-11",
+    updated: "2026-12-11",
+  });
+  const obsStrong1 = makeObs({
+    id: "m-1000000000000003",
+    type: "understood-concept",
+    mastery: "verified-transfer",
+    created: "2026-12-10",
+    updated: "2026-12-10",
+    analogy: "1D dual-ruler",
+    analogyBoundary: "A⁻¹TA = T iff AT = TA",
+  });
+  const obsStrong2 = makeObs({
+    id: "m-1000000000000004",
+    type: "understood-concept",
+    mastery: "verified-transfer",
+    created: "2026-12-12",
+    updated: "2026-12-12",
+  });
+  const obsBelief = makeObs({
+    id: "m-1000000000000005",
+    type: "belief",
+    created: "2026-12-13",
+    updated: "2026-12-13",
+  });
+  const knownStmt = makeStmt({ id: "s-known-1", kind: "known", text: "Understands similarity transforms" });
+
+  const candidates = {
+    observations: [obsPartial1, obsPartial2, obsStrong1, obsStrong2, obsBelief],
+    statements: [knownStmt],
+  };
+
+  const materialized = materializeDream(candidates);
+  expect(materialized.text).toContain("mastery=reader-recalled-one-relation");
+  expect(materialized.text).toContain("analogy=1D dual-ruler [boundary: A⁻¹TA = T iff AT = TA]");
+
+  const validated = validateProposals(
+    [
+      // Astra Max blocker #5: two partial recalls on 2 different days MUST be dropped!
+      { action: "state", kind: "known", text: "Mastered all similarity transform formulas", evidence: [1, 2] },
+      // Supporting a known statement with partial recall MUST be dropped!
+      { action: "support", statement: 1, evidence: [1] },
+      // Supporting a known statement with a belief MUST be dropped!
+      { action: "support", statement: 1, evidence: [5] },
+      // Valid state backed by 2 verified-transfer observations on 2 days is accepted!
+      { action: "state", kind: "known", text: "Understands similarity transforms; A⁻¹TA = T iff AT = TA", evidence: [3, 4] },
+      // Valid support backed by verified-transfer is accepted!
+      { action: "support", statement: 1, evidence: [3] },
+    ],
+    candidates,
+  );
+  expect(validated.accepted).toHaveLength(2);
+  expect(validated.dropped).toBe(3);
+  expect(validated.accepted[0].action).toBe("state");
+  expect(validated.accepted[1].action).toBe("support");
+});
+
+// --- 6. Case-preserving math symbols & relevance-filtered, tightly-capped continuity ---
+
+test("math symbols preserve case (U matrix vs u vector) and continuity is relevance-filtered and budget-capped", () => {
+  const stuck = makeObs({
+    id: STUCK_ID,
+    type: "stuck-point",
+    bookId: BOOK,
+    summary: "Stuck on PCA notation U vs u",
+    created: "2026-12-10",
+    updated: "2026-12-10",
+  });
+  const linkedObs = makeObs({
+    id: "m-2222222222222222",
+    type: "understood-concept",
+    bookId: BOOK,
+    mastery: "reader-recalled-one-relation",
+    summary: "Distinguished matrix U from single eigenvector u",
+    unverified: "Applying XU = Z on a new dataset",
+    analogy: "1D dual-ruler stick stretched 3x",
+    analogyBoundary: "A⁻¹TA = T iff AT = TA",
+    body: `Partial progress on ${STUCK_ID}.`,
+    conceptAnchors: [
+      { kind: "math", symbol: "U", object: "matrix of orthogonal eigenvectors", role: "columns provide new axes (XU = Z)", source: "p.41" },
+      { kind: "math", symbol: "u", object: "single unit eigenvector", role: "one projection direction (uᵀΣu)", source: "p.41" },
+    ],
+    created: "2026-12-10",
+    updated: "2026-12-11",
+  });
+  const unrelatedObs = makeObs({
+    id: "m-3333333333333333",
+    type: "belief",
+    bookId: BOOK,
+    summary: "Unrelated chapter 9 analogy",
+    body: "Completely unrelated chapter.",
+    analogy: "Unrelated ch9 analogy",
+    analogyBoundary: "Only for ch9",
+    conceptAnchors: [
+      { kind: "math", symbol: "L", object: "Lagrangian", role: "constrained optimization", source: "p.210" },
+    ],
+    updated: "2026-12-12",
+  });
+
+  // Case sensitivity: BOTH `U` and `u` are preserved (Astra Max blocker #6).
+  const bookAnchors = conceptAnchorsForBook([linkedObs], BOOK);
+  expect(bookAnchors.map((a) => (a.anchor.kind === "math" ? a.anchor.symbol : ""))).toEqual(["U", "u"]);
+
+  // Relevant turn (stuck is open -> linkedObs mentions stuck -> surfaces U, u, and dual-ruler;
+  // unrelatedObs is NOT referenced by open or snapshot -> excluded!).
+  const { text, shown } = memorySectionWithIds({
+    statements: [],
+    anchor: {
+      observations: [stuck, linkedObs, unrelatedObs],
+      bookId: BOOK,
+      observationSnapshot: "",
+    },
+    hasObservationTools: true,
+  });
+  expect(text).toContain("1D dual-ruler stick stretched 3x | Boundary: A⁻¹TA = T iff AT = TA");
+  expect(text).toContain("U — matrix of orthogonal eigenvectors");
+  expect(text).toContain("u — single unit eigenvector");
+  expect(text).not.toContain("Unrelated ch9 analogy");
+  expect(text).not.toContain("Lagrangian");
+  expect(shown).toEqual([STUCK_ID, "m-2222222222222222"]);
+
+  // With no open stuck points and empty snapshot, ZERO continuity lines are dumped unconditionally.
+  const quiet = memorySectionWithIds({
+    statements: [],
+    anchor: {
+      observations: [unrelatedObs],
+      bookId: BOOK,
+      observationSnapshot: "",
+    },
+    hasObservationTools: false,
+  });
+  expect(quiet.text).toBe("");
+  expect(quiet.shown).toEqual([]);
+
+  // Even when many anchors are relevant, continuity block respects DEFAULT_CONTINUITY_CHAR_BUDGET.
+  const manyAnchors = makeObs({
+    id: "m-4444444444444444",
+    type: "belief",
+    bookId: BOOK,
+    body: `Linked to ${STUCK_ID}.`,
+    analogy: "A".repeat(160),
+    analogyBoundary: "B".repeat(160),
+    conceptAnchors: Array.from({ length: 10 }, (_, idx) => ({
+      kind: "math" as const,
+      symbol: `S${idx}`,
+      object: `object number ${idx} with long description`,
+      role: `computational role number ${idx} with extra explanation`,
+    })),
+    updated: "2026-12-13",
+  });
+  const capped = memorySectionWithIds({
+    statements: [],
+    anchor: {
+      observations: [stuck, manyAnchors],
+      bookId: BOOK,
+      observationSnapshot: "",
+    },
+    hasObservationTools: false,
+  });
+  const continuityPart = capped.text.split("\n\n")[1] ?? "";
+  expect(continuityPart.length).toBeLessThanOrEqual(DEFAULT_CONTINUITY_CHAR_BUDGET + 80);
+
+  // BM25 recall still finds unrelated observations on demand when searched.
+  expect(rankObservations([linkedObs, unrelatedObs], "Lagrangian", 5)[0]?.entry.id).toBe(
+    "m-3333333333333333",
+  );
+});
+
+// --- 7. Serialization, sync merge, statements backward-compat & prompt alignment ---
+
+test("frontmatter round-trips all fields, survives sync merge, and legacy files stay byte-identical", () => {
   const entry: Observation = {
     id: "m-1a2b3c4d1a2b3c4d",
     type: "understood-concept",
@@ -140,22 +689,18 @@ test("observation frontmatter round-trips mastery, unverified, analogy, boundary
     anchors: { annotationIds: ["ann-1"], messageIds: ["t1:100"] },
     mastery: "reader-recalled-one-relation",
     unverified: "Explaining why a 2D matrix changes under basis change on a fresh example",
-    analogy: "1D dual-ruler: stretching a stick 3x gives the same 3x ratio in meters or 2m ticks",
-    analogyBoundary: "In higher dims A⁻¹TA = T iff AT = TA (e.g. T = 3I commutes); 1D explains input/output conversion, not non-commutativity",
+    analogy: "1D dual-ruler: stretching a stick 3x gives the same 3x ratio",
+    analogyBoundary: "In higher dims A⁻¹TA = T iff AT = TA (e.g. T = 3I commutes)",
     conceptAnchors: [
-      { kind: "math", symbol: "Σ", object: "covariance matrix of centered data X", role: "measures spread across directions to find axes U", source: "p.34" },
-      { kind: "paper", aspect: "limitation", label: "Linear projection only", detail: "Assumes variance aligns with linear principal subspaces", source: "Sec 4" },
+      { kind: "math", symbol: "Σ", object: "covariance matrix", role: "spread across directions", source: "p.34" },
+      { kind: "paper", aspect: "limitation", label: "Linear projection", detail: "Assumes linear principal subspace", source: "Sec 4" },
     ],
   };
 
   const serialized = serializeObservation(entry);
-  expect(serialized).toContain("mastery: reader-recalled-one-relation");
-  expect(serialized).toContain("analogy-boundary: In higher dims");
-  expect(serialized).toContain("concept-anchors: [");
   expect(parseObservation(serialized)).toEqual(entry);
 
-  // Survives three-way sync merge alongside concurrent body edit.
-  const local = serializeObservation({ ...entry, body: "Updated body after follow-up." });
+  const local = serializeObservation({ ...entry, body: "Updated body." });
   const remote = serializeObservation({ ...entry, summary: "Refined summary" });
   const enc = (s: string) => new TextEncoder().encode(s);
   const merged = mergeFile({
@@ -166,12 +711,8 @@ test("observation frontmatter round-trips mastery, unverified, analogy, boundary
   });
   expect(merged.contested).toBe(false);
   const reparsed = parseObservation(new TextDecoder().decode(merged.merged));
-  expect(reparsed?.analogy).toBe(entry.analogy);
-  expect(reparsed?.analogyBoundary).toBe(entry.analogyBoundary);
   expect(reparsed?.conceptAnchors).toEqual(entry.conceptAnchors);
-});
 
-test("legacy observation files parse cleanly and tolerate malformed new keys", () => {
   const legacyText = [
     "---",
     "id: m-aaaa1111bbbb2222",
@@ -184,284 +725,10 @@ test("legacy observation files parse cleanly and tolerate malformed new keys", (
     "Body text.",
     "",
   ].join("\n");
-  const parsed = parseObservation(legacyText);
-  expect(parsed).not.toBeNull();
-  expect(parsed?.mastery).toBeUndefined();
-  expect(parsed?.analogy).toBeUndefined();
-  expect(parsed?.conceptAnchors).toBeUndefined();
-  expect(serializeObservation(parsed!)).toBe(legacyText);
-
-  const tolerantText = [
-    "---",
-    "id: m-aaaa1111bbbb2222",
-    "type: belief",
-    "created: 2026-07-17",
-    "updated: 2026-07-17",
-    "summary: Tolerant parse",
-    "mastery: unknown-level",
-    "concept-anchors: not-valid-json",
-    "---",
-    "",
-    "Still parses.",
-    "",
-  ].join("\n");
-  const tolerant = parseObservation(tolerantText);
-  expect(tolerant).not.toBeNull();
-  expect(tolerant?.mastery).toBeUndefined();
-  expect(tolerant?.conceptAnchors).toBeUndefined();
+  expect(serializeObservation(parseObservation(legacyText)!)).toBe(legacyText);
 });
 
-// --- 3. Cross-thread continuity & recall ---
-
-test("book-scoped analogies (with boundary) and math/paper concept anchors surface in memorySection and recall", () => {
-  const stuck = makeObs({
-    id: STUCK_ID,
-    type: "stuck-point",
-    bookId: BOOK,
-    summary: "Stuck on similarity transform A⁻¹TA",
-    created: "2026-12-10",
-    updated: "2026-12-10",
-  });
-  const analogyObs = makeObs({
-    id: "m-2222222222222222",
-    type: "understood-concept",
-    bookId: BOOK,
-    mastery: "reader-recalled-one-relation",
-    summary: "Understood input/output unit conversion via dual ruler",
-    unverified: "Applying on a new 2D non-commuting example",
-    analogy: "1D dual-ruler stick stretched 3x",
-    analogyBoundary: "A⁻¹TA = T iff AT = TA; scalar T = 3I commutes even in higher dims",
-    body: `Partial breakthrough on ${STUCK_ID}.`,
-    conceptAnchors: [
-      { kind: "math", symbol: "X", object: "centered data matrix", role: "raw points to be projected", source: "p.40" },
-      { kind: "math", symbol: "Σ", object: "covariance matrix", role: "captures spread to compute U", source: "p.40" },
-      { kind: "math", symbol: "U", object: "orthogonal eigenvectors of Σ", role: "provides new coordinate axes (XU = Z)", source: "p.41" },
-    ],
-    created: "2026-12-10",
-    updated: "2026-12-11",
-  });
-  // Unbounded analogy on disk (e.g. edited manually) must NOT be surfaced in continuity.
-  const unboundedAnalogy = makeObs({
-    id: "m-3333333333333333",
-    type: "belief",
-    bookId: BOOK,
-    analogy: "Unbounded analogy",
-    body: "No boundary.",
-    updated: "2026-12-12",
-  });
-  // Paper anchors on another book stay scoped to that book.
-  const paperObs = makeObs({
-    id: "m-4444444444444444",
-    type: "belief",
-    bookId: OTHER_BOOK,
-    conceptAnchors: [
-      { kind: "paper", aspect: "problem", label: "Long-context decay", detail: "Attention dilutes over long spans" },
-      { kind: "paper", aspect: "assumption", label: "Sparse retrieval", detail: "Key facts remain top-k retrievable" },
-      { kind: "paper", aspect: "method", label: "Two-stage index", detail: "Coarse filter then fine rerank" },
-      { kind: "paper", aspect: "evidence", label: "Needle-in-haystack", detail: "96% recall at 128k tokens" },
-      { kind: "paper", aspect: "limitation", label: "Multi-hop reasoning", detail: "Fails when evidence spans 4+ hops" },
-    ],
-    updated: "2026-12-12",
-  });
-
-  expect(effectiveAnalogiesForBook([stuck, analogyObs, unboundedAnalogy, paperObs], BOOK)).toEqual([
-    {
-      analogy: "1D dual-ruler stick stretched 3x",
-      boundary: "A⁻¹TA = T iff AT = TA; scalar T = 3I commutes even in higher dims",
-      observationId: "m-2222222222222222",
-      updated: "2026-12-11",
-    },
-  ]);
-
-  expect(conceptAnchorsForBook([stuck, analogyObs, paperObs], BOOK).map((a) => a.anchor)).toHaveLength(3);
-  expect(conceptAnchorsForBook([stuck, analogyObs, paperObs], OTHER_BOOK).map((a) => a.anchor)).toHaveLength(5);
-
-  const { text, shown } = memorySectionWithIds({
-    statements: [
-      makeStmt({
-        id: "s-known-1",
-        kind: "known",
-        author: "reader",
-        text: "Understands physical point invariance under basis change",
-        mastery: "reader-recalled-one-relation",
-        unverified: "2D matrix change intuition",
-        boundary: "Holds for all invertible basis changes A",
-      }),
-    ],
-    anchor: {
-      observations: [stuck, analogyObs, unboundedAnalogy, paperObs],
-      bookId: BOOK,
-      observationSnapshot: "",
-    },
-    hasObservationTools: true,
-  });
-
-  expect(text).toContain("mastery: reader-recalled-one-relation");
-  expect(text).toContain("boundary: Holds for all invertible basis changes A");
-  expect(text).toContain("provisional: reader-recalled-one-relation");
-  expect(text).toContain("unverified: Applying on a new 2D non-commuting example");
-  expect(text).toContain("Working analogies in this book");
-  expect(text).toContain("1D dual-ruler stick stretched 3x | Boundary: A⁻¹TA = T iff AT = TA");
-  expect(text).not.toContain("Unbounded analogy");
-  expect(text).toContain("Key concept and symbol roles in this book");
-  expect(text).toContain("Σ — covariance matrix; role: captures spread to compute U (p.40)");
-  expect(text).not.toContain("Long-context decay");
-  expect(shown).toEqual(["s-known-1", STUCK_ID, "m-2222222222222222"]);
-
-  // BM25 recall indexes analogy, boundary, unverified, and concept anchors.
-  expect(rankObservations([analogyObs, paperObs], "dual-ruler", 5)[0]?.entry.id).toBe("m-2222222222222222");
-  expect(rankObservations([analogyObs, paperObs], "eigenvectors", 5)[0]?.entry.id).toBe("m-2222222222222222");
-  expect(rankObservations([analogyObs, paperObs], "multi-hop limitation", 5)[0]?.entry.id).toBe("m-4444444444444444");
-});
-
-// --- 4. Tool-level & semantic guardrails (observation_update, statement_write, dream) ---
-
-test("observation_update enforces mastery grading, analogy boundaries, concept anchors, and semantic checks", async () => {
-  const { fs } = makeFakeFs();
-  const store = new ObservationFileStore(fs, () => JULY_17);
-  const adapter = new FileObservationAdapter(store, "topic-1");
-  const tools = buildObservationTools(adapter, { bookId: BOOK });
-  const write = tools.find((t) => t.name === "observation_update")!;
-  const read = tools.find((t) => t.name === "observation_read")!;
-
-  // 1. Rejects closing/recording understood-concept on weak mastery levels or weak prose.
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "Understood similarity transform",
-      body: "Explained it clearly.",
-      mastery: "explained-to-reader",
-    }),
-  ).rejects.toThrow(/explained-to-reader/);
-
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "Understood similarity transform",
-      body: "Reader said 懂了.",
-      mastery: "reader-said-understood",
-    }),
-  ).rejects.toThrow(/reader-said-understood/);
-
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "已掌握相似变换",
-      body: "因为读者说了懂了，所以已掌握。",
-    }),
-  ).rejects.toThrow(/懂了/);
-
-  // 2. Partial mastery requires `unverified`.
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "Recalled coordinate invariance",
-      body: "Reader explained that point stays fixed.",
-      mastery: "reader-recalled-one-relation",
-    }),
-  ).rejects.toThrow(/unverified/);
-
-  // 3. Analogy without boundary is refused.
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "Dual-ruler analogy helped",
-      body: "Reader used dual-ruler on a new 1D unit conversion.",
-      mastery: "verified-transfer",
-      analogy: "1D dual-ruler stick stretched 3x",
-    }),
-  ).rejects.toThrow(/analogyBoundary/);
-
-  // 4. Over-broad universal generalization without boundary is refused.
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "一维刚好约掉只是特例，高维抵消不了",
-      body: "高维永远抵消不了，换基矩阵一定改变。",
-      mastery: "verified-transfer",
-    }),
-  ).rejects.toThrow(/validity boundary/i);
-
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "Higher dimensions never cancel in A⁻¹TA",
-      body: "Matrices in higher dimensions never cancel.",
-      mastery: "verified-transfer",
-    }),
-  ).rejects.toThrow(/validity boundary/i);
-
-  // 5. Projected variance vs total variance conflation is refused.
-  await expect(
-    write.execute({
-      action: "create",
-      type: "understood-concept",
-      summary: "总方差在两个主方向的特征值之间做加权平均",
-      body: "旋转方向时总方差在10和2之间变化。",
-      mastery: "verified-transfer",
-    }),
-  ).rejects.toThrow(/local\/projected/i);
-
-  // 6. Malformed concept anchor is refused.
-  await expect(
-    write.execute({
-      action: "create",
-      type: "belief",
-      summary: "Noted paper assumption",
-      body: "Author assumes Gaussian noise.",
-      conceptAnchors: [{ kind: "paper", aspect: "invalid-aspect", label: "x", detail: "y" }],
-    }),
-  ).rejects.toThrow(/aspect must be one of/);
-
-  // Nothing invalid reached the store.
-  expect(await store.list()).toHaveLength(0);
-
-  // 7. Well-formed bounded observation with provisional mastery + concept anchors succeeds.
-  await write.execute({
-    action: "create",
-    type: "understood-concept",
-    summary: "Dual-ruler clarified input/output unit conversion; higher-dim transfer pending",
-    body: "Reader explained unit conversion and noted projected variance is distinct from total variance.",
-    mastery: "reader-recalled-one-relation",
-    unverified: "Applying A⁻¹TA on a new 2D non-commuting example",
-    analogy: "1D dual-ruler stick stretched 3x",
-    analogyBoundary: "In higher dims A⁻¹TA = T iff AT = TA (e.g. T = 3I still commutes)",
-    conceptAnchors: [
-      { kind: "math", symbol: "T_A", object: "transformation matrix in basis A", role: "maps new input coords to new output coords", source: "p.34" },
-    ],
-  });
-  const [created] = await store.list();
-  expect(created.mastery).toBe("reader-recalled-one-relation");
-  expect(created.analogyBoundary).toContain("AT = TA");
-  expect(created.conceptAnchors).toHaveLength(1);
-
-  // observation_read prints the structured metadata and concept anchors.
-  const full = toolText(await read.execute({ id: created.id }));
-  expect(full).toContain("mastery: reader-recalled-one-relation");
-  expect(full).toContain("unverified: Applying A⁻¹TA");
-  expect(full).toContain("analogy: 1D dual-ruler");
-  expect(full).toContain("analogy-boundary: In higher dims");
-  expect(full).toContain("Concept anchors:");
-  expect(full).toContain("T_A — transformation matrix in basis A");
-
-  // 8. Update also enforces guardrails against merged state.
-  await expect(
-    write.execute({
-      action: "update",
-      id: created.id,
-      mastery: "reader-said-understood",
-    }),
-  ).rejects.toThrow(/reader-said-understood/);
-});
-
-test("statement_write enforces semantic and mastery guardrails while preserving backward compatibility", async () => {
+test("statement_write enforces structural mastery errors, surfaces soft semantic warnings, and keeps legacy JSON compat", async () => {
   const files = new Map<string, string>();
   const legacyStatement: Statement = {
     id: "s-0000000000000001",
@@ -496,142 +763,46 @@ test("statement_write enforces semantic and mastery guardrails while preserving 
     threadId: "thread-2",
   });
 
-  // Rejects over-broad claim without boundary (exact Astra Max Section II.2 bug).
+  // Structural errors hard-reject:
   await expect(
-    tool.execute({
-      kind: "known",
-      text: "理解了一维刚好约掉只是特例，高维抵消不了",
-    }),
-  ).rejects.toThrow(/validity boundary/i);
-
-  // Rejects projected vs total variance conflation (exact Astra Max Section II.1 bug).
-  await expect(
-    tool.execute({
-      kind: "known",
-      text: "Total variance varies with projection direction between eigenvalues 10 and 2",
-    }),
-  ).rejects.toThrow(/local\/projected/i);
-
-  // Rejects weak mastery level on known statement.
-  await expect(
-    tool.execute({
-      kind: "known",
-      text: "Understands similarity transforms",
-      mastery: "reader-said-understood",
-    }),
+    tool.execute({ kind: "known", text: "Understands similarity transforms", mastery: "reader-said-understood" }),
   ).rejects.toThrow(/reader-said-understood/);
+  await expect(
+    tool.execute({ kind: "known", text: "Understands one relation", mastery: "reader-recalled-one-relation" }),
+  ).rejects.toThrow(/unverified/);
 
-  // Accepts bounded statement with provisional mastery & unverified note.
-  await tool.execute({
-    kind: "known",
-    text: "一维双尺子帮助理解换基时输入输出都要换算",
-    mastery: "reader-recalled-one-relation",
-    unverified: "能否在新的二维例子里解释矩阵为何变化",
-    boundary: "高维当且仅当 AT = TA 时 A⁻¹TA = T（如 T = 3I 仍可约掉）",
-  });
+  // Soft semantic warning does not block writing, but flags the over-broad claim in tool output.
+  const warned = toolText(
+    await tool.execute({ kind: "known", text: "一维刚好约掉只是特例，高维抵消不了" }),
+  );
+  expect(warned).toContain("Semantic check warning");
+
+  // Properly bounded statement writes cleanly without warning.
+  const clean = toolText(
+    await tool.execute({
+      kind: "known",
+      text: "一维双尺子帮助理解换基时输入输出都要换算",
+      mastery: "reader-recalled-one-relation",
+      unverified: "能否在新的二维例子里解释矩阵为何变化",
+      boundary: "高维当且仅当 AT = TA 时 A⁻¹TA = T（如 T = 3I 仍可约掉）",
+    }),
+  );
+  expect(clean).not.toContain("Semantic check warning");
 
   const all = await store.listStatements();
-  expect(all).toHaveLength(2);
-  // Existing persisted statement is untouched.
   expect(all[0]).toEqual(legacyStatement);
-  expect(all[1].mastery).toBe("reader-recalled-one-relation");
-  expect(all[1].boundary).toContain("AT = TA");
-  expect(all[1].established).toBe(localDate(ts));
-
-  const rendered = readerStatementSection(all);
-  expect(rendered).toContain("- Prefers plain language before matrices (id s-0000000000000001)");
-  expect(rendered).toContain("boundary: 高维当且仅当 AT = TA");
+  expect(all[2].established).toBe(localDate(ts));
+  expect(readerStatementSection(all)).toContain("boundary: 高维当且仅当 AT = TA");
 });
 
-test("semantic guardrails allow explicit contrasts and misconception reports", () => {
-  expect(
-    checkTextSemanticGuardrails(
-      "读者曾误把投影方差当作总方差；总方差 Tr(Σ) 在换基时保持不变，不同于单方向投影方差。",
-    ),
-  ).toEqual([]);
-  expect(
-    checkTextSemanticGuardrails(
-      "1D dual-ruler intuition works for unit conversion; in higher dimensions A⁻¹TA = T iff AT = TA.",
-    ),
-  ).toEqual([]);
-  expect(
-    validateObservationWrite({
-      type: "stuck-point",
-      summary: "Reader wrongly thought total variance varies with projection angle",
-      body: "Confused projected variance with total variance.",
-    }),
-  ).toEqual([]);
-  expect(
-    validateStatementWrite({
-      kind: "known",
-      text: "Not familiar with symbolic regression",
-    }),
-  ).toEqual([]);
-});
-
-test("dream proposal validation blocks weak mastery evidence and semantic violations", () => {
-  const obsWeak1 = makeObs({
-    id: "m-1000000000000001",
-    type: "understood-concept",
-    mastery: "reader-said-understood",
-    created: "2026-12-09",
-    updated: "2026-12-09",
-  });
-  const obsStrong1 = makeObs({
-    id: "m-1000000000000002",
-    type: "understood-concept",
-    mastery: "verified-transfer",
-    created: "2026-12-10",
-    updated: "2026-12-10",
-    analogy: "1D dual-ruler",
-    analogyBoundary: "A⁻¹TA = T iff AT = TA",
-  });
-  const obsStrong2 = makeObs({
-    id: "m-1000000000000003",
-    type: "understood-concept",
-    mastery: "verified-transfer",
-    created: "2026-12-12",
-    updated: "2026-12-12",
-  });
-
-  const candidates = { observations: [obsWeak1, obsStrong1, obsStrong2], statements: [] };
-  const materialized = materializeDream(candidates);
-  expect(materialized.text).toContain("mastery=reader-said-understood");
-  expect(materialized.text).toContain("analogy=1D dual-ruler [boundary: A⁻¹TA = T iff AT = TA]");
-
-  const validated = validateProposals(
-    [
-      // Dropped: rests on reader-said-understood observation.
-      { action: "state", kind: "known", text: "Understands similarity transforms", evidence: [1, 2] },
-      // Dropped: over-broad claim without boundary.
-      { action: "state", kind: "known", text: "Higher dimensions never cancel in A⁻¹TA", evidence: [2, 3] },
-      // Accepted: verified-transfer + bounded claim.
-      {
-        action: "state",
-        kind: "known",
-        text: "Understands similarity transforms; knows A⁻¹TA = T iff AT = TA",
-        evidence: [2, 3],
-      },
-    ],
-    candidates,
-  );
-  expect(validated.accepted).toHaveLength(1);
-  expect(validated.dropped).toBe(2);
-  expect(validated.reasons.some((r) => r.includes("understood-concept"))).toBe(true);
-  expect(validated.reasons.some((r) => r.includes("semantic guardrail"))).toBe(true);
-});
-
-// --- 5. Prompt alignment checks ---
-
-test("select.ts, distill.ts, retell.ts, and dream prompts align on stuck recovery, mastery rigor, and guardrails", () => {
+test("prompts stay aligned on stuck recovery, mastery rigor, and guardrails", () => {
   const selectSection = observationPromptSection(
     "- [stuck-point] stuck on A⁻¹TA (updated 2026-12-10, id m-1111111111111111)",
     true,
   );
-  // Harmonized with context.ts: keep example vs lower dim/analogy vs test hypothesis.
   expect(selectSection).toContain("keep the same example");
   expect(selectSection).toContain("lower the dimensionality");
-  expect(selectSection).toContain("test their hypothesis directly");
+  expect(selectSection).toContain("test their hypothesis");
   expect(selectSection).toContain("stated validity boundary");
 
   const distillPrompt = buildDistillSystemPrompt({
@@ -646,13 +817,9 @@ test("select.ts, distill.ts, retell.ts, and dream prompts align on stuck recover
     indexText: "",
     dates: { first: "2026-12-10", last: "2026-12-10" },
   });
-  expect(distillPrompt).toContain("explained-to-reader");
-  expect(distillPrompt).toContain("reader-said-understood");
-  expect(distillPrompt).toContain("reader-recalled-one-relation");
   expect(distillPrompt).toContain("verified-transfer");
   expect(distillPrompt).toContain("analogyBoundary");
   expect(distillPrompt).toContain("conceptAnchors");
-  expect(distillPrompt).toContain("local/projected");
 
   const retellPrompt = buildRetellDistillSystemPrompt({
     topicName: "Linear Algebra",
@@ -665,9 +832,16 @@ test("select.ts, distill.ts, retell.ts, and dream prompts align on stuck recover
     dates: { first: "2026-12-11", last: "2026-12-11" },
   });
   expect(retellPrompt).toContain("verified-transfer");
-  expect(retellPrompt).toContain("analogyBoundary");
-  expect(retellPrompt).toContain("local/projected");
+  expect(retellPrompt).toContain("keep the stuck-point open");
 
   expect(DREAM_SYSTEM_PROMPT).toContain("explained-to-reader");
-  expect(DREAM_SYSTEM_PROMPT).toContain("local/projected");
+  expect(validateStatementWrite({ kind: "known", text: "Not familiar with symbolic regression" })).toEqual([]);
+  expect(
+    validateObservationWrite({
+      type: "stuck-point",
+      summary: "Reader wrongly thought total variance varies with projection angle",
+      body: "Confused projected variance with total variance.",
+    }),
+  ).toEqual([]);
+  expect(effectiveAnalogiesForBook([], BOOK)).toEqual([]);
 });

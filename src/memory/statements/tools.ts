@@ -15,7 +15,11 @@
 import { Type } from "typebox";
 import type { AgentTool } from "../../legion/durable/contract";
 import { messageAnchor, type AnchoredMessage } from "../observations/anchors";
-import { validateStatementWrite } from "../observations/guardrails";
+import {
+  blockingGuardrailIssues,
+  validateStatementWrite,
+  warningGuardrailIssues,
+} from "../observations/guardrails";
 import {
   isMasteryEvidenceLevel,
   MASTERY_EVIDENCE_LEVELS,
@@ -96,13 +100,9 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         "Keep their wording — this is their claim about themselves, not your summary of it. " +
         "When what they now say overturns something already written down, pass that " +
         "statement's id as `supersedes`; the old one is kept, not deleted. " +
-        "Mastery & semantic guardrails: never record a concept as mastered merely because " +
-        'the reader said "懂了"/"got it" or parroted a formula form — distinguish ' +
-        "explained-to-reader, reader-said-understood, reader-recalled-one-relation (record " +
-        "`unverified`), and verified-transfer. Before persisting conceptual claims or analogies, " +
-        "state explicit validity boundaries in `boundary` (e.g. A⁻¹TA = T iff AT = TA, never " +
-        'over-broad "higher dimensions never cancel") and keep local/projected quantities distinct ' +
-        "from global/total invariants (e.g. projected variance vs total variance). " +
+        'Never mark a concept mastered merely because they said "懂了"/"got it" or parroted a ' +
+        "formula; pair conceptual/analogy claims with `boundary` and keep local/projected vs " +
+        "global/total quantities distinct. " +
         "The message they just sent is attached as the evidence automatically; there is no " +
         "parameter for it, and nothing else about them is recorded by this call.",
       parameters: Type.Object({
@@ -138,24 +138,17 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         ),
         mastery: Type.Optional(
           Type.String({
-            description:
-              `Optional mastery evidence level for "known" statements: ${MASTERY_LIST}. ` +
-              'Do not pass "explained-to-reader" or "reader-said-understood" as settled mastery; ' +
-              '"reader-recalled-one-relation" requires `unverified`.',
+            description: `Optional mastery level (known only): ${MASTERY_LIST}.`,
           }),
         ),
         unverified: Type.Optional(
           Type.String({
-            description:
-              "Optional one-line note of what remains unverified when recording provisional " +
-              'understanding ("reader-recalled-one-relation").',
+            description: 'What remains untested (required for "reader-recalled-one-relation").',
           }),
         ),
         boundary: Type.Optional(
           Type.String({
-            description:
-              "Optional explicit validity boundary for a conceptual or analogy statement " +
-              "(e.g. when a low-dimensional intuition stops applying).",
+            description: "Optional validity boundary for conceptual/analogy claims.",
           }),
         ),
       }),
@@ -175,9 +168,13 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         const unverified = args.unverified === undefined ? undefined : String(args.unverified).trim();
         const boundary = args.boundary === undefined ? undefined : String(args.boundary).trim();
         const issues = validateStatementWrite({ kind, text, mastery, unverified, boundary });
-        if (issues.length > 0) {
-          throw new Error(issues.map((i) => i.message).join(" "));
+        const errors = blockingGuardrailIssues(issues);
+        if (errors.length > 0) {
+          throw new Error(errors.map((i) => i.message).join(" "));
         }
+        const warnings = warningGuardrailIssues(issues);
+        const warningTail =
+          warnings.length > 0 ? `\n${warnings.map((w) => w.message).join("\n")}` : "";
         const interval = args.expectedIntervalDays;
         const input: CreateStatementInput = {
           kind,
@@ -197,7 +194,7 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         if (!supersedes) {
           const written = await ctx.store.createStatement(input);
           return {
-            text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}`,
+            text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}${warningTail}`,
             receipt: { label: wroteLabel(written.kind, false), summary: written.text },
           };
         }
@@ -227,7 +224,7 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
           };
         }
         return {
-          text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}\nIt supersedes ${supersedes}, which is kept.`,
+          text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}\nIt supersedes ${supersedes}, which is kept.${warningTail}`,
           receipt: { label: wroteLabel(written.kind, true), summary: written.text },
         };
       },

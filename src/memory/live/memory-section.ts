@@ -19,10 +19,14 @@
 // and is not changed here.
 
 import {
+  DEFAULT_ANALOGY_CAP,
+  DEFAULT_ANCHOR_CAP,
+  DEFAULT_CONTINUITY_CHAR_BUDGET,
   conceptAnchorsForBook,
   effectiveAnalogiesForBook,
   formatConceptAnchor,
   provisionalProgressByStuckId,
+  relevantBookObservations,
 } from "../observations/continuity";
 import { mentionedIds } from "../observations/links";
 import { openStuckPoints } from "../observations/open-stuck";
@@ -73,8 +77,12 @@ export function memorySectionWithIds(input: MemorySectionInput): MemorySectionRe
   const anchor = input.anchor;
   const profile = profileBlock(input.statements);
   const open = anchor ? openBlock(anchor.observations, anchor.bookId) : EMPTY_BLOCK;
-  const continuity = anchor ? continuityBlock(anchor.observations, anchor.bookId) : EMPTY_BLOCK;
   const snapshot = anchor ? dropCoveredObservations(anchor.observationSnapshot, covered) : "";
+  const snapIds = snapshotIds(snapshot);
+  const activeIds = new Set<string>([...open.ids, ...snapIds]);
+  const continuity = anchor
+    ? continuityBlock(anchor.observations, anchor.bookId, activeIds)
+    : EMPTY_BLOCK;
   const blocks = [
     profile.text,
     open.text,
@@ -85,7 +93,7 @@ export function memorySectionWithIds(input: MemorySectionInput): MemorySectionRe
   const continuityOnlyIds = continuity.ids.filter((id) => !openSet.has(id));
   return {
     text: blocks.filter((b) => b !== "").join("\n\n"),
-    shown: [...profile.ids, ...open.ids, ...continuityOnlyIds, ...snapshotIds(snapshot)],
+    shown: [...profile.ids, ...open.ids, ...continuityOnlyIds, ...snapIds],
   };
 }
 
@@ -159,51 +167,75 @@ function openBlock(observations: readonly Observation[], bookId: string): Block 
     "past yet:",
     ...lines,
     "",
-    "Grade mastery strictly by what the reader themselves produced, not by your own",
-    "explanations or encouragement:",
-    "- explained-to-reader: you explained it — never mastery evidence.",
-    '- reader-said-understood: they said "懂了"/"got it" or parroted a formula form —',
-    "  never close a stuck point on this alone.",
-    "- reader-recalled-one-relation: they explained one relation in their own words —",
-    "  mark provisional/partial progress and record what remains unverified.",
-    "- verified-transfer: they applied the idea accurately on a new example or case —",
-    "  this closes the stuck point.",
-    "Check where they are before re-explaining an open point rather than repeating",
-    "the same ground twice.",
+    "Mastery closes ONLY on verified-transfer (applied on a new case), never on",
+    'explained-to-reader or reader-said-understood ("懂了" / formula parroting).',
+    "Record reader-recalled-one-relation as provisional with `unverified`, and check",
+    "where they are before re-explaining an open point.",
   ].join("\n");
   return { text, ids: open.map((o) => o.id) };
 }
 
-// Cross-thread continuity for the book in hand: effective analogies (always
-// paired with their validity boundary) and book-scoped symbol/object/paper role
-// anchors so Lumen reconnects adjacent pages seamlessly across threads.
-function continuityBlock(observations: readonly Observation[], bookId: string): Block {
-  const analogies = effectiveAnalogiesForBook(observations, bookId);
-  const anchors = conceptAnchorsForBook(observations, bookId);
+// Cross-thread continuity for the book in hand: tightly capped to observations
+// relevant to this turn (open stuck points, their provisional progress, or the
+// turn's retrieved snapshot) and bounded by DEFAULT_CONTINUITY_CHAR_BUDGET so
+// continuity never bloats the prompt with unrelated anchors.
+function continuityBlock(
+  observations: readonly Observation[],
+  bookId: string,
+  activeIds: ReadonlySet<string>,
+): Block {
+  const relevant = relevantBookObservations(observations, bookId, activeIds);
+  if (relevant.length === 0) return EMPTY_BLOCK;
+  const analogies = effectiveAnalogiesForBook(relevant, bookId, DEFAULT_ANALOGY_CAP);
+  const anchors = conceptAnchorsForBook(relevant, bookId, DEFAULT_ANCHOR_CAP);
   if (analogies.length === 0 && anchors.length === 0) return EMPTY_BLOCK;
+
   const lines: string[] = [];
   const ids: string[] = [];
   const seenIds = new Set<string>();
-  const track = (id: string) => {
-    if (seenIds.has(id)) return;
-    seenIds.add(id);
-    ids.push(id);
+  let used = 0;
+  const pushLine = (line: string, obsId?: string): boolean => {
+    const cost = line.length + 1;
+    if (lines.length > 0 && used + cost > DEFAULT_CONTINUITY_CHAR_BUDGET) return false;
+    lines.push(line);
+    used += cost;
+    if (obsId && !seenIds.has(obsId)) {
+      seenIds.add(obsId);
+      ids.push(obsId);
+    }
+    return true;
   };
+
   if (analogies.length > 0) {
-    lines.push("Working analogies in this book (reuse across threads, keeping each boundary intact):");
-    for (const a of analogies) {
-      lines.push(`- ${a.analogy} | Boundary: ${a.boundary} (id ${a.observationId})`);
-      track(a.observationId);
+    const head = "Working analogies (keep each boundary intact):";
+    const first = `- ${analogies[0].analogy} | Boundary: ${analogies[0].boundary} (id ${analogies[0].observationId})`;
+    if (used + head.length + first.length + 2 <= DEFAULT_CONTINUITY_CHAR_BUDGET) {
+      pushLine(head);
+      for (const a of analogies) {
+        if (!pushLine(`- ${a.analogy} | Boundary: ${a.boundary} (id ${a.observationId})`, a.observationId)) {
+          break;
+        }
+      }
     }
   }
   if (anchors.length > 0) {
-    if (lines.length > 0) lines.push("");
-    lines.push("Key concept and symbol roles in this book (keep consistent across adjacent pages):");
-    for (const item of anchors) {
-      lines.push(`- ${formatConceptAnchor(item.anchor)} (id ${item.observationId})`);
-      track(item.observationId);
+    const head = "Key concept/symbol roles (this book):";
+    const first = `- ${formatConceptAnchor(anchors[0].anchor)} (id ${anchors[0].observationId})`;
+    const sepCost = lines.length > 0 ? 1 : 0;
+    if (used + sepCost + head.length + first.length + 2 <= DEFAULT_CONTINUITY_CHAR_BUDGET) {
+      if (lines.length > 0) {
+        lines.push("");
+        used += 1;
+      }
+      pushLine(head);
+      for (const item of anchors) {
+        if (!pushLine(`- ${formatConceptAnchor(item.anchor)} (id ${item.observationId})`, item.observationId)) {
+          break;
+        }
+      }
     }
   }
+  if (ids.length === 0) return EMPTY_BLOCK;
   return { text: lines.join("\n"), ids };
 }
 

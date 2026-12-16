@@ -33,16 +33,15 @@ export function openStuckPoints(
 ): Observation[] {
   if (!bookId) return [];
   const stuck = observations.filter((o) => o.type === "stuck-point" && o.bookId === bookId);
-  if (stuck.length === 0) return [];
 
-  // The last day each observation id was named by an understood-concept, over
-  // every observation and not only this book's: an id names one observation
+  // The last day each observation id was named by a closing understood-concept,
+  // over every observation and not only this book's: an id names one observation
   // wherever it is stored, and the reader can well get a book's stuck point
   // while reading another one.
   const namedOn = new Map<string, string>();
   for (const o of observations) {
     if (o.type !== "understood-concept") continue;
-    if (!closesStuckPoint(o.mastery)) continue;
+    if (!closesStuckPoint(o)) continue;
     for (const id of mentionedIds(o.body, o.id)) {
       const seen = namedOn.get(id);
       if (seen === undefined || o.created > seen) namedOn.set(id, o.created);
@@ -55,8 +54,29 @@ export function openStuckPoints(
   // the same session it was cleared in. An understood-concept written before
   // the stuck point is about an earlier round of the same subject and leaves it
   // open.
-  return stuck.filter((s) => {
+  const isStillOpen = (s: Observation): boolean => {
     const day = namedOn.get(s.id);
     return day === undefined || day < s.created;
+  };
+
+  const openStuck = stuck.filter(isStillOpen);
+  const openStuckIds = new Set(openStuck.map((s) => s.id));
+  const allStuckIds = new Set(observations.filter((o) => o.type === "stuck-point").map((s) => s.id));
+
+  // Defense in depth against in-place `update` bypass: if an entry on disk was
+  // rewritten into `understood-concept` with explicit non-closing mastery
+  // (`reader-recalled-one-relation`, `reader-said-understood`,
+  // `explained-to-reader`, or unrecognized mastery) without referencing any
+  // stuck-point observation (i.e. it is not a progress child of an existing
+  // stuck-point), keep it open until closed by a later `verified-transfer`.
+  const openStandalonePartial = observations.filter((o) => {
+    if (o.type !== "understood-concept" || o.bookId !== bookId) return false;
+    if (closesStuckPoint(o)) return false;
+    if (mentionedIds(o.body, o.id).some((ref) => allStuckIds.has(ref))) return false;
+    return isStillOpen(o);
   });
+
+  if (openStandalonePartial.length === 0) return openStuck;
+  const openIds = new Set([...openStuckIds, ...openStandalonePartial.map((o) => o.id)]);
+  return observations.filter((o) => openIds.has(o.id));
 }

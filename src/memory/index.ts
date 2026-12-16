@@ -24,22 +24,29 @@ export {
   isPaperAnchorField,
 } from "./observations/types";
 export {
+  DEFAULT_ANALOGY_CAP,
+  DEFAULT_ANCHOR_CAP,
+  DEFAULT_CONTINUITY_CHAR_BUDGET,
   conceptAnchorsForBook,
   effectiveAnalogiesForBook,
   formatConceptAnchor,
   provisionalProgressByStuckId,
+  relevantBookObservations,
   type BookConceptAnchor,
   type EffectiveAnalogy,
   type ProvisionalProgress,
 } from "./observations/continuity";
 export {
+  blockingGuardrailIssues,
   checkTextSemanticGuardrails,
   isWeakMasteryLevel,
   normalizeConceptAnchors,
   validateObservationWrite,
   validateStatementWrite,
+  warningGuardrailIssues,
   type GuardrailIssue,
   type GuardrailIssueCode,
+  type GuardrailSeverity,
   type ObservationGuardrailInput,
   type StatementGuardrailInput,
 } from "./observations/guardrails";

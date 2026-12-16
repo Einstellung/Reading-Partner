@@ -1,7 +1,7 @@
 // Cross-thread, book-scoped concept continuity and effective-analogy recall.
 // Pure helpers over a topic's observations so every reading turn on a book
-// reconnects adjacent pages seamlessly without re-explaining from scratch or
-// over-generalizing past an analogy's validity boundary.
+// reconnects adjacent pages seamlessly without re-explaining from scratch,
+// over-generalizing past an analogy's validity boundary, or bloating prompts.
 
 import { mentionedIds } from "./links";
 import { openStuckPoints } from "./open-stuck";
@@ -29,8 +29,10 @@ export interface ProvisionalProgress {
   updated: string;
 }
 
-const DEFAULT_ANALOGY_CAP = 5;
-const DEFAULT_ANCHOR_CAP = 12;
+// Tight defaults so continuity stays bounded on top of the memory section.
+export const DEFAULT_ANALOGY_CAP = 2;
+export const DEFAULT_ANCHOR_CAP = 4;
+export const DEFAULT_CONTINUITY_CHAR_BUDGET = 600;
 
 function newestFirst(a: Observation, b: Observation): number {
   return b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id);
@@ -61,14 +63,21 @@ export function effectiveAnalogiesForBook(
   return out;
 }
 
+// Case-preserving, scope-aware identity key for concept anchors:
+// - Math symbols preserve exact case so `U` (matrix) and `u` (vector) stay
+//   distinct, and scope by object + source so distinct chapter notations coexist.
+// - Paper anchors key on aspect + label + optional source.
 function anchorKey(anchor: ConceptAnchor): string {
-  if (anchor.kind === "math") return `math:${anchor.symbol.trim().toLowerCase()}`;
-  return `paper:${anchor.aspect}:${anchor.label.trim().toLowerCase()}`;
+  const scope = anchor.source?.trim().toLowerCase() ?? "";
+  if (anchor.kind === "math") {
+    return `math:${anchor.symbol.trim()}:${anchor.object.trim().toLowerCase()}:${scope}`;
+  }
+  return `paper:${anchor.aspect}:${anchor.label.trim().toLowerCase()}:${scope}`;
 }
 
 // Book-scoped key symbol/object role anchors (math books) and structured paper
 // anchors (problem, assumption, method, evidence, limitation), newest-first and
-// deduplicated by symbol or aspect+label so the latest refined role wins.
+// deduplicated by scoped identity so distinct symbols/notations coexist.
 export function conceptAnchorsForBook(
   observations: readonly Observation[],
   bookId: string,
@@ -97,6 +106,23 @@ export function formatConceptAnchor(anchor: ConceptAnchor): string {
     return `${anchor.symbol} — ${anchor.object}; role: ${anchor.role}${source}`;
   }
   return `[${anchor.aspect}] ${anchor.label}: ${anchor.detail}${source}`;
+}
+
+// Observations in `bookId` that are directly relevant to the current turn:
+// those in `activeIds` (open stuck points, their provisional progress, or the
+// turn's retrieved snapshot) or referencing one of them. Keeps continuity
+// injection strictly relevant instead of dumping every anchor in the book.
+export function relevantBookObservations(
+  observations: readonly Observation[],
+  bookId: string,
+  activeIds: ReadonlySet<string>,
+): Observation[] {
+  if (!bookId || activeIds.size === 0) return [];
+  return observations.filter((o) => {
+    if (o.bookId !== bookId) return false;
+    if (activeIds.has(o.id)) return true;
+    return mentionedIds(o.body, o.id).some((ref) => activeIds.has(ref));
+  });
 }
 
 // For each open stuck point of `bookId`, find the newest provisional/partial

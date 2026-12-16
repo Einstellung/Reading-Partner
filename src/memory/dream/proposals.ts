@@ -12,7 +12,8 @@
 // Every rule is here rather than in the prompt. A prompt rule is a request; the
 // only ones that hold are the ones a function enforces.
 
-import { checkTextSemanticGuardrails, isWeakMasteryLevel } from "../observations/guardrails";
+import { blockingGuardrailIssues, checkTextSemanticGuardrails } from "../observations/guardrails";
+import { closesStuckPoint } from "../observations/types";
 import type { StatementKind } from "../statements/types";
 import type { DreamCandidates } from "./candidates";
 
@@ -70,7 +71,13 @@ function knownEvidenceOk(indices: readonly number[], candidates: DreamCandidates
   return indices.every((i) => {
     const obs = candidates.observations[i - 1];
     if (!KNOWN_EVIDENCE_TYPES.has(obs.type)) return false;
-    if (obs.type === "understood-concept" && isWeakMasteryLevel(obs.mastery)) return false;
+    if (obs.type === "understood-concept") {
+      // Partial recall (`reader-recalled-one-relation`), weak levels, unknown
+      // mastery enums, or anything still carrying `unverified` must NOT be
+      // promoted into a settled permanent `known` statement.
+      if (!closesStuckPoint(obs)) return false;
+      if (obs.unverified?.trim()) return false;
+    }
     return true;
   });
 }
@@ -167,9 +174,9 @@ export function validateProposals(raw: unknown, candidates: DreamCandidates): Va
         drop("state text is empty or names an observation id");
         continue;
       }
-      const semanticIssues = checkTextSemanticGuardrails(text);
-      if (semanticIssues.length > 0) {
-        drop(`state failed semantic guardrail: ${semanticIssues[0].code}`);
+      const semanticErrors = blockingGuardrailIssues(checkTextSemanticGuardrails(text));
+      if (semanticErrors.length > 0) {
+        drop(`state failed semantic guardrail: ${semanticErrors[0].code}`);
         continue;
       }
       if (!spreadEnough(evidence, candidates)) {
@@ -193,6 +200,11 @@ export function validateProposals(raw: unknown, candidates: DreamCandidates): Va
       const statement = statementIndex(element.statement, statements);
       if (statement === null) {
         drop(`support names no statement: ${JSON.stringify(element.statement)}`);
+        continue;
+      }
+      const target = candidates.statements[statement - 1];
+      if (target.kind === "known" && !knownEvidenceOk(evidence, candidates)) {
+        drop("supporting a known statement rests only on verified understood-concept and stuck-point observations");
         continue;
       }
       // No spread rule: support adds evidence to a claim that was already made
@@ -228,9 +240,9 @@ export function validateProposals(raw: unknown, candidates: DreamCandidates): Va
         drop("supersede text is empty or names an observation id");
         continue;
       }
-      const semanticIssues = checkTextSemanticGuardrails(text);
-      if (semanticIssues.length > 0) {
-        drop(`supersede failed semantic guardrail: ${semanticIssues[0].code}`);
+      const semanticErrors = blockingGuardrailIssues(checkTextSemanticGuardrails(text));
+      if (semanticErrors.length > 0) {
+        drop(`supersede failed semantic guardrail: ${semanticErrors[0].code}`);
         continue;
       }
       if (!spreadEnough(evidence, candidates)) {

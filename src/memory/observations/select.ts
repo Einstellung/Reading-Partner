@@ -88,19 +88,11 @@ export function observationPromptSection(snapshot: string, hasTools: boolean): s
   if (snapshot || hasTools) {
     if (lines.length > 0) lines.push("");
     lines.push(
-      "When you are about to explain something an observation says this reader got",
-      "stuck on, match your move to why they are stuck rather than rewording the",
-      "same paragraph:",
-      "- If arithmetic or intermediate steps tripped them up, keep the same example",
-      "  and walk through the step that broke.",
-      "- If the representation or example itself is opaque, lower the dimensionality",
-      "  or switch to a simpler analogy starting from what they already grasp, then",
-      "  bridge back to the book's notation.",
-      "- If they proposed a wrong rule or explanation, test their hypothesis directly",
-      "  with a small check that exposes the gap.",
-      "- When stuck again, name the hidden premise of the prior explanation before",
-      "  switching strategy. Where an observation records an analogy that worked,",
-      "  reconnect to it while respecting its stated validity boundary.",
+      "On a recorded stuck point, match your move to the gap instead of rewording:",
+      "keep the same example if arithmetic/steps broke; lower the dimensionality or",
+      "switch analogy if the representation itself is opaque; test their hypothesis",
+      "directly if they propose a wrong rule; when stuck again, name the hidden",
+      "premise first. Reuse any working analogy within its stated validity boundary.",
     );
   }
   if (hasTools) {

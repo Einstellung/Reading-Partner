@@ -50,10 +50,22 @@ export function isMasteryEvidenceLevel(v: string): v is MasteryEvidenceLevel {
 }
 
 // Whether an understood-concept observation carries strong enough mastery
-// evidence to close a stuck point. Absent (`undefined`) preserves backward
-// compatibility with observations persisted before mastery grading existed.
-export function closesStuckPoint(mastery?: MasteryEvidenceLevel): boolean {
-  return mastery === undefined || mastery === "verified-transfer";
+// evidence to close a stuck point.
+// - Explicit `verified-transfer` closes.
+// - Explicit weaker/partial levels (`explained-to-reader`,
+//   `reader-said-understood`, `reader-recalled-one-relation`) NEVER close.
+// - Unrecognized `mastery:` frontmatter values (`masteryUnknown`) NEVER close.
+// - Absent `mastery` (no `mastery:` key at all) is accepted ONLY as historical
+//   read-compat for legacy files written before mastery grading existed; new
+//   writes through observation_update must specify `mastery` explicitly.
+export function closesStuckPoint(
+  input?: MasteryEvidenceLevel | Pick<Observation, "mastery" | "masteryUnknown">,
+): boolean {
+  if (typeof input === "string") return input === "verified-transfer";
+  if (input === undefined) return true;
+  if (input.mastery !== undefined) return input.mastery === "verified-transfer";
+  if (input.masteryUnknown !== undefined) return false;
+  return true;
 }
 
 // Book-scoped structured concept/symbol/paper role anchors so adjacent pages
@@ -144,6 +156,9 @@ export interface Observation {
   // Mastery evidence level for understanding / progress observations. Absent on
   // older files and on observations where mastery grading does not apply.
   mastery?: MasteryEvidenceLevel;
+  // Raw unrecognized `mastery:` value from a file written by a newer/corrupted
+  // build. Preserved on rewrite and never treated as legacy closing-eligible.
+  masteryUnknown?: string;
   // What remains unverified when progress is partial or provisional.
   unverified?: string;
   // An analogy or intuition that clicked for this reader (e.g. 1D dual-ruler),

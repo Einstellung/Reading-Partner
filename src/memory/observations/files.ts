@@ -149,7 +149,7 @@ export function serializeObservation(entry: Observation): string {
     line("topic", entry.topic ?? ""),
     line("annotations", entry.anchors.annotationIds.join(", ")),
     line("messages", entry.anchors.messageIds.join(", ")),
-    line("mastery", entry.mastery ?? ""),
+    line("mastery", entry.mastery ?? entry.masteryUnknown ?? ""),
     line("unverified", entry.unverified ? oneLine(entry.unverified) : ""),
     line("analogy", entry.analogy ? oneLine(entry.analogy) : ""),
     line("analogy-boundary", entry.analogyBoundary ? oneLine(entry.analogyBoundary) : ""),
@@ -182,6 +182,7 @@ export function parseObservation(text: string): Observation | null {
   const topic = fields.get("topic") ?? "";
   const rawMastery = fields.get("mastery") ?? "";
   const mastery = isMasteryEvidenceLevel(rawMastery) ? rawMastery : undefined;
+  const masteryUnknown = rawMastery !== "" && mastery === undefined ? rawMastery : undefined;
   const unverified = fields.get("unverified") ?? "";
   const analogy = fields.get("analogy") ?? "";
   const analogyBoundary = fields.get("analogy-boundary") ?? "";
@@ -200,6 +201,7 @@ export function parseObservation(text: string): Observation | null {
     ...(bookId ? { bookId } : {}),
     ...(topic ? { topic } : {}),
     ...(mastery ? { mastery } : {}),
+    ...(masteryUnknown ? { masteryUnknown } : {}),
     ...(unverified ? { unverified } : {}),
     ...(analogy ? { analogy } : {}),
     ...(analogyBoundary ? { analogyBoundary } : {}),

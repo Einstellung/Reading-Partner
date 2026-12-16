@@ -407,6 +407,7 @@ export class ObservationFileStore {
       patch.anchors !== undefined ? normalizeAnchors(patch.anchors) : prev.anchors,
     );
     const nextMastery = patch.mastery ?? prev.mastery;
+    const nextMasteryUnknown = patch.mastery !== undefined ? undefined : prev.masteryUnknown;
     const nextUnverified =
       patch.unverified !== undefined ? oneLine(patch.unverified) : prev.unverified;
     const nextAnalogy = patch.analogy !== undefined ? oneLine(patch.analogy) : prev.analogy;
@@ -416,6 +417,7 @@ export class ObservationFileStore {
       patch.conceptAnchors !== undefined ? patch.conceptAnchors : prev.conceptAnchors;
     const {
       mastery: _m,
+      masteryUnknown: _mu,
       unverified: _u,
       analogy: _a,
       analogyBoundary: _ab,
@@ -432,6 +434,7 @@ export class ObservationFileStore {
       // the session correcting an observation is not always the one it is about.
       ...(prev.bookId ?? patch.bookId ? { bookId: prev.bookId ?? patch.bookId } : {}),
       ...(nextMastery ? { mastery: nextMastery } : {}),
+      ...(nextMasteryUnknown ? { masteryUnknown: nextMasteryUnknown } : {}),
       ...(nextUnverified ? { unverified: nextUnverified } : {}),
       ...(nextAnalogy ? { analogy: nextAnalogy } : {}),
       ...(nextAnalogyBoundary ? { analogyBoundary: nextAnalogyBoundary } : {}),
