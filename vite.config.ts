@@ -69,12 +69,16 @@ export default defineConfig({
     // Both shells are listed because main.tsx picks between them at runtime.
     warmup: { clientFiles: ["./src/main.tsx", "./src/App.tsx", "./src/PhoneApp.tsx"] },
     watch: {
-      // src-tauri is the Rust side; .claude holds agent worktrees whose file
-      // churn must not trigger reloads in the user's dev session. Only this
-      // checkout's own .claude: "**/.claude/**" also matches a server started
-      // inside a worktree, which then never sees an edit (pitfall 628).
+      // src-tauri and top-level plugins/ hold native Rust/Swift/Kotlin crates
+      // whose Cargo target/ trees exhaust inotify watches; anchor plugins/ to
+      // the checkout root so src/sources/plugins/ stays watched for HMR.
+      // .claude holds agent worktrees whose file churn must not trigger reloads
+      // in the user's dev session. Only this checkout's own .claude:
+      // "**/.claude/**" also matches a server started inside a worktree, which
+      // then never sees an edit (pitfall 628).
       ignored: [
         "**/src-tauri/**",
+        fileURLToPath(new URL("./plugins/**", import.meta.url)),
         fileURLToPath(new URL("./.claude/**", import.meta.url)),
         "**/.playwright-mcp/**",
       ],

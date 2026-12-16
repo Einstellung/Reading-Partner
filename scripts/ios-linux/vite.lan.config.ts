@@ -18,6 +18,7 @@ import base from "../../vite.config";
 import { voiceHarness } from "./voice-harness-vite";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const host = process.env.RP_LAN_HOST || "10.42.0.1";
 const port = Number(process.env.RP_DEV_PORT || 1437);
@@ -35,6 +36,12 @@ export default {
     strictPort: true,
     hmr: { protocol: "ws", host, port: port + 1 },
     warmup: undefined,
-    watch: { ignored: ["**/src-tauri/**", "**/.playwright-mcp/**"] },
+    watch: {
+      ignored: [
+        "**/src-tauri/**",
+        fileURLToPath(new URL("../../plugins/**", import.meta.url)),
+        "**/.playwright-mcp/**",
+      ],
+    },
   },
 } satisfies UserConfig;
