@@ -205,6 +205,20 @@ describe("shared visual-chat state store and follow-up context", () => {
     const question = buildVisualStepQuestion(SPEC.caption, rec, STEPS[1]);
     expect(question).toContain("旋转到 53.1°");
     expect(question).toContain("angleDeg=53.1");
+
+    // Regression: switching stepId to one outside spec.steps clears stale step metadata
+    const customRec = store.patch(id, { stepId: "custom-exploration", params: { angleDeg: 75 } }, { source: "user" });
+    expect(customRec.step).toBeUndefined();
+    const customFormatted = formatVisualStateForContext(customRec);
+    expect(customFormatted).toContain("Step: custom-exploration");
+    expect(customFormatted).not.toContain("step-2");
+
+    // Regression: patching params without changing stepId keeps step metadata intact
+    store.patch(id, { stepId: "step-1" }, {
+      step: { id: "step-1", title: "初始点云", index: 0, total: 2, takeaway: STEPS[0].takeaway },
+    });
+    const sameStep = store.patch(id, { params: { angleDeg: 10 } }, { source: "user" });
+    expect(sameStep.step?.id).toBe("step-1");
   });
 
   test("historyText and replayableHistory include active visual state for follow-up questions", () => {
@@ -379,6 +393,105 @@ describe("shared visual-chat state store and follow-up context", () => {
       });
 
       secondWatch.dispose();
+    } finally {
+      box.remove();
+      document.createElement = origCreate;
+      (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = origIntersection;
+      (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = origResize;
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  test("queued setState/seek before ready is not clobbered by ready.state before flushPending", async () => {
+    const { watchLiveVisual } = await import("../../../src/visuals/frame/host");
+    const store = createVisualStateStore();
+    const visualId = `v-${"f".repeat(32)}`;
+    const sentCommands: Array<{ type: string; state?: VisualSemanticState }> = [];
+
+    const origCreate = document.createElement.bind(document);
+    const origIntersection = globalThis.IntersectionObserver;
+    const origResize = globalThis.ResizeObserver;
+    const origMatchMedia = window.matchMedia;
+    let intersectCb: ((entries: Array<{ isIntersecting: boolean; intersectionRatio: number }>) => void) | undefined;
+
+    (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = class {
+      constructor(cb: typeof intersectCb) { intersectCb = cb; }
+      observe() {}
+      disconnect() {}
+    };
+    (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    window.matchMedia = (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+
+    let releaseReady: (() => void) | undefined;
+    document.createElement = ((tag: string) => {
+      const node = origCreate(tag);
+      if (tag === "iframe") {
+        const fakeWin = {
+          postMessage(msg: { type: string; session: string; state?: VisualSemanticState }) {
+            sentCommands.push({ type: msg.type, state: msg.state });
+            if (msg.type === "init") {
+              releaseReady = () => {
+                window.dispatchEvent(Object.assign(new Event("message"), {
+                  source: fakeWin,
+                  data: {
+                    type: "ready",
+                    session: msg.session,
+                    state: { stepId: "step-1", params: { angleDeg: 0 }, progress: 0 },
+                  },
+                }));
+              };
+            } else if (msg.type === "dispose") {
+              queueMicrotask(() => {
+                window.dispatchEvent(Object.assign(new Event("message"), {
+                  source: fakeWin,
+                  data: { type: "disposed", session: msg.session },
+                }));
+              });
+            }
+          },
+        };
+        Object.defineProperty(node, "contentWindow", { get: () => fakeWin, configurable: true });
+      }
+      return node;
+    }) as typeof document.createElement;
+
+    const box = origCreate("div");
+    document.body.append(box);
+    const seenStates: VisualSemanticState[] = [];
+
+    try {
+      const watch = watchLiveVisual(box, SPEC, {
+        id: visualId,
+        store,
+        buildFrameDocument: () => "<!doctype html>",
+        onStatus: () => {},
+        onState: (state) => seenStates.push(state),
+      });
+      intersectCb?.([{ isIntersecting: true, intersectionRatio: 1 }]);
+      await new Promise((r) => setTimeout(r, 15));
+
+      // Queue setState while frame is loading (before ready arrives)
+      watch.setState({ stepId: "step-2", params: { angleDeg: 53.1, projectedVariance: 4.88 }, progress: 0.295 });
+      expect(store.get(visualId)?.state.stepId).toBe("step-2");
+
+      // Now frame sends ready with initial step-1 state -> must NOT clobber queued step-2!
+      releaseReady?.();
+      await new Promise((r) => setTimeout(r, 15));
+
+      expect(seenStates).toHaveLength(0);
+      expect(store.get(visualId)?.state.stepId).toBe("step-2");
+      expect(store.get(visualId)?.state.params?.angleDeg).toBe(53.1);
+      const flushed = sentCommands.find((c) => c.type === "state");
+      expect(flushed?.state?.stepId).toBe("step-2");
+
+      watch.dispose();
     } finally {
       box.remove();
       document.createElement = origCreate;

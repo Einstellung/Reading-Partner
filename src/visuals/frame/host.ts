@@ -120,7 +120,7 @@ function mountFrame(box: HTMLElement, spec: VisualSpec, options: LiveVisualOptio
         ready = true;
         clearTimeout(timer);
         update();
-        if (event.data.state) options.state?.(event.data.state, "program");
+        if (event.data.state && !pendingCommand) options.state?.(event.data.state, "program");
         flushPending();
         iframe.classList.remove("invisible");
         options.ready();

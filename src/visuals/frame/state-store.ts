@@ -86,12 +86,17 @@ export function createVisualStateStore(now: () => number = () => Date.now()) {
       const nextState = meta.replace
         ? sanitizeSemanticState(patch)
         : mergeSemanticState(previous?.state, patch);
+      const step = meta.step !== undefined
+        ? meta.step
+        : (!nextState.stepId || nextState.stepId === previous?.step?.id)
+          ? previous?.step
+          : undefined;
       const next: VisualLiveRecord = {
         visualId,
         caption: meta.caption ?? previous?.caption,
         summary: meta.summary ?? previous?.summary,
         state: nextState,
-        step: meta.step ?? previous?.step,
+        step,
         source: meta.source ?? previous?.source ?? "program",
         updatedAt: now(),
       };
