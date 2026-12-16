@@ -7,8 +7,16 @@ import {
 import { VISUAL_EXAMPLES, VISUAL_GUIDE } from "../../../src/visuals/guide";
 
 test("the model guide stays compact and names the overlap convention", () => {
-  expect(VISUAL_GUIDE.length).toBeLessThan(6000);
+  expect(VISUAL_GUIDE.length).toBeLessThan(6500);
   expect(VISUAL_GUIDE).toContain('data-viz-overlap="allow"');
+});
+
+test("the model guide documents shared state hooks and guided steps", () => {
+  expect(VISUAL_GUIDE).toContain("mount({ root, data, libs, viewport, initialState, reportState })");
+  expect(VISUAL_GUIDE).toContain("{ resize(viewport), seek(t), setState(state), getState(), dispose() }");
+  expect(VISUAL_GUIDE).toContain("reportState");
+  expect(VISUAL_GUIDE).toContain("persists state across offscreen unmount/remount");
+  expect(VISUAL_GUIDE).toContain("`steps` (`id`, `title?`, `narration`, `seek?`, `highlight?`, `takeaway`, `state?`)");
 });
 
 test("the model guide encodes the four modality boundaries and semantic self-check", () => {
