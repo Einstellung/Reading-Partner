@@ -6,7 +6,7 @@
 import { resolvePalace } from "../../../palace";
 import type { RecordShape } from "../../../palace/merge-types";
 import type { DroppedRecord } from "./contract";
-import { mergeField } from "./fields";
+import { mergeField, mergeObject } from "./fields";
 import {
   chooseByContent,
   isPlainObject,
@@ -215,6 +215,154 @@ export function newerWins(field: string): SettleRecord {
 export function recencyFor(path: string): SettleRecord | undefined {
   const field = resolvePalace(path)?.row.newerBy;
   return field === undefined ? undefined : newerWins(field);
+}
+
+type JsonObject = { [key: string]: Json };
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function isStringArray(value: Json | undefined): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function dedupeStrings(items: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+  }
+  return out;
+}
+
+// Deterministic, symmetric, deduplicating set-union of two string lists over an
+// optional base: base items still present on either side keep their base order,
+// followed by additions interleaved by content hash (orderIds).
+function unionStringArray(
+  base: readonly string[] | undefined,
+  local: readonly string[],
+  remote: readonly string[],
+): string[] {
+  const present = new Set([...local, ...remote]);
+  const keptBase = base === undefined ? [] : dedupeStrings(base).filter((item) => present.has(item));
+  return orderIds(keptBase, dedupeStrings(local), dedupeStrings(remote));
+}
+
+function withoutKeys(obj: JsonObject, skip: ReadonlySet<string>): JsonObject {
+  const out: JsonObject = {};
+  for (const [key, value] of Object.entries(obj)) if (!skip.has(key)) out[key] = value;
+  return out;
+}
+
+// A record both sides edited whose append-only set fields (e.g. statement
+// evidence and contradictedBy) merge by set-union instead of atomic contest.
+// Monotonic YYYY-MM-DD fields (e.g. lastSupported) advance to the later day
+// when both sides moved them; all other fields merge three-way via mergeObject.
+// Returns null if any side's record or union field has an unexpected shape,
+// falling back safely to atomic record settlement.
+export function mergeRecordWithUnions(
+  unionFields: readonly string[],
+  laterDayFields: readonly string[] = [],
+): SettleRecord {
+  const unionSet = new Set(unionFields);
+  const laterSet = new Set(laterDayFields);
+  const special = new Set([...unionFields, ...laterDayFields]);
+
+  return (id, base, local, remote) => {
+    if (!isPlainObject(local) || !isPlainObject(remote)) return null;
+    if (base !== undefined && !isPlainObject(base)) return null;
+
+    for (const field of unionFields) {
+      if (local[field] !== undefined && !isStringArray(local[field])) return null;
+      if (remote[field] !== undefined && !isStringArray(remote[field])) return null;
+      if (base !== undefined && base[field] !== undefined && !isStringArray(base[field])) {
+        return null;
+      }
+    }
+
+    const fields = mergeObject(
+      base === undefined ? undefined : withoutKeys(base, special),
+      withoutKeys(local, special),
+      withoutKeys(remote, special),
+      id,
+    );
+    const dropped: DroppedRecord[] = [...fields.dropped];
+    let contested = fields.contested;
+
+    const mergedSpecial: { [key: string]: Json | undefined } = {};
+
+    for (const field of unionFields) {
+      const bVal = base?.[field] as string[] | undefined;
+      const lVal = local[field] as string[] | undefined;
+      const rVal = remote[field] as string[] | undefined;
+      if (lVal === undefined && rVal === undefined) {
+        if (bVal !== undefined) dropped.push({ id: `${id}.${field}`, record: bVal });
+        mergedSpecial[field] = undefined;
+      } else {
+        mergedSpecial[field] = unionStringArray(bVal, lVal ?? [], rVal ?? []);
+      }
+    }
+
+    for (const field of laterDayFields) {
+      const bVal = base?.[field];
+      const lVal = local[field];
+      const rVal = remote[field];
+      if (lVal !== undefined && rVal !== undefined && sameValue(lVal, rVal)) {
+        mergedSpecial[field] = pickByContent(lVal, rVal);
+      } else if (base !== undefined && sameValue(lVal, bVal)) {
+        mergedSpecial[field] = rVal;
+        if (rVal === undefined && bVal !== undefined) {
+          dropped.push({ id: `${id}.${field}`, record: bVal });
+        }
+      } else if (base !== undefined && sameValue(rVal, bVal)) {
+        mergedSpecial[field] = lVal;
+        if (lVal === undefined && bVal !== undefined) {
+          dropped.push({ id: `${id}.${field}`, record: bVal });
+        }
+      } else if (
+        typeof lVal === "string" &&
+        typeof rVal === "string" &&
+        ISO_DAY.test(lVal) &&
+        ISO_DAY.test(rVal)
+      ) {
+        mergedSpecial[field] = lVal >= rVal ? lVal : rVal;
+      } else {
+        const merged = mergeField(bVal, lVal, rVal, `${id}.${field}`);
+        dropped.push(...merged.dropped);
+        contested = contested || merged.contested;
+        mergedSpecial[field] = merged.value;
+      }
+    }
+
+    const keys = orderIds(
+      base === undefined ? [] : Object.keys(base),
+      Object.keys(local),
+      Object.keys(remote),
+    );
+    const out: JsonObject = {};
+    for (const key of keys) {
+      if (unionSet.has(key) || laterSet.has(key)) {
+        const v = mergedSpecial[key];
+        if (v !== undefined) out[key] = v;
+      } else if (fields.value[key] !== undefined) {
+        out[key] = fields.value[key];
+      }
+    }
+
+    const same = [local, remote].filter((side) => sameValue(side, out));
+    const value = same.length === 2 ? pickByContent(local, remote) : (same[0] ?? out);
+    return { value, dropped, contested };
+  };
+}
+
+// The settle rule a plain records file's palace row asks for, if any.
+export function settleFor(path: string): SettleRecord | undefined {
+  const row = resolvePalace(path)?.row;
+  if (!row) return undefined;
+  if (row.unionFields && row.unionFields.length > 0) {
+    return mergeRecordWithUnions(row.unionFields, row.laterDayFields ?? []);
+  }
+  return row.newerBy === undefined ? undefined : newerWins(row.newerBy);
 }
 
 // Rebuild the file around the merged records, keeping the wrapper's own keys —

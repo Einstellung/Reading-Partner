@@ -158,6 +158,14 @@ export interface PalaceRow {
   // holding that time, epoch ms. A record both sides edited goes to the later
   // one; equal or absent on either side, the ordinary content tie-break decides.
   newerBy?: string;
+  // When merge is "records" and some array-of-string fields on each record are
+  // append-only sets (e.g. statement evidence and contradictedBy): a record
+  // both sides edited merges those fields by deterministic set-union and merges
+  // its other fields three-way instead of dropping one side's whole record.
+  unionFields?: readonly string[];
+  // Monotonic YYYY-MM-DD fields on a union-merged record (e.g. statement
+  // lastSupported) that advance to the later day when both sides moved them.
+  laterDayFields?: readonly string[];
   // A tree comparison may never conclude this path was deleted (docs/59 §8.8):
   // it is a cursor or an append-only log, and losing it either re-reads every
   // conversation from zero or brings back a deletion that already travelled.
@@ -1014,10 +1022,12 @@ export const PALACE = [
     sync: "data",
     merge: "records",
     shape: { kind: "array", container: "statements", idField: "id" },
+    unionFields: ["evidence", "contradictedBy"],
+    laterDayFields: ["lastSupported"],
     neverInferDelete: true,
     deleteWith: "never",
     retention: NEVER,
-    note: "two devices offline both add to it — a dream pass here, something the reader said there — and opaque would park one of the two in a conflict copy nobody opens",
+    note: "two devices offline both add to it — a dream pass here, something the reader said there — and opaque would park one of the two in a conflict copy nobody opens; evidence and contradictedBy union at the field level so concurrent additions on one statement both survive",
   },
   {
     kind: "memory-usage",
@@ -1027,12 +1037,10 @@ export const PALACE = [
     samples: ["memory-usage-4d9f1b0a.jsonl"],
     id: "deviceId",
     refs: [{ kind: "statements", via: "statementId" }],
-    sync: "data",
-    merge: "records",
-    shape: LINES,
+    sync: "local",
     deleteWith: "never",
-    retention: NEVER,
-    note: "written by its own device alone, so the union of the lines is the whole history",
+    retention: inline(flow("src/memory/usage/log.ts", "capUsageLog")),
+    note: "per-device diagnostic log kept local and bounded inline (memory/usage/log.ts): syncing an ever-growing shown log caused multi-megabyte write and sync-base amplification without serving cross-device state",
   },
   {
     kind: "model-calls",
@@ -1100,8 +1108,9 @@ export const PALACE = [
   {
     kind: "dream-run",
     domain: "memory",
-    match: keyed(/^dream-runs\/(.+)\.json$/),
+    match: keyed(/^dream-runs\/([^/]+)\.json$/),
     pathFor: (id: string) => `dream-runs/${id}.json`,
+    dir: { prefix: "dream-runs", depth: 1 },
     samples: ["dream-runs/4d9f1b0a.json"],
     id: "deviceId",
     refs: [],

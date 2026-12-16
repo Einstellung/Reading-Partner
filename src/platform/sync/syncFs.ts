@@ -106,7 +106,7 @@ const DIR_ROWS = rowsWhere((r) => r.dir !== undefined);
 // Spelled out by the rows rather than left at "anything under prep-", which
 // would open every prep-<bookId>/pdf/ to a readDir that can only ever return
 // files inSyncRange rejects.
-function worthDescending(rel: string): boolean {
+export function worthDescending(rel: string): boolean {
   const parts = rel.split("/");
   const head = parts[0] ?? "";
   for (const row of DIR_ROWS) {

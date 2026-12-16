@@ -101,6 +101,38 @@ test("a descend rule matches the samples of the row that declares it", () => {
   expect(wrong).toEqual([]);
 });
 
+// Every synced kind whose sample sits in a subdirectory must be covered by a
+// `dir` descend rule in the table, or the sync walker will never enter its
+// directory even though inSyncRange returns true.
+test("every synced subdirectory sample is covered by a descend rule", () => {
+  const dirRows = PALACE.filter((r) => r.dir !== undefined);
+  const canDescend = (rel: string): boolean => {
+    const parts = rel.split("/");
+    const head = parts[0] ?? "";
+    for (const row of dirRows) {
+      const d = row.dir!;
+      const owns = d.prefix.endsWith("-") ? head.startsWith(d.prefix) : head === d.prefix;
+      if (!owns) continue;
+      if (parts.length > d.depth) continue;
+      if (parts.length === 1) return true;
+      if (d.nested === undefined || parts[1] === d.nested) return true;
+    }
+    return false;
+  };
+  const uncovered: string[] = [];
+  for (const row of PALACE) {
+    if (row.sync !== "data") continue;
+    for (const path of row.samples) {
+      const parts = path.split("/");
+      for (let i = 1; i < parts.length; i++) {
+        const dir = parts.slice(0, i).join("/");
+        if (!canDescend(dir)) uncovered.push(`${row.kind}: ${path} (missing dir for ${dir})`);
+      }
+    }
+  }
+  expect(uncovered).toEqual([]);
+});
+
 // The sentence a row is shown to the soul by (docs/71). The catalogue walk
 // resolves a path and lists what the row's id names, so a row the soul may see
 // has to be one of two things: a file with one name, whose records inside it are
