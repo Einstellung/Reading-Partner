@@ -341,3 +341,70 @@ test("setLapsed marks a concern lapsed and clears it again, and refuses a profil
   await expect(store.setLapsed(profile.id, true)).rejects.toThrow("only a concern");
   expect((await store.getStatement(profile.id))?.lapsed).toBeUndefined();
 });
+
+test("concurrent createStatement and patch calls serialize per path without losing updates", async () => {
+  const files = new Map<string, string>();
+  let minted = 0;
+  const delay = () => new Promise<void>((r) => setTimeout(r, 5));
+  const io = {
+    async read(path: string) {
+      await delay();
+      return files.get(path) ?? null;
+    },
+    async write(path: string, content: string) {
+      await delay();
+      files.set(path, content);
+    },
+    async observationDates(id: string) {
+      return OBSERVED[id] ?? null;
+    },
+    newId: () => `s-${String(++minted).padStart(16, "0")}`,
+  };
+  const path = "statements-concurrent-test.json";
+  const storeA = createStatementStore(io, path);
+  const storeB = createStatementStore(io, path);
+
+  const [first, second] = await Promise.all([
+    storeA.createStatement({
+      kind: "profile",
+      text: "Prefers plain language first",
+      author: "reader",
+      evidence: ["m-1111111111111111"],
+    }),
+    storeB.createStatement({
+      kind: "known",
+      text: "Understands dot products",
+      author: "dream",
+      evidence: ["m-2222222222222222"],
+    }),
+  ]);
+
+  const afterCreate = await storeA.listStatements();
+  expect(afterCreate.map((s) => s.id)).toEqual([first.id, second.id]);
+
+  // Concurrent evidence + contradiction mutations on the same statement keep both.
+  await Promise.all([
+    storeA.addEvidence(first.id, ["m-2222222222222222"]),
+    storeB.addContradiction(first.id, "m-2222222222222222"),
+  ]);
+  const updated = await storeA.getStatement(first.id);
+  expect(updated?.evidence).toEqual(["m-1111111111111111", "m-2222222222222222"]);
+  expect(updated?.contradictedBy).toEqual(["m-2222222222222222"]);
+
+  // A failing write does not poison subsequent queued mutations.
+  await expect(
+    storeA.createStatement({
+      kind: "profile",
+      text: "bad",
+      author: "dream",
+      evidence: ["m-9999999999999999"],
+    }),
+  ).rejects.toThrow(/names no observation/);
+  const third = await storeB.createStatement({
+    kind: "profile",
+    text: "Keep the worked example when arithmetic slips",
+    author: "reader",
+    evidence: ["m-1111111111111111"],
+  });
+  expect((await storeA.listStatements()).map((s) => s.id)).toEqual([first.id, second.id, third.id]);
+});

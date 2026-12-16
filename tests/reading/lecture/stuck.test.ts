@@ -186,3 +186,63 @@ test("this book's entries print their bodies, other books' print their line", ()
   expect(snapshot).not.toContain("another book");
   expect(lectureObservationSnapshot([])).toBe("");
 });
+
+test("current annotation id, same-page hits, and query text take priority over newer distant hits", () => {
+  const pages = annotationPageMap([
+    mark("ann-cur", 34),
+    mark("ann-same-page", 34),
+    mark("ann-adj-page", 35),
+    mark("ann-far", 190),
+  ]);
+  const distantNewer = Array.from({ length: 12 }, (_, i) =>
+    obs({
+      id: `m-far-${i}`,
+      bookId: BOOK,
+      anchors: { annotationIds: ["ann-far"], messageIds: [] },
+      updated: `2026-12-${String(20 - (i % 10)).padStart(2, "0")}`,
+    }),
+  );
+  const currentMarkObs = obs({
+    id: "m-current-mark",
+    bookId: BOOK,
+    anchors: { annotationIds: ["ann-cur"], messageIds: [] },
+    summary: "Keep using the rotation example from the book",
+    updated: "2026-08-01",
+  });
+  const samePageObs = obs({
+    id: "m-same-page",
+    bookId: BOOK,
+    anchors: { annotationIds: ["ann-same-page"], messageIds: [] },
+    summary: "Asked why similarity transform needs A on the right",
+    updated: "2026-08-02",
+  });
+  const adjPageObs = obs({
+    id: "m-adj-page",
+    bookId: BOOK,
+    anchors: { annotationIds: ["ann-adj-page"], messageIds: [] },
+    summary: "Centering projection mean on p.35",
+    updated: "2026-08-03",
+  });
+  const crossBookGqa = obs({
+    id: "m-cross-gqa",
+    bookId: OTHER,
+    summary: "Recalled GQA key/value sharing across heads",
+    body: "Grouped-query attention reduces KV cache",
+    updated: "2026-07-01",
+  });
+
+  const picked = selectLectureObservations({
+    observations: [...distantNewer, currentMarkObs, samePageObs, adjPageObs, crossBookGqa],
+    bookId: BOOK,
+    annotationPages: pages,
+    focus: null,
+    currentAnnotationId: "ann-cur",
+    currentPage: 34,
+    queryText: "为什么这里要谈 GQA 和旋转例子",
+  });
+
+  expect(picked[0].observation.id).toBe("m-current-mark");
+  expect(picked[1].observation.id).toBe("m-same-page");
+  expect(picked[2].observation.id).toBe("m-adj-page");
+  expect(picked.some((p) => p.observation.id === "m-cross-gqa")).toBe(true);
+});

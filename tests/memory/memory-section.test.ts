@@ -109,12 +109,20 @@ test("a block with nothing in it does not appear at all", () => {
   expect(out.startsWith("Still open")).toBe(true);
 });
 
-test("observations a standing statement rests on are left out of the third block", () => {
-  const snapshot = [line(READ, "explained attention back"), line(STUCK, "stuck on softmax")].join(
-    "\n\n",
-  );
+test("redundant belief/understood observations covered by a printed known statement are left out, while stuck-points stay", () => {
+  const snapshot = [
+    line(READ, "explained attention back", "understood-concept"),
+    line(STUCK, "stuck on softmax", "stuck-point"),
+  ].join("\n\n");
   const out = memorySection({
-    statements: [statement({ id: "s-a", evidence: [READ] })],
+    statements: [
+      statement({
+        id: "s-a",
+        kind: "known",
+        text: "already understands attention scaling",
+        evidence: [READ],
+      }),
+    ],
     anchor: {
       observations: [],
       bookId: BOOK,
@@ -126,9 +134,43 @@ test("observations a standing statement rests on are left out of the third block
   expect(out).toContain("stuck on softmax");
 });
 
+test("a profile statement never blacks out stuck-points, cannot-explain, or corrections", () => {
+  const cannotExplain = "m-4444444444444444";
+  const correction = "m-5555555555555555";
+  const snapshot = [
+    line(STUCK, "stuck on softmax", "stuck-point"),
+    line(cannotExplain, "cannot explain multi-head split", "cannot-explain"),
+    line(correction, "do not switch away from the rotation example", "correction"),
+  ].join("\n\n");
+  const out = memorySection({
+    statements: [
+      statement({
+        id: "s-prof",
+        kind: "profile",
+        text: "likes asking why designs work",
+        evidence: [STUCK, cannotExplain, correction],
+      }),
+    ],
+    anchor: {
+      observations: [],
+      bookId: BOOK,
+      observationSnapshot: snapshot,
+    },
+    hasObservationTools: false,
+  });
+  expect(out).toContain("stuck on softmax");
+  expect(out).toContain("cannot explain multi-head split");
+  expect(out).toContain("do not switch away from the rotation example");
+});
+
 test("a superseded statement stops covering its evidence", () => {
-  const snapshot = line(READ, "explained attention back");
-  const covering = statement({ id: "s-a", evidence: [READ] });
+  const snapshot = line(READ, "explained attention back", "understood-concept");
+  const covering = statement({
+    id: "s-a",
+    kind: "known",
+    text: "already understands attention",
+    evidence: [READ],
+  });
   const out = memorySection({
     statements: [{ ...covering, supersededBy: "s-b" }],
     anchor: {
@@ -161,13 +203,13 @@ test("with no anchor the profile still prints and the book's blocks do not", () 
   expect(out).not.toContain("Still open in this book");
 });
 
-test("dropping an entry takes its body and leaves the rest of the snapshot alone", () => {
+test("dropping a covered belief/understood entry takes its body and leaves protected entries alone", () => {
   const snapshot = [
-    `${line(READ, "explained attention back")}\nThe body of the covered one.\n- a bullet in it`,
-    `${line(STUCK, "stuck on softmax")}\nThe body of the open one.`,
+    `${line(READ, "explained attention back", "understood-concept")}\nThe body of the covered one.\n- a bullet in it`,
+    `${line(STUCK, "stuck on softmax", "stuck-point")}\nThe body of the open one.`,
   ].join("\n\n");
-  const kept = dropCoveredObservations(snapshot, new Set([READ]));
-  expect(kept).toBe(`${line(STUCK, "stuck on softmax")}\nThe body of the open one.`);
+  const kept = dropCoveredObservations(snapshot, new Set([READ, STUCK]));
+  expect(kept).toBe(`${line(STUCK, "stuck on softmax", "stuck-point")}\nThe body of the open one.`);
 });
 
 test("nothing covered leaves the snapshot byte for byte", () => {
@@ -211,16 +253,27 @@ test("a superseded statement is not shown, and neither is a concern", () => {
   expect(shown).toEqual(["s-standing"]);
 });
 
-// An entry a standing statement already rests on is dropped from the snapshot,
-// so it was not put in front of the reader and is not logged as shown.
+// A redundant non-protected entry covered by a printed known statement is
+// dropped from the snapshot, so it was not put in front of the reader and is
+// not logged as shown.
 test("an observation dropped as covered is not among the ids", () => {
   const covered = "m-3333333333333333";
   const { text, shown } = memorySectionWithIds({
-    statements: [statement({ id: "s-a", evidence: [covered] })],
+    statements: [
+      statement({
+        id: "s-a",
+        kind: "known",
+        text: "already mastered attention",
+        evidence: [covered],
+      }),
+    ],
     anchor: {
       observations: [],
       bookId: BOOK,
-      observationSnapshot: [line(covered, "already read"), line(READ, "asked about entropy")].join("\n"),
+      observationSnapshot: [
+        line(covered, "already read attention", "understood-concept"),
+        line(READ, "asked about entropy", "belief"),
+      ].join("\n"),
     },
     hasObservationTools: false,
   });

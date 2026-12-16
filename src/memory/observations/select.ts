@@ -66,10 +66,20 @@ export function trimObservations<T extends ObservationIndexEntry>(
   return out;
 }
 
+export interface ObservationPromptSectionOptions {
+  /** Compact rendering for non-reading / door turns so tool guidance stays
+   *  minimal under the tight 300-token non-reading memory budget. */
+  compact?: boolean;
+}
+
 // The observations paragraph appended to the conversation system prompt: the
 // snapshot plus the tool guidance (active recall discipline, correction
 // ownership).
-export function observationPromptSection(snapshot: string, hasTools: boolean): string {
+export function observationPromptSection(
+  snapshot: string,
+  hasTools: boolean,
+  opts: ObservationPromptSectionOptions = {},
+): string {
   const lines: string[] = [];
   if (snapshot) {
     lines.push(
@@ -77,6 +87,16 @@ export function observationPromptSection(snapshot: string, hasTools: boolean): s
       "sessions; dates are absolute):",
       snapshot,
     );
+  }
+  if (opts.compact) {
+    if (hasTools) {
+      if (lines.length > 0) lines.push("");
+      lines.push(
+        "Observation tools: observation_search(query), observation_read(id), observation_update(action, ...).",
+        "Search before answering about the reader's history; update right away if they correct an observation.",
+      );
+    }
+    return lines.join("\n");
   }
   // What to do with them. Not gated on the snapshot carrying anything: this
   // paragraph was written for the classroom prompt and fired only when the
