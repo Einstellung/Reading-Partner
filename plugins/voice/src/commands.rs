@@ -380,6 +380,7 @@ pub(crate) async fn start_conversation<R: Runtime>(
     locale: Option<String>,
     contextual_strings: Option<Vec<String>>,
     capture_audio: Option<bool>,
+    allow_background: Option<bool>,
 ) -> Result<()> {
     // The on-device model loads while the user says the first thing.
     app.state::<SpeechSession>().warm();
@@ -388,6 +389,7 @@ pub(crate) async fn start_conversation<R: Runtime>(
             locale,
             contextual_strings,
             capture_audio.unwrap_or_default(),
+            allow_background.unwrap_or_default(),
         )
         .await
 }

@@ -330,6 +330,7 @@ class VoicePlugin: Plugin {
         let locale = args?.locale
         let hints = args?.contextualStrings ?? []
         let captureAudio = args?.captureAudio ?? false
+        let allowBackground = args?.allowBackground ?? false
 
         serial { [weak self] in
             guard let self = self else {
@@ -345,7 +346,9 @@ class VoicePlugin: Plugin {
                 await previous.stop(reason: "released")
             }
 
-            let call = ConversationRun(captureAudio: captureAudio) { [weak self] event in
+            let call = ConversationRun(
+                captureAudio: captureAudio, allowBackground: allowBackground
+            ) { [weak self] event in
                 self?.emitConversation(event)
             }
             do {

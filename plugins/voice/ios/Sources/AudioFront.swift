@@ -190,6 +190,8 @@ final class AudioFront {
     /// True when this stack was built for standalone speech output without a
     /// microphone (`.playback` + `.spokenAudio` on iOS, no `inputNode` touch).
     private var playbackOnlyBuilt = false
+    /// True when the active call explicitly opts in to staying open on screen lock.
+    private var keepMicrophoneInBackground = false
 
     /// Set by the bench only, to run one leg of the echo experiment with the
     /// voice-processing unit off (docs/33). Nothing in the app writes it; a hold
@@ -256,6 +258,7 @@ final class AudioFront {
         pressedAt: CFAbsoluteTime,
         timing: TimingLog,
         needsPlayer: Bool = false,
+        allowBackground: Bool = false,
         sink: @escaping Sink
     ) throws -> Opened {
         lock.lock()
@@ -292,6 +295,7 @@ final class AudioFront {
         }
 
         lostDuringHold = false
+        keepMicrophoneInBackground = allowBackground
         if engine != nil, harnessBuilt != VoiceHarness.shared.isArmed {
             teardownLocked()
         }
@@ -724,6 +728,7 @@ final class AudioFront {
         defer { lock.unlock() }
 
         holding = false
+        keepMicrophoneInBackground = false
         setSink(nil)
         let lost = lostDuringHold
         lostDuringHold = false
@@ -872,7 +877,13 @@ final class AudioFront {
                 guard let self = self else { return }
                 self.lock.lock()
                 defer { self.lock.unlock() }
-                guard !self.playbackOnlyBuilt else { return }
+                if self.playbackOnlyBuilt || self.keepMicrophoneInBackground {
+                    NSLog(
+                        "RP-DICT background keep active (playbackOnly=%d keepMic=%d)",
+                        self.playbackOnlyBuilt ? 1 : 0,
+                        self.keepMicrophoneInBackground ? 1 : 0)
+                    return
+                }
                 self.loseLocked("the app left the screen")
             }
         }
@@ -901,6 +912,9 @@ final class AudioFront {
                 guard !self.harnessBuilt, !self.playbackOnlyBuilt,
                     AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
                 else { return }
+                if self.keepMicrophoneInBackground {
+                    NSLog("RP-DICT input route empty during background-kept duplex")
+                }
                 self.loseLocked("the input route went away")
             }
         }
@@ -1196,6 +1210,7 @@ final class AudioFront {
         }
         harnessBuilt = false
         playbackOnlyBuilt = false
+        keepMicrophoneInBackground = false
         harnessMixer = nil
         player = nil
         speakerHeld = false

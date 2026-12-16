@@ -56,6 +56,7 @@ struct StartConversationArgs: Decodable {
     let locale: String?
     let contextualStrings: [String]?
     let captureAudio: Bool?
+    let allowBackground: Bool?
 }
 
 /// The `conversation` event's payload. One struct for every kind, with the
@@ -160,6 +161,7 @@ final class ConversationRun {
     private let emit: Emit
     private let detectorID = UUID()
     private let audioCapture: ConversationAudio?
+    private let allowBackground: Bool
 
     // MARK: The recogniser half
 
@@ -176,9 +178,10 @@ final class ConversationRun {
     private var inputContinuation: AsyncStream<AnalyzerInput>.Continuation?
     private var tapSampleRate: Double = 0
 
-    // Audio thread only.
+    // Audio thread metrics (written under feedLock where updated).
     private var framesFed: UInt64 = 0
     private var lastLevelAt: CFAbsoluteTime = 0
+    private var lastDb: Double = -Double.infinity
     private var loggedConversionFailure = false
 
     // MARK: Turns
@@ -220,8 +223,13 @@ final class ConversationRun {
     /// than for nothing.
     private let released = Gate()
     private var observers: [NSObjectProtocol] = []
+    private var inBackground = false
+    private var bgHeartbeat: DispatchSourceTimer?
 
-    init(captureAudio: Bool = false, emit: @escaping Emit) {
+    init(
+        captureAudio: Bool = false, allowBackground: Bool = false, emit: @escaping Emit
+    ) {
+        self.allowBackground = allowBackground
         audioCapture = captureAudio && !VoiceHarness.shared.isArmed ? ConversationAudio() : nil
         self.emit = emit
     }
@@ -309,7 +317,8 @@ final class ConversationRun {
 
         observe()
         let front = try AudioFront.shared.open(
-            pressedAt: CFAbsoluteTimeGetCurrent(), timing: TimingLog(), needsPlayer: true
+            pressedAt: CFAbsoluteTimeGetCurrent(), timing: TimingLog(), needsPlayer: true,
+            allowBackground: allowBackground
         ) { [weak self] buffer, _ in
             self?.consume(buffer)
         }
@@ -381,6 +390,7 @@ final class ConversationRun {
             return
         }
         NSLog("RP-CALL stop reason=%@", reason)
+        stopBackgroundHeartbeat()
         audioCapture?.close()
         stateLock.lock()
         open?.audio = nil
@@ -497,10 +507,18 @@ final class ConversationRun {
             observers.append(
                 center.addObserver(
                     forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
-                ) { [weak self] _ in
-                    guard let self = self, self.isLive, !AudioFront.shared.isHarnessStack,
-                        AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty
-                    else { return }
+                ) { [weak self] note in
+                    guard let self = self, self.isLive, !AudioFront.shared.isHarnessStack else {
+                        return
+                    }
+                    let inputs = AVAudioSession.sharedInstance().currentRoute.inputs
+                    if self.inBackground {
+                        let reasonRaw =
+                            note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
+                        NSLog(
+                            "RP-CALL bg route-change reason=%lu inputs=%d", reasonRaw, inputs.count)
+                    }
+                    guard inputs.isEmpty else { return }
                     NSLog("RP-CALL the microphone went away")
                     Task { [weak self] in await self?.stop(reason: "lost") }
                 })
@@ -509,8 +527,21 @@ final class ConversationRun {
                 center.addObserver(
                     forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
                 ) { [weak self] _ in
+                    guard let self = self, self.isLive else { return }
+                    if self.allowBackground {
+                        self.startBackgroundHeartbeat()
+                        return
+                    }
                     NSLog("RP-CALL the app left the screen")
                     Task { [weak self] in await self?.stop(reason: "lost") }
+                })
+
+            observers.append(
+                center.addObserver(
+                    forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+                ) { [weak self] _ in
+                    guard let self = self, self.allowBackground else { return }
+                    self.stopBackgroundHeartbeat(logResume: true)
                 })
         #elseif os(macOS)
             let center = NSWorkspace.shared.notificationCenter
@@ -544,6 +575,10 @@ final class ConversationRun {
         let rms = Double((sum / Float(frames)).squareRoot())
         let db = rms > 0 ? 20 * log10(rms) : -Double.infinity
         let now = CFAbsoluteTimeGetCurrent()
+
+        feedLock.lock()
+        lastDb = db
+        feedLock.unlock()
 
         feed(buffer, microphoneSamples: samples, atMs: now * 1000)
         // The end of this buffer on the analyzer's timeline, which is what a
@@ -905,11 +940,67 @@ final class ConversationRun {
         return turn
     }
 
+    #if os(iOS)
+        private func startBackgroundHeartbeat() {
+            guard !inBackground else { return }
+            inBackground = true
+            let inputs = AVAudioSession.sharedInstance().currentRoute.inputs.count
+            let (frames, _) = bgFeedSnapshot()
+            NSLog(
+                "RP-CALL background entered; keeping duplex alive (framesFed=%llu turn=%d inputs=%d)",
+                frames, currentTurn(), inputs)
+            let timer = DispatchSource.makeTimerSource(
+                queue: DispatchQueue.global(qos: .utility))
+            timer.schedule(deadline: .now() + .seconds(5), repeating: .seconds(5))
+            timer.setEventHandler { [weak self] in
+                guard let self = self, self.isLive, self.inBackground else { return }
+                let (frames, db) = self.bgFeedSnapshot()
+                let (finalsCount, tailChars) = self.bgTranscriptSnapshot()
+                let inputs = AVAudioSession.sharedInstance().currentRoute.inputs.count
+                let speaking = SpeechOut.shared.position() != nil ? 1 : 0
+                NSLog(
+                    "RP-CALL bg-heartbeat framesFed=%llu lastDb=%.1f finals=%d tailChars=%d "
+                        + "inputs=%d speaking=%d",
+                    frames, db, finalsCount, tailChars, inputs, speaking)
+            }
+            bgHeartbeat = timer
+            timer.resume()
+        }
+    #endif
+
+    private func stopBackgroundHeartbeat(logResume: Bool = false) {
+        let wasInBackground = inBackground
+        inBackground = false
+        bgHeartbeat?.cancel()
+        bgHeartbeat = nil
+        if logResume && wasInBackground {
+            let (frames, _) = bgFeedSnapshot()
+            NSLog("RP-CALL foreground resumed (framesFed=%llu turn=%d)", frames, currentTurn())
+        }
+    }
+
+    private func bgFeedSnapshot() -> (UInt64, Double) {
+        feedLock.lock()
+        defer { feedLock.unlock() }
+        return (framesFed, lastDb)
+    }
+
+    private func bgTranscriptSnapshot() -> (Int, Int) {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return (finals.count, tail?.text.count ?? 0)
+    }
+
     private func send(_ event: ConversationEvent) {
         emitLock.lock()
         let open = emitting
         emitLock.unlock()
         guard open else { return }
+        if inBackground && (event.kind == "speech-stop" || event.kind == "speech-end") {
+            NSLog(
+                "RP-CALL bg-event kind=%@ turn=%d chars=%d",
+                event.kind, event.turn, event.text?.count ?? 0)
+        }
         emit(event)
     }
 }

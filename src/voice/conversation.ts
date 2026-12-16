@@ -373,6 +373,8 @@ export interface ConversationOptions {
   contextualStrings?: string[];
   /** Include the utterance's raw WAV as base64 at its confirmed endpoint. */
   captureAudio?: boolean;
+  /** Keep the full-duplex microphone/recognizer alive when iOS enters background / screen lock. */
+  allowBackground?: boolean;
   /** Voice arbiter lease owner; defaults to `"call"`. */
   owner?: VoiceLeaseOwner;
 }
@@ -436,6 +438,7 @@ class NativeConversation implements ConversationSource {
         locale: this.options.locale,
         contextualStrings: this.options.contextualStrings,
         ...(this.options.captureAudio ? { captureAudio: true } : {}),
+        ...(this.options.allowBackground ? { allowBackground: true } : {}),
       });
     } catch (e) {
       this.drop();

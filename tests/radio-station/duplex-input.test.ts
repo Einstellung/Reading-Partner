@@ -38,7 +38,11 @@ function fakeBridge() {
 test("duplex input acquires radio duplex lease, streams partials and utterances, and yields to calls", async () => {
   const arbiter = createVoiceArbiter();
   const fake = fakeBridge();
-  const source = createNativeConversation({ owner: "radio", locale: "zh-CN" }, fake.bridge, arbiter);
+  const source = createNativeConversation(
+    { owner: "radio", locale: "zh-CN", allowBackground: true },
+    fake.bridge,
+    arbiter,
+  );
 
   const partials: string[] = [];
   const utterances: string[] = [];
@@ -76,9 +80,12 @@ test("duplex input acquires radio duplex lease, streams partials and utterances,
   expect(callLease).not.toBeNull();
   expect(arbiter.current()).toEqual({ owner: "call", mode: "duplex" });
   await Promise.resolve();
-  expect(fake.calls.map((c) => c.command)).toEqual([
-    "plugin:voice|start_conversation",
-    "plugin:voice|stop_conversation",
+  expect(fake.calls).toEqual([
+    {
+      command: "plugin:voice|start_conversation",
+      args: { locale: "zh-CN", contextualStrings: undefined, allowBackground: true },
+    },
+    { command: "plugin:voice|stop_conversation", args: undefined },
   ]);
   await callLease!.release();
   await duplex.stop();

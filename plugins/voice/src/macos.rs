@@ -191,6 +191,7 @@ impl<R: Runtime> Voice<R> {
         locale: Option<String>,
         contextual_strings: Option<Vec<String>>,
         capture_audio: bool,
+        allow_background: bool,
     ) -> crate::Result<()> {
         call_swift(
             "start_conversation",
@@ -198,6 +199,7 @@ impl<R: Runtime> Voice<R> {
                 locale,
                 contextual_strings,
                 capture_audio,
+                allow_background,
             },
         )
         .await

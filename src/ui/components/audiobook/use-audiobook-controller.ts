@@ -20,7 +20,6 @@ import {
 import {
   hasNativeSpeech,
   hasPlayheadLongSpeech,
-  isMobilePlatform,
 } from "../../../platform/app/platform";
 import { createDuplexInput } from "../../../radio-station";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
@@ -155,7 +154,7 @@ function startBookSession(
   let disposed = false;
   let open = false;
   let minimized = false;
-  let micActive = !isMobilePlatform();
+  let micActive = true;
   let voiceTranscript: string | null = null;
   let voiceFeedback: string | null = null;
   let voiceFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -183,12 +182,12 @@ function startBookSession(
       !minimized &&
       micActive &&
       hasNativeSpeech() &&
-      import.meta.env?.VITE_DEMO !== "1" &&
-      (typeof document === "undefined" || document.visibilityState !== "hidden")
+      import.meta.env?.VITE_DEMO !== "1"
     );
   }
 
   const duplexInput = createDuplexInput({
+    allowBackground: true,
     onPartial: (text) => {
       if (disposed) return;
       voiceTranscript = text || null;

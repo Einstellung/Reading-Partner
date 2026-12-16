@@ -21,6 +21,7 @@ pub(crate) struct StartConversationArgs {
     pub locale: Option<String>,
     pub contextual_strings: Option<Vec<String>>,
     pub capture_audio: bool,
+    pub allow_background: bool,
 }
 
 #[cfg(test)]
@@ -30,6 +31,7 @@ fn conversation_args_use_apple_bridge_keys() {
         locale: Some("en-US".to_owned()),
         contextual_strings: Some(vec!["sample".to_owned()]),
         capture_audio: true,
+        allow_background: true,
     };
     assert_eq!(
         serde_json::to_value(args).unwrap(),
@@ -37,6 +39,7 @@ fn conversation_args_use_apple_bridge_keys() {
             "locale": "en-US",
             "contextualStrings": ["sample"],
             "captureAudio": true,
+            "allowBackground": true,
         })
     );
 }

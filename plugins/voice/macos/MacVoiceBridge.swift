@@ -251,6 +251,7 @@ private final class MacVoiceBridge {
                         locale: args?.locale,
                         contextualStrings: args?.contextualStrings ?? [],
                         captureAudio: args?.captureAudio ?? false,
+                        allowBackground: args?.allowBackground ?? false,
                         onStarted: {
                             self.replyOk(reqId, "null", replyCb)
                         })
@@ -427,6 +428,7 @@ private final class MacVoiceRuntime {
         locale: String?,
         contextualStrings: [String],
         captureAudio: Bool,
+        allowBackground: Bool = false,
         onStarted: () -> Void
     ) async throws {
         if hasRun() {
@@ -438,7 +440,9 @@ private final class MacVoiceRuntime {
             await previous.stop(reason: "released")
         }
 
-        let call = ConversationRun(captureAudio: captureAudio) { [weak self] event in
+        let call = ConversationRun(
+            captureAudio: captureAudio, allowBackground: allowBackground
+        ) { [weak self] event in
             self?.emit("conversation", AnyEncodable(event))
         }
         do {

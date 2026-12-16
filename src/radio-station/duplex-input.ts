@@ -8,6 +8,7 @@ export interface DuplexInputOptions {
   conversation?: ConversationSource | null;
   locale?: string;
   contextualStrings?: string[];
+  allowBackground?: boolean;
   onPartial?: (text: string) => void;
   onBargeIn?: () => void;
   onUtterance: (text: string) => void;
@@ -73,6 +74,7 @@ export function createDuplexInput(
         : nativeConversation({
             locale: options.locale,
             contextualStrings: options.contextualStrings,
+            ...(options.allowBackground ? { allowBackground: true } : {}),
             owner: "radio",
           });
     if (!source) return false;
