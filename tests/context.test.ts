@@ -237,15 +237,49 @@ test("neither entry hardwires how long an answer should be", () => {
   }
 });
 
-// An explanation keeps to the example the conversation already built, and an
-// open question from the last answer is only taken up when the reader says they
-// don't follow — if they ask about something else, it is dropped.
-test("both entries build on the conversation's own example and open question", () => {
+// Stuck recovery matches the failure mode instead of unconditionally forcing the
+// same example, and an open question from the last answer is only taken up when
+// the reader says they don't follow — if they ask about something else, it is
+// dropped.
+test("both entries match stuck recovery to the failure mode and handle open questions", () => {
   for (const bookLevel of [true, false]) {
     const out = buildSystemPrompt({ ...base, bookLevel });
-    expect(out).toContain("explain it with that\n  same example, not a new one");
-    expect(out).toContain("if they say they don't follow and your last\n  answer ended on a question they have not answered, work it through");
+    expect(out).not.toContain("explain it with that\n  same example, not a new one");
+    expect(out).toContain("keep the same example when arithmetic or intermediate steps");
+    expect(out).toContain("lower dimensionality or switch to a simpler analogy when");
+    expect(out).toContain("directly test their hypothesis against");
+    expect(out).toContain("explicitly name the hidden premise your prior explanation assumed");
+    expect(out).toContain("If they say they don't follow\n  and your last answer ended on a question they have not answered, work it");
     expect(out).toContain("if they ask about something else, drop it");
+  }
+});
+
+// Diagnostic-first teaching: identify what is grasped, the exact missing
+// relation, the smallest low-dim commonsense prediction check, and the target
+// judgment — while keeping first screens focused and derivations expandable.
+test("both entries diagnose before explaining and scope the first screen", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("- Diagnose before explaining.");
+    expect(out).toContain("(1) what\n  the reader already grasps");
+    expect(out).toContain("(2) the exact missing relation or misconception");
+    expect(out).toContain("commonsense prediction check");
+    expect(out).toContain("1D ruler before 2D matrices");
+    expect(out).toContain("(4) what concrete judgment would\n  confirm understanding");
+    expect(out).toContain("Default the first screen to one core conclusion\n  plus one key relation");
+    expect(out).toContain("keep full derivations and worked arithmetic expandable unless the\n  reader explicitly asks for them");
+    expect(out).toContain("state its boundary so it does not harden into an over-broad rule");
+  }
+});
+
+// Reading-economy and fatigue triage applies in both marked-passage and
+// book-level conversations so the reader can skip heavy proofs without losing
+// the takeaway.
+test("both entries support reading-economy and fatigue triage", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("- Triage for reading economy and fatigue.");
+    expect(out).toContain("whether the proof or\n  derivation can safely be skipped while keeping the takeaway");
   }
 });
 
