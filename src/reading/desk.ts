@@ -414,15 +414,37 @@ async function openBook(ref: BookDeskRef, env: DeskEnv): Promise<DeskItem | null
     const observations = await getObservationAdapter(topicId)
       .listObservations()
       .catch((): Observation[] => []);
+    const activePage = page ?? currentPage;
+    // On a mark thread `focusChapter` is intentionally null so the whole chapter
+    // is not inlined, yet observation selection should still prioritize the
+    // active mark, its page, its chapter, and the reader's question.
+    const pageChapter =
+      !focusChapter && activePage !== null && chapterTable
+        ? chapterTable.find((c) => activePage >= c.startPage && activePage <= c.endPage) ?? null
+        : null;
     const focus = focusChapter
       ? { startPage: focusChapter.startPage, endPage: focusChapter.endPage }
-      : null;
+      : pageChapter
+        ? { startPage: pageChapter.startPage, endPage: pageChapter.endPage }
+        : activePage !== null
+          ? { startPage: Math.max(1, activePage - 1), endPage: activePage + 1 }
+          : null;
+    const latestUserQuestion =
+      trailing?.role === "user"
+        ? trailing.text
+        : [...(thread?.messages ?? [])].reverse().find((m) => m.role === "user")?.text ?? "";
+    const queryText = [selectionText, selectionComment, latestUserQuestion]
+      .filter((part): part is string => typeof part === "string" && part.trim() !== "")
+      .join("\n");
     const pick = (limit?: number) =>
       selectLectureObservations({
         observations,
         bookId,
         annotationPages: annotationPageMap(annotations),
         focus,
+        currentAnnotationId: annotationId || null,
+        currentPage: activePage,
+        queryText: queryText || null,
         bookLevel,
         ...(limit === undefined ? {} : { limit }),
       });

@@ -18,6 +18,7 @@
 // `confirmedOn`, and it is a supplied day rather than a read of the clock:
 // see confirmedSpan.
 
+import { createSerialQueue, type SerialQueue } from "../../platform/app/serial-queue";
 import { appendUnique, oneLine } from "../observations/files";
 import {
   anchorSpan,
@@ -104,28 +105,48 @@ function confirmedSpan(input: CreateStatementInput, evidence: readonly string[])
   return { first: input.confirmedOn, last: input.confirmedOn };
 }
 
-export function createStatementStore(io: StatementIo): StatementStore {
+// One writer per file path at a time. Every mutator below is a read-modify-write
+// over the whole statements JSON file; without serialization, two concurrent
+// createStatement() / patch calls read the same snapshot and the second write
+// silently drops the first. Keyed by file path so multiple store handles over
+// the same file share one serial queue.
+const pathQueues = new Map<string, SerialQueue>();
+
+function queueForPath(path: string): SerialQueue {
+  let queue = pathQueues.get(path);
+  if (!queue) {
+    queue = createSerialQueue();
+    pathQueues.set(path, queue);
+  }
+  return queue;
+}
+
+export function createStatementStore(
+  io: StatementIo,
+  filePath: string = STATEMENTS_FILE,
+): StatementStore {
   const newId = io.newId ?? mintId;
+  const queue = queueForPath(filePath);
 
   // The whole file. An unparseable file throws: every statement lives here, and
   // carrying on from an empty list would write the file back with the survivors
   // of nothing in it.
   async function readAll(): Promise<Statement[]> {
-    const text = await io.read(STATEMENTS_FILE);
+    const text = await io.read(filePath);
     if (text === null || text.trim() === "") return [];
     const parsed: unknown = JSON.parse(text);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      throw new Error(`${STATEMENTS_FILE} is not an object`);
+      throw new Error(`${filePath} is not an object`);
     }
     const held = (parsed as Record<string, unknown>)[CONTAINER];
     // A file written before the collection had anything in it.
     if (held === undefined) return [];
-    if (!Array.isArray(held)) throw new Error(`${STATEMENTS_FILE}: ${CONTAINER} is not an array`);
+    if (!Array.isArray(held)) throw new Error(`${filePath}: ${CONTAINER} is not an array`);
     return held as Statement[];
   }
 
   async function writeAll(statements: readonly Statement[]): Promise<void> {
-    await io.write(STATEMENTS_FILE, JSON.stringify({ [CONTAINER]: statements }, null, 2));
+    await io.write(filePath, JSON.stringify({ [CONTAINER]: statements }, null, 2));
   }
 
   // What one piece of evidence dates to. Throws rather than skipping: a
@@ -172,19 +193,22 @@ export function createStatementStore(io: StatementIo): StatementStore {
     };
   }
 
-  // Read, replace one record, write. Null when the id is not there, and then
-  // nothing is written at all.
-  async function patch(
+  // Read, replace one record, write — serialized per path so concurrent
+  // mutations never clobber one another. Null when the id is not there, and
+  // then nothing is written at all.
+  function patch(
     id: string,
     change: (prev: Statement) => Promise<Statement>,
   ): Promise<Statement | null> {
-    const all = await readAll();
-    const at = all.findIndex((s) => s.id === id);
-    if (at < 0) return null;
-    const next = await change(all[at]);
-    all[at] = next;
-    await writeAll(all);
-    return next;
+    return queue.run(async () => {
+      const all = await readAll();
+      const at = all.findIndex((s) => s.id === id);
+      if (at < 0) return null;
+      const next = await change(all[at]);
+      all[at] = next;
+      await writeAll(all);
+      return next;
+    });
   }
 
   return {
@@ -194,12 +218,14 @@ export function createStatementStore(io: StatementIo): StatementStore {
       return (await readAll()).find((s) => s.id === id) ?? null;
     },
 
-    async createStatement(input) {
-      const statement = await mint(input);
-      const all = await readAll();
-      all.push(statement);
-      await writeAll(all);
-      return statement;
+    createStatement(input) {
+      return queue.run(async () => {
+        const statement = await mint(input);
+        const all = await readAll();
+        all.push(statement);
+        await writeAll(all);
+        return statement;
+      });
     },
 
     addEvidence(id, evidence) {
@@ -235,45 +261,51 @@ export function createStatementStore(io: StatementIo): StatementStore {
       }));
     },
 
-    async supersede(oldId, input) {
-      const all = await readAll();
-      const at = all.findIndex((s) => s.id === oldId);
-      if (at < 0) return null;
-      const statement = await mint(input);
-      // The old one keeps everything else it had. It is the record of how that
-      // evidence was read at the time, and the replacement is a second reading
-      // rather than a correction of the first.
-      all[at] = { ...all[at], supersededBy: statement.id };
-      all.push(statement);
-      await writeAll(all);
-      return statement;
+    supersede(oldId, input) {
+      return queue.run(async () => {
+        const all = await readAll();
+        const at = all.findIndex((s) => s.id === oldId);
+        if (at < 0) return null;
+        const statement = await mint(input);
+        // The old one keeps everything else it had. It is the record of how that
+        // evidence was read at the time, and the replacement is a second reading
+        // rather than a correction of the first.
+        all[at] = { ...all[at], supersededBy: statement.id };
+        all.push(statement);
+        await writeAll(all);
+        return statement;
+      });
     },
 
-    async markSuperseded(id, byId) {
-      const all = await readAll();
-      const at = all.findIndex((s) => s.id === id);
-      if (at < 0) return null;
-      if (all[at].supersededBy) return null;
-      const next: Statement = { ...all[at], supersededBy: byId };
-      all[at] = next;
-      await writeAll(all);
-      return next;
+    markSuperseded(id, byId) {
+      return queue.run(async () => {
+        const all = await readAll();
+        const at = all.findIndex((s) => s.id === id);
+        if (at < 0) return null;
+        if (all[at].supersededBy) return null;
+        const next: Statement = { ...all[at], supersededBy: byId };
+        all[at] = next;
+        await writeAll(all);
+        return next;
+      });
     },
 
-    async setLapsed(id, lapsed) {
-      const all = await readAll();
-      const at = all.findIndex((s) => s.id === id);
-      if (at < 0) return null;
-      const prev = all[at];
-      if (prev.kind !== "concern") throw new Error(`only a concern can lapse, and ${id} is a ${prev.kind}`);
-      if ((prev.lapsed === true) === lapsed) return prev;
-      // Followed again drops the field rather than writing false, so a concern
-      // that lapsed and came back reads the same as one that never lapsed.
-      const { lapsed: _was, ...rest } = prev;
-      const next: Statement = lapsed ? { ...rest, lapsed: true } : rest;
-      all[at] = next;
-      await writeAll(all);
-      return next;
+    setLapsed(id, lapsed) {
+      return queue.run(async () => {
+        const all = await readAll();
+        const at = all.findIndex((s) => s.id === id);
+        if (at < 0) return null;
+        const prev = all[at];
+        if (prev.kind !== "concern") throw new Error(`only a concern can lapse, and ${id} is a ${prev.kind}`);
+        if ((prev.lapsed === true) === lapsed) return prev;
+        // Followed again drops the field rather than writing false, so a concern
+        // that lapsed and came back reads the same as one that never lapsed.
+        const { lapsed: _was, ...rest } = prev;
+        const next: Statement = lapsed ? { ...rest, lapsed: true } : rest;
+        all[at] = next;
+        await writeAll(all);
+        return next;
+      });
     },
   };
 }

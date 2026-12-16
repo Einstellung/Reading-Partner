@@ -14,8 +14,12 @@
 import { listTopics } from "../../platform/app/topics";
 import { readObservationIndex } from "./live";
 import { listStatements } from "./statements";
+import { localDate } from "../observations/files";
 import type { ObservationIndexEntry, ObservationType } from "../observations/types";
-import { readerStatementSection } from "../statements/section";
+import {
+  readerStatementSection,
+  type ReaderStatementSectionOptions,
+} from "../statements/section";
 import type { Statement } from "../statements/types";
 
 // What is known about the reader, as a prompt block (statements/section.ts).
@@ -23,8 +27,13 @@ import type { Statement } from "../statements/types";
 // itself, through the memory paragraph, and everything else — the door, the day's
 // call — comes through here
 // (docs/48, docs/61). Empty string when nothing is known.
-export async function assembleReaderSection(): Promise<string> {
-  return readerStatementSection(await assembleStatements());
+export async function assembleReaderSection(
+  opts: ReaderStatementSectionOptions = {},
+): Promise<string> {
+  return readerStatementSection(await assembleStatements(), {
+    asOfDay: localDate(Date.now()),
+    ...opts,
+  });
 }
 
 // Every statement there is, in file order. Never throws: a prompt is assembled

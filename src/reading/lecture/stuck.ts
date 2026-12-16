@@ -96,6 +96,17 @@ export interface LectureObservationInput {
   annotationPages: ReadonlyMap<string, number | null>;
   // The chapter in focus, or null. Only orders; never filters.
   focus?: LectureFocus | null;
+  // The active mark/annotation hosting this turn, if any. Observations anchored
+  // to this exact mark take top priority so prior confusion/analogies on this
+  // passage always surface first.
+  currentAnnotationId?: string | null;
+  // The 1-based page the reader is currently focused on (the marked page on a
+  // mark thread, or the reader's current page). Observations on this page or
+  // adjacent pages (±1) rank directly behind exact-mark hits.
+  currentPage?: number | null;
+  // Current question / marked passage / comment text for lightweight lexical
+  // relevance ranking within the book and across books.
+  queryText?: string | null;
   // The conversation about the book as a whole, and its asides (docs/09,
   // 2026-08-20). There, "this reader is on p.132" is close to false — they
   // opened the blackboard because they are not getting through the book — so it
@@ -110,12 +121,73 @@ function newestFirst(a: Observation, b: Observation): number {
   return b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id);
 }
 
+const CJK_CHAR_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+const LATIN_WORD_RE = /[A-Za-z0-9_]+(?:[-'][A-Za-z0-9_]+)*/g;
+const GREEK_SYMBOL_RE = /[ΣΛΠΔΩαβγδεζηθλμνξπρστυφχψω∇]/g;
+
+function extractQueryTokens(text: string): Set<string> {
+  const tokens = new Set<string>();
+  if (!text) return tokens;
+  for (const m of text.matchAll(LATIN_WORD_RE)) {
+    if (m[0].length >= 2) tokens.add(m[0].toLowerCase());
+  }
+  for (const m of text.matchAll(GREEK_SYMBOL_RE)) {
+    tokens.add(m[0]);
+  }
+  let prevCjk = "";
+  for (const ch of text) {
+    if (CJK_CHAR_RE.test(ch)) {
+      if (prevCjk) tokens.add(prevCjk + ch);
+      prevCjk = ch;
+    } else {
+      prevCjk = "";
+    }
+  }
+  return tokens;
+}
+
+function observationQueryScore(obs: Observation, queryTokens: ReadonlySet<string>): number {
+  if (queryTokens.size === 0) return 0;
+  const parts = [obs.summary, obs.body];
+  if (obs.analogy) parts.push(obs.analogy);
+  if (obs.analogyBoundary) parts.push(obs.analogyBoundary);
+  if (obs.conceptAnchors) {
+    for (const a of obs.conceptAnchors) {
+      if (a.kind === "math") parts.push(a.symbol, a.object, a.role);
+      else parts.push(a.label, a.detail);
+    }
+  }
+  let hits = 0;
+  for (const tok of extractQueryTokens(parts.join("\n"))) {
+    if (queryTokens.has(tok)) hits += 1;
+  }
+  return hits;
+}
+
 // The marks of the open book this observation is anchored to.
 function openBookAnchors(
   observation: Observation,
   annotationPages: ReadonlyMap<string, number | null>,
 ): string[] {
   return observation.anchors.annotationIds.filter((id) => annotationPages.has(id));
+}
+
+// Minimum page distance from any of this observation's open-book marks to
+// `currentPage`, or Infinity if none can be placed on a page.
+function minPageDistance(
+  observation: Observation,
+  annotationPages: ReadonlyMap<string, number | null>,
+  currentPage: number | null,
+): number {
+  if (currentPage === null) return Number.POSITIVE_INFINITY;
+  let best = Number.POSITIVE_INFINITY;
+  for (const id of openBookAnchors(observation, annotationPages)) {
+    const page = annotationPages.get(id);
+    if (page === null || page === undefined) continue;
+    const dist = Math.abs(page - currentPage);
+    if (dist < best) best = dist;
+  }
+  return best;
 }
 
 // Whether the open book is what this observation is about: it names the book
@@ -147,11 +219,29 @@ export function isInFocusChapter(
 export function selectLectureObservations(input: LectureObservationInput): ObservationPick[] {
   const focus = input.focus ?? null;
   const limit = input.limit ?? LECTURE_OBSERVATION_CAP;
-  const scoped = [...input.observations].sort(newestFirst).map((observation) => ({
-    observation,
-    thisBook: isAboutOpenBook(observation, input.bookId, input.annotationPages),
-    inChapter: isInFocusChapter(observation, input.annotationPages, focus),
-  }));
+  const currentAnnotationId = input.currentAnnotationId?.trim() || null;
+  const currentPage =
+    typeof input.currentPage === "number" && Number.isFinite(input.currentPage)
+      ? input.currentPage
+      : null;
+  const queryTokens = extractQueryTokens(input.queryText ?? "");
+
+  const scoped = [...input.observations].sort(newestFirst).map((observation) => {
+    const matchesAnnotation =
+      currentAnnotationId !== null &&
+      observation.anchors.annotationIds.includes(currentAnnotationId);
+    const thisBook =
+      matchesAnnotation || isAboutOpenBook(observation, input.bookId, input.annotationPages);
+    const pageDistance = minPageDistance(observation, input.annotationPages, currentPage);
+    return {
+      observation,
+      thisBook,
+      matchesAnnotation,
+      pageDistance,
+      inChapter: isInFocusChapter(observation, input.annotationPages, focus),
+      queryScore: observationQueryScore(observation, queryTokens),
+    };
+  });
 
   const picked: ObservationPick[] = [];
   const taken = new Set<string>();
@@ -162,14 +252,72 @@ export function selectLectureObservations(input: LectureObservationInput): Obser
   };
 
   type Scoped = (typeof scoped)[number];
+  const byQueryThenNewest = (a: Scoped, b: Scoped): number =>
+    b.queryScore - a.queryScore || newestFirst(a.observation, b.observation);
   const banded = (p: Scoped): boolean =>
     p.thisBook && !(input.bookLevel === true && p.observation.type === "reading-position");
-  for (const p of scoped.filter((p) => banded(p) && p.inChapter).slice(0, CHAPTER_HIT_CAP)) take(p);
-  for (const p of scoped.filter((p) => banded(p) && !p.inChapter).slice(0, BOOK_HIT_CAP)) take(p);
-  for (const p of scoped
+
+  // Local focus window (capped at CHAPTER_HIT_CAP total):
+  // 1. Exact current-annotation matches (non-reading-position first).
+  // 2. Same-page and adjacent-page (±1) matches on this book.
+  // 3. Remaining focus-chapter matches on this book.
+  const localCap = Math.min(CHAPTER_HIT_CAP, limit);
+  const exactHits = scoped
+    .filter((p) => p.matchesAnnotation && !(input.bookLevel === true && p.observation.type === "reading-position"))
+    .sort((a, b) => {
+      const posA = a.observation.type === "reading-position" ? 1 : 0;
+      const posB = b.observation.type === "reading-position" ? 1 : 0;
+      return posA - posB || byQueryThenNewest(a, b);
+    });
+  for (const p of exactHits) {
+    if (picked.length >= localCap) break;
+    take({ observation: p.observation, thisBook: p.thisBook });
+  }
+
+  const nearPageHits = scoped
+    .filter(
+      (p) =>
+        !taken.has(p.observation.id) &&
+        banded(p) &&
+        p.pageDistance <= 1 &&
+        p.observation.type !== "reading-position",
+    )
+    .sort((a, b) => a.pageDistance - b.pageDistance || byQueryThenNewest(a, b));
+  for (const p of nearPageHits) {
+    if (picked.length >= localCap) break;
+    take({ observation: p.observation, thisBook: p.thisBook });
+  }
+
+  const chapterHits = scoped
+    .filter((p) => !taken.has(p.observation.id) && banded(p) && p.inChapter)
+    .sort(byQueryThenNewest);
+  for (const p of chapterHits) {
+    if (picked.length >= localCap) break;
+    take({ observation: p.observation, thisBook: p.thisBook });
+  }
+
+  // Other observations in this book (up to BOOK_HIT_CAP).
+  const bookHits = scoped
+    .filter((p) => !taken.has(p.observation.id) && banded(p) && !p.inChapter)
+    .sort(byQueryThenNewest)
+    .slice(0, BOOK_HIT_CAP);
+  for (const p of bookHits) take({ observation: p.observation, thisBook: p.thisBook });
+
+  // Corrections keep their own dedicated quota.
+  const corrections = scoped
     .filter((p) => p.observation.type === "correction" && !taken.has(p.observation.id))
-    .slice(0, CORRECTION_QUOTA)) {
-    take(p);
+    .sort(byQueryThenNewest)
+    .slice(0, CORRECTION_QUOTA);
+  for (const p of corrections) take({ observation: p.observation, thisBook: p.thisBook });
+
+  // Query-relevant hits (including cross-book conceptual matches such as a
+  // recurring GQA or PCA confusion) ride ahead of generic recency fill.
+  if (queryTokens.size > 0 && picked.length < limit) {
+    const queryHits = scoped
+      .filter((p) => !taken.has(p.observation.id) && p.queryScore > 0)
+      .sort(byQueryThenNewest)
+      .slice(0, Math.min(3, limit - picked.length));
+    for (const p of queryHits) take({ observation: p.observation, thisBook: p.thisBook });
   }
 
   const rest = scoped.filter((p) => !taken.has(p.observation.id));
@@ -180,7 +328,7 @@ export function selectLectureObservations(input: LectureObservationInput): Obser
     LECTURE_TYPE_ORDER,
   )) {
     const pick = byId.get(entry.id);
-    if (pick) take(pick);
+    if (pick) take({ observation: pick.observation, thisBook: pick.thisBook });
   }
   return picked;
 }

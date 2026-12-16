@@ -19,6 +19,101 @@
 import { mentionedIds } from "./links";
 import { closesStuckPoint, type Observation } from "./types";
 
+// Negative / still-stuck / unresolved cues in the same sentence as a referenced
+// observation id. When present, the mention is noting a continuing gap (e.g.
+// "同一节里纯统计量‘标准差本身’他反而给不出复述，只报不懂（见 m-be83aa418ae54ab2）")
+// and must NEVER close the referenced stuck point.
+const NEGATIVE_MENTION_RE =
+  /(?:不懂|没懂|未懂|给不出复述|说不出|答不上|说不清|不理解|不清楚|不明白|仍卡|卡住|还是不懂|仍然不懂|依然不懂|未解决|没解决|未验收|待验收|未过|没过|仍有疑问|仍混淆|还混淆|又模糊|模糊了|忘了|待确认|尚未理解|尚未掌握|未能|无法解释|待复核|反例|复发|只报不懂|\bstill\s+(?:stuck|confused|unclear|open|fuzzy)\b|\bcannot\s+explain\b|\bcan't\s+explain\b|\bcouldn't\s+explain\b|\bnot\s+yet\b|\bunresolved\b|\bunverified\b|\bdidn't\s+get\b|\bdoes(?:n't|\s+not)\s+understand\b|\bfailed\s+to\b|\bconfused\s+again\b|\bforgot\b)/i;
+
+// Explicit positive resolution cues required when an observation id appears only
+// inside a parenthetical cross-reference like "(见 m-...)" / "(see m-...)".
+const POSITIVE_RESOLUTION_RE =
+  /(?:已解决|解决|已过|搞懂|弄懂|理解了|掌握了|已理解|已掌握|复述正确|准确复述|顺利迁移|已清除|关闭|\bclosed\b|\bclosing\b|\bresolved\b|\bresolving\b|\bgot\s+it\b|\blanded\b|\bmastered\b|\bapplied\b|\bsolved\b|\bcleared\b|\bverified\b)/i;
+
+// Retracted / misattributed stuck-point: the AI recorded that it misidentified
+// the passage or formula and this was never the reader's stuck point.
+const RETRACTED_STUCK_RE =
+  /(?:不是(?:他|她|读者)?的?卡点|公式认错了|认错了|不是卡点|\bmisidentified\b|\bnot\s+(?:the\s+)?reader'?s\s+stuck\s*point\b|\bfalse\s+stuck\s*point\b)/i;
+
+// A legacy stuck-point whose summary explicitly records that the reader already
+// understood/passed it, without any remaining gap or unverified note.
+const SELF_RESOLVED_SUMMARY_RE =
+  /^(?:已理解|已掌握|已搞懂|已弄懂|已解决)|(?:（已过）|\(已过\)|\[已过\]|已过[。！!]?$)/;
+
+const REMAINING_GAP_SUMMARY_RE =
+  /(?:但|不过|仍|未|没|不|卡|待|混淆|模糊|疑|问|\bbut\b|\bhowever\b|\bstill\b|\byet\b|\bunverified\b|\bstuck\b|\bconfused\b)/i;
+
+const UNRESOLVED_BODY_RE =
+  /(?:未验收|待验收|未解决|仍不懂|还是不懂|仍卡|尚未验证|待确认|\bunverified\b|\bstill\s+stuck\b|\bnot\s+yet\s+verified\b)/i;
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?:\r?\n|[。！？；;]+|[.!?](?:\s+|$))/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Whether `body` mentions `targetId` in a positive, closing context rather than
+ * a negative/still-stuck reference (such as "只报不懂（见 m-be83aa418ae54ab2）")
+ * or a bare parenthetical cross-reference without resolution semantics.
+ */
+export function isClosingReference(body: string, targetId: string): boolean {
+  if (!body || !targetId) return false;
+  const escaped = escapeRegExp(targetId);
+  const idRe = new RegExp(`\\b${escaped}\\b`, "i");
+  const bareParenRefRe = new RegExp(
+    `[（(]\\s*(?:见|详见|参见|参考|see|cf\\.?|ref\\.?)\\s*[:：]?\\s*${escaped}\\s*[)）]`,
+    "i",
+  );
+  for (const sentence of splitSentences(body)) {
+    if (!idRe.test(sentence)) continue;
+    if (NEGATIVE_MENTION_RE.test(sentence)) continue;
+    // A bare "(见 m-...)" / "(see m-...)" cross-reference does not close a
+    // stuck point unless the sentence itself explicitly states resolution.
+    const strippedParen = sentence.replace(bareParenRefRe, "");
+    const onlyBareParen = !idRe.test(strippedParen);
+    if (onlyBareParen && !POSITIVE_RESOLUTION_RE.test(sentence)) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a stuck-point observation was explicitly retracted as an AI
+ * misidentification rather than a real reader gap (e.g. "更正：...不是他的卡点").
+ */
+export function isRetractedStuckPoint(obs: Pick<Observation, "type" | "summary" | "body">): boolean {
+  if (obs.type !== "stuck-point") return false;
+  return RETRACTED_STUCK_RE.test(obs.summary);
+}
+
+/**
+ * Whether a legacy stuck-point observation's own summary records full
+ * resolution with no remaining-gap or unverified markers.
+ */
+export function isSelfResolvedStuckPoint(
+  obs: Pick<Observation, "type" | "summary" | "body" | "unverified">,
+): boolean {
+  if (obs.type !== "stuck-point") return false;
+  if (obs.unverified?.trim()) return false;
+  const summary = obs.summary.trim();
+  if (!SELF_RESOLVED_SUMMARY_RE.test(summary)) return false;
+  if (REMAINING_GAP_SUMMARY_RE.test(summary)) return false;
+  if (UNRESOLVED_BODY_RE.test(obs.body)) return false;
+  return true;
+}
+
+interface ClosingEvent {
+  day: string;
+  closerId: string;
+}
+
 // The book's open stuck points, in the order they were handed in (the store
 // lists newest-updated first, so a caller that passed that list gets them
 // newest first without asking).
@@ -32,31 +127,62 @@ export function openStuckPoints(
   bookId: string,
 ): Observation[] {
   if (!bookId) return [];
-  const stuck = observations.filter((o) => o.type === "stuck-point" && o.bookId === bookId);
+  const stuck = observations.filter(
+    (o) =>
+      o.type === "stuck-point" &&
+      o.bookId === bookId &&
+      !isRetractedStuckPoint(o) &&
+      !isSelfResolvedStuckPoint(o),
+  );
 
-  // The last day each observation id was named by a closing understood-concept,
+  // Every positive closing understood-concept referencing each observation id,
   // over every observation and not only this book's: an id names one observation
   // wherever it is stored, and the reader can well get a book's stuck point
-  // while reading another one.
-  const namedOn = new Map<string, string>();
+  // while reading another one. Negative/still-stuck references never close.
+  const closingsByTarget = new Map<string, ClosingEvent[]>();
   for (const o of observations) {
     if (o.type !== "understood-concept") continue;
     if (!closesStuckPoint(o)) continue;
     for (const id of mentionedIds(o.body, o.id)) {
-      const seen = namedOn.get(id);
-      if (seen === undefined || o.created > seen) namedOn.set(id, o.created);
+      if (!isClosingReference(o.body, id)) continue;
+      const list = closingsByTarget.get(id);
+      const ev: ClosingEvent = { day: o.created, closerId: o.id };
+      if (list) list.push(ev);
+      else closingsByTarget.set(id, [ev]);
     }
   }
 
-  // Not older than the stuck point closes it. The same day counts: the
-  // understanding is written up the day it happens, and a stuck point that
-  // survived its own resolution until midnight would be asked about again in
-  // the same session it was cleared in. An understood-concept written before
-  // the stuck point is about an earlier round of the same subject and leaves it
-  // open.
+  // Later relapse/reopening signals: a newer stuck-point or cannot-explain
+  // (even in another book) referencing either the original stuck-point id or
+  // the understood-concept that had closed it reopens the gap until an even
+  // later closing understood-concept resolves it again.
+  const latestRelapseByRef = new Map<string, string>();
+  for (const o of observations) {
+    if (o.type !== "stuck-point" && o.type !== "cannot-explain") continue;
+    if (isRetractedStuckPoint(o) || isSelfResolvedStuckPoint(o)) continue;
+    for (const id of mentionedIds(o.body, o.id)) {
+      const seen = latestRelapseByRef.get(id);
+      if (seen === undefined || o.created > seen) latestRelapseByRef.set(id, o.created);
+    }
+  }
+
+  // Not older than the stuck point closes it — provided no strictly later
+  // relapse reopened either the stuck point itself or the closing observation.
+  // The same day counts: the understanding is written up the day it happens,
+  // and a stuck point that survived its own resolution until midnight would be
+  // asked about again in the same session it was cleared in.
   const isStillOpen = (s: Observation): boolean => {
-    const day = namedOn.get(s.id);
-    return day === undefined || day < s.created;
+    const events = closingsByTarget.get(s.id);
+    if (!events || events.length === 0) return true;
+    const directRelapse = latestRelapseByRef.get(s.id);
+    const hasUnreopenedClosing = events.some(({ day, closerId }) => {
+      if (day < s.created) return false;
+      if (directRelapse !== undefined && directRelapse > day) return false;
+      const closerRelapse = latestRelapseByRef.get(closerId);
+      if (closerRelapse !== undefined && closerRelapse > day) return false;
+      return true;
+    });
+    return !hasUnreopenedClosing;
   };
 
   const openStuck = stuck.filter(isStillOpen);
