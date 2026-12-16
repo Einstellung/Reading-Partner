@@ -7,8 +7,26 @@ import {
 import { VISUAL_EXAMPLES, VISUAL_GUIDE } from "../../../src/visuals/guide";
 
 test("the model guide stays compact and names the overlap convention", () => {
-  expect(VISUAL_GUIDE.length).toBeLessThan(4200);
+  expect(VISUAL_GUIDE.length).toBeLessThan(6000);
   expect(VISUAL_GUIDE).toContain('data-viz-overlap="allow"');
+});
+
+test("the model guide encodes the four modality boundaries and semantic self-check", () => {
+  // 1. Static diagram/table for simultaneous comparison.
+  expect(VISUAL_GUIDE).toContain("Static diagram or table for simultaneous comparison");
+  expect(VISUAL_GUIDE).toContain("X/Σ/U/Λ/Z");
+  expect(VISUAL_GUIDE).toContain("Do not animate what needs side-by-side persistence");
+  // 2. Interactive visual active-verification fill-in-the-blank gate.
+  expect(VISUAL_GUIDE).toContain("Interactive visual only for active verification");
+  expect(VISUAL_GUIDE).toContain('"Reader changes ___, verifies ___, while ___ stays invariant"');
+  // 3. Animation spatiotemporal boundary + 3-keyframe test.
+  expect(VISUAL_GUIDE).toContain("Animation only when the spatiotemporal transition itself is the concept");
+  expect(VISUAL_GUIDE).toContain("3-keyframe test");
+  expect(VISUAL_GUIDE).toContain("if 3 static keyframes teach equally well");
+  // 4. Semantic correctness guardrail + analogy boundary.
+  expect(VISUAL_GUIDE).toContain("Semantic correctness self-check");
+  expect(VISUAL_GUIDE).toContain("never label single-direction projected variance as total variance");
+  expect(VISUAL_GUIDE).toContain("state its boundary");
 });
 
 test("the gallery contains the two teaching visuals and a WebGL example", () => {
