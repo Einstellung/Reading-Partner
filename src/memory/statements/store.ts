@@ -18,7 +18,7 @@
 // `confirmedOn`, and it is a supplied day rather than a read of the clock:
 // see confirmedSpan.
 
-import { appendUnique } from "../observations/files";
+import { appendUnique, oneLine } from "../observations/files";
 import {
   anchorSpan,
   isObservationId,
@@ -166,6 +166,9 @@ export function createStatementStore(io: StatementIo): StatementStore {
       ...(input.expectedIntervalDays === undefined
         ? {}
         : { expectedIntervalDays: input.expectedIntervalDays }),
+      ...(input.mastery ? { mastery: input.mastery } : {}),
+      ...(input.unverified?.trim() ? { unverified: oneLine(input.unverified) } : {}),
+      ...(input.boundary?.trim() ? { boundary: oneLine(input.boundary) } : {}),
     };
   }
 

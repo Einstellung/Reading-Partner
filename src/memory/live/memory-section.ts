@@ -18,11 +18,18 @@
 // selecting of its own: what comes back is reading/lecture/stuck.ts's judgement
 // and is not changed here.
 
+import {
+  conceptAnchorsForBook,
+  effectiveAnalogiesForBook,
+  formatConceptAnchor,
+  provisionalProgressByStuckId,
+} from "../observations/continuity";
 import { mentionedIds } from "../observations/links";
 import { openStuckPoints } from "../observations/open-stuck";
 import { observationPromptSection } from "../observations/select";
 import type { Observation } from "../observations/types";
 import { coveredObservationIds } from "../statements/links";
+import { formatStatementLine } from "../statements/section";
 import type { Statement } from "../statements/types";
 
 export interface MemorySectionInput {
@@ -66,15 +73,19 @@ export function memorySectionWithIds(input: MemorySectionInput): MemorySectionRe
   const anchor = input.anchor;
   const profile = profileBlock(input.statements);
   const open = anchor ? openBlock(anchor.observations, anchor.bookId) : EMPTY_BLOCK;
+  const continuity = anchor ? continuityBlock(anchor.observations, anchor.bookId) : EMPTY_BLOCK;
   const snapshot = anchor ? dropCoveredObservations(anchor.observationSnapshot, covered) : "";
   const blocks = [
     profile.text,
     open.text,
+    continuity.text,
     observationPromptSection(snapshot, input.hasObservationTools),
   ];
+  const openSet = new Set(open.ids);
+  const continuityOnlyIds = continuity.ids.filter((id) => !openSet.has(id));
   return {
     text: blocks.filter((b) => b !== "").join("\n\n"),
-    shown: [...profile.ids, ...open.ids, ...snapshotIds(snapshot)],
+    shown: [...profile.ids, ...open.ids, ...continuityOnlyIds, ...snapshotIds(snapshot)],
   };
 }
 
@@ -120,7 +131,7 @@ function profileBlock(statements: readonly Statement[]): Block {
     text: [
       "What is known about this reader — what they have said about themselves first,",
       "then what has been concluded from how they read:",
-      ...ordered.map((s) => `- ${s.text.trim()} (id ${s.id})`),
+      ...ordered.map(formatStatementLine),
       "",
       "Pitch your explanations to these: match the depth to the background they state,",
       "explain things the way they have asked to have them explained, and connect to an",
@@ -135,17 +146,65 @@ function profileBlock(statements: readonly Statement[]): Block {
 function openBlock(observations: readonly Observation[], bookId: string): Block {
   const open = openStuckPoints(observations, bookId);
   if (open.length === 0) return EMPTY_BLOCK;
+  const progress = provisionalProgressByStuckId(observations, bookId);
+  const lines = open.map((o) => {
+    const p = progress.get(o.id);
+    if (!p) return `- ${o.summary.trim()} (id ${o.id})`;
+    const parts = [p.mastery, p.summary];
+    if (p.unverified) parts.push(`unverified: ${p.unverified}`);
+    return `- ${o.summary.trim()} (id ${o.id}) [provisional: ${parts.join("; ")}]`;
+  });
   const text = [
     "Still open in this book — stuck points nothing has recorded this reader getting",
     "past yet:",
-    ...open.map((o) => `- ${o.summary.trim()} (id ${o.id})`),
+    ...lines,
     "",
-    "One of these closes on evidence from the reader — they answer it, they say it",
-    "back, they say they have it — and not on your having explained it again. Some of",
-    "them are stale for that reason, so check where they are before re-explaining one",
-    "rather than opening with the same ground twice.",
+    "Grade mastery strictly by what the reader themselves produced, not by your own",
+    "explanations or encouragement:",
+    "- explained-to-reader: you explained it — never mastery evidence.",
+    '- reader-said-understood: they said "懂了"/"got it" or parroted a formula form —',
+    "  never close a stuck point on this alone.",
+    "- reader-recalled-one-relation: they explained one relation in their own words —",
+    "  mark provisional/partial progress and record what remains unverified.",
+    "- verified-transfer: they applied the idea accurately on a new example or case —",
+    "  this closes the stuck point.",
+    "Check where they are before re-explaining an open point rather than repeating",
+    "the same ground twice.",
   ].join("\n");
   return { text, ids: open.map((o) => o.id) };
+}
+
+// Cross-thread continuity for the book in hand: effective analogies (always
+// paired with their validity boundary) and book-scoped symbol/object/paper role
+// anchors so Lumen reconnects adjacent pages seamlessly across threads.
+function continuityBlock(observations: readonly Observation[], bookId: string): Block {
+  const analogies = effectiveAnalogiesForBook(observations, bookId);
+  const anchors = conceptAnchorsForBook(observations, bookId);
+  if (analogies.length === 0 && anchors.length === 0) return EMPTY_BLOCK;
+  const lines: string[] = [];
+  const ids: string[] = [];
+  const seenIds = new Set<string>();
+  const track = (id: string) => {
+    if (seenIds.has(id)) return;
+    seenIds.add(id);
+    ids.push(id);
+  };
+  if (analogies.length > 0) {
+    lines.push("Working analogies in this book (reuse across threads, keeping each boundary intact):");
+    for (const a of analogies) {
+      lines.push(`- ${a.analogy} | Boundary: ${a.boundary} (id ${a.observationId})`);
+      track(a.observationId);
+    }
+  }
+  if (anchors.length > 0) {
+    if (lines.length > 0) lines.push("");
+    lines.push("Key concept and symbol roles in this book (keep consistent across adjacent pages):");
+    for (const item of anchors) {
+      lines.push(`- ${formatConceptAnchor(item.anchor)} (id ${item.observationId})`);
+      track(item.observationId);
+    }
+  }
+  return { text: lines.join("\n"), ids };
 }
 
 // The ids of the entries left in a snapshot. Read off the printed text rather

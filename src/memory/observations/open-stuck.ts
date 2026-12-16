@@ -3,11 +3,12 @@
 // reader is having, and everything it needs is already in the observations the
 // turn holds.
 //
-// A stuck point closes only on later evidence that the reader got it — they
-// answered it, retold it, said so — which is written up as an
-// understood-concept observation naming the stuck point's id in its body. "The
-// AI explained it again" is not evidence and closes nothing, which is the whole
-// point of reading the link rather than the calendar.
+// A stuck point closes only on later evidence that the reader got it — verified
+// transfer on a new example or case (or a legacy understood-concept written
+// before mastery levels existed) naming the stuck point's id in its body.
+// "The AI explained it again", "the reader said 懂了 / parroted a formula", or
+// partial single-relation recall with unverified gaps do NOT close a stuck
+// point as mastered.
 //
 // The cost of the rule runs the other way too: a stuck point the reader has
 // quietly got over stays here until something records it, and the companion
@@ -16,7 +17,7 @@
 // cannot.
 
 import { mentionedIds } from "./links";
-import type { Observation } from "./types";
+import { closesStuckPoint, type Observation } from "./types";
 
 // The book's open stuck points, in the order they were handed in (the store
 // lists newest-updated first, so a caller that passed that list gets them
@@ -41,6 +42,7 @@ export function openStuckPoints(
   const namedOn = new Map<string, string>();
   for (const o of observations) {
     if (o.type !== "understood-concept") continue;
+    if (!closesStuckPoint(o.mastery)) continue;
     for (const id of mentionedIds(o.body, o.id)) {
       const seen = namedOn.get(id);
       if (seen === undefined || o.created > seen) namedOn.set(id, o.created);

@@ -38,7 +38,14 @@ function observationLines(candidates: DreamCandidates): string {
   if (candidates.observations.length === 0) return EMPTY;
   const out: string[] = [];
   candidates.observations.forEach((o, i) => {
-    out.push(`${i + 1}. ${o.id} | ${o.type} | ${o.created} | ${o.summary}`);
+    const meta: string[] = [];
+    if (o.mastery) meta.push(`mastery=${o.mastery}`);
+    if (o.unverified) meta.push(`unverified=${o.unverified}`);
+    if (o.analogy && o.analogyBoundary) {
+      meta.push(`analogy=${o.analogy} [boundary: ${o.analogyBoundary}]`);
+    }
+    const suffix = meta.length > 0 ? ` | ${meta.join(" | ")}` : "";
+    out.push(`${i + 1}. ${o.id} | ${o.type} | ${o.created} | ${o.summary}${suffix}`);
     const body = o.body.trim();
     if (body) out.push(indent(body));
   });

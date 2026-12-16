@@ -12,6 +12,7 @@
 // Every rule is here rather than in the prompt. A prompt rule is a request; the
 // only ones that hold are the ones a function enforces.
 
+import { checkTextSemanticGuardrails, isWeakMasteryLevel } from "../observations/guardrails";
 import type { StatementKind } from "../statements/types";
 import type { DreamCandidates } from "./candidates";
 
@@ -66,7 +67,12 @@ const ID_IN_TEXT = /\bm-[0-9a-f]{16}\b/;
 const KNOWN_EVIDENCE_TYPES = new Set(["understood-concept", "stuck-point"]);
 
 function knownEvidenceOk(indices: readonly number[], candidates: DreamCandidates): boolean {
-  return indices.every((i) => KNOWN_EVIDENCE_TYPES.has(candidates.observations[i - 1].type));
+  return indices.every((i) => {
+    const obs = candidates.observations[i - 1];
+    if (!KNOWN_EVIDENCE_TYPES.has(obs.type)) return false;
+    if (obs.type === "understood-concept" && isWeakMasteryLevel(obs.mastery)) return false;
+    return true;
+  });
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -161,6 +167,11 @@ export function validateProposals(raw: unknown, candidates: DreamCandidates): Va
         drop("state text is empty or names an observation id");
         continue;
       }
+      const semanticIssues = checkTextSemanticGuardrails(text);
+      if (semanticIssues.length > 0) {
+        drop(`state failed semantic guardrail: ${semanticIssues[0].code}`);
+        continue;
+      }
       if (!spreadEnough(evidence, candidates)) {
         drop(`state needs ${MIN_EVIDENCE} observations from ${MIN_DAYS} days`);
         continue;
@@ -215,6 +226,11 @@ export function validateProposals(raw: unknown, candidates: DreamCandidates): Va
       const text = textOf(element.text);
       if (text === null) {
         drop("supersede text is empty or names an observation id");
+        continue;
+      }
+      const semanticIssues = checkTextSemanticGuardrails(text);
+      if (semanticIssues.length > 0) {
+        drop(`supersede failed semantic guardrail: ${semanticIssues[0].code}`);
         continue;
       }
       if (!spreadEnough(evidence, candidates)) {

@@ -12,6 +12,8 @@
 // by the program, the dates above all — a model asked for a date fills one in,
 // and these two are exactly the span the statement's own evidence covers.
 
+import type { MasteryEvidenceLevel } from "../observations/types";
+
 // Three kinds (docs/48, docs/info/91 读者懂什么):
 // - profile: how the reader wants to be taught ("full derivations, no diagrams").
 // - known: one thing the reader understands or does not, one per statement
@@ -67,6 +69,12 @@ export interface Statement {
   // again; a lapsed concern is not printed where concerns are read.
   expectedIntervalDays?: number;
   lapsed?: boolean;
+  // Optional mastery evidence level & unverified gap (for `known` statements)
+  // and explicit validity boundary (for conceptual/analogy claims). Absent on
+  // all statements persisted before these fields existed.
+  mastery?: MasteryEvidenceLevel;
+  unverified?: string;
+  boundary?: string;
 }
 
 // What a caller supplies to mint one. Everything else is computed.
@@ -76,6 +84,9 @@ export interface CreateStatementInput {
   author: StatementAuthor;
   evidence: string[];
   expectedIntervalDays?: number;
+  mastery?: MasteryEvidenceLevel;
+  unverified?: string;
+  boundary?: string;
   // The day the reader confirmed this, "YYYY-MM-DD", and the only date a caller
   // may hand in. It is read only when the reader is the author and there is no
   // evidence at all — a line carried over from the old profile points at no
