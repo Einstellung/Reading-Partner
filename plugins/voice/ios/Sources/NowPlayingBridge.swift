@@ -72,6 +72,14 @@ struct NowPlayingArgs: Decodable {
     let durationMs: Double?
 }
 
+struct PauseResumeArgs: Decodable {
+    let utterance: UInt64?
+}
+
+struct PauseResumeReply: Encodable {
+    let ok: Bool
+}
+
 #if os(iOS)
     final class NowPlayingBridge {
         static let shared = NowPlayingBridge()

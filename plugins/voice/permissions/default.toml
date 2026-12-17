@@ -15,6 +15,8 @@ permissions = [
   "allow-speak-push-batch",
   "allow-speak-close",
   "allow-speak-stop",
+  "allow-speak-pause",
+  "allow-speak-resume",
   "allow-speak-position",
   "allow-set-now-playing",
   "allow-prime-speech-cues",

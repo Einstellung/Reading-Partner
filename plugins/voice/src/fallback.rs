@@ -146,6 +146,14 @@ impl<R: Runtime> Voice<R> {
         Ok(SpeechPosition::idle())
     }
 
+    pub async fn pause_speaking(&self, _utterance: Option<u64>) -> crate::Result<bool> {
+        Ok(false)
+    }
+
+    pub async fn resume_speaking(&self, _utterance: Option<u64>) -> crate::Result<bool> {
+        Ok(false)
+    }
+
     pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
         Ok(SpeechPosition::idle())
     }

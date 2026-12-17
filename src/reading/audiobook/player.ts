@@ -411,10 +411,14 @@ export class AudiobookPlayer {
   }
 
   pause(): void {
+    this.pauseInternal(false);
+  }
+
+  private pauseInternal(hardStop: boolean): void {
     if (this.disposed || this.snapshot.status === "paused") return;
     this.cancelSpeech();
     if (this.longSpeech) {
-      void this.longSpeech.pause();
+      void this.longSpeech.pause(hardStop ? { hardStop: true } : undefined);
     }
     this.publish({ ...this.snapshot, status: "paused", error: null });
     this.syncNowPlaying(false);
@@ -464,7 +468,7 @@ export class AudiobookPlayer {
     const cursor = { ...this.snapshot.cursor };
     if (!this.disposed) {
       this.resumeAt = cursor;
-      this.pause();
+      this.pauseInternal(true);
     }
     return { ...cursor };
   }

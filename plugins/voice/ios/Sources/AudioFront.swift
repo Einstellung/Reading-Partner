@@ -295,7 +295,6 @@ final class AudioFront {
         }
 
         lostDuringHold = false
-        keepMicrophoneInBackground = allowBackground
         if engine != nil, harnessBuilt != VoiceHarness.shared.isArmed {
             teardownLocked()
         }
@@ -303,11 +302,13 @@ final class AudioFront {
             pressedAt: pressedAt, timing: timing, needsPlayer: needsPlayer, sink: sink)
         {
             holding = true
+            keepMicrophoneInBackground = allowBackground
             return reused
         }
         let opened = try openFreshLocked(
             pressedAt: pressedAt, timing: timing, needsPlayer: needsPlayer, sink: sink)
         holding = true
+        keepMicrophoneInBackground = allowBackground
         return opened
     }
 

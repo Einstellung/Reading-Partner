@@ -210,6 +210,26 @@ pub(crate) async fn speak_stop<R: Runtime>(
     app.state::<SpeechSession>().stop_for(utterance).await
 }
 
+/// Pause the active native playback node without tearing down the turn or queue.
+#[command]
+pub(crate) async fn speak_pause<R: Runtime>(
+    app: AppHandle<R>,
+    utterance: Option<u64>,
+) -> Result<bool> {
+    crate::harness::mark("speak-pause", serde_json::json!({ "utterance": utterance }));
+    app.voice().pause_speaking(utterance).await
+}
+
+/// Resume a previously paused native playback node from the paused sample.
+#[command]
+pub(crate) async fn speak_resume<R: Runtime>(
+    app: AppHandle<R>,
+    utterance: Option<u64>,
+) -> Result<bool> {
+    crate::harness::mark("speak-resume", serde_json::json!({ "utterance": utterance }));
+    app.voice().resume_speaking(utterance).await
+}
+
 /// Queue a batch of sentences in order into the currently open turn.
 #[command]
 pub(crate) async fn speak_push_batch<R: Runtime>(

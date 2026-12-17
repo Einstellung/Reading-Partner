@@ -696,7 +696,7 @@ final class SpeechOut {
             // dropped, and the only safe thing to do with such a pointer is let
             // go of it.
             self.generation &+= 1
-            if cutActiveUtterance, self.utterance > 0 {
+            if (cutActiveUtterance || self.speaking), self.utterance > 0 {
                 self.cutUtterance = max(self.cutUtterance ?? 0, self.utterance)
             }
             self.remotePaused = false
@@ -707,24 +707,42 @@ final class SpeechOut {
         }
     }
 
-    func pauseFromRemote() -> Bool {
+    func pause(utterance: UInt64? = nil) -> Bool {
         queue.sync {
-            guard speaking, !remotePaused, let node = player else { return false }
+            guard speaking, let node = player else { return false }
+            if let expected = utterance, expected != self.utterance { return false }
+            if remotePaused { return utterance != nil }
             remotePaused = true
             node.pause()
             AudioFront.shared.pauseSpeakerEngineForRemote()
+            turn?.playbackStopped(atMs: CFAbsoluteTimeGetCurrent() * 1000)
+            emit(kind: "level", value: 0, reason: nil)
             return true
         }
     }
 
-    func resumeFromRemote() -> Bool {
+    func resume(utterance: UInt64? = nil) -> Bool {
         queue.sync {
-            guard speaking, remotePaused, let node = player else { return false }
+            guard speaking, let node = player else { return false }
+            if let expected = utterance, expected != self.utterance { return false }
+            if !remotePaused {
+                guard utterance != nil else { return false }
+                return (try? AudioFront.shared.speakerEngine())?.isRunning == true
+            }
             guard (try? AudioFront.shared.speakerEngine())?.isRunning == true else { return false }
             remotePaused = false
             node.play()
+            turn?.playbackStarted(atMs: CFAbsoluteTimeGetCurrent() * 1000)
             return true
         }
+    }
+
+    func pauseFromRemote() -> Bool {
+        pause(utterance: nil)
+    }
+
+    func resumeFromRemote() -> Bool {
+        resume(utterance: nil)
     }
 
     private func markPlayerTornDown(_ node: AVAudioPlayerNode) {

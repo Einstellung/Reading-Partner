@@ -24,6 +24,8 @@ const COMMANDS: &[&str] = &[
     "speak_push_batch",
     "speak_close",
     "speak_stop",
+    "speak_pause",
+    "speak_resume",
     "speak_position",
     "set_now_playing",
     "prime_speech_cues",

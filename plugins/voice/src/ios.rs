@@ -279,6 +279,22 @@ impl<R: Runtime> Voice<R> {
             .map_err(Into::into)
     }
 
+    pub async fn pause_speaking(&self, utterance: Option<u64>) -> crate::Result<bool> {
+        let reply: PauseResumeReply = self
+            .0
+            .run_mobile_plugin_async("pause_speaking", PauseResumeArgs { utterance })
+            .await?;
+        Ok(reply.ok)
+    }
+
+    pub async fn resume_speaking(&self, utterance: Option<u64>) -> crate::Result<bool> {
+        let reply: PauseResumeReply = self
+            .0
+            .run_mobile_plugin_async("resume_speaking", PauseResumeArgs { utterance })
+            .await?;
+        Ok(reply.ok)
+    }
+
     pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
         self.0
             .run_mobile_plugin_async("speech_position", ())

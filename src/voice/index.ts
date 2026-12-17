@@ -104,8 +104,10 @@ export {
 export {
   PLAYHEAD_EVENT,
   SET_NOW_PLAYING,
+  SPEAK_PAUSE,
   SPEAK_POSITION,
   SPEAK_PUSH_BATCH,
+  SPEAK_RESUME,
   createLongSpeechSession,
   playheadProgressAt,
   type LongSpeechBridge,

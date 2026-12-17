@@ -235,6 +235,14 @@ impl<R: Runtime> Voice<R> {
         SpeechOut::stop_speaking(&self.link, reason).await
     }
 
+    pub async fn pause_speaking(&self, _utterance: Option<u64>) -> crate::Result<bool> {
+        Ok(false)
+    }
+
+    pub async fn resume_speaking(&self, _utterance: Option<u64>) -> crate::Result<bool> {
+        Ok(false)
+    }
+
     pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
         Ok(SpeechPosition::idle())
     }

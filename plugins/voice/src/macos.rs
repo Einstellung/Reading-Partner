@@ -272,6 +272,18 @@ impl<R: Runtime> Voice<R> {
         call_swift("stop_speaking", &StopSpeakingArgs { reason }).await
     }
 
+    pub async fn pause_speaking(&self, utterance: Option<u64>) -> crate::Result<bool> {
+        let reply: PauseResumeReply =
+            call_swift("pause_speaking", &PauseResumeArgs { utterance }).await?;
+        Ok(reply.ok)
+    }
+
+    pub async fn resume_speaking(&self, utterance: Option<u64>) -> crate::Result<bool> {
+        let reply: PauseResumeReply =
+            call_swift("resume_speaking", &PauseResumeArgs { utterance }).await?;
+        Ok(reply.ok)
+    }
+
     pub async fn speech_position(&self) -> crate::Result<SpeechPosition> {
         call_swift("speech_position", &serde_json::json!({})).await
     }

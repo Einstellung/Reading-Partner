@@ -106,6 +106,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::speak_push_batch,
             commands::speak_close,
             commands::speak_stop,
+            commands::speak_pause,
+            commands::speak_resume,
             commands::speak_position,
             commands::set_now_playing,
             commands::prime_speech_cues,

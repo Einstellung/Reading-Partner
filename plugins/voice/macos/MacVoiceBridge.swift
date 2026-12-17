@@ -325,6 +325,28 @@ private final class MacVoiceBridge {
                 self?.replyEncodable(reqId, position, replyCb)
             }
 
+        case "pause_speaking":
+            guard #available(macOS 26.0, *) else {
+                replyEncodable(reqId, PauseResumeReply(ok: false), replyCb)
+                return
+            }
+            let args = try? decoder.decode(PauseResumeArgs.self, from: argsData)
+            serial { [weak self] in
+                let ok = SpeechOut.shared.pause(utterance: args?.utterance)
+                self?.replyEncodable(reqId, PauseResumeReply(ok: ok), replyCb)
+            }
+
+        case "resume_speaking":
+            guard #available(macOS 26.0, *) else {
+                replyEncodable(reqId, PauseResumeReply(ok: false), replyCb)
+                return
+            }
+            let args = try? decoder.decode(PauseResumeArgs.self, from: argsData)
+            serial { [weak self] in
+                let ok = SpeechOut.shared.resume(utterance: args?.utterance)
+                self?.replyEncodable(reqId, PauseResumeReply(ok: ok), replyCb)
+            }
+
         case "speech_position":
             serial { [weak self] in
                 let position =

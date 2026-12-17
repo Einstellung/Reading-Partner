@@ -549,6 +549,30 @@ class VoicePlugin: Plugin {
         }
     }
 
+    @objc(pause_speaking:)
+    public func pauseSpeaking(_ invoke: Invoke) {
+        let args = try? invoke.parseArgs(PauseResumeArgs.self)
+        serial {
+            let ok = SpeechOut.shared.pause(utterance: args?.utterance)
+            if ok {
+                NowPlayingBridge.shared.setPlaybackState(playing: false)
+            }
+            invoke.resolve(PauseResumeReply(ok: ok))
+        }
+    }
+
+    @objc(resume_speaking:)
+    public func resumeSpeaking(_ invoke: Invoke) {
+        let args = try? invoke.parseArgs(PauseResumeArgs.self)
+        serial {
+            let ok = SpeechOut.shared.resume(utterance: args?.utterance)
+            if ok {
+                NowPlayingBridge.shared.setPlaybackState(playing: true)
+            }
+            invoke.resolve(PauseResumeReply(ok: ok))
+        }
+    }
+
     @objc(speech_position:)
     public func speechPosition(_ invoke: Invoke) {
         serial {

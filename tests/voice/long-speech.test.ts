@@ -6,8 +6,10 @@ import {
   SET_NOW_PLAYING,
   SPEAK_BEGIN,
   SPEAK_CLOSE,
+  SPEAK_PAUSE,
   SPEAK_POSITION,
   SPEAK_PUSH_BATCH,
+  SPEAK_RESUME,
   SPEAK_STOP,
   SPEECH_EVENT,
   type LongSpeechBridge,
@@ -364,6 +366,148 @@ test("LongSpeechSession prevents stale races, signed streaming timing rewind, ma
   await session.start([{ id: "d", spokenText: "正在播。" }], 1, 1, { closed: true });
   expect(session.getSnapshot().status).toBe("finished");
   expect(invokes.filter((c) => c.command === SPEAK_STOP).length).toBeGreaterThanOrEqual(2);
+
+  await session.dispose();
+});
+
+test("LongSpeechSession invokes SPEAK_STOP when native ends a turn with reason lost", async () => {
+  const fake = createFakeLongSpeechBridge();
+  const session = createLongSpeechSession({ bridge: fake.bridge });
+
+  await session.start(
+    [
+      { id: "s0", spokenText: "第一句。" },
+      { id: "s1", spokenText: "第二句。" },
+    ],
+    0,
+    1,
+    { closed: true },
+  );
+
+  fake.emitPlayhead({ kind: "ended", utterance: 1, reason: "lost" });
+  expect(session.getSnapshot().status).toBe("paused");
+  expect(fake.calls).toContainEqual({ command: SPEAK_STOP, args: { utterance: 1 } });
+
+  await session.dispose();
+});
+
+test("LongSpeechSession supports sample-accurate native pause/resume, clock shifting, seek/rate override, hardStop, and fallback", async () => {
+  let now = 1000;
+  let nextUtterance = 1;
+  let resumeOk = true;
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  const listeners = new Map<string, (ev: unknown) => void>();
+
+  const bridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args });
+      if (command === SPEAK_BEGIN) return nextUtterance++ as T;
+      if (command === SPEAK_PUSH_BATCH) return (((args?.texts as string[]) ?? []).length) as T;
+      if (command === SPEAK_PAUSE) return true as T;
+      if (command === SPEAK_RESUME) return resumeOk as T;
+      return undefined as T;
+    },
+    async subscribe(_plugin, event, cb) {
+      listeners.set(event, cb);
+      return { async unregister() {} };
+    },
+  };
+
+  const session = createLongSpeechSession({ bridge, clock: { now: () => now } });
+  const segments = [
+    { id: "s0", spokenText: "第一句很长的内容。" },
+    { id: "s1", spokenText: "第二句接续的内容。" },
+  ];
+
+  await session.start(segments, 0, 1, { closed: true });
+  listeners.get(PLAYHEAD_EVENT)?.({
+    kind: "scheduled",
+    utterance: 1,
+    index: 0,
+    startsInMs: 0,
+    durationMs: 4000,
+    complete: true,
+  } satisfies NativePlayheadEvent);
+  expect(playheadProgressAt(session.getSnapshot(), 2000)).toBeCloseTo(0.25, 5);
+
+  // Pause at t=2000 (progress 0.25) -> stays on utterance 1 without SPEAK_STOP
+  now = 2000;
+  await session.pause();
+  expect(session.getSnapshot().status).toBe("paused");
+  expect(calls).toContainEqual({ command: SPEAK_PAUSE, args: { utterance: 1 } });
+  expect(calls.some((c) => c.command === SPEAK_STOP)).toBe(false);
+
+  // A pre-rendered next sentence arriving while paused anchors to pausedAtMs (2000)
+  now = 4500;
+  listeners.get(PLAYHEAD_EVENT)?.({
+    kind: "scheduled",
+    utterance: 1,
+    index: 1,
+    startsInMs: 3000,
+    durationMs: 2000,
+    complete: true,
+  } satisfies NativePlayheadEvent);
+
+  // Resume at t=7000 (paused for 5000ms) -> startedAtMs shifts from 1000 to 6000, preserving 0.25 progress
+  now = 7000;
+  expect(await session.resume()).toBe(true);
+  expect(calls).toContainEqual({ command: SPEAK_RESUME, args: { utterance: 1 } });
+  expect(calls.some((c) => c.command === SPEAK_STOP)).toBe(false);
+  expect(session.getSnapshot()).toMatchObject({
+    status: "playing",
+    index: 0,
+    startedAtMs: 6000,
+    durationMs: 4000,
+  });
+  expect(playheadProgressAt(session.getSnapshot(), 7000)).toBeCloseTo(0.25, 5);
+
+  // Subsequent sentence scheduled while paused also shifted by +5000ms (2000 + 3000 + 5000 = 10000)
+  listeners.get(PLAYHEAD_EVENT)?.({ kind: "played", utterance: 1, index: 0 });
+  expect(session.getSnapshot()).toMatchObject({
+    status: "playing",
+    index: 1,
+    startedAtMs: 10000,
+    durationMs: 2000,
+  });
+
+  // Pause again and resume via session.start(sameSegments, sameIndex, sameRate) fast path
+  now = 11000;
+  await session.pause();
+  now = 13000;
+  await session.start(segments, 1, 1, { closed: true });
+  expect(nextUtterance).toBe(2);
+  expect(session.getSnapshot()).toMatchObject({
+    status: "playing",
+    index: 1,
+    startedAtMs: 12000,
+  });
+
+  // Rate change while natively paused stops paused utterance and opens utterance 2
+  await session.pause();
+  await session.start(segments, 1, 1.5, { closed: true });
+  expect(calls).toContainEqual({ command: SPEAK_STOP, args: { utterance: 1 } });
+  expect(nextUtterance).toBe(3);
+
+  // Seek while natively paused stops paused utterance 2 and opens utterance 3
+  await session.pause();
+  await session.start(segments, 0, 1.5, { closed: true });
+  expect(calls).toContainEqual({ command: SPEAK_STOP, args: { utterance: 2 } });
+  expect(nextUtterance).toBe(4);
+
+  // hardStop skips SPEAK_PAUSE and stops directly
+  const countBeforeHardStop = calls.length;
+  await session.pause({ hardStop: true });
+  const afterHardStop = calls.slice(countBeforeHardStop);
+  expect(afterHardStop).toEqual([{ command: SPEAK_STOP, args: { utterance: 3 } }]);
+
+  // Resume returning false cleans up with SPEAK_STOP and allows fallback start()
+  await session.start(segments, 0, 1, { closed: true });
+  await session.pause();
+  resumeOk = false;
+  expect(await session.resume()).toBe(false);
+  expect(calls).toContainEqual({ command: SPEAK_STOP, args: { utterance: 4 } });
+  await session.start(segments, 0, 1, { closed: true });
+  expect(nextUtterance).toBe(6);
 
   await session.dispose();
 });

@@ -18,6 +18,8 @@ Dictate on the device: start, stop and cancel a hold, let the microphone go when
 - `allow-speak-push-batch`
 - `allow-speak-close`
 - `allow-speak-stop`
+- `allow-speak-pause`
+- `allow-speak-resume`
 - `allow-speak-position`
 - `allow-set-now-playing`
 - `allow-prime-speech-cues`
@@ -466,6 +468,32 @@ Denies the speak_cue command without any pre-configured scope.
 <tr>
 <td>
 
+`voice:allow-speak-pause`
+
+</td>
+<td>
+
+Enables the speak_pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-speak-pause`
+
+</td>
+<td>
+
+Denies the speak_pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `voice:allow-speak-position`
 
 </td>
@@ -537,6 +565,32 @@ Enables the speak_push_batch command without any pre-configured scope.
 <td>
 
 Denies the speak_push_batch command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:allow-speak-resume`
+
+</td>
+<td>
+
+Enables the speak_resume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`voice:deny-speak-resume`
+
+</td>
+<td>
+
+Denies the speak_resume command without any pre-configured scope.
 
 </td>
 </tr>

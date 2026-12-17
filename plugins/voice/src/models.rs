@@ -55,6 +55,29 @@ pub struct NowPlayingArgs {
     pub duration_ms: Option<f64>,
 }
 
+/// Optional utterance filter for pausing or resuming the active native speech turn.
+#[cfg(any(target_os = "ios", target_os = "macos", test))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PauseResumeArgs {
+    pub utterance: Option<u64>,
+}
+
+/// Whether the native player accepted the pause or resume transition.
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PauseResumeReply {
+    pub ok: bool,
+}
+
+#[cfg(test)]
+#[test]
+fn pause_resume_args_serialize_camel_case() {
+    let args = PauseResumeArgs { utterance: Some(5) };
+    assert_eq!(serde_json::to_value(args).unwrap(), serde_json::json!({ "utterance": 5 }));
+}
+
 /// Answer to `stop_dictation`. An object rather than a bare string because the
 /// webview reads `res?.transcript ?? ""` — a bare string would degrade to the
 /// empty transcript silently, and the hold would fall back to the streamed text

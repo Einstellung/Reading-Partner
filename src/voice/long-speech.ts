@@ -12,6 +12,8 @@ import {
 
 export const PLAYHEAD_EVENT = "playhead";
 export const SPEAK_PUSH_BATCH = "plugin:voice|speak_push_batch";
+export const SPEAK_PAUSE = "plugin:voice|speak_pause";
+export const SPEAK_RESUME = "plugin:voice|speak_resume";
 export const SPEAK_POSITION = "plugin:voice|speak_position";
 export const SET_NOW_PLAYING = "plugin:voice|set_now_playing";
 
@@ -127,7 +129,8 @@ export interface LongSpeechSession {
     segments: readonly QueuedSpeechSegment[],
     opts?: { closed?: boolean },
   ): Promise<void>;
-  pause(): Promise<void>;
+  pause(opts?: { hardStop?: boolean }): Promise<void>;
+  resume(): Promise<boolean>;
   stop(): Promise<void>;
   syncFromNative(): Promise<void>;
   updateNowPlaying(meta: NowPlayingMeta): Promise<void>;
@@ -183,6 +186,8 @@ export function createLongSpeechSession(
   let activeUtterance: number | null = null;
   let starting = false;
   let pendingAppend: { segments: readonly QueuedSpeechSegment[]; closed?: boolean } | null = null;
+  let nativePaused = false;
+  let pausedAtMs: number | null = null;
   let pauseRequested = false;
   let pausedByRoute = false;
   let resumeAfterInterruption = false;
@@ -247,6 +252,8 @@ export function createLongSpeechSession(
       activeUtterance = null;
       starting = false;
       pendingAppend = null;
+      nativePaused = false;
+      pausedAtMs = null;
       timingByLogical.clear();
       playheadSeq += 1;
       void bridge.invoke(SPEAK_STOP, { utterance: utt }).catch(() => {});
@@ -262,12 +269,18 @@ export function createLongSpeechSession(
     activeUtterance = null;
     starting = false;
     pendingAppend = null;
+    nativePaused = false;
+    pausedAtMs = null;
     timingByLogical.clear();
     playheadSeq += 1;
 
     if (pauseRequested) {
       pauseRequested = false;
       return;
+    }
+
+    if (reason !== "done") {
+      void bridge.invoke(SPEAK_STOP, { utterance: utt }).catch(() => {});
     }
 
     if (pausedByRoute && reason === "lost") {
@@ -336,13 +349,14 @@ export function createLongSpeechSession(
         const logicalIdx = pushedLogicalIndices[ev.index];
         if (logicalIdx === undefined) return;
         const existing = timingByLogical.get(logicalIdx);
+        const baseNow = nativePaused && pausedAtMs !== null ? pausedAtMs : clock.now();
         const timing = existing
           ? {
               startedAtMs: existing.startedAtMs,
               durationMs: Math.max(0, ev.durationMs),
             }
           : {
-              startedAtMs: clock.now() + ev.startsInMs,
+              startedAtMs: baseNow + ev.startsInMs,
               durationMs: Math.max(0, ev.durationMs),
             };
         timingByLogical.set(logicalIdx, timing);
@@ -365,13 +379,15 @@ export function createLongSpeechSession(
         if (nextNative < pushedLogicalIndices.length) {
           const nextIdx = pushedLogicalIndices[nextNative]!;
           playheadSeq += 1;
-          publish(buildSnapshot("playing", nextIdx, snapshot.rate, null));
+          publish(buildSnapshot(nativePaused ? "paused" : "playing", nextIdx, snapshot.rate, null));
           const nextId = segmentIdAt(nextIdx);
           if (nextId) options.onSegmentStart?.(nextIdx, nextId);
         } else if (!turnClosed) {
           const waitIdx = activeSegments.length;
           nextWaitLogicalIdx = waitIdx;
           activeUtterance = null;
+          nativePaused = false;
+          pausedAtMs = null;
           playheadSeq += 1;
           publish(buildSnapshot("waiting", waitIdx, snapshot.rate, null));
           options.onWaiting?.(waitIdx);
@@ -394,7 +410,7 @@ export function createLongSpeechSession(
           const wasPlaying = snapshot.status === "playing";
           resumeAfterInterruption = wasPlaying;
           if (wasPlaying) {
-            void pauseInternal(false).then(() => {
+            void pauseInternal(false, true).then(() => {
               if (!disposed) options.onInterruption?.("began", false);
             });
           } else {
@@ -416,6 +432,8 @@ export function createLongSpeechSession(
         activeUtterance = null;
         starting = false;
         pendingAppend = null;
+        nativePaused = false;
+        pausedAtMs = null;
         timingByLogical.clear();
         playheadSeq += 1;
         if (prevUtt !== null) {
@@ -485,18 +503,47 @@ export function createLongSpeechSession(
     }
   }
 
-  async function pauseInternal(clearInterruptionResume: boolean): Promise<void> {
+  async function pauseInternal(
+    clearInterruptionResume: boolean,
+    hardStop = false,
+  ): Promise<void> {
     if (disposed) return;
-    const seq = ++opSeq;
     if (clearInterruptionResume) {
       resumeAfterInterruption = false;
     }
+    if (!hardStop && nativePaused && activeUtterance !== null) {
+      if (snapshot.status !== "paused") {
+        publish(buildSnapshot("paused", snapshot.index, snapshot.rate, null));
+      }
+      return;
+    }
+
+    const seq = ++opSeq;
+    const prevUtt = activeUtterance;
+
+    if (!hardStop && prevUtt !== null && !starting) {
+      const paused = await bridge
+        .invoke<boolean>(SPEAK_PAUSE, { utterance: prevUtt })
+        .catch(() => false);
+      if (disposed || seq !== opSeq || activeUtterance !== prevUtt) return;
+      if (paused === true) {
+        clearStartupTimer();
+        pendingAppend = null;
+        nativePaused = true;
+        pausedAtMs = clock.now();
+        playheadSeq += 1;
+        publish(buildSnapshot("paused", snapshot.index, snapshot.rate, null));
+        return;
+      }
+    }
+
     starting = false;
     pendingAppend = null;
+    nativePaused = false;
+    pausedAtMs = null;
     clearStartupTimer();
     const preserveIndex = snapshot.index;
     const rate = snapshot.rate;
-    const prevUtt = activeUtterance;
     pauseRequested = prevUtt !== null;
     activeUtterance = null;
     timingByLogical.clear();
@@ -507,6 +554,39 @@ export function createLongSpeechSession(
     if (disposed || seq !== opSeq) return;
     pauseRequested = false;
     publish(buildSnapshot("paused", preserveIndex, rate, null));
+  }
+
+  async function resumeInternal(): Promise<boolean> {
+    if (disposed || !nativePaused || activeUtterance === null) return false;
+    const seq = ++opSeq;
+    const utt = activeUtterance;
+    const resumed = await bridge
+      .invoke<boolean>(SPEAK_RESUME, { utterance: utt })
+      .catch(() => false);
+    if (disposed || seq !== opSeq || activeUtterance !== utt) return false;
+    if (resumed !== true) {
+      nativePaused = false;
+      pausedAtMs = null;
+      activeUtterance = null;
+      timingByLogical.clear();
+      playheadSeq += 1;
+      void bridge.invoke(SPEAK_STOP, { utterance: utt }).catch(() => {});
+      return false;
+    }
+    const pauseDeltaMs = pausedAtMs !== null ? Math.max(0, clock.now() - pausedAtMs) : 0;
+    if (pauseDeltaMs > 0) {
+      for (const [idx, timing] of timingByLogical) {
+        timingByLogical.set(idx, {
+          startedAtMs: timing.startedAtMs + pauseDeltaMs,
+          durationMs: timing.durationMs,
+        });
+      }
+    }
+    nativePaused = false;
+    pausedAtMs = null;
+    playheadSeq += 1;
+    publish(buildSnapshot("playing", snapshot.index, snapshot.rate, null));
+    return true;
   }
 
   async function applyAppend(
@@ -576,6 +656,8 @@ export function createLongSpeechSession(
     activeUtterance = null;
     starting = true;
     pendingAppend = null;
+    nativePaused = false;
+    pausedAtMs = null;
     resumeAfterInterruption = false;
     pausedByRoute = false;
     pauseRequested = false;
@@ -684,7 +766,32 @@ export function createLongSpeechSession(
   }
 
   return {
-    start: startTurn,
+    async start(segments, startIndex, rate, opts = {}) {
+      if (disposed) return;
+      const targetSegmentId = segments[startIndex]?.id ?? null;
+      if (
+        nativePaused &&
+        activeUtterance !== null &&
+        startIndex === snapshot.index &&
+        rate === snapshot.rate &&
+        targetSegmentId !== null &&
+        targetSegmentId === snapshot.segmentId &&
+        !(turnClosed && opts.closed === false)
+      ) {
+        const resumed = await resumeInternal();
+        if (resumed) {
+          if (
+            !disposed &&
+            activeUtterance !== null &&
+            (segments.length > scannedThrough || (opts.closed && !turnClosed))
+          ) {
+            await applyAppend(segments, opts.closed, opSeq);
+          }
+          return;
+        }
+      }
+      await startTurn(segments, startIndex, rate, opts);
+    },
 
     async append(segments, opts = {}) {
       if (disposed) return;
@@ -696,7 +803,9 @@ export function createLongSpeechSession(
       await applyAppend(segments, opts.closed, opSeq);
     },
 
-    pause: () => pauseInternal(true),
+    pause: (opts) => pauseInternal(true, Boolean(opts?.hardStop)),
+
+    resume: () => resumeInternal(),
 
     async stop() {
       if (disposed) return;
@@ -704,6 +813,8 @@ export function createLongSpeechSession(
       resumeAfterInterruption = false;
       starting = false;
       pendingAppend = null;
+      nativePaused = false;
+      pausedAtMs = null;
       clearStartupTimer();
       const prevUtt = activeUtterance;
       pauseRequested = prevUtt !== null;
@@ -726,7 +837,7 @@ export function createLongSpeechSession(
     },
 
     async syncFromNative() {
-      if (disposed || activeUtterance === null) return;
+      if (disposed || activeUtterance === null || nativePaused) return;
       const uttBefore = activeUtterance;
       const seqBefore = playheadSeq;
       let pos: NativeSpeechPosition;
@@ -786,6 +897,8 @@ export function createLongSpeechSession(
       resumeAfterInterruption = false;
       starting = false;
       pendingAppend = null;
+      nativePaused = false;
+      pausedAtMs = null;
       clearStartupTimer();
       const prevUtt = activeUtterance;
       activeUtterance = null;
