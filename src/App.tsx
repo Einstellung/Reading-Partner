@@ -86,6 +86,7 @@ import CallBubble from "./ui/components/chat/call/CallBubble";
 import CallView from "./ui/components/chat/call/CallView";
 import { KeyboardShell } from "./ui/components/common/KeyboardShell";
 import VoiceModelGate from "./ui/components/common/VoiceModelGate";
+import DevRadioLab from "./ui/components/common/DevRadioLab";
 import type { ChatMarkHost } from "./ui/components/chat/ChatMarkLayer";
 import ReadingPipCard from "./ui/components/chat/call/ReadingPipCard";
 import ChatPipCard from "./ui/components/chat/call/ChatPipCard";
@@ -2004,6 +2005,9 @@ export default function App() {
         onReopen={reopenReplacement}
       />
       <VoiceModelGate />
+      {import.meta.env?.DEV && import.meta.env?.MODE !== "test" && import.meta.env?.VITE_DEMO !== "1" && (
+        <DevRadioLab />
+      )}
 
       {/* The shell keeps Lumen and the voice session mounted across screens. */}
       {gates.companion && (
