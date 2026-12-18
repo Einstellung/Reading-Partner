@@ -115,9 +115,16 @@ test("chapterSystemPrompt omits the chat instruction when there are no chats", (
   expect(prompt).not.toMatch(/emphasis signal only/);
 });
 
-test("chapterSystemPrompt asks for the four spine sections", () => {
+test("chapterSystemPrompt asks for the six dossier sections", () => {
   const prompt = chapterSystemPrompt({ bookName: "Book", chapter: CHAPTER });
-  for (const section of ["## Covers", "## Builds on", "## Introduces", "## Landmarks"]) {
+  for (const section of [
+    "## Covers",
+    "## Builds on",
+    "## Introduces",
+    "## Landmarks",
+    "## Mechanisms & Counter-intuitions",
+    "## Cases, Data & Limits",
+  ]) {
     expect(prompt).toContain(section);
   }
   // Written for the companion, not for the reader.

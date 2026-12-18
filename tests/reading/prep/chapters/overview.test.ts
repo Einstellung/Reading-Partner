@@ -16,9 +16,15 @@ test("overviewSystemPrompt keeps the English default on auto and replaces it on 
   expect(pinned).not.toContain("must be written in");
 });
 
-test("overviewSystemPrompt asks for the graph, drawn from the spines alone", () => {
+test("overviewSystemPrompt asks for the graph and cross-chapter synthesis from the dossiers alone", () => {
   const p = overviewSystemPrompt();
-  for (const section of ["## Through-line", "## Chapters", "## Entry points"]) {
+  for (const section of [
+    "## Through-line",
+    "## Chapters",
+    "## Entry points",
+    "## Core Tension & Master Model",
+    "## Cross-Chapter Themes",
+  ]) {
     expect(p).toContain(section);
   }
   expect(p).toContain("needs:");

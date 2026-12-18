@@ -23,6 +23,7 @@ import {
 } from "../../../platform/app/platform";
 import { createDuplexInput } from "../../../radio-station";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
+import { currentCompanionName } from "../base/use-companion-name";
 import { voiceArbiter, voiceReadiness, type VoiceLease } from "../../../voice";
 import type { AudiobookStageProps } from "./types";
 
@@ -310,7 +311,9 @@ function startBookSession(
         qaOpen: Boolean(qa),
         qaTurns: qa?.turns ?? [],
         qaBusy: Boolean(qa?.answer || qa?.pin),
-        generating: Boolean(generation),
+        generating:
+          Boolean(generation) &&
+          (!generation?.loaded || Boolean(lecture?.acts.some((act) => act.status === "generating"))),
         error: loadError,
         voiceTranscript,
         voiceFeedback,
@@ -401,8 +404,14 @@ function startBookSession(
         bookId,
         bookTitle: readArgs().bookTitle,
         focusPrompt: focus,
+        hostName: currentCompanionName(),
         resume,
         signal: run.abort.signal,
+        demand: {
+          getTargetActIndex: () => player.getSnapshot().cursor.actIndex,
+          subscribe: (listener) => player.subscribe(() => listener()),
+          lookahead: 2,
+        },
         onUpdate,
       });
       void initial.then((lecture) => {

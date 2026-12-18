@@ -9,6 +9,7 @@ import { expect, test } from "bun:test";
 import { FULLTEXT_VERSION, type Fulltext } from "../../../src/fulltext/types";
 import type { OutlineItem } from "../../../src/fulltext/types";
 import {
+  chapterNumber,
   chaptersFromOutline,
   outlineEntries,
   pickChapterTable,
@@ -149,4 +150,50 @@ test("chaptersFromOutline returns null when there are fewer than two top-level e
       10,
     ),
   ).toBeNull();
+});
+
+test("outlineEntries expands Part-wrapped level-1 chapters while keeping un-wrapped siblings", () => {
+  const entries = outlineEntries(
+    [
+      { title: "介绍", page: 1, level: 0 },
+      { title: "第一部分", page: 5, level: 0 },
+      { title: "第一章：长期游戏", page: 6, level: 1 },
+      { title: "第二章：医学 3.0", page: 15, level: 1 },
+      { title: "第二部分", page: 32, level: 0 },
+      { title: "第四章：百岁老人", page: 33, level: 1 },
+      { title: "第 7 章：心脏病", page: 60, level: 1 },
+      { title: "结语", page: 120, level: 0 },
+    ],
+    150,
+  );
+  expect(entries).toEqual([
+    { title: "介绍", startPage: 1 },
+    { title: "第一章：长期游戏", startPage: 6 },
+    { title: "第二章：医学 3.0", startPage: 15 },
+    { title: "第四章：百岁老人", startPage: 33 },
+    { title: "第 7 章：心脏病", startPage: 60 },
+    { title: "结语", startPage: 120 },
+  ]);
+});
+
+test("outlineEntries falls back to level-0 only when flattened entries exceed 60", () => {
+  const huge = [
+    { title: "Part I", page: 1, level: 0 },
+    ...Array.from({ length: 35 }, (_, i) => ({ title: `Chapter ${i + 1}`, page: i + 2, level: 1 })),
+    { title: "Part II", page: 40, level: 0 },
+    ...Array.from({ length: 30 }, (_, i) => ({ title: `Chapter ${i + 36}`, page: i + 41, level: 1 })),
+  ];
+  const entries = outlineEntries(huge, 100);
+  expect(entries).toEqual([
+    { title: "Part I", startPage: 1 },
+    { title: "Part II", startPage: 40 },
+  ]);
+});
+
+test("chapterNumber parses CJK numerals alongside Arabic and Roman numerals", () => {
+  expect(chapterNumber("第一章：长期游戏")).toBe(1);
+  expect(chapterNumber("第十一章：锻炼")).toBe(11);
+  expect(chapterNumber("第 7 章：心脏病")).toBe(7);
+  expect(chapterNumber("第二十三章")).toBe(23);
+  expect(chapterNumber("第一部分")).toBeNull();
 });

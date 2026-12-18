@@ -92,6 +92,7 @@ function fakeDeps(saved: AudiobookLecture | null = null) {
       spineReads.push(index);
       return `Spine ${index}: The key dependencies.`;
     },
+    getHostName: async () => "Kris",
     now: () => ++now,
   };
   return { deps, saves, prompts, spineReads, editPersisted: (lecture: AudiobookLecture) => { saved = lecture; } };
@@ -250,7 +251,7 @@ test("fresh generation bypasses an existing lecture when resume is disabled", as
   const { deps, prompts } = fakeDeps(existing(["ready", "ready", "ready", "ready", "ready"]));
   const lecture = await generateAudiobookLecture({ ...book, resume: false }, deps);
   expect(prompts).toHaveLength(5);
-  expect(prompts[0]).toContain("Plan 5 or 6 acts");
+  expect(prompts[0]).toContain("Plan a 5-to-7-act cross-chapter lecture show blueprint");
   expect(lecture.createdAt).toBeGreaterThan(1);
   expect(lecture.cursor.sentenceIndex).toBe(0);
 });
@@ -295,4 +296,107 @@ test("background saves preserve reader edits made while an act generates", async
   expect(final.cursor).toEqual(edited.cursor);
   expect(final.pinnedQas).toEqual(edited.pinnedQas);
   expect(final.acts[0].sentences[0].starred).toBe(true);
+});
+
+test("two-step blueprint + Act 1 loads cross-chapter sourceChapters and strips page anchors from external analogies", async () => {
+  const { deps, prompts, spineReads } = fakeDeps();
+  deps.complete = async (_system, prompt) => {
+    prompts.push(prompt);
+    const actMatch = /Write Act (\d+):/.exec(prompt);
+    if (!actMatch) {
+      return JSON.stringify({
+        acts: titles.map((title, index) => ({
+          title,
+          durationMinutes: 6,
+          sourceChapters: index === 0 ? [1, 4, 5] : [index + 1],
+          hookQuestion: `Hook ${index + 1}?`,
+          closingBridge: `Next ${index + 1}?`,
+        })),
+      });
+    }
+    const actNum = Number(actMatch[1]);
+    const base = content(actNum);
+    base.sentences[2] = {
+      id: `act-${actNum}-ext`,
+      text: "打个比方，这就像打业余网球一样 [p.99]。",
+      cardId: base.cards[0].id,
+      source: "external",
+      page: 99,
+    };
+    return JSON.stringify(base);
+  };
+
+  const lecture = await startAudiobookGeneration(book, deps).initial;
+  // Blueprint + Act 1 took 2 model calls.
+  expect(prompts.length).toBeGreaterThanOrEqual(2);
+  expect(prompts[1]).toContain("Chapter 4: The limits");
+  expect(prompts[1]).toContain("Chapter 5: The conclusion");
+  expect(spineReads).toContain(4);
+  expect(spineReads).toContain(5);
+  expect(lecture.acts[0].sourceChapters).toEqual([1, 4, 5]);
+  expect(lecture.acts[0].hookQuestion).toBe("Hook 1?");
+  const extSentence = lecture.acts[0].sentences[2];
+  expect(extSentence.source).toBe("external");
+  expect(extSentence.text).toBe("打个比方，这就像打业余网球一样。");
+  expect(extSentence.page).toBeUndefined();
+});
+
+test("demand lookahead pauses once buffer is warm and prioritizes seek target before abort", async () => {
+  const { deps, prompts } = fakeDeps();
+  const listeners = new Set<() => void>();
+  let targetActIndex = 0;
+  const controller = new AbortController();
+
+  const run = startAudiobookGeneration(
+    {
+      ...book,
+      signal: controller.signal,
+      demand: {
+        lookahead: 1,
+        getTargetActIndex: () => targetActIndex,
+        subscribe(fn) {
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        },
+      },
+    },
+    deps,
+  );
+
+  const initial = await run.initial;
+  expect(statuses(initial)).toEqual(["ready", "pending", "pending", "pending", "pending"]);
+
+  // Allow lookahead=1 from act 0 -> generates Act 2 (index 1) and stops before Act 3.
+  await new Promise((r) => setTimeout(r, 25));
+  expect(prompts.filter((p) => p.includes("Write Act "))).toHaveLength(1);
+
+  // Seek straight to Act 5 (index 4): should prioritize Act 5 without generating Acts 3-4.
+  targetActIndex = 4;
+  for (const fn of listeners) fn();
+  await new Promise((r) => setTimeout(r, 25));
+
+  controller.abort();
+  const final = await run.done;
+  expect(statuses(final)).toEqual(["ready", "ready", "pending", "pending", "ready"]);
+});
+
+test("embeds custom companion hostName into Act 1 welcome and Final Act sign-off briefs", async () => {
+  const { deps, prompts } = fakeDeps();
+  deps.getHostName = async () => "小橘";
+  deps.complete = async (_system, prompt) => {
+    prompts.push(prompt);
+    const actMatch = /Write Act (\d+):/.exec(prompt);
+    if (!actMatch) {
+      return JSON.stringify({ acts: outline() });
+    }
+    return JSON.stringify(content(Number(actMatch[1])));
+  };
+  await generateAudiobookLecture(book, deps);
+  expect(prompts[0]).toContain("Host / companion name: 小橘");
+  expect(prompts[1]).toContain("Write Act 1:");
+  expect(prompts[1]).toContain("Host / companion name: 小橘");
+  expect(prompts[1]).toContain("欢迎来到小橘讲书");
+  const lastPrompt = prompts[prompts.length - 1];
+  expect(lastPrompt).toContain("Write Act 5:");
+  expect(lastPrompt).toContain("我是 小橘");
 });

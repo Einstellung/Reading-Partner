@@ -69,13 +69,38 @@ export const MIN_CHAPTERS = 3;
 // one in costs a chip that offers to teach a blank page.
 export const MIN_CHAPTER_CHARS = 200;
 
-const CJK_CHAPTER = /第\s*(\d+)\s*[章讲課课]/;
+const CJK_CHAPTER = /第\s*(\d+|[零〇一二两三四五六七八九十百]+)\s*[章讲課课]/;
 // Arabic or Roman after "chapter". The space is optional because Project
 // Gutenberg's Pride and Prejudice prints "CHAPTERXXVII.".
 const EN_CHAPTER = /\bchapter\s*(\d+|[ivxlcdm]+)\b/i;
 const LEADING_NUMBER = /^\s*(\d+)\s*[.、:：]?\s+\S/;
 const ROMAN = /^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i;
 const ROMAN_DIGIT: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+const CJK_DIGIT: Record<string, number> = {
+  零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
+};
+
+function cjkValue(s: string): number | null {
+  if (!s) return null;
+  let total = 0;
+  let cur = 0;
+  for (const ch of s) {
+    if (ch in CJK_DIGIT) {
+      cur = CJK_DIGIT[ch];
+    } else if (ch === "十") {
+      total += (cur || 1) * 10;
+      cur = 0;
+    } else if (ch === "百") {
+      if (cur === 0) return null;
+      total += cur * 100;
+      cur = 0;
+    } else {
+      return null;
+    }
+  }
+  const n = total + cur;
+  return n >= 0 && n < 1000 ? n : null;
+}
 
 function romanValue(s: string): number | null {
   if (!ROMAN.test(s)) return null;
@@ -94,7 +119,12 @@ export function chapterNumber(title: string): number | null {
   for (const re of [CJK_CHAPTER, EN_CHAPTER, LEADING_NUMBER]) {
     const m = re.exec(title);
     if (m) {
-      const n = /^\d+$/.test(m[1]) ? Number(m[1]) : romanValue(m[1]);
+      const token = m[1];
+      const n = /^\d+$/.test(token)
+        ? Number(token)
+        : re === CJK_CHAPTER
+          ? cjkValue(token)
+          : romanValue(token);
       if (n !== null && n >= 0 && n < 1000) return n;
     }
   }
@@ -104,7 +134,7 @@ export function chapterNumber(title: string): number | null {
 // Text ahead of a chapter heading that ends as a sentence does, and the space
 // after it.
 const CAPTION_BEFORE_HEADING =
-  /^.*?[.!?"'’”)。！？」』]\s*(?=\bchapter\s*(?:\d+|[ivxlcdm]+)\b|第\s*\d+\s*[章讲課课])/i;
+  /^.*?[.!?"'’”)。！？」』]\s*(?=\bchapter\s*(?:\d+|[ivxlcdm]+)\b|第\s*(?:\d+|[零〇一二两三四五六七八九十百]+)\s*[章讲課课])/i;
 
 // A table-of-contents title as the chapter's name. Gutenberg's generated EPUB
 // tables take the whole chapter heading, and an illustrated chapter's heading

@@ -67,12 +67,15 @@ export interface AudiobookPinnedQa {
   createdAt: number;
 }
 
+export type AudiobookSentenceSource = "book" | "external";
+
 export interface AudiobookSentence {
   id: string;
   text: string;
   cardId: string;
   chainStepId?: string;
   page?: number;
+  source?: AudiobookSentenceSource;
   starred?: boolean;
 }
 
@@ -85,6 +88,9 @@ export interface AudiobookAct {
   subtitle?: string;
   durationMinutes: number;
   pageRange?: [number, number];
+  sourceChapters?: number[];
+  hookQuestion?: string;
+  closingBridge?: string;
   status: AudiobookActStatus;
   cards: AudiobookBoardCard[];
   sentences: AudiobookSentence[];
@@ -130,14 +136,14 @@ function asFiniteNumber(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function normalizePages(raw: unknown): number[] | undefined {
+function uniquePositiveInts(raw: unknown): number[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  const pages: number[] = [];
+  const ints: number[] = [];
   for (const item of raw) {
-    const p = asPositiveInt(item);
-    if (p !== undefined && !pages.includes(p)) pages.push(p);
+    const n = asPositiveInt(item);
+    if (n !== undefined && !ints.includes(n)) ints.push(n);
   }
-  return pages.length > 0 ? pages : undefined;
+  return ints.length > 0 ? ints : undefined;
 }
 
 function normalizePageRange(raw: unknown): [number, number] | undefined {
@@ -155,7 +161,7 @@ function normalizeCard(raw: unknown): AudiobookBoardCard | null {
   const title = asText(raw.title);
   if (!id || !title) return null;
   const eyebrow = asText(raw.eyebrow) || undefined;
-  const pages = normalizePages(raw.pages);
+  const pages = uniquePositiveInts(raw.pages);
 
   if (kind === "thesis") {
     const thesis = asText(raw.thesis);
@@ -236,6 +242,8 @@ function normalizeSentence(raw: unknown): AudiobookSentence | null {
   if (!id || !text || !cardId) return null;
   const chainStepId = asText(raw.chainStepId) || undefined;
   const page = asPositiveInt(raw.page);
+  const source: AudiobookSentenceSource | undefined =
+    raw.source === "book" || raw.source === "external" ? raw.source : undefined;
   const starred = typeof raw.starred === "boolean" ? raw.starred : undefined;
   return {
     id,
@@ -243,6 +251,7 @@ function normalizeSentence(raw: unknown): AudiobookSentence | null {
     cardId,
     ...(chainStepId ? { chainStepId } : {}),
     ...(page !== undefined ? { page } : {}),
+    ...(source ? { source } : {}),
     ...(starred !== undefined ? { starred } : {}),
   };
 }
@@ -263,6 +272,9 @@ function normalizeAct(raw: unknown, fallbackIndex: number): AudiobookAct | null 
   const subtitle = asText(raw.subtitle) || undefined;
   const durationMinutes = Math.max(1, asFiniteNumber(raw.durationMinutes, 5));
   const pageRange = normalizePageRange(raw.pageRange);
+  const sourceChapters = uniquePositiveInts(raw.sourceChapters);
+  const hookQuestion = asText(raw.hookQuestion) || undefined;
+  const closingBridge = asText(raw.closingBridge) || undefined;
   const status = normalizeActStatus(raw.status);
   const cards = asArray(raw.cards)
     .map(normalizeCard)
@@ -278,6 +290,9 @@ function normalizeAct(raw: unknown, fallbackIndex: number): AudiobookAct | null 
     ...(subtitle ? { subtitle } : {}),
     durationMinutes,
     ...(pageRange ? { pageRange } : {}),
+    ...(sourceChapters ? { sourceChapters } : {}),
+    ...(hookQuestion ? { hookQuestion } : {}),
+    ...(closingBridge ? { closingBridge } : {}),
     status,
     cards,
     sentences,

@@ -19,7 +19,7 @@ const sentence: AudiobookSentence = {
 };
 const act: AudiobookAct = {
   id: "act-2", index: 1, title: "The investment mechanism", subtitle: "Building the causal chain",
-  status: "ready", durationMinutes: 5, pageRange: [2, 3], cards: [card], sentences: [sentence],
+  status: "ready", durationMinutes: 5, pageRange: [2, 3], sourceChapters: [2], cards: [card], sentences: [sentence],
 };
 const prior: AudiobookQaTurn[] = [
   { role: "user", text: "What is the opening puzzle?", createdAt: 7 },
@@ -40,11 +40,14 @@ test("answers using the active lecture context and appends both turns", async ()
       expect(bookId).toBe(lecture.bookId);
       return { ...pages, outline: [], pages: [...pages.pages] };
     },
+    readSpineOverview: async () => "Cross-chapter theme: Patience filters capital.",
+    readChapterSpine: async (_bookId, index) => `Dossier ch.${index}: Waiting mechanisms.`,
     complete: async (system, prompt, signal) => {
       expect(signal).toBe(controller.signal);
       expect(system).toContain("say when the book context is insufficient");
       for (const part of [lecture.bookTitle, lecture.focusPrompt, act.title, act.subtitle!, card.title,
         card.steps![0].detail, sentence.text, "[p.2]\nThe cost of waiting eliminates some investors.",
+        "Cross-chapter theme: Patience filters capital.", "Dossier ch.2: Waiting mechanisms.",
         `Reader: ${prior[0].text}`, `AI: ${prior[1].text}`, question]) {
         expect(prompt).toContain(part);
       }
