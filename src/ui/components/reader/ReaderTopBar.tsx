@@ -37,6 +37,7 @@ import { BackButton } from "../common/BackButton";
 import { toggleReaderPanel } from "./reader-panel-transition";
 import { shellOriginLabelKey } from "../base/shell-origin";
 import { BAR_CONTROL, BAR_CONTROL_ON, BAR_GROUP, BAR_ICON } from "../base/chrome";
+import type { BookPrepStatus } from "../../../reading/session/book-prep";
 
 // The conversation on the page under the bar (App's chat-main view).
 export interface ReaderBarConversation {
@@ -61,6 +62,7 @@ export default function ReaderTopBar(props: {
   onOpenAudiobook?: () => void;
   audiobookOpen?: boolean;
   onOpenBookThread: () => void;
+  prepStatus?: BookPrepStatus;
   // Which of the two controls that open a level are dim right now, and why
   // (reading/call-state.ts). Null on a field means that one is live.
   gate: LevelGate;
@@ -89,6 +91,17 @@ export default function ReaderTopBar(props: {
     [conversation, omit],
   );
   const BOOK_THREAD = t("reader.top.learnBook");
+  const prepStatus = props.prepStatus ?? "ready";
+  const prepReady = prepStatus === "ready";
+  const prepPreparing = prepStatus === "extracting" || prepStatus === "running";
+  const prepClass = prepReady
+    ? "text-accent-line"
+    : prepPreparing
+      ? "opacity-60"
+      : "opacity-45 can-hover:hover:opacity-75";
+  const prepHint = prepReady
+    ? null
+    : t(prepPreparing ? "shell.bookPrep.buttonPreparing" : "shell.bookPrep.buttonNotReady");
 
   const paged = stats?.layout === "paged";
 
@@ -239,26 +252,45 @@ export default function ReaderTopBar(props: {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={cn(BAR_CONTROL, "w-auto gap-1 px-2.5 text-caption font-medium coarse:w-auto")}
+                  className={cn(
+                    BAR_CONTROL,
+                    "relative w-auto gap-1 px-2.5 text-caption font-medium coarse:w-auto",
+                    prepClass,
+                  )}
                   data-audiobook-trigger="topbar"
-                  title={t("reader.audiobook.open")}
+                  data-prep-status={prepStatus}
+                  title={prepHint ? `${t("reader.audiobook.open")} — ${prepHint}` : t("reader.audiobook.open")}
                   aria-label={t("reader.audiobook.open")}
                   onClick={props.onOpenAudiobook}
                 >
                   <IconHeadphones size={BAR_ICON} />
                   <span>{t("reader.audiobook.open")}</span>
+                  {prepPreparing && (
+                    <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-line motion-safe:animate-pulse" aria-hidden />
+                  )}
                 </Button>
               )}
               <Button
                 variant="ghost"
                 size="icon"
-                className={BAR_CONTROL}
+                className={cn(BAR_CONTROL, "relative", gate.bookThread === null && prepClass)}
+                data-lesson-trigger="topbar"
+                data-prep-status={prepStatus}
                 disabled={gate.bookThread !== null}
-                title={gate.bookThread ?? BOOK_THREAD}
+                title={
+                  gate.bookThread !== null
+                    ? gate.bookThread
+                    : prepHint
+                      ? `${BOOK_THREAD} — ${prepHint}`
+                      : BOOK_THREAD
+                }
                 aria-label={gate.bookThread === null ? BOOK_THREAD : `${BOOK_THREAD}: ${gate.bookThread}`}
                 onClick={props.onOpenBookThread}
               >
                 <IconBookSparkle size={BAR_ICON} />
+                {gate.bookThread === null && prepPreparing && (
+                  <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-line motion-safe:animate-pulse" aria-hidden />
+                )}
               </Button>
               <MoreMenu items={moreItems} alert={props.settingsAlert} />
             </>

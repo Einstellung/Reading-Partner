@@ -13,7 +13,7 @@
 // here is the reading of it: the refs, the extraction the entry may have to wait
 // for, and the probe for a run that already exists.
 
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { documentShape } from "../../fulltext";
 import type { Fulltext } from "../../fulltext/types";
 import { annotationPage, type Annotation } from "../../platform/app/reader-contract";
@@ -53,7 +53,7 @@ export interface PrepTriggerController {
 // to spend four real seconds proving the window exists.
 export function usePrepTrigger(
   host: PrepTriggerHost,
-  debounceMs: number = MARK_DEBOUNCE,
+  _debounceMs: number = MARK_DEBOUNCE,
 ): PrepTriggerController {
   const { annsRef, bookIdRef, ctxRef, currentFulltextRef, startChapters, startPapers } = host;
 
@@ -98,44 +98,22 @@ export function usePrepTrigger(
     [annsRef, bookIdRef, ctxRef, currentFulltextRef, startChapters, startPapers],
   );
 
-  const markTimer = useRef<number | null>(null);
-  const onMark = useCallback(() => {
-    if (markTimer.current) window.clearTimeout(markTimer.current);
-    markTimer.current = window.setTimeout(() => {
-      markTimer.current = null;
-      void fire("mark");
-    }, debounceMs);
-  }, [debounceMs, fire]);
+  const onMark = useCallback(() => {}, []);
 
-  // Pressing the entry answers the debounce too: whatever the pending mark was
-  // going to start, this starts now, and leaving the timer armed would only make
-  // the same idempotent call again four seconds later.
   const onEntry = useCallback(() => {
-    if (markTimer.current) {
-      window.clearTimeout(markTimer.current);
-      markTimer.current = null;
-    }
     void fire("entry");
   }, [fire]);
 
   // Closing the document, called with the refs about to be torn down. A run that
-  // already exists is picked up here and now, synchronously, because
-  // ensureStarted needs nothing from those refs; anything else goes down the
-  // ordinary path and gives up if the reader has already opened something else.
+  // already exists is kept running synchronously; fresh mark-driven starts are retired.
   const onClose = useCallback(() => {
-    if (markTimer.current) {
-      window.clearTimeout(markTimer.current);
-      markTimer.current = null;
-    }
     const bookId = bookIdRef.current;
     if (!bookId) return;
     const running = peekChapterSpinePipeline(bookId) ?? peekPrepPipeline(bookId);
     if (running) {
       running.ensureStarted().catch(() => {});
-      return;
     }
-    void fire("mark");
-  }, [bookIdRef, fire]);
+  }, [bookIdRef]);
 
   return { onMark, onEntry, onClose };
 }

@@ -75,6 +75,8 @@ import type { ChatBoxTap } from "../../companion/use-chat-box";
 import { deleteThreadTree, loadThreads } from "../../../../platform/app/threads";
 import { logEvent } from "../../../../platform/app/events";
 import { deleteThreadImages } from "../../../../platform/app/thread-images";
+import { bookPrep } from "../../../../reading/session/book-prep";
+import { useBookPrepStatus } from "../../common/use-book-prep";
 
 const markDeleteIo: MarkDeleteIo = {
   loadThreads,
@@ -184,6 +186,9 @@ export default function PhoneReader(props: {
     [bookId, setMarks],
   );
 
+  const isDemoBook = import.meta.env?.VITE_DEMO === "1";
+  const bookPrepStatus = useBookPrepStatus(bookId, name, isDemoBook);
+
   const audiobook = useAudiobookController({
     enabled: Boolean(props.audiobookEnabled),
     isEpub: Boolean(book),
@@ -196,6 +201,11 @@ export default function PhoneReader(props: {
   });
   const audiobookDeskRef = useRef(audiobook.deskConfig);
   audiobookDeskRef.current = audiobook.deskConfig;
+
+  const openGatedAudiobook = useCallback(() => {
+    if (!isDemoBook && !bookPrep.requestEntry(bookId, name, "audiobook")) return;
+    audiobook.openLecture();
+  }, [isDemoBook, bookId, name, audiobook]);
 
   // Above the open/close effect below, so leaving the book hangs the lesson up
   // before the reader lets the book go (use-book-lesson.ts).
@@ -506,8 +516,16 @@ export default function PhoneReader(props: {
         onBack={props.onBack}
         onOutline={() => openPanel("contents")}
         onDisplay={() => openPanel("display")}
-        {...(book ? { onLearn: lesson.learn } : {})}
-        {...(props.audiobookEnabled && book ? { onAudiobook: () => audiobook.openLecture() } : {})}
+        {...(book
+          ? {
+              onLearn: () => {
+                if (!isDemoBook && !bookPrep.requestEntry(bookId, name, "lesson")) return;
+                lesson.learn();
+              },
+            }
+          : {})}
+        {...(props.audiobookEnabled && book ? { onAudiobook: openGatedAudiobook } : {})}
+        prepStatus={bookPrepStatus}
         learnDot={lesson.dot}
         covered={covered}
         lumenRow={lumen.atTop}
@@ -567,6 +585,7 @@ export default function PhoneReader(props: {
                 ? t("reader.audiobook.resumeChip", { act: audiobook.actIndex + 1, total: audiobook.totalActs })
                 : t("reader.audiobook.lessonChip"),
               onOpen: () => {
+                if (!isDemoBook && !bookPrep.requestEntry(bookId, name, "audiobook")) return;
                 lesson.back();
                 audiobook.openLecture();
               },

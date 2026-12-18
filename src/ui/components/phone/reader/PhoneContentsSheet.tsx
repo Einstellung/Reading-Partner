@@ -21,7 +21,6 @@ import { cn } from "../../lib/utils";
 import { Button } from "../../ui/button";
 import { Dialog, DialogClose, DialogSheetContent, DialogTitle } from "../../ui/dialog";
 import PhoneMarksList from "./PhoneMarksList";
-import PhonePrepTab from "./PhonePrepTab";
 import { CONTENTS_TABS, type ContentsTab } from "./reader-chrome";
 
 const NO_SUPPLEMENTS = [] as const;
@@ -30,7 +29,6 @@ const noop = () => {};
 const TAB_LABEL = {
   outline: "phone.contents.outline",
   marks: "phone.contents.marks",
-  prep: "phone.contents.prep",
 } as const;
 
 export default function PhoneContentsSheet(props: {
@@ -60,7 +58,7 @@ export default function PhoneContentsSheet(props: {
       >
         <DialogTitle className="sr-only">{t("phone.contents.label")}</DialogTitle>
         <div className="flex min-h-12 flex-none items-center justify-between gap-2 border-b border-border-subtle py-1 pr-1 pl-3">
-          <div role="tablist" aria-label={t("phone.contents.label")} className="grid max-w-[270px] flex-1 grid-cols-3 gap-[3px] rounded-xl bg-muted p-[3px]">
+          <div role="tablist" aria-label={t("phone.contents.label")} className="grid max-w-[270px] flex-1 grid-cols-2 gap-[3px] rounded-xl bg-muted p-[3px]">
             {CONTENTS_TABS.map((tab) => (
               <button
                 key={tab}
@@ -123,7 +121,6 @@ export default function PhoneContentsSheet(props: {
               onDelete={props.onDeleteMark}
             />
           )}
-          {props.tab === "prep" && <PhonePrepTab bookId={props.bookId} />}
         </div>
       </DialogSheetContent>
     </Dialog>

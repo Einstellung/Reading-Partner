@@ -86,6 +86,8 @@ import CallBubble from "./ui/components/chat/call/CallBubble";
 import CallView from "./ui/components/chat/call/CallView";
 import { KeyboardShell } from "./ui/components/common/KeyboardShell";
 import VoiceModelGate from "./ui/components/common/VoiceModelGate";
+import BookPrepGate from "./ui/components/common/BookPrepGate";
+import { useBookPrepStatus } from "./ui/components/common/use-book-prep";
 import DevRadioLab from "./ui/components/common/DevRadioLab";
 import type { ChatMarkHost } from "./ui/components/chat/ChatMarkLayer";
 import ReadingPipCard from "./ui/components/chat/call/ReadingPipCard";
@@ -98,6 +100,7 @@ import { markExcerpt } from "./reading/turn/reopen";
 import { asideIntents, bookTextNotice, bookTextState, openingIntents } from "./reading/intents";
 import type { ReadingTurnContext } from "./reading/desk";
 import { enterBookLesson, registerLessonDoor, resolveBookThread } from "./reading/session/lesson-entry";
+import { bookPrep } from "./reading/session/book-prep";
 import { closeBook } from "./reading/session/close-book";
 import { useCall } from "./reading/session/use-call";
 import { readingTurnContext } from "./reading/session/turn-context";
@@ -1116,6 +1119,9 @@ export default function App() {
       if (filed.kind === "cancelled") return;
       if (filed.kind === "refused") return pushToast("error", filed.why);
       await refreshTopics();
+      const importedName =
+        filed.path.split(/[\\/]/).pop()?.replace(/\.(epub|pdf)$/i, "") || filed.path;
+      void bookPrep.promptAfterImport(filed.bookId, importedName);
     } catch (e) {
       console.error("failed to import the picked file", e);
       pushToast("error", t("shell.toast.cantReadFile"));
@@ -1200,13 +1206,28 @@ export default function App() {
   //
   // Which thread that is comes from the file, not from the cache: see
   // reading/session/book-thread.ts.
+  const bookPrepBypassedRef = useRef(true);
+
+  const openGatedAudiobook = useCallback(() => {
+    const bookId = bookIdRef.current;
+    if (!bookId) return;
+    if (
+      !bookPrepBypassedRef.current &&
+      !bookPrep.requestEntry(bookId, bookTitle || docNameRef.current || "", "audiobook")
+    ) {
+      return;
+    }
+    audiobook.openLecture();
+  }, [audiobook, bookTitle]);
+
   const openBookThread = useCallback(() => {
     const bookId = bookIdRef.current;
     if (!bookId) return;
-    // Pressing the entry is the intent, so it is also what starts preparation on
-    // a document nobody has marked (docs/09). Fire-and-forget and off the
-    // conversation's path: the lecture never waits for prepared material.
-    onEntryPrepTrigger();
+    if (bookPrepBypassedRef.current) {
+      onEntryPrepTrigger();
+    } else if (!bookPrep.requestEntry(bookId, bookTitle || docNameRef.current || "", "lesson")) {
+      return;
+    }
     // The book-level classroom: opens the book's persistent thread without
     // scraping or sending a passage off the page. Lumen pressed over the page
     // comes here too (registerLessonDoor below).
@@ -1226,7 +1247,7 @@ export default function App() {
         unreadable: () => pushToast("warn", t("shell.toast.conversationsUnloadable")),
       },
     );
-  }, [reopenThreadCall, pushToast, onEntryPrepTrigger, t, currentCall, showChatMain]);
+  }, [bookTitle, reopenThreadCall, pushToast, onEntryPrepTrigger, t, currentCall, showChatMain]);
 
   const closeReader = useCallback(() => {
     closeBookToCover(openingGate.current(), () => closeBook(readerShell, bookIdRef.current, docIdRef.current));
@@ -1347,11 +1368,24 @@ export default function App() {
     shape: fulltext ? documentShape(fulltext) : "unknown",
   });
 
-  // Background work the drawer would show if open (either half of prep): the
-  // toggle carries a status dot so progress is visible while the drawer is shut.
-  const sidebarBusy = !!(prepSnap?.running || spineSnap?.running);
+  // Background work the drawer would show if open (papers prep only; chapter
+  // prep runs silently behind the Lesson/Audiobook entry gate).
+  const sidebarBusy = panelPrepKind === "papers" && !!prepSnap?.running;
 
   const inReader = !!title;
+  const bookPrepBypassed =
+    import.meta.env?.VITE_DEMO === "1" || panelPrepKind === "papers" || !bookIdRef.current;
+  bookPrepBypassedRef.current = bookPrepBypassed;
+  const bookPrepStatus = useBookPrepStatus(
+    inReader ? bookIdRef.current : null,
+    bookTitle || docNameRef.current || "",
+    bookPrepBypassed,
+  );
+  useEffect(() => {
+    if (panelPrepKind !== "papers" && sidebarTab === "prep") {
+      setSidebarTab("outline");
+    }
+  }, [panelPrepKind, sidebarTab]);
   useReadingFocus(inReader && viewReady && !!embedDoc && !readerSettings && !lessonCovers, readerPaneRef, viewRef, stats);
   useRecapJobs(inReader ? bookIdRef.current : null, gates.companion);
   // Off the book the pages sit on a sheet beside the sidebar; its inset is
@@ -1586,6 +1620,7 @@ export default function App() {
           <Sidebar
             open={sidebarOpen}
             tab={sidebarTab}
+            showPrepTab={panelPrepKind === "papers"}
             stats={embedDoc ? stats : null}
             onClose={() => setSidebarOpen(false)}
             onSelectTab={(t) => {
@@ -1675,8 +1710,9 @@ export default function App() {
                       : { onClose: endCall }
                     : null
                 }
-                {...(audiobookEnabled ? { onOpenAudiobook: () => audiobook.openLecture() } : {})}
+                {...(audiobookEnabled ? { onOpenAudiobook: openGatedAudiobook } : {})}
                 onOpenBookThread={openBookThread}
+                prepStatus={bookPrepStatus}
                 onOpenSettings={openSettings}
                 settingsAlert={syncReport.alert !== "none"}
                 update={<UpdateEntry update={appUpdateState} onUpdate={startAppUpdate} className={BAR_PILL} />}
@@ -1962,7 +1998,7 @@ export default function App() {
                       variant="outline"
                       size="chip-capsule"
                       data-audiobook-trigger="lesson-chip"
-                      onClick={() => audiobook.openLecture()}
+                      onClick={openGatedAudiobook}
                     >
                       <IconHeadphones size={15} />
                       <span>
@@ -2005,6 +2041,7 @@ export default function App() {
         onReopen={reopenReplacement}
       />
       <VoiceModelGate />
+      <BookPrepGate onReadyToast={(msg) => pushToast("info", msg)} />
       {import.meta.env?.DEV && import.meta.env?.MODE !== "test" && import.meta.env?.VITE_DEMO !== "1" && (
         <DevRadioLab />
       )}

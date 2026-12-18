@@ -15,6 +15,7 @@ import * as annotations from "../../../../../src/platform/app/annotations";
 import * as turn from "../../../../../src/reading/turn/turn";
 import { callSettings, emptyReadingTurn, fakeBookTurns } from "../../../../support/use-call";
 import { bookThreadIo } from "../../../../../src/reading/session/book-thread";
+import { bookPrep } from "../../../../../src/reading/session/book-prep";
 import type { LessonTopic } from "../../../../../src/ui/components/phone/lesson/use-book-lesson";
 import type { FlowMarkSpec, FlowReaderPaneProps } from "../../../../../src/reading/epub/flow/flow-contract";
 import {
@@ -240,6 +241,7 @@ async function openLesson(
 ) {
   spyOn(bookThreadIo, "loadThreads").mockResolvedValue({});
   spyOn(bookThreadIo, "getBookThread").mockReturnValue(bookThread(messages));
+  spyOn(bookPrep, "requestEntry").mockReturnValue(true);
   const view = await openReader(topic, settings);
   await act(async () => {
     fireEvent.click(view.getByLabelText("Learn this book with AI"));

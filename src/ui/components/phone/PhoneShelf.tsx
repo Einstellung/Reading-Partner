@@ -21,6 +21,7 @@ import { createTopic, sortedFiles, type Topic } from "../../../platform/app/topi
 import { getFulltext } from "../../../fulltext/store";
 import { loadChapterTable } from "../../../reading/lecture/live";
 import { importEpub, uploadImported } from "../../../reading/session/import-book";
+import { bookPrep } from "../../../reading/session/book-prep";
 import ConfirmDestructiveDialog from "../common/ConfirmDestructiveDialog";
 import PhoneBackButton from "../common/PhoneBackButton";
 import TopicDeleteDialog from "../library/TopicDeleteDialog";
@@ -508,6 +509,9 @@ function TopicShelf(props: {
       if (result.kind === "refused") return props.onSay(result.why);
       bookId = result.bookId;
       await props.onImported();
+      const importedName =
+        result.path.split(/[\\/]/).pop()?.replace(/\.(epub|pdf)$/i, "") || result.path;
+      void bookPrep.promptAfterImport(result.bookId, importedName);
     } catch (e) {
       console.warn("failed to import the book", e);
       return props.onSay(e instanceof Error ? e.message : t("phone.shelf.importFailed"));

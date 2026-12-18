@@ -34,16 +34,14 @@ export interface PrepTriggerInput {
 export type PrepTriggerDecision =
   | { start: true; kind: PrepKind }
   // Why nothing starts, for a caller that wants to say so and for the tests.
-  | { start: false; why: "no-text" | "unmarked" };
+  | { start: false; why: "no-text" | "unmarked" | "manual-only" };
 
 export function prepTriggerDecision(input: PrepTriggerInput): PrepTriggerDecision {
   if (!input.textReady) return { start: false, why: "no-text" };
-  // A run that exists is picked up by either trigger, marks or no marks: the
-  // spend was agreed to once already, and half a document's material is worth
-  // less than all of it.
-  const started = input.presence.papers || input.presence.chapters;
-  if (input.trigger === "mark" && !started && !input.marked) {
-    return { start: false, why: "unmarked" };
+  // Mark-triggered background prep is retired; preparation starts only from
+  // explicit user intent (import confirmation or Lesson/Audiobook entry).
+  if (input.trigger === "mark") {
+    return { start: false, why: "manual-only" };
   }
   return { start: true, kind: prepKind(input.presence) };
 }

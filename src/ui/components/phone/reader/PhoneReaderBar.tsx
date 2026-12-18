@@ -17,6 +17,7 @@
 import { useT } from "../../../../i18n";
 import type { ViewStats } from "../../../../platform/app/reader-contract";
 import type { LessonDot } from "../../../../reading/session/lesson-dot";
+import type { BookPrepStatus } from "../../../../reading/session/book-prep";
 import { IconHeadphones } from "../../audiobook/icons";
 import { IconBookSparkle, IconChevronLeft, IconOutline, IconTextSize } from "../../base/icons";
 import { inertWhen, useArmedWhenShown } from "../../base/presence";
@@ -52,6 +53,7 @@ export default function PhoneReaderBar(props: {
   /** The lesson sheet is up: only the back key stands in Lumen's row, and it closes the sheet. */
   lessonUp?: boolean;
   onCloseLesson?: () => void;
+  prepStatus?: BookPrepStatus;
 }) {
   const t = useT();
   const pageText = readerPageText(props.stats, t);
@@ -70,6 +72,9 @@ export default function PhoneReaderBar(props: {
   // brought the bar does not also press what appears under it.
   const armed = useArmedWhenShown(!topHidden);
   const cornerSlot = useComposerSlot();
+  const prepLit = props.prepStatus === "ready";
+  const prepBusy = props.prepStatus === "extracting" || props.prepStatus === "running";
+  const prepUnlit = Boolean(props.prepStatus && props.prepStatus !== "ready");
 
   return (
     <>
@@ -153,12 +158,22 @@ export default function PhoneReaderBar(props: {
               variant="ghost"
               size="icon"
               data-audiobook-trigger="phone-topbar"
-              className={cn(BAR_CONTROL, "w-auto gap-1 px-2.5 text-caption font-medium coarse:w-auto", !armed && "pointer-events-none")}
+              data-prep-status={props.prepStatus}
+              className={cn(
+                BAR_CONTROL,
+                "w-auto gap-1 px-2.5 text-caption font-medium coarse:w-auto",
+                prepLit && "text-accent-line",
+                prepUnlit && "opacity-45",
+                !armed && "pointer-events-none",
+              )}
               aria-label={audiobookLabel}
               onClick={props.onAudiobook}
             >
               <IconHeadphones size={16} />
               <span>{audiobookLabel}</span>
+              {prepBusy && (
+                <span aria-hidden className="size-1.5 rounded-full bg-accent-line animate-pulse motion-reduce:animate-none" />
+              )}
             </Button>
           </span>
         )}
@@ -187,16 +202,15 @@ export default function PhoneReaderBar(props: {
           ariaLabel={bookThread + (props.learnDot ? dotWords[props.learnDot] : "")}
           title={bookThread}
           disabled={!props.onLearn}
+          className={cn(prepLit && "text-accent-line", prepUnlit && "opacity-45")}
+          dataPrepStatus={props.prepStatus}
           onClick={props.onLearn}
         >
           <IconBookSparkle size={18} />
-          {props.learnDot && (
-            <span
-              data-lesson-dot={props.learnDot}
-              className={cn(
-                "absolute top-1 left-[calc(50%+7px)] size-2 rounded-full bg-accent-line ring-2 ring-card",
-                props.learnDot === "writing" && "animate-pulse motion-reduce:animate-none",
-              )}
+          {(props.learnDot || prepBusy) && (
+            <BarDot
+              dataLessonDot={props.learnDot ?? undefined}
+              pulse={props.learnDot === "writing" || (!props.learnDot && prepBusy)}
             />
           )}
         </BarTool>
@@ -205,13 +219,29 @@ export default function PhoneReaderBar(props: {
             label={audiobookLabel}
             title={audiobookLabel}
             ariaLabel={audiobookLabel}
+            className={cn(prepLit && "text-accent-line", prepUnlit && "opacity-45")}
+            dataPrepStatus={props.prepStatus}
             onClick={props.onAudiobook}
           >
             <IconHeadphones size={18} />
+            {prepBusy && <BarDot pulse />}
           </BarTool>
         )}
       </nav>
     </>
+  );
+}
+
+function BarDot(props: { dataLessonDot?: Exclude<LessonDot, null>; pulse?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      data-lesson-dot={props.dataLessonDot}
+      className={cn(
+        "absolute top-1 left-[calc(50%+7px)] size-2 rounded-full bg-accent-line ring-2 ring-card",
+        props.pulse && "animate-pulse motion-reduce:animate-none",
+      )}
+    />
   );
 }
 
@@ -220,6 +250,8 @@ function BarTool(props: {
   ariaLabel?: string;
   title?: string;
   disabled?: boolean;
+  className?: string;
+  dataPrepStatus?: BookPrepStatus;
   onClick?: () => void;
   children: React.ReactNode;
 }) {
@@ -227,7 +259,11 @@ function BarTool(props: {
     <Button
       variant="ghost"
       size="sm"
-      className="relative min-w-0 flex-col gap-0.5 rounded-full text-[11px] font-normal text-muted-foreground"
+      data-prep-status={props.dataPrepStatus}
+      className={cn(
+        "relative min-w-0 flex-col gap-0.5 rounded-full text-[11px] font-normal text-muted-foreground",
+        props.className,
+      )}
       title={props.title ?? props.label}
       aria-label={props.ariaLabel ?? props.label}
       disabled={props.disabled}

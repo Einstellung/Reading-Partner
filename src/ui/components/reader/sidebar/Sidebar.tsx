@@ -95,6 +95,8 @@ interface SidebarProps {
 	onOpenThread(id: string): void;
 	// The prep tab's content, owned by App (state, callbacks, note loading).
 	prepPanel: ReactNode;
+	// Show the Prep tab only when the document uses paper reference prep.
+	showPrepTab?: boolean;
 }
 
 export default function Sidebar({
@@ -120,9 +122,11 @@ export default function Sidebar({
 	onDeleteAnnotation,
 	onOpenThread,
 	prepPanel,
+	showPrepTab = true,
 }: SidebarProps) {
 	const t = useT();
-	const TABS = tabs(t);
+	const TABS = tabs(t).filter((item) => showPrepTab || item.id !== "prep");
+	const effectiveTab = !showPrepTab && tab === "prep" ? "outline" : tab;
 	const pageText = stats ? readerPageText(stats, t) : null;
 	return (
 		<>
@@ -156,7 +160,7 @@ export default function Sidebar({
 					{/* The tabs as one segmented control; the page line beside it. */}
 					<div className="flex flex-none items-center gap-1 rounded-xl bg-muted/80 p-1 ring-1 ring-border-soft/70">
 					{TABS.map(({ id, label, Icon }) => {
-						const active = tab === id;
+						const active = effectiveTab === id;
 						return (
 							<Button
 								key={id}
@@ -190,7 +194,7 @@ export default function Sidebar({
 				</div>
 
 				<div className="min-h-0 flex-1">
-					{tab === "outline" ? (
+					{effectiveTab === "outline" ? (
 						<OutlineView
 							outline={fulltext?.outline ?? []}
 							pending={fulltextPending}
@@ -205,7 +209,7 @@ export default function Sidebar({
 							onOpenBook={onOpenBook}
 							onOpenSupplement={onOpenSupplement}
 						/>
-					) : tab === "traces" ? (
+					) : effectiveTab === "traces" ? (
 						<TraceList
 							annotations={annotations}
 							selectedId={selectedId}

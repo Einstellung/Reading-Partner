@@ -147,5 +147,5 @@ export function takeReaderHint(store: PrefStore | null): boolean {
 
 // --------------------------------------------------------------- the tabs ---
 
-export type ContentsTab = "outline" | "marks" | "prep";
-export const CONTENTS_TABS: readonly ContentsTab[] = ["outline", "marks", "prep"];
+export type ContentsTab = "outline" | "marks";
+export const CONTENTS_TABS: readonly ContentsTab[] = ["outline", "marks"];

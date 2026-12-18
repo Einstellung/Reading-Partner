@@ -66,36 +66,19 @@ async function settle(ms = 0): Promise<void> {
 // argument so this file does not have to spend them.
 const DEBOUNCE = 10;
 
-test("a mark starts nothing until the debounce elapses, then starts once", async () => {
+test("marks no longer start preparation even after debounce or close", async () => {
   const { started, host } = harness({ marks: [MARK] });
   const { result } = renderHook(() => usePrepTrigger(host, DEBOUNCE));
 
   await act(async () => {
     result.current.onMark();
     result.current.onMark();
-    result.current.onMark();
-    await settle();
-  });
-  expect(started.chapters).toEqual([]);
-
-  await act(async () => {
-    await settle(DEBOUNCE + 20);
-  });
-  expect(started.chapters).toEqual(["book-1"]);
-  expect(started.papers).toEqual([]);
-});
-
-test("a mark on a document with nothing marked in it starts nothing", async () => {
-  const { started, host } = harness({ marks: [] });
-  const { result } = renderHook(() => usePrepTrigger(host, DEBOUNCE));
-  await act(async () => {
-    result.current.onMark();
+    result.current.onClose();
     await settle(DEBOUNCE + 20);
   });
   expect(started).toEqual({ chapters: [], papers: [] });
 });
 
-// The hole this whole change exists to close.
 test("the entry starts a run on a document with no marks, without waiting", async () => {
   const { started, host } = harness({ marks: [] });
   const { result } = renderHook(() => usePrepTrigger(host, DEBOUNCE));
@@ -106,9 +89,7 @@ test("the entry starts a run on a document with no marks, without waiting", asyn
   expect(started.chapters).toEqual(["book-1"]);
 });
 
-// The dedup that matters: mark then press must not spend twice. The press
-// answers the pending debounce, so only one start reaches a pipeline.
-test("a press after a mark starts one run, not one each", async () => {
+test("a press after a mark starts one run", async () => {
   const { started, host } = harness({ marks: [MARK] });
   const { result } = renderHook(() => usePrepTrigger(host, DEBOUNCE));
   await act(async () => {
@@ -120,7 +101,7 @@ test("a press after a mark starts one run, not one each", async () => {
   expect(started.papers).toEqual([]);
 });
 
-test("the document's own text picks the pipeline, for both triggers", async () => {
+test("the document's own text picks the pipeline for explicit entry", async () => {
   const paper = harness({ fulltext: PAPER, marks: [MARK] });
   const paperHook = renderHook(() => usePrepTrigger(paper.host, DEBOUNCE));
   await act(async () => {
@@ -133,8 +114,8 @@ test("the document's own text picks the pipeline, for both triggers", async () =
   const book = harness({ fulltext: BOOK, marks: [MARK] });
   const bookHook = renderHook(() => usePrepTrigger(book.host, DEBOUNCE));
   await act(async () => {
-    bookHook.result.current.onMark();
-    await settle(DEBOUNCE + 20);
+    bookHook.result.current.onEntry();
+    await settle();
   });
   expect(book.started.chapters).toEqual(["book-1"]);
   expect(book.started.papers).toEqual([]);
@@ -167,23 +148,4 @@ test("nothing open starts nothing", async () => {
     await settle(DEBOUNCE + 20);
   });
   expect(started).toEqual({ chapters: [], papers: [] });
-});
-
-// Closing is the last moment a session's marks are all in, and the mark trigger
-// is debounced, so the close runs the same decision without waiting for it.
-test("closing runs the mark decision immediately", async () => {
-  const { started, host } = harness({ marks: [MARK] });
-  const { result } = renderHook(() => usePrepTrigger(host, DEBOUNCE));
-  await act(async () => {
-    result.current.onMark();
-    result.current.onClose();
-    await settle();
-  });
-  expect(started.chapters).toEqual(["book-1"]);
-
-  // And the debounce it cancelled does not fire a second one later.
-  await act(async () => {
-    await settle(DEBOUNCE + 20);
-  });
-  expect(started.chapters).toEqual(["book-1"]);
 });

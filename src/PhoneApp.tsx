@@ -33,6 +33,8 @@ import { cn } from "./ui/components/lib/utils";
 import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import SettingsButton from "./ui/components/common/SettingsButton";
 import VoiceModelGate from "./ui/components/common/VoiceModelGate";
+import BookPrepGate from "./ui/components/common/BookPrepGate";
+import { bookPrep } from "./reading/session/book-prep";
 import DevRadioLab from "./ui/components/common/DevRadioLab";
 import PhoneBackButton from "./ui/components/common/PhoneBackButton";
 import { useCornerLift } from "./ui/components/companion/use-corner-lift";
@@ -272,6 +274,9 @@ export default function PhoneApp({
   }, []);
   const openLesson = useCallback(
     (book: PhoneBookOpen) => {
+      if (import.meta.env?.VITE_DEMO !== "1" && !bookPrep.requestEntry(book.bookId, book.name, "lesson")) {
+        return;
+      }
       if (device?.lessonIntroSeen) return enterLesson(book);
       setLessonIntro(book);
     },
@@ -505,6 +510,7 @@ export default function PhoneApp({
       </div>
 
       <VoiceModelGate />
+      <BookPrepGate onReadyToast={(msg) => pushToast("info", msg)} />
       {import.meta.env?.DEV && import.meta.env?.MODE !== "test" && import.meta.env?.VITE_DEMO !== "1" && (
         <DevRadioLab />
       )}

@@ -242,6 +242,36 @@ export class ChapterSpinePipeline extends ObservableRun<ChapterSpineState | null
     await this.run();
   }
 
+  // Resume preparation or retry any failed plan/chapters/overview without
+  // re-running items that already finished. Used by both Lesson and Audiobook.
+  async retryFailedAndResume(): Promise<void> {
+    if (!this.state) await this.loadIfNeeded();
+    if (this.running) return;
+    const s = this.state;
+    if (!s) return;
+    let changed = false;
+    if (s.planStatus === "failed") {
+      s.planStatus = "pending";
+      s.planError = undefined;
+      changed = true;
+    }
+    for (const ch of s.chapters) {
+      if (ch.status === "failed") {
+        ch.status = "pending";
+        ch.error = undefined;
+        changed = true;
+      }
+    }
+    if (s.overviewStatus === "failed") {
+      s.overviewStatus = "pending";
+      s.overviewError = undefined;
+      changed = true;
+    }
+    this.targets = null;
+    if (changed) await this.persist();
+    await this.run();
+  }
+
   // Stop the current run: abort the in-flight AI calls and drop the ones still
   // queued. Anything in flight is left "pending" so a later resume re-runs it,
   // not failed.
