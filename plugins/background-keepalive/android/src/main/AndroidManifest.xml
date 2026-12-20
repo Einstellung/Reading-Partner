@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <application>
+        <!-- Runs in the main process so the WebView and Rust runtime stay in
+             foreground priority while a user-initiated AI task runs. -->
+        <service
+            android:name=".BackgroundKeepaliveService"
+            android:foregroundServiceType="shortService"
+            android:exported="false" />
+    </application>
+</manifest>

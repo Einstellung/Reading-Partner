@@ -1,0 +1,22 @@
+[package]
+name = "tauri-plugin-background-keepalive"
+version = "0.1.0"
+authors = ["Reading-Partner"]
+description = "Short-term mobile background keepalive while an AI turn or delegated run is active"
+edition = "2021"
+rust-version = "1.77.2"
+exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules"]
+# Cargo turns the `cargo:<key>=<value>` lines this crate's build script prints
+# into DEP_TAURI_PLUGIN_BACKGROUND_KEEPALIVE_<KEY> for tauri-build. Must match
+# the plugin name passed to Builder::new().
+links = "tauri-plugin-background-keepalive"
+
+[dependencies]
+tauri = { version = "2" }
+serde = { version = "1.0", features = ["derive"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2.6.3", features = ["build"] }
+
+[dev-dependencies]
+serde_json = "1"

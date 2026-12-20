@@ -39,6 +39,7 @@ import {
 } from "../run";
 import { dueRuns, reclaimAfterRestart, type DueRun } from "../schedule";
 import { GiveUpError } from "../stop";
+import { acquireBackgroundKeepalive } from "../../platform/app/background-keepalive";
 import { currentDeviceId } from "../../platform/app/device";
 import {
   registeredWorkerKinds,
@@ -234,51 +235,64 @@ export function createRunner(deps: RunnerDeps = {}): Runner {
       const run = await store.get(id);
       if (!run || run.state !== "running") return;
       const reporter = createReporter(store, id, now, REPORT_THROTTLE_MS, announce);
-      const ctx: WorkerContext = {
-        run,
-        report: (text) => reporter.report(text),
-        reportTool: (tool, round) => {
-          if (tools.get(id) !== tool) {
-            tools.set(id, tool);
-            announce();
-          }
-          return reporter.report(`${tool} (round ${round})`);
-        },
-        delegate: async (child) =>
-          reg.agent === true
-            ? { ok: false, reason: "an agent worker has no delegate: the run graph is two deep" }
-            : delegate({
-                kind: child.kind,
-                delegator: { kind: "run", id },
-                brief: child.brief,
-                batchId: id,
-                step: child.step,
-                ...(child.deliverTo === undefined ? {} : { deliverTo: child.deliverTo }),
-              }),
-      };
-
-      let handle: WorkerHandle;
-      try {
-        handle = reg.run(run.brief, ctx);
-      } catch (error) {
-        // A worker that threw on the way in never ran; treat it as the attempt
-        // it was, the same as one that threw a second later.
-        handle = { cancel: () => {}, done: Promise.reject(error) };
-      }
-      const entry: Active = { id, kind: run.kind, store, handle, cancelling: false };
-      active.set(id, entry);
-
+      const keepalive = acquireBackgroundKeepalive({
+        title: "Lumen is working",
+        subtitle: `Running ${run.kind}...`,
+        userInitiated: run.delegator.kind !== "program" || run.delegator.tellFailure === true,
+      });
+      let entry: Active | undefined;
       let outcome: Awaited<WorkerHandle["done"]> | undefined;
       let failure: unknown;
       let failed = false;
       try {
-        outcome = await handle.done;
-      } catch (error) {
-        failed = true;
-        failure = error;
+        const ctx: WorkerContext = {
+          run,
+          report: (text) => {
+            keepalive.update(text);
+            return reporter.report(text);
+          },
+          reportTool: (tool, round) => {
+            keepalive.update(`${tool} (round ${round})`);
+            if (tools.get(id) !== tool) {
+              tools.set(id, tool);
+              announce();
+            }
+            return reporter.report(`${tool} (round ${round})`);
+          },
+          delegate: async (child) =>
+            reg.agent === true
+              ? { ok: false, reason: "an agent worker has no delegate: the run graph is two deep" }
+              : delegate({
+                  kind: child.kind,
+                  delegator: { kind: "run", id },
+                  brief: child.brief,
+                  batchId: id,
+                  step: child.step,
+                  ...(child.deliverTo === undefined ? {} : { deliverTo: child.deliverTo }),
+                }),
+        };
+
+        let handle: WorkerHandle;
+        try {
+          handle = reg.run(run.brief, ctx);
+        } catch (error) {
+          // A worker that threw on the way in never ran; treat it as the attempt
+          // it was, the same as one that threw a second later.
+          handle = { cancel: () => {}, done: Promise.reject(error) };
+        }
+        entry = { id, kind: run.kind, store, handle, cancelling: false };
+        active.set(id, entry);
+
+        try {
+          outcome = await handle.done;
+        } catch (error) {
+          failed = true;
+          failure = error;
+        }
       } finally {
         active.delete(id);
         tools.delete(id);
+        keepalive.release();
       }
       await reporter.settled();
 
@@ -287,7 +301,7 @@ export function createRunner(deps: RunnerDeps = {}): Runner {
       const progress = outcome?.progress ?? reporter.last();
       const carry = progress === undefined ? {} : { progress };
 
-      if (entry.cancelling || current.cancelRequested) {
+      if (entry?.cancelling || current.cancelRequested) {
         await store.transition(id, "cancelled", { at, ...carry });
         announce();
         return;

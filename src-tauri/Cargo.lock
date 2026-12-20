@@ -3421,6 +3421,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-apple-sign-in",
  "tauri-plugin-autostart",
+ "tauri-plugin-background-keepalive",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
@@ -4588,6 +4589,15 @@ dependencies = [
  "tauri",
  "tauri-plugin",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "tauri-plugin-background-keepalive"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

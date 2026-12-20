@@ -1,0 +1,3 @@
+[default]
+description = "Keep mobile background execution alive while an AI turn or delegated run is active."
+permissions = ["allow-begin", "allow-update", "allow-end", "allow-status"]

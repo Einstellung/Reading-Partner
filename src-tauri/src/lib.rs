@@ -63,7 +63,11 @@ pub fn run() {
         .plugin(tauri_plugin_purchases::init())
         // Ours, out of plugins/apple-sign-in: the native Sign in with Apple
         // sheet (docs/platform/713). Off iOS it answers "unavailable".
-        .plugin(tauri_plugin_apple_sign_in::init());
+        .plugin(tauri_plugin_apple_sign_in::init())
+        // Ours, out of plugins/background-keepalive: short-term mobile
+        // background keepalive while an AI turn or delegated run is active.
+        // Desktop answers "unsupported".
+        .plugin(tauri_plugin_background_keepalive::init());
 
     // Desktop-only plugins and commands (Windows, Linux, macOS).
     #[cfg(desktop)]

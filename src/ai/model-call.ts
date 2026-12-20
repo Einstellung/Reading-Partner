@@ -6,6 +6,7 @@
 
 import type { Api, CacheRetention, Context, Model, ThinkingLevel } from "@earendil-works/pi-ai";
 import { contextBudget, fitsBudget, OUTPUT_FLOOR, REFUSE_FLOOR_OVER, type BudgetPurpose } from "../budget";
+import { acquireBackgroundKeepalive } from "../platform/app/background-keepalive";
 import { newRunId } from "../platform/app/cache-telemetry";
 import {
 	loadSettings,
@@ -211,47 +212,56 @@ export function callModel(
 	cache?: CacheRetention,
 ): Promise<string> {
 	const [text = "", ...parts] = typeof userText === "string" ? [userText] : userText;
-	return resolveModel(thinking).then(
-		(model) =>
-			new Promise<string>((resolve, reject) => {
-				const prompt = typeof systemPrompt === "function" ? systemPrompt(model) : systemPrompt;
-				gateWholeInput(model, purpose, prompt, [text, ...parts].join("\n\n"));
-				let chars = 0;
-				const bump = (t: string) => {
-					chars += t.length;
-					opts.onProgress(chars);
-				};
-				const onDelta = (t: string) => {
-					bump(t);
-					opts.onDelta?.(t);
-				};
-				void streamChat({
-					providerId: model.providerId,
-					modelId: model.modelId,
-					systemPrompt: prompt,
-					messages: [{ role: "user", text, ...(parts.length ? { parts } : {}) }],
-					...(cache ? { cacheRetention: cache } : {}),
-					...(opts.cacheKey ? { cacheKey: opts.cacheKey } : {}),
-					signal: opts.signal,
-					// A pipeline call is one exchange with nothing before or after it: it
-					// takes its material entire and has no conversation to name. A fresh
-					// id per call says that; a constant would claim unrelated calls are
-					// one conversation and have the provider route them as one.
-					sessionId: newRunId(),
-					reasoning: model.reasoning,
-					spend: observer?.spend ?? { caller: CALLER_FOR[purpose] },
-					onDelta,
-					onThinking: bump,
-					onResponse: observer?.onResponse,
-					onDone: (text, assistant) => {
-						if (assistant) observer?.onFinal?.(assistant);
-						resolve(text);
-					},
-					onError: (m, assistant) => {
-						if (assistant) observer?.onFinal?.(assistant);
-						reject(new ModelCallError(m, { assistant }));
-					},
-				});
-			}),
-	);
+	const keepalive = acquireBackgroundKeepalive({
+		title: "Lumen is working",
+		subtitle: purpose === "chat" ? "Replying..." : "Working...",
+		userInitiated: observer?.spend?.caller !== "distill",
+	});
+	return resolveModel(thinking)
+		.then(
+			(model) =>
+				new Promise<string>((resolve, reject) => {
+					const prompt = typeof systemPrompt === "function" ? systemPrompt(model) : systemPrompt;
+					gateWholeInput(model, purpose, prompt, [text, ...parts].join("\n\n"));
+					let chars = 0;
+					const bump = (t: string) => {
+						chars += t.length;
+						opts.onProgress(chars);
+					};
+					const onDelta = (t: string) => {
+						bump(t);
+						opts.onDelta?.(t);
+					};
+					void streamChat({
+						providerId: model.providerId,
+						modelId: model.modelId,
+						systemPrompt: prompt,
+						messages: [{ role: "user", text, ...(parts.length ? { parts } : {}) }],
+						...(cache ? { cacheRetention: cache } : {}),
+						...(opts.cacheKey ? { cacheKey: opts.cacheKey } : {}),
+						signal: opts.signal,
+						// A pipeline call is one exchange with nothing before or after it: it
+						// takes its material entire and has no conversation to name. A fresh
+						// id per call says that; a constant would claim unrelated calls are
+						// one conversation and have the provider route them as one.
+						sessionId: newRunId(),
+						reasoning: model.reasoning,
+						spend: observer?.spend ?? { caller: CALLER_FOR[purpose] },
+						onDelta,
+						onThinking: bump,
+						onResponse: observer?.onResponse,
+						onDone: (text, assistant) => {
+							if (assistant) observer?.onFinal?.(assistant);
+							resolve(text);
+						},
+						onError: (m, assistant) => {
+							if (assistant) observer?.onFinal?.(assistant);
+							reject(new ModelCallError(m, { assistant }));
+						},
+					});
+				}),
+		)
+		.finally(() => {
+			keepalive.release();
+		});
 }

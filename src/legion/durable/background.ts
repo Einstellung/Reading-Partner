@@ -24,6 +24,7 @@ import { followActiveView } from "./follow-view";
 import { resolveModel } from "../../ai/model-call";
 import { providerFailureName } from "../../ai/provider-failure";
 import type { BudgetPurpose } from "../../budget";
+import { acquireBackgroundKeepalive } from "../../platform/app/background-keepalive";
 import { newRunId, type AiSurface } from "../../platform/app/cache-telemetry";
 import type { AgentTool } from "./contract";
 import { StoppedError } from "../stop";
@@ -151,84 +152,95 @@ export async function runBackgroundTurnOn(host: BackgroundHost, request: Backgro
   const { signal } = request;
   const context = BACKGROUND_CONTEXT;
   if (signal?.aborted) throw new StoppedError();
-  const model = request.model ?? (await resolveModel("prep"));
-  if (signal?.aborted) throw new StoppedError();
-  const run = newRunId();
-  const origin: BackgroundOrigin = { place: BACKGROUND_PLACE, name: request.name, surface: request.surface ?? "subagent", run };
-  const tools = request.tools.map(registration);
-  const own = defineExtension({ name: `rp.background:${run}`, tools });
-  runtime.install(own);
-  let conversation: Conversation | undefined;
-  let stopFollowing = () => {};
-  const stop = () => void conversation?.abort(context).catch(() => {});
-  signal?.addEventListener("abort", stop, { once: true });
-  let result: TurnResult = { status: "unanswered", landed: false };
-  let reported = 0;
-  const report = (round: number) => {
-    if (round <= reported) return;
-    reported = round;
-    request.onRound?.({ round, rounds: request.maxRounds });
-  };
+  const surface = request.surface ?? "subagent";
+  const keepalive = acquireBackgroundKeepalive({
+    title: "Lumen is working",
+    subtitle: `Running ${request.name}...`,
+    userInitiated: !request.name.includes("distill"),
+  });
   try {
-    conversation = await runtime.harness.createConversation(
-      {
-        ownership: { kind: "ownerless" },
-        agent: {
-          model: { provider: model.providerId, modelId: model.modelId },
-          thinkingLevel: (model.reasoning ?? "off") as ModelThinkingLevel,
-          extensions: [runtime.extension, own],
-          tools,
-        },
-        init: async (tx, id) => {
-          (await tx.doc(ThreadDoc, id)).origin = origin;
-          const desk = await tx.doc(DeskDoc, id);
-          desk.sections = { [runtime.sectionKeys[0] ?? "turn"]: request.systemPrompt };
-          desk.purpose = request.purpose;
-          desk.maxRounds = request.maxRounds;
-          desk.excludeTs = null;
-          desk.turn = run;
-        },
-      },
-      context,
-    );
-    stopFollowing = await follow(conversation, request, report, context);
-    if (signal?.aborted) stop();
-    const submission = await conversation.submit(
-      { type: "input", content: request.task, requestId: `${BACKGROUND_REQUEST_PREFIX}${run}` },
-      context,
-    );
-    const record = await submission.wait(context);
-    const ended = record as { reason?: string; detail?: unknown };
-    result = {
-      status: record.status,
-      landed: false,
-      ...(ended.reason ? { reason: ended.reason } : {}),
-      ...(typeof ended.detail === "string" ? { detail: ended.detail } : {}),
-    };
-    const said = assistants((await conversation.context(context)).entries);
-    report(answered(said));
-    const refusal = runtime.takeRefusal(conversation.id);
-    if (refusal !== undefined) {
-      result.refusal = refusal;
-      return { kind: "refusal", message: refusal };
-    }
+    const model = request.model ?? (await resolveModel("prep"));
     if (signal?.aborted) throw new StoppedError();
-    const last = said[said.length - 1]?.model?.[0] as { stopReason?: string; errorMessage?: string } | undefined;
-    if (record.status !== "done") {
-      return failed(result.detail ?? last?.errorMessage ?? result.reason ?? "the run ended without an answer");
+    const run = newRunId();
+    const origin: BackgroundOrigin = { place: BACKGROUND_PLACE, name: request.name, surface, run };
+    const tools = request.tools.map(registration);
+    const own = defineExtension({ name: `rp.background:${run}`, tools });
+    runtime.install(own);
+    let conversation: Conversation | undefined;
+    let stopFollowing = () => {};
+    const stop = () => void conversation?.abort(context).catch(() => {});
+    signal?.addEventListener("abort", stop, { once: true });
+    let result: TurnResult = { status: "unanswered", landed: false };
+    let reported = 0;
+    const report = (round: number) => {
+      if (round <= reported) return;
+      reported = round;
+      keepalive.update(`Step ${round}/${request.maxRounds}`);
+      request.onRound?.({ round, rounds: request.maxRounds });
+    };
+    try {
+      conversation = await runtime.harness.createConversation(
+        {
+          ownership: { kind: "ownerless" },
+          agent: {
+            model: { provider: model.providerId, modelId: model.modelId },
+            thinkingLevel: (model.reasoning ?? "off") as ModelThinkingLevel,
+            extensions: [runtime.extension, own],
+            tools,
+          },
+          init: async (tx, id) => {
+            (await tx.doc(ThreadDoc, id)).origin = origin;
+            const desk = await tx.doc(DeskDoc, id);
+            desk.sections = { [runtime.sectionKeys[0] ?? "turn"]: request.systemPrompt };
+            desk.purpose = request.purpose;
+            desk.maxRounds = request.maxRounds;
+            desk.excludeTs = null;
+            desk.turn = run;
+          },
+        },
+        context,
+      );
+      stopFollowing = await follow(conversation, request, report, context);
+      if (signal?.aborted) stop();
+      const submission = await conversation.submit(
+        { type: "input", content: request.task, requestId: `${BACKGROUND_REQUEST_PREFIX}${run}` },
+        context,
+      );
+      const record = await submission.wait(context);
+      const ended = record as { reason?: string; detail?: unknown };
+      result = {
+        status: record.status,
+        landed: false,
+        ...(ended.reason ? { reason: ended.reason } : {}),
+        ...(typeof ended.detail === "string" ? { detail: ended.detail } : {}),
+      };
+      const said = assistants((await conversation.context(context)).entries);
+      report(answered(said));
+      const refusal = runtime.takeRefusal(conversation.id);
+      if (refusal !== undefined) {
+        result.refusal = refusal;
+        return { kind: "refusal", message: refusal };
+      }
+      if (signal?.aborted) throw new StoppedError();
+      const last = said[said.length - 1]?.model?.[0] as { stopReason?: string; errorMessage?: string } | undefined;
+      if (record.status !== "done") {
+        return failed(result.detail ?? last?.errorMessage ?? result.reason ?? "the run ended without an answer");
+      }
+      if (last?.stopReason === "error") return failed(last.errorMessage ?? "the model call failed");
+      return { kind: "answer", text: textOf(last) };
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      stopFollowing();
+      runtime.uninstall(own);
+      if (conversation) {
+        runtime.takeRefusal(conversation.id);
+        runtime.forgetStubs(conversation.id);
+      }
+      host.ended?.(backgroundKey(origin), result);
+      await runtime.maybeRotate(context).catch(() => false);
     }
-    if (last?.stopReason === "error") return failed(last.errorMessage ?? "the model call failed");
-    return { kind: "answer", text: textOf(last) };
   } finally {
-    signal?.removeEventListener("abort", stop);
-    stopFollowing();
-    runtime.uninstall(own);
-    if (conversation) {
-      runtime.takeRefusal(conversation.id);
-      runtime.forgetStubs(conversation.id);
-    }
-    host.ended?.(backgroundKey(origin), result);
-    await runtime.maybeRotate(context).catch(() => false);
+    keepalive.release();
   }
 }
 

@@ -72,6 +72,9 @@ tauri-plugin-purchases = { path = "../plugins/purchases" }
 # Registered everywhere and answers "unavailable" off iOS; dormant until the
 # frontend's APPLE_SIGN_IN_ENABLED is turned on.
 tauri-plugin-apple-sign-in = { path = "../plugins/apple-sign-in" }
+# Ours (plugins/background-keepalive): short-term mobile background keepalive
+# while an AI turn or delegated run is active. Desktop answers "unsupported".
+tauri-plugin-background-keepalive = { path = "../plugins/background-keepalive" }
 # SQLite under pi-durable's storage (src/durable_sqlite.rs). bundled: the same
 # SQLite on every target, no system library to find on iOS or Android.
 rusqlite = { version = "0.40.2", features = ["bundled"] }

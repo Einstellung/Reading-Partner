@@ -26,6 +26,7 @@ import {
 } from "@earendil-works/pi-durable";
 import type { BudgetPurpose } from "../../budget";
 import { GPT_63_ASTRA } from "../../ai/providers";
+import { acquireBackgroundKeepalive } from "../../platform/app/background-keepalive";
 import { newRunId } from "../../platform/app/cache-telemetry";
 import {
   ConversationsDoc,
@@ -335,34 +336,47 @@ export async function startTurn(runtime: DurableRuntime, request: TurnRequest, c
   runtime.desks.forget(conversation.id);
   const startedAt = runtime.now();
   const turn = newRunId();
-  await conversation.reset(undefined, context);
-  const forgetAudio = request.dictationAudio && !request.bell && request.model.modelId === GPT_63_ASTRA &&
-    (request.model.provider === "openai" || request.model.provider === "openai-api")
-    ? runtime.registerSpokenLine(conversation.id, turn, request.content, request.dictationAudio)
-    : undefined;
-  const taskId = await conversation.commit(async (tx) => {
-    const desk = await tx.doc(DeskDoc, conversation.id);
-    desk.sections = { ...request.sections };
-    desk.purpose = request.purpose ?? "chat";
-    desk.maxRounds = request.maxRounds ?? DEFAULT_MAX_ROUNDS;
-    desk.excludeTs = request.excludeTs ?? null;
-    desk.turn = turn;
-    desk.toolState = {};
-    await configure(tx, conversation.id, {
-      model: request.model,
-      thinkingLevel: request.thinkingLevel ?? null,
-      tools,
-    });
-    return tx.createTask(
-      runtime.turnTask,
-      { content: request.content, startedAt, turn, ...(request.bell ? { bell: request.bell } : {}) },
-      { ownership: { kind: "conversation" }, background: true },
-    );
-  }, context).catch((error: unknown) => {
-    forgetAudio?.();
-    throw error;
+  const keepalive = acquireBackgroundKeepalive({
+    title: "Lumen is working",
+    subtitle: request.bell ? "Processing background result..." : "Thinking...",
+    userInitiated: !request.bell,
   });
-  const settled = turnSettled(runtime, conversation.id, taskId, context).finally(forgetAudio);
+  let forgetAudio: (() => void) | undefined;
+  let taskId: TaskId<TurnResult>;
+  try {
+    await conversation.reset(undefined, context);
+    forgetAudio = request.dictationAudio && !request.bell && request.model.modelId === GPT_63_ASTRA &&
+      (request.model.provider === "openai" || request.model.provider === "openai-api")
+      ? runtime.registerSpokenLine(conversation.id, turn, request.content, request.dictationAudio)
+      : undefined;
+    taskId = await conversation.commit(async (tx) => {
+      const desk = await tx.doc(DeskDoc, conversation.id);
+      desk.sections = { ...request.sections };
+      desk.purpose = request.purpose ?? "chat";
+      desk.maxRounds = request.maxRounds ?? DEFAULT_MAX_ROUNDS;
+      desk.excludeTs = request.excludeTs ?? null;
+      desk.turn = turn;
+      desk.toolState = {};
+      await configure(tx, conversation.id, {
+        model: request.model,
+        thinkingLevel: request.thinkingLevel ?? null,
+        tools,
+      });
+      return tx.createTask(
+        runtime.turnTask,
+        { content: request.content, startedAt, turn, ...(request.bell ? { bell: request.bell } : {}) },
+        { ownership: { kind: "conversation" }, background: true },
+      );
+    }, context);
+  } catch (error: unknown) {
+    forgetAudio?.();
+    keepalive.release();
+    throw error;
+  }
+  const settled = turnSettled(runtime, conversation.id, taskId, context).finally(() => {
+    forgetAudio?.();
+    keepalive.release();
+  });
   return { conversation, taskId, settled, startedAt, turn };
 }
 
