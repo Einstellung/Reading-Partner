@@ -47,7 +47,6 @@ export type FrontModel = (req: FrontModelRequest) => Promise<void>;
  */
 export const FRONT_FAST_MODEL: Partial<Record<ProviderId, string>> = {
   openai: "gpt-6-luna",
-  "anthropic-api": "claude-haiku-5-5",
   "openai-api": "gpt-6-luna",
   google: "gemini-flash-lite-latest",
   deepseek: "deepseek-flash",
@@ -104,9 +103,9 @@ export function frontRoute(settings: Settings): { providerId: ProviderId; modelI
 /**
  * What the front's call carries beyond the prompt: the call's id as pi's
  * sessionId on every provider, the way durable turns pass theirs (pi makes it
- * OpenAI's prompt_cache_key, an Anthropic message thread on api.anthropic.com,
- * the affinity headers where a model's compat asks for them), plus what a
- * provider requires on its own (OpenCode's session header, src/ai/call-setup.ts).
+ * OpenAI's prompt_cache_key, the affinity headers where a model's compat asks
+ * for them), plus what a provider requires on its own (OpenCode's session
+ * header, src/ai/call-setup.ts).
  */
 export function frontCallSetup(providerId: ProviderId, sessionId: string): CallSetup {
   return { ...providerCallSetup(providerId, sessionId), sessionId };

@@ -137,7 +137,6 @@ function responsesRequest(call: SearchCall, query: string): SearchRequest {
 }
 
 const PROVIDER_NAME: Record<SearchChannel, string> = {
-  anthropic: "Anthropic",
   deepseek: "DeepSeek",
   codex: "OpenAI",
   responses: "OpenAI",

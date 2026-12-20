@@ -98,7 +98,7 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
     return new Uint8Array(await res.arrayBuffer());
   };
   const { defaultModelFor } = await import("../ai/providers");
-  const model = defaultModelFor("anthropic-api") ?? "demo-model";
+  const model = defaultModelFor("openai-api") ?? "demo-model";
   for (const file of await seedFiles(scenario, bytesOf, pagesOf, Date.now(), model, picturesOf)) putFile(file.path, file.bytes);
 
   if (chosen === "lumen-voice") keepVoiceScenarioConversations();

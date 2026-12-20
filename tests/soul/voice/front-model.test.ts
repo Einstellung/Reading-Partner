@@ -10,7 +10,6 @@ function modelOf(providerId: ProviderId, id: string): Model<Api> | undefined {
 
 test("the fast models the voice front defaults to", () => {
   expect(FRONT_FAST_MODEL.openai).toBe("gpt-6-luna");
-  expect(FRONT_FAST_MODEL["anthropic-api"]).toBe("claude-haiku-5-5");
   expect(FRONT_FAST_MODEL["openai-api"]).toBe("gpt-6-luna");
   expect(FRONT_FAST_MODEL.google).toBe("gemini-flash-lite-latest");
 });
@@ -45,7 +44,7 @@ test("front model: the user's choice, else the provider's fast model, else the t
 
 test("the front's call carries the call id as pi's session, and OpenCode's header", () => {
   expect(frontCallSetup("openai", "call-1")).toEqual({ sessionId: "call-1" });
-  expect(frontCallSetup("anthropic-api", "call-1")).toEqual({ sessionId: "call-1" });
+  expect(frontCallSetup("openai-api", "call-1")).toEqual({ sessionId: "call-1" });
   expect(frontCallSetup("opencode", "call-1")).toEqual({
     headers: { "x-opencode-session": "call-1" },
     sessionId: "call-1",

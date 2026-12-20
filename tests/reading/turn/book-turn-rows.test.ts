@@ -43,7 +43,7 @@ test("a saved durable failure projects the current locale's AI-off sentence into
       status: "unanswered",
       landed: false,
       reason: "model_error",
-      detail: "API key auth failed for provider anthropic-api: AI is turned off for this account.",
+      detail: "API key auth failed for provider openai-api: AI is turned off for this account.",
     }, [], undefined);
     expect(end).toEqual({ kind: "failed", rows: [], message: "此账号的 AI 已关闭。" });
     if (end.kind !== "failed") throw new Error("expected a failed turn");

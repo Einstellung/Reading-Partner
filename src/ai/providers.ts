@@ -11,8 +11,6 @@
 // files is lazy underneath: it carries a model table and defers the api
 // implementation.
 
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
 import { createProvider } from "@earendil-works/pi-ai/models";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
@@ -196,22 +194,6 @@ export const GPT_63_ASTRA = "gpt-6.3-astra";
 // Codex backend, so the settings label stays what it was.
 const openaiCodex: Provider = { ...openaiCodexProvider(), name: "OpenAI Codex" };
 
-const anthropic = anthropicProvider();
-
-// Claude on an Anthropic Console API key: pi's anthropic models and api under
-// this app's id. The durable runtime dispatches a request by its model's
-// `provider` field (durable-models.ts), so the models carry that id too.
-// "anthropic" is what stored transcripts call the removed subscription sign-in,
-// and no provider answers to it. A Console key goes out as x-api-key.
-const anthropicApiKey: Provider = createProvider({
-	id: "anthropic-api",
-	name: "Anthropic API",
-	baseUrl: anthropic.baseUrl,
-	auth: { apiKey: anthropic.auth.apiKey },
-	models: anthropic.getModels().map((m) => ({ ...m, provider: "anthropic-api" })),
-	api: anthropicMessagesApi(),
-});
-
 const openaiPlatform = openaiProvider();
 
 // The durable registry reserves "openai" for the ChatGPT sign-in. The platform
@@ -236,7 +218,6 @@ const openaiApiKey = createProvider({
 // are this app's ids, not pi's: our "openai" is pi's openai-codex.
 export const providers: Record<ProviderId, Provider> = {
 	openai: openaiCodex,
-	"anthropic-api": anthropicApiKey,
 	"openai-api": openaiApiKey,
 	deepseek: deepseekProvider(),
 	opencode: opencodeProvider(),
@@ -465,7 +446,7 @@ export async function resolveApiKey(id: ProviderId): Promise<string> {
 
 // A model whose input modalities include "image" can be sent picture content.
 // pi's Model metadata carries `input: ("text" | "image")[]`; DeepSeek is
-// text-only, Anthropic claude is vision, OpenAI depends on the model.
+// text-only, OpenAI depends on the model.
 export function modelSupportsImages(providerId: ProviderId, modelId: string): boolean {
 	const model = providers[providerId]?.getModels().find((m) => m.id === modelId);
 	return !!model?.input.includes("image");

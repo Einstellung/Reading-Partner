@@ -296,13 +296,13 @@ export async function seedFiles(
 
   // A key with a fake value: the faux provider (demo/ai.ts) answers before
   // anything would send it.
-  out.push({ path: "credentials.json", bytes: JSON.stringify({ "anthropic-api": { type: "apiKey", key: "demo" } }) });
+  out.push({ path: "credentials.json", bytes: JSON.stringify({ "openai-api": { type: "apiKey", key: "demo" } }) });
   // The provider and its models are the device's (docs/36), so device.json; so
   // is the experiment switch that puts Lumen in the corner, on for the demo.
   out.push({
     path: "device.json",
     bytes: JSON.stringify({
-      defaultProviderId: "anthropic-api",
+      defaultProviderId: "openai-api",
       defaultModelId: modelId,
       everydayModelId: modelId,
       experiments: { companion: true, ...(scenario.name === "audiobook" ? { audiobook: true } : {}) },

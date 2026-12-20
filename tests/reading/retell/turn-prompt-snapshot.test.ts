@@ -21,7 +21,7 @@ import { buildRetellTurn } from "../../../src/reading/retell/turn";
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic-api",
+  defaultProviderId: "openai-api",
   defaultModelId: "claude-sonnet-4-5",
 };
 

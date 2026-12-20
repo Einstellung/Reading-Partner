@@ -239,8 +239,8 @@ export type DeviceBoundSettings = Pick<Settings, DeviceSettingKey>;
 // Provider ids this app offered once and no longer does. A file that names one
 // reads as a device with no provider, and its stored token is deleted
 // (dropRetiredCredentials, ai/auth/credentials.ts). "anthropic" was the Claude
-// subscription sign-in.
-export const RETIRED_PROVIDER_IDS: readonly string[] = ["anthropic"];
+// subscription sign-in; "anthropic-api" was the Anthropic Console API key.
+export const RETIRED_PROVIDER_IDS: readonly string[] = ["anthropic", "anthropic-api"];
 
 // The models go with the provider: an id means nothing under another one.
 function withoutRetiredProvider(settings: Settings): Settings {

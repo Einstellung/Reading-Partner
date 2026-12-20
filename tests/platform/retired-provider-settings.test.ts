@@ -122,6 +122,30 @@ test("a call fails as no-provider and the old token is sent nowhere", async () =
 // A queued book translation keeps the model it was asked for with.
 test("a stored job that names it is told the provider is not connected", async () => {
   await expect(resolveCall("anthropic" as ProviderId, "claude-opus-4-8", [])).rejects.toThrow("is not connected");
+  await expect(resolveCall("anthropic-api" as ProviderId, "claude-opus-4-8", [])).rejects.toThrow("is not connected");
+});
+
+test("anthropic-api in device.json or synced settings.json reads as no provider and sends nothing", async () => {
+  const namedApi = { ...NAMED, defaultProviderId: "anthropic-api" };
+  const apiKey = { type: "apiKey", key: "sk-ant-api03-not-real" };
+  put("device.json", { deviceId: "d1", ...namedApi });
+  put("credentials.json", { "anthropic-api": apiKey });
+  const fromDevice = await shell();
+  expect(fromDevice.settings).toMatchObject(NONE);
+  expect(fromDevice.notice).toBeNull();
+  expect(isConfigured(fromDevice.settings, await listProviders())).toBe(false);
+  const refusal = { message: "no default AI provider configured (Settings)", terminal: true };
+  await expect(resolveModel("chat")).rejects.toMatchObject(refusal);
+  expect(fetched).toEqual([]);
+
+  disk.files.delete("device.json");
+  rebuildSettingsStoreForTests();
+  put("settings.json", { ...DEFAULT_SETTINGS, ...namedApi, aiLanguage: "ja" });
+  const fromSettings = await shell();
+  expect(fromSettings.settings).toMatchObject({ ...NONE, aiLanguage: "ja" });
+  await flushSettings();
+  expect(JSON.parse(disk.files.get("settings.json")!)).toMatchObject(namedApi);
+  expect(JSON.parse(disk.files.get("device.json")!)).toMatchObject(NONE);
 });
 
 // --- background work, beside a device that never had a provider --------------

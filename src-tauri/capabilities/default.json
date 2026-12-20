@@ -50,7 +50,6 @@
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://api.anthropic.com/*" },
         { "url": "https://api.openai.com/*" },
         { "url": "https://auth.openai.com/*" },
         { "url": "https://chatgpt.com/*" },

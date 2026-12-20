@@ -471,7 +471,7 @@ test("a turn that failed before a word was spoken leaves nothing behind", async 
 test("a disabled account shows its own message and clears it when a later reply succeeds", async () => {
   const h = new Harness();
   await h.open();
-  await h.fail(KICKOFF_TURN, "API key auth failed for provider anthropic-api: AI is turned off for this account.");
+  await h.fail(KICKOFF_TURN, "API key auth failed for provider openai-api: AI is turned off for this account.");
   expect(h.call.snapshot().error).toEqual({ reason: "ai-disabled", message: "AI is turned off for this account." });
   expect(h.transcript).toEqual([]);
 

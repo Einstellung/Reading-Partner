@@ -65,8 +65,6 @@ export default {
   "key.replace": "Заменить API-ключ",
   "key.signsOutOthers": "Сохранение ключа здесь завершает сеанс у других провайдеров.",
   "key.more": "Другие провайдеры",
-  "key.anthropicCredits":
-    "Тарифы Claude Max, Ultra и Team включают ежемесячные кредиты API. Чтобы получить их, привяжите организацию Claude Console в разделе оплаты в настройках claude.ai.",
   "key.geminiCredits":
     "Тарифы Google AI Pro и Ultra включают ежемесячные кредиты, которые работают с Gemini API. Получить их можно в Google AI Studio; нужен платёжный аккаунт.",
   "custom.title": "Свой (совместимый с OpenAI)",

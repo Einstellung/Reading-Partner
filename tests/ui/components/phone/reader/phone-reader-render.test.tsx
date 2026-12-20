@@ -392,7 +392,7 @@ test("AI off shows its plain sentence in the lesson without Retry", async () => 
   bookTextResolved();
   const view = await openLesson([], null, callSettings);
   const sentence = "AI is turned off for this account.";
-  await failTurn(view, false, `API key auth failed for provider anthropic-api: ${sentence}`);
+  await failTurn(view, false, `API key auth failed for provider openai-api: ${sentence}`);
 
   const lesson = view.container.querySelector('[aria-label="Lesson"]');
   expect(lesson?.querySelector(".text-destructive")?.textContent).toBe(sentence);

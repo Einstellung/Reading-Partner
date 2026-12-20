@@ -26,9 +26,9 @@ const sse = (events: unknown[], chunk = 37): Response => {
 };
 
 const call = (over: Partial<SearchCall>): SearchCall => ({
-  channel: "anthropic",
+  channel: "deepseek",
   modelId: "m",
-  baseUrl: "https://api.anthropic.com",
+  baseUrl: "https://api.deepseek.com",
   apiKey: "KEY",
   maxTokens: 64000,
   ...over,
@@ -42,8 +42,8 @@ const codexToken = `x.${btoa(JSON.stringify({ "https://api.openai.com/auth": { c
 
 test("the channel follows the provider and its model's api", () => {
   const m = (api: string, id = "x") => ({ api, id });
-  expect(searchChannel("anthropic-api", m("anthropic-messages"))).toBe("anthropic");
-  // The removed subscription sign-in's id has no channel.
+  // The removed Claude providers have no channel.
+  expect(searchChannel("anthropic-api", m("anthropic-messages"))).toBeNull();
   expect(searchChannel("anthropic", m("anthropic-messages"))).toBeNull();
   expect(searchChannel("openai", m("openai-codex-responses"))).toBe("codex");
   expect(searchChannel("deepseek", m("openai-completions"))).toBe("deepseek");
@@ -54,46 +54,31 @@ test("the channel follows the provider and its model's api", () => {
   expect(searchChannel("opencode-go", m("openai-completions"))).toBeNull();
   expect(searchChannel("openrouter", m("openai-completions"))).toBeNull();
   expect(searchChannel("groq", m("openai-completions"))).toBeNull();
-  expect(searchChannel("anthropic-api", undefined)).toBeNull();
+  expect(searchChannel("deepseek", undefined)).toBeNull();
 });
 
 test("the search runs on the provider's everyday model, and only where it has a channel", () => {
-  const sonnet = providers["anthropic-api"].getModels()[0].id;
-  const haiku = providers["anthropic-api"].getModels().find((x) => x.id.includes("haiku"))!.id;
-  expect(webSearchTarget({ defaultProviderId: "anthropic-api", defaultModelId: sonnet, everydayModelId: haiku })).toEqual({
-    providerId: "anthropic-api",
-    modelId: haiku,
-    channel: "anthropic",
+  const first = providers.openai.getModels()[0].id;
+  const second = providers.openai.getModels()[1].id;
+  expect(webSearchTarget({ defaultProviderId: "openai", defaultModelId: first, everydayModelId: second })).toEqual({
+    providerId: "openai",
+    modelId: second,
+    channel: "codex",
   });
-  expect(webSearchTarget({ defaultProviderId: "anthropic-api", defaultModelId: sonnet, everydayModelId: null })?.modelId).toBe(sonnet);
+  expect(webSearchTarget({ defaultProviderId: "openai", defaultModelId: first, everydayModelId: null })?.modelId).toBe(first);
+  const ds = providers.deepseek.getModels()[0].id;
+  expect(webSearchTarget({ defaultProviderId: "deepseek", defaultModelId: ds, everydayModelId: null })).toEqual({
+    providerId: "deepseek",
+    modelId: ds,
+    channel: "deepseek",
+  });
   const groq = providers.groq.getModels()[0].id;
   expect(webSearchTarget({ defaultProviderId: "groq", defaultModelId: groq, everydayModelId: null })).toBeNull();
   expect(liveWebSearchTools({ defaultProviderId: "groq", defaultModelId: groq, everydayModelId: null }, { caller: "reading", sessionId: "t" })).toEqual([]);
   expect(liveWebSearchTools({ defaultProviderId: null, defaultModelId: null, everydayModelId: null }, { caller: "reading", sessionId: "t" })).toEqual([]);
-  const tools = liveWebSearchTools({ defaultProviderId: "anthropic-api", defaultModelId: sonnet, everydayModelId: null }, { caller: "reading", sessionId: "t" });
+  const tools = liveWebSearchTools({ defaultProviderId: "deepseek", defaultModelId: ds, everydayModelId: null }, { caller: "reading", sessionId: "t" });
   expect(tools.map((t) => t.name)).toEqual(["web_search"]);
   expect(Object.keys((tools[0].parameters as { properties: object }).properties)).toEqual(["query"]);
-});
-
-test("an Anthropic Console key searches with x-api-key and no Claude Code identity", () => {
-  const req = buildSearchRequest(call({ channel: "anthropic", apiKey: "sk-ant-api03-KEY" }), "q");
-  expect(req.url).toBe("https://api.anthropic.com/v1/messages");
-  expect(req.headers["x-api-key"]).toBe("sk-ant-api03-KEY");
-  expect(req.headers.Authorization).toBeUndefined();
-  expect(req.headers["anthropic-beta"]).toBeUndefined();
-  expect(req.headers["x-app"]).toBeUndefined();
-  expect(req.body.system).toBeUndefined();
-  expect(req.body.max_tokens).toBe(8192);
-  expect(ANTHROPIC_MAX_USES).toBe(5);
-  expect(req.body.tools).toEqual([
-    { type: "web_search_20260209", name: "web_search", max_uses: ANTHROPIC_MAX_USES, allowed_callers: ["direct"] },
-  ]);
-  const sonnet = providers["anthropic-api"].getModels()[0].id;
-  expect(webSearchTarget({ defaultProviderId: "anthropic-api", defaultModelId: sonnet, everydayModelId: null })).toEqual({
-    providerId: "anthropic-api",
-    modelId: sonnet,
-    channel: "anthropic",
-  });
 });
 
 test("DeepSeek goes to its /anthropic route with an API key and no Claude Code prompt", () => {
@@ -103,6 +88,10 @@ test("DeepSeek goes to its /anthropic route with an API key and no Claude Code p
   expect(req.headers.Authorization).toBeUndefined();
   expect(req.body.system).toBeUndefined();
   expect(req.body.max_tokens).toBe(2000);
+  expect(ANTHROPIC_MAX_USES).toBe(5);
+  expect(req.body.tools).toEqual([
+    { type: "web_search_20260209", name: "web_search", max_uses: ANTHROPIC_MAX_USES, allowed_callers: ["direct"] },
+  ]);
 });
 
 test("Codex adds the account id and the Codex shape; Grok and plain Responses differ in input and include", () => {
@@ -162,7 +151,7 @@ test("Anthropic: each cited text block ends with its markers, and usage is read"
     },
     { type: "message_delta", usage: { output_tokens: 50 } },
   ]);
-  const r = await readAnthropicStream(res, "anthropic");
+  const r = await readAnthropicStream(res, "deepseek");
   expect(r.text).toBe("Let me search. Rust 1.99 is out.[1] It came out in October.[2]");
   expect(r.sources).toEqual([
     { title: "B", url: "https://b.example/y" },
@@ -181,7 +170,7 @@ test("Anthropic without citations lists what the search found; DeepSeek search e
       },
       { type: "content_block_start", index: 1, content_block: { type: "text", text: "Answer." } },
     ]),
-    "anthropic",
+    "deepseek",
   );
   expect(found.text).toBe("Answer.");
   expect(found.sources).toEqual([{ title: "d.example", url: "https://d.example/" }]);

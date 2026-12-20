@@ -10,10 +10,9 @@
 const AUTH_KIND_TABLE = {
 	// Subscription OAuth (ChatGPT Plus/Pro).
 	openai: "oauth",
-	// Everything else: paste a key, save, done. "anthropic-api" is Claude on an
-	// Anthropic Console key. The id "anthropic" was the Claude subscription
-	// sign-in, removed (RETIRED_PROVIDER_IDS, platform/app/settings.ts).
-	"anthropic-api": "apiKey",
+	// Everything else: paste a key, save, done. Both "anthropic" (Claude
+	// subscription sign-in) and "anthropic-api" (Anthropic Console key) are
+	// removed (RETIRED_PROVIDER_IDS, platform/app/settings.ts).
 	"openai-api": "apiKey",
 	// Gemini on an AI Studio key (GEMINI_API_KEY), over pi's google-generative-ai api.
 	google: "apiKey",

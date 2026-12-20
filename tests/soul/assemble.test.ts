@@ -30,8 +30,8 @@ import type { BoxOrigin } from "../../src/box";
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-6",
+  defaultProviderId: "openai-api",
+  defaultModelId: "gpt-6.1-terra",
 };
 
 function env(over: Partial<DeskEnv> = {}): DeskEnv {

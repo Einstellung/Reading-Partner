@@ -51,7 +51,7 @@ test("the badge is nothing at zero", () => {
 });
 
 test("an existing failure cover shows only the AI-off sentence", () => {
-  const cover = "API key auth failed for provider anthropic-api: AI is turned off for this account.";
+  const cover = "API key auth failed for provider openai-api: AI is turned off for this account.";
   expect(boxCover(item("off", { source: "turn", needsDecision: true, cover }))).toBe("AI is turned off for this account.");
   expect(boxCover(item("answer", { cover }))).toBe(cover);
 });

@@ -110,7 +110,7 @@ test("a turn that failed unseen is one the reader has to decide about", () => {
 });
 
 test("the box card for an unseen AI-off failure shows only the switch's sentence", () => {
-  const message = "API key auth failed for provider anthropic-api: AI is turned off for this account.";
+  const message = "API key auth failed for provider openai-api: AI is turned off for this account.";
   const item = unseenTurnItem({ ...ANSWER, outcome: { kind: "error", message } });
   expect(item.cover).toBe("AI is turned off for this account.");
 });

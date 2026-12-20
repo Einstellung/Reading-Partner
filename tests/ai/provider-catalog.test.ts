@@ -33,7 +33,7 @@ test("only openai authenticates by OAuth; custom is its own kind; the rest take 
 	expect(PROVIDER_IDS.filter((id) => AUTH_KIND[id] === "custom")).toEqual(["custom"]);
 	expect(API_KEY_PROVIDER_IDS).toEqual(PROVIDER_IDS.filter((id) => isApiKeyProvider(id)));
 	// The card the key list drives is worth having.
-	expect(API_KEY_PROVIDER_IDS.length).toBe(29);
+	expect(API_KEY_PROVIDER_IDS.length).toBe(28);
 	expect(API_KEY_PROVIDER_IDS).toContain("openai-api");
 	expect(API_KEY_PROVIDER_IDS).toContain("google");
 });
@@ -106,10 +106,11 @@ test("the fetch bridge adds the OAuth hosts the provider table never names", () 
 	]) {
 		expect(hosts).toContain(host);
 	}
-	// The Claude sign-in's are gone with it; Claude on a key still has its host.
+	// Both Claude providers are gone; OpenAI's platform API stays.
 	expect(hosts).not.toContain("platform.claude.com");
 	expect(hosts).not.toContain("claude.ai");
-	expect(hosts).toContain("api.anthropic.com");
+	expect(hosts).not.toContain("api.anthropic.com");
+	expect(hosts).toContain("api.openai.com");
 	// And it is a superset of what the providers need.
 	for (const host of bridgedHosts()) expect(hosts).toContain(host);
 });

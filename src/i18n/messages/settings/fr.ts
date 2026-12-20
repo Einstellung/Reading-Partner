@@ -65,8 +65,6 @@ export default {
   "key.replace": "Remplacer la clé API",
   "key.signsOutOthers": "Enregistrer une clé ici déconnecte les autres fournisseurs.",
   "key.more": "Plus de fournisseurs",
-  "key.anthropicCredits":
-    "Les forfaits Claude Max, Ultra et Team incluent des crédits API mensuels. Pour les obtenir, liez une organisation Claude Console dans Facturation, dans les paramètres de claude.ai.",
   "key.geminiCredits":
     "Les forfaits Google AI Pro et Ultra incluent des crédits mensuels utilisables avec l'API Gemini. Récupérez-les dans Google AI Studio ; un compte de facturation est nécessaire.",
   "custom.title": "Personnalisé (compatible OpenAI)",

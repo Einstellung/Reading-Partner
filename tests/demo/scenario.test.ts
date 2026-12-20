@@ -100,7 +100,7 @@ describe("demo scenarios", () => {
         const book = loaded.find((t) => t.book);
         expect(book?.messages.length ?? 0).toBe(entry.book?.length ?? 0);
       }
-      expect(JSON.parse(text("device.json") ?? "{}").defaultProviderId).toBe("anthropic-api");
+      expect(JSON.parse(text("device.json") ?? "{}").defaultProviderId).toBe("openai-api");
       // Settings the app knows, so a misspelt key cannot fall silently back to a default.
       const settings = JSON.parse(text("settings.json") ?? "{}") as Record<string, unknown>;
       for (const key of Object.keys(settings)) expect(Object.keys(DEFAULT_SETTINGS)).toContain(key);

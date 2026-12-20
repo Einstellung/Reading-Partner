@@ -204,7 +204,8 @@ export async function setActiveCredential(
 // What older builds stored here and nothing reads any more: the MiMo
 // text-to-speech key (`voiceTts`, until 2026-10-18), the voice-input STT key
 // (`voiceStt`, until 2026-12-06), and the tokens of the providers that are gone
-// (the Claude subscription sign-in, `anthropic`, until 2026-11-30).
+// (the Claude subscription sign-in, `anthropic`, until 2026-11-30, and the
+// Anthropic Console API key, `anthropic-api`, until 2026-12-19).
 const RETIRED_KEYS: readonly string[] = ["voiceTts", "voiceStt", ...RETIRED_PROVIDER_IDS];
 
 // Delete them from the file. Once they are gone the check is a read and nothing

@@ -36,12 +36,13 @@ test("the card offers every key provider, once each, and no OAuth one", () => {
   expect([...ids].sort()).toEqual([...API_KEY_PROVIDER_IDS].sort());
   expect(new Set(ids).size).toBe(ids.length);
   expect(ids).not.toContain("anthropic");
+  expect(ids).not.toContain("anthropic-api");
   expect(ids).not.toContain("openai");
   expect(ids as string[]).not.toContain("custom");
 });
 
-test("five providers are shown unfolded, in this order", () => {
-  expect(primaryChips().map((c) => c.label)).toEqual(["Anthropic API", "OpenAI API", "Gemini", "OpenRouter", "DeepSeek"]);
+test("four providers are shown unfolded, in this order", () => {
+  expect(primaryChips().map((c) => c.label)).toEqual(["OpenAI API", "Gemini", "OpenRouter", "DeepSeek"]);
 });
 
 test("the folded chips are the rest, in the card's own order, not the provider table's", () => {
@@ -86,7 +87,7 @@ test("More providers starts open exactly when the selection is inside it", () =>
   expect(moreProvidersOpen(undefined, "xiaomi-token-plan-sgp")).toBe(true);
   expect(moreProvidersOpen(undefined, "custom")).toBe(true);
   expect(isFolded("custom")).toBe(true);
-  expect(isFolded("anthropic-api")).toBe(false);
+  expect(isFolded("openai-api")).toBe(false);
 });
 
 test("once the user toggles More providers, their choice stands", () => {
@@ -127,21 +128,18 @@ test("nothing connected, and the list not loaded yet, preselect nothing", () => 
   expect(initialKeyProviderId([])).toBeUndefined();
 });
 
-test("the monthly-credits line sits under the Anthropic API and Gemini chips only", () => {
-  expect(creditsHintKey("anthropic-api")).toBe("settings.key.anthropicCredits");
+test("the monthly-credits line sits under the Gemini chip only", () => {
   expect(creditsHintKey("google")).toBe("settings.key.geminiCredits");
   expect(creditsHintKey("openai-api")).toBeUndefined();
   expect(creditsHintKey("custom")).toBeUndefined();
   expect(creditsHintKey(undefined)).toBeUndefined();
 });
 
-test("both credits lines exist in every language and name no amounts", () => {
+test("the Gemini credits line exists in every language and names no amounts", () => {
   const settings = AREAS.settings as unknown as Record<Locale, Record<string, string>>;
   for (const locale of LOCALES) {
-    for (const key of ["key.anthropicCredits", "key.geminiCredits"]) {
-      const text = settings[locale][key];
-      expect(text).toBeTruthy();
-      expect(text).not.toMatch(/[$€]|USD|\d{2,}/);
-    }
+    const text = settings[locale]["key.geminiCredits"];
+    expect(text).toBeTruthy();
+    expect(text).not.toMatch(/[$€]|USD|\d{2,}/);
   }
 });

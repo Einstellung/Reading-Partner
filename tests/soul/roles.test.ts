@@ -48,7 +48,7 @@ function env(): DeskEnv {
   return {
     settings: {
       ...DEFAULT_SETTINGS,
-      defaultProviderId: "anthropic-api",
+      defaultProviderId: "openai-api",
       defaultModelId: "claude-sonnet-4-5",
     },
     thread: { key: "roles-test", id: "t-1" },

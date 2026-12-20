@@ -96,7 +96,7 @@ test("Fireworks carries pi's sessionId and no header", () => {
 });
 
 test("a provider that needs neither gets an empty setup", () => {
-	for (const id of ["anthropic-api", "openai", "deepseek"] as ProviderId[]) {
+	for (const id of ["openai-api", "openai", "deepseek"] as ProviderId[]) {
 		expect(providerCallSetup(id, "s1")).toEqual({});
 	}
 });
@@ -190,6 +190,6 @@ test("a short-paper digest is its own session, a new one each run", async () => 
 test("a cache key reaches Codex as pi's sessionId (its prompt_cache_key) and nothing else", () => {
 	expect(cacheKeySetup("openai", "topic-search:ts-1")).toEqual({ sessionId: "topic-search:ts-1" });
 	expect(cacheKeySetup("openai", undefined)).toEqual({});
-	// Anthropic caches by the prompt itself; the others are unmeasured.
-	for (const id of ["anthropic-api", "deepseek", "opencode"] as ProviderId[]) expect(cacheKeySetup(id, "k")).toEqual({});
+	// The other providers are unmeasured.
+	for (const id of ["openai-api", "deepseek", "opencode"] as ProviderId[]) expect(cacheKeySetup(id, "k")).toEqual({});
 });

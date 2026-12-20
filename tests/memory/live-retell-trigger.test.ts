@@ -29,7 +29,7 @@ beforeEach(() => {
   });
   spyOn(topics, "listTopics").mockResolvedValue([{ id: TOPIC, name: "minds" } as Topic]);
   spyOn(modelCall, "resolveModel").mockResolvedValue({
-    providerId: "anthropic-api",
+    providerId: "openai-api",
     modelId: "m",
     reasoning: undefined,
     aiLanguage: "en",

@@ -349,14 +349,14 @@ interface RunUsage {
 
 const noUsage = (): RunUsage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, calls: 0, task: "", transcript: [], answer: "" });
 
-/** A sub-agent turn as the app's background run, Anthropic direct, usage counted per round. */
+/** A sub-agent turn as the app's background run, OpenAI API direct, usage counted per round. */
 function liveTurn(model: Model<Api>, reasoning: ThinkingLevel | undefined, usage: RunUsage): SubagentTurnFn {
-  const base: Provider = providers["anthropic-api"];
+  const base: Provider = providers["openai-api"];
   const provider = Object.assign(Object.create(base) as Provider, {
     auth: {
       apiKey: {
-        name: "Anthropic (the app's API key)",
-        resolve: async () => ({ auth: { apiKey: await resolveApiKey("anthropic-api") }, source: "app" }),
+        name: "OpenAI API (the app's API key)",
+        resolve: async () => ({ auth: { apiKey: await resolveApiKey("openai-api") }, source: "app" }),
       },
     },
   });
@@ -380,7 +380,7 @@ function liveTurn(model: Model<Api>, reasoning: ThinkingLevel | undefined, usage
         { runtime },
         {
           ...request,
-          model: { providerId: "anthropic-api", modelId: model.id, ...(reasoning && model.reasoning ? { reasoning } : {}) },
+          model: { providerId: "openai-api", modelId: model.id, ...(reasoning && model.reasoning ? { reasoning } : {}) },
           tools: request.tools.map((tool) => ({
             ...tool,
             execute: async (args: Record<string, unknown>) => {
@@ -629,13 +629,13 @@ async function main(): Promise<void> {
 
   const models = new Map<string, Model<Api>>();
   if (!opts.dryRun) {
-    const known = providers["anthropic-api"].getModels();
+    const known = providers["openai-api"].getModels();
     for (const id of opts.models) {
       const m = known.find((k) => k.id === id);
-      if (!m) throw new Error(`pi-ai's Anthropic provider has no model ${id}`);
+      if (!m) throw new Error(`pi-ai's OpenAI API provider has no model ${id}`);
       models.set(id, m as Model<Api>);
     }
-    if (opts.models.length > 0) await resolveApiKey("anthropic-api");
+    if (opts.models.length > 0) await resolveApiKey("openai-api");
   }
 
   const records: RunRecord[] = [];

@@ -64,8 +64,6 @@ export default {
   "key.replace": "API 키 교체",
   "key.signsOutOthers": "여기서 키를 저장하면 다른 제공업체에서 로그아웃됩니다.",
   "key.more": "더 많은 제공업체",
-  "key.anthropicCredits":
-    "Claude Max, Ultra, Team 요금제에는 매월 API 크레딧이 포함됩니다. 받으려면 claude.ai 설정의 결제 페이지에서 Claude Console 조직을 연결하세요.",
   "key.geminiCredits":
     "Google AI Pro, Ultra 요금제에는 Gemini API에서 쓸 수 있는 월간 크레딧이 포함됩니다. Google AI Studio에서 받을 수 있으며, 결제 계정이 필요합니다.",
   "custom.title": "사용자 지정 (OpenAI 호환)",

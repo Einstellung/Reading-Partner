@@ -136,8 +136,8 @@ function savedArticle(): SavedArticle {
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-6",
+  defaultProviderId: "openai",
+  defaultModelId: "gpt-6.1-terra",
 };
 
 function input(over: Partial<Parameters<typeof buildReadingTurn>[0]> = {}) {
@@ -796,8 +796,8 @@ test("the book-level thread carries no marked passage", async () => {
 
 // --- fitting the turn to the model's context window (src/budget) ---
 
-// A 200k window, against the 1M one the other tests use.
-const small: Settings = { ...settings, defaultModelId: "claude-opus-4-5" };
+// A smaller window (128k), against the 500k one the other tests use.
+const small: Settings = { ...settings, defaultProviderId: "openai-api", defaultModelId: "gpt-4o" };
 
 // A 128k text-only model, the narrowest window mainstream providers list
 // (pi-ai 1.5 dropped gpt-5.3-codex-spark, OpenAI's 128k one; 1.6 dropped
@@ -1116,7 +1116,7 @@ test("a failure with its conversation closed is carried by a toast that names th
 });
 
 test("the AI-off toast for a closed conversation gives the switch's sentence", () => {
-  const message = "API key auth failed for provider anthropic-api: AI is turned off for this account.";
+  const message = "API key auth failed for provider openai-api: AI is turned off for this account.";
   expect(backgroundFailureToast("error", "神经节细胞越密越清晰", message)).toBe("AI is turned off for this account.");
 });
 

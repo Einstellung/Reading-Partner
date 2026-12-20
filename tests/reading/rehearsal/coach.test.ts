@@ -15,8 +15,8 @@ import { newTalkOutline, type TalkOutline } from "../../../src/reading/talk/type
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-5",
+  defaultProviderId: "openai-api",
+  defaultModelId: "gpt-6.1-terra",
 };
 
 function talk(): TalkOutline {
@@ -143,7 +143,7 @@ test("a conversation too long for the window is trimmed rather than refused", as
   }));
   const turn = await buildCoachTurn({
     outline: talk(),
-    settings: { ...settings, defaultModelId: "claude-opus-4-5" },
+    settings: { ...settings, defaultModelId: "gpt-6-luna" },
     history,
     talk: { read: async () => null, edit: async () => null },
   });

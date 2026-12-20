@@ -19,7 +19,7 @@ export interface ProviderChip {
 export type KeyCardChoice = ApiKeyProviderId | "custom";
 
 // The providers shown before anything is unfolded, in this order.
-const PRIMARY: ApiKeyProviderId[] = ["anthropic-api", "openai-api", "google", "openrouter", "deepseek"];
+const PRIMARY: ApiKeyProviderId[] = ["openai-api", "google", "openrouter", "deepseek"];
 
 // The order of everything else: the gateways that reach many models, then the
 // providers with their own, then the regional variants of a service already
@@ -29,7 +29,6 @@ const PRIMARY: ApiKeyProviderId[] = ["anthropic-api", "openai-api", "google", "o
 const CHIP_ORDER: ApiKeyProviderId[] = [
   "opencode",
   "openrouter",
-  "anthropic-api",
   "openai-api",
   "google",
   "deepseek",
@@ -102,8 +101,7 @@ export function initialKeyProviderId(infos: ProviderInfo[]): KeyCardChoice | und
 // names, or undefined when the choice has none.
 export function creditsHintKey(
   choice: KeyCardChoice | undefined,
-): "settings.key.anthropicCredits" | "settings.key.geminiCredits" | undefined {
-  if (choice === "anthropic-api") return "settings.key.anthropicCredits";
+): "settings.key.geminiCredits" | undefined {
   if (choice === "google") return "settings.key.geminiCredits";
   return undefined;
 }

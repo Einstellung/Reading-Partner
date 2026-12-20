@@ -274,14 +274,14 @@ test("a pulled field survives this shell's next save", async () => {
 // this device keeps calling the provider it is signed in to, and its next save
 // leaves the old build's value in settings.json alone.
 test("a pull carrying another device's provider leaves this device's own", async () => {
-  const mine = defaultModelFor("anthropic-api");
-  files.set("device.json", ownDevice({ defaultProviderId: "anthropic-api", defaultModelId: mine }));
+  const mine = defaultModelFor("openai-api");
+  files.set("device.json", ownDevice({ defaultProviderId: "openai-api", defaultModelId: mine }));
   const shell = await mountShell(false);
-  expect(shell.current().settings.defaultProviderId).toBe("anthropic-api");
+  expect(shell.current().settings.defaultProviderId).toBe("openai-api");
 
   landRemote({ defaultProviderId: "deepseek", defaultModelId: defaultModelFor("deepseek") });
   await pull([SETTINGS_FILE]);
-  expect(shell.current().settings.defaultProviderId).toBe("anthropic-api");
+  expect(shell.current().settings.defaultProviderId).toBe("openai-api");
   expect(shell.current().settings.defaultModelId).toBe(mine);
   expect(shell.toasts).toHaveLength(0);
 
@@ -294,7 +294,7 @@ test("a pull carrying another device's provider leaves this device's own", async
   });
   expect(onDisk().defaultProviderId).toBe("deepseek");
   const device = JSON.parse(files.get("device.json") ?? "{}") as Record<string, unknown>;
-  expect(device.defaultProviderId).toBe("anthropic-api");
+  expect(device.defaultProviderId).toBe("openai-api");
   expect(device.defaultModelId).toBe(mine);
 });
 

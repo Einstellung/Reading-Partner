@@ -66,8 +66,6 @@ export default {
   "key.replace": "Substituir chave de API",
   "key.signsOutOthers": "Salvar uma chave aqui desconecta os outros provedores.",
   "key.more": "Mais provedores",
-  "key.anthropicCredits":
-    "Os planos Claude Max, Ultra e Team incluem créditos de API mensais. Para resgatá-los, vincule uma organização do Claude Console em Faturamento, nas configurações do claude.ai.",
   "key.geminiCredits":
     "Os planos Google AI Pro e Ultra incluem créditos mensais que funcionam com a API Gemini. Resgate-os no Google AI Studio; é necessária uma conta de faturamento.",
   "custom.title": "Personalizado (compatível com OpenAI)",

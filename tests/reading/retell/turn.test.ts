@@ -34,11 +34,11 @@ import { appToolCatalog } from "../../../src/ui/components/common/durable-catalo
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  defaultProviderId: "anthropic-api",
-  defaultModelId: "claude-sonnet-4-6",
+  defaultProviderId: "openai-api",
+  defaultModelId: "gpt-6.1-terra",
 };
 // The smallest window a user can pick, for the ladder.
-const small: Settings = { ...settings, defaultModelId: "claude-opus-4-5" };
+const small: Settings = { ...settings, defaultModelId: "gpt-4o" };
 
 function fulltext(pages: number, outline = true): Fulltext {
   return {

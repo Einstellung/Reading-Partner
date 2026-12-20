@@ -18,19 +18,19 @@ const key = (k: string) => ({ type: "apiKey", key: k }) as const;
 
 // --- mutual-exclusion matrix (pairwise) ------------------------------------
 
-test("activating the Anthropic API key drops openai and deepseek", () => {
+test("activating the OpenAI API key drops openai and deepseek", () => {
 	const before: CredentialStore = { openai: oauth, deepseek: key("dk") };
-	const after = withActiveCredential(before, "anthropic-api", key("sk"));
-	expect(after["anthropic-api"]).toEqual(key("sk"));
+	const after = withActiveCredential(before, "openai-api", key("sk"));
+	expect(after["openai-api"]).toEqual(key("sk"));
 	expect(after.openai).toBeUndefined();
 	expect(after.deepseek).toBeUndefined();
 });
 
-test("activating openai drops the Anthropic API key and deepseek", () => {
-	const before: CredentialStore = { "anthropic-api": key("sk"), deepseek: key("dk") };
+test("activating openai drops the OpenAI API key and deepseek", () => {
+	const before: CredentialStore = { "openai-api": key("sk"), deepseek: key("dk") };
 	const after = withActiveCredential(before, "openai", oauth);
 	expect(after.openai).toEqual(oauth);
-	expect(after["anthropic-api"]).toBeUndefined();
+	expect(after["openai-api"]).toBeUndefined();
 	expect(after.deepseek).toBeUndefined();
 });
 
@@ -51,28 +51,28 @@ test("the OpenAI platform key and ChatGPT sign-in round trip as separate active 
 	expect(chatgpt).toEqual({ openai: oauth });
 });
 
-test("activating deepseek drops the Anthropic API key and openai", () => {
-	const before: CredentialStore = { "anthropic-api": key("sk"), openai: oauth };
+test("activating deepseek drops the OpenAI API key and openai", () => {
+	const before: CredentialStore = { "openai-api": key("sk"), openai: oauth };
 	const after = withActiveCredential(before, "deepseek", key("dk"));
 	expect(after.deepseek).toEqual(key("dk"));
-	expect(after["anthropic-api"]).toBeUndefined();
+	expect(after["openai-api"]).toBeUndefined();
 	expect(after.openai).toBeUndefined();
 });
 
 test("unknown keys in credentials.json survive a provider switch", () => {
 	const before = {
-		"anthropic-api": key("sk"),
+		"openai-api": key("sk"),
 		extraKey: key("keep"),
 	} as CredentialStore;
 	const after = withActiveCredential(before, "deepseek", key("dk"));
 	expect((after as Record<string, unknown>).extraKey).toEqual(key("keep"));
-	expect(after["anthropic-api"]).toBeUndefined();
+	expect(after["openai-api"]).toBeUndefined();
 });
 
 test("withActiveCredential does not mutate the input store", () => {
-	const before: CredentialStore = { "anthropic-api": key("sk") };
+	const before: CredentialStore = { "openai-api": key("sk") };
 	withActiveCredential(before, "deepseek", key("dk"));
-	expect(before["anthropic-api"]).toEqual(key("sk"));
+	expect(before["openai-api"]).toEqual(key("sk"));
 	expect(before.deepseek).toBeUndefined();
 });
 
@@ -134,22 +134,22 @@ test("a legacy OpenAI api-key credential is not treated as active", () => {
 // --- default-conversation chain follow -------------------------------------
 
 test("nextDefaultsForActive points the chain at the new provider with its default model", () => {
-	const next = nextDefaultsForActive("anthropic-api", "claude-opus-4-8", "deepseek");
+	const next = nextDefaultsForActive("openai-api", "gpt-6.1-terra", "deepseek");
 	expect(next.defaultProviderId).toBe("deepseek");
 	expect(next.defaultModelId).toBe(defaultModelFor("deepseek"));
 });
 
 test("nextDefaultsForActive keeps the model on a re-login of the same provider", () => {
-	// A non-default anthropic model already selected stays put on re-login.
-	const other = getModels("anthropic-api").find((m) => m.id !== defaultModelFor("anthropic-api"))!.id;
-	const next = nextDefaultsForActive("anthropic-api", other, "anthropic-api");
-	expect(next.defaultProviderId).toBe("anthropic-api");
+	// A non-default openai-api model already selected stays put on re-login.
+	const other = getModels("openai-api").find((m) => m.id !== defaultModelFor("openai-api"))!.id;
+	const next = nextDefaultsForActive("openai-api", other, "openai-api");
+	expect(next.defaultProviderId).toBe("openai-api");
 	expect(next.defaultModelId).toBe(other);
 });
 
 test("nextDefaultsForActive resets an unknown model to the provider default", () => {
-	const next = nextDefaultsForActive("anthropic-api", "no-such-model", "anthropic-api");
-	expect(next.defaultModelId).toBe(defaultModelFor("anthropic-api"));
+	const next = nextDefaultsForActive("openai-api", "no-such-model", "openai-api");
+	expect(next.defaultModelId).toBe(defaultModelFor("openai-api"));
 });
 
 // --- the mutation queue belongs to a store, not to the module ---------------

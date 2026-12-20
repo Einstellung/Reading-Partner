@@ -71,7 +71,7 @@ afterEach(async () => {
 test("the app's credential lookups are turned away while the switch is off", async () => {
   await aiAccess.record({ kind: "answer", userId: "test", disabled: true });
   const sentence = "AI is turned off for this account.";
-  await expect(resolveApiKey("anthropic-api")).rejects.toThrow(sentence);
+  await expect(resolveApiKey("openai-api")).rejects.toThrow(sentence);
   await expect(resolveApiKey("openai")).rejects.toBeInstanceOf(AiDisabledError);
 
   let fetched = false;
@@ -86,7 +86,7 @@ test("the app's credential lookups are turned away while the switch is off", asy
 test("the durable model collection wraps the disabled sentence before any request", async () => {
   await aiAccess.record({ kind: "answer", userId: "test", disabled: true });
   const models = createAppModels();
-  const model = models.getModel("anthropic-api", "claude-sonnet-4-6")!;
+  const model = models.getModel("openai-api", "gpt-6.1-terra")!;
   let fetched = false;
   const reply = await models.completeSimple(model, {
     messages: [{ role: "user", content: "Hello", timestamp: 1 }],
@@ -97,12 +97,12 @@ test("the durable model collection wraps the disabled sentence before any reques
     }, { preconnect: () => {} }),
   });
   expect(reply.stopReason).toBe("error");
-  expect(reply.errorMessage).toBe("API key auth failed for provider anthropic-api: AI is turned off for this account.");
+  expect(reply.errorMessage).toBe("API key auth failed for provider openai-api: AI is turned off for this account.");
   expect(fetched).toBe(false);
 });
 
 test("the sentence stands in for the reply, in the current language, however it was wrapped", () => {
-  const wrapped = "API key auth failed for provider anthropic-api: AI is turned off for this account.";
+  const wrapped = "API key auth failed for provider openai-api: AI is turned off for this account.";
   expect(providerFailureName(wrapped)).toBe("AiDisabledError");
   expect(failedReplyText(wrapped)).toBe("AI is turned off for this account.");
   expect(turnFailureView("error", wrapped)).toEqual({
