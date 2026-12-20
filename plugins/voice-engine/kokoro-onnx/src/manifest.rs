@@ -90,8 +90,23 @@ pub fn voice_file(name: &str) -> Option<ModelFile> {
     VOICES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)
 }
 
+pub const DEFAULT_HF_HOST: &str = "https://huggingface.co";
+pub const FALLBACK_HF_HOST: &str = "https://hf-mirror.com";
+
+pub fn url_on_host(file: &ModelFile, host: &str) -> String {
+    let host = host.trim_end_matches('/');
+    format!("{host}/{REPO}/resolve/{REVISION}/{}", file.path)
+}
+
+pub fn urls(file: &ModelFile) -> Vec<String> {
+    vec![
+        url_on_host(file, DEFAULT_HF_HOST),
+        url_on_host(file, FALLBACK_HF_HOST),
+    ]
+}
+
 pub fn url(file: &ModelFile) -> String {
-    format!("https://huggingface.co/{REPO}/resolve/{REVISION}/{}", file.path)
+    url_on_host(file, DEFAULT_HF_HOST)
 }
 
 /// The revision's own directory under `base` (local app data).
@@ -121,6 +136,17 @@ mod tests {
         assert_eq!(
             u,
             "https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX/resolve/6cc0f0d2ebe369a68b0df87c2b65c1af8c0ac3e3/onnx/model_int8.onnx"
+        );
+    }
+
+    #[test]
+    fn urls_include_primary_and_mirror_pinned_to_revision() {
+        assert_eq!(
+            urls(&Variant::Fp32.file()),
+            vec![
+                "https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX/resolve/6cc0f0d2ebe369a68b0df87c2b65c1af8c0ac3e3/onnx/model.onnx",
+                "https://hf-mirror.com/onnx-community/Kokoro-82M-v1.1-zh-ONNX/resolve/6cc0f0d2ebe369a68b0df87c2b65c1af8c0ac3e3/onnx/model.onnx",
+            ]
         );
     }
 

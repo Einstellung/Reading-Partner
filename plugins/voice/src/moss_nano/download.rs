@@ -1,21 +1,20 @@
 //! Resumable + SHA-256-verified downloader and live Hugging Face update checker
 //! for the 10-file `MOSS-TTS-Nano` pack.
 
-use std::fs::{self, File, OpenOptions};
-use std::io::Write;
+use std::fs::{self};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::kokoro::download::{content_range_start, sha256_file, MODELS_DIR};
+use crate::kokoro::download::{
+    candidate_order, describe_reqwest_error, sha256_file, transfer_with_fallback, CONNECT_TIMEOUT,
+    MODELS_DIR,
+};
 use moss_nano_onnx::manifest::{self, FileSource, ModelSource};
 
-const ATTEMPTS: u32 = 4;
-const HEAD_TIMEOUT: Duration = Duration::from_secs(30);
 const API_TIMEOUT: Duration = Duration::from_secs(10);
-const CHUNK_TIMEOUT: Duration = Duration::from_secs(45);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,7 +71,20 @@ pub struct RemoteFileSpec {
     pub sha256: Option<String>,
     pub blob_id: Option<String>,
     pub url: String,
+    pub fallback_urls: Vec<String>,
     pub source: FileSource,
+}
+
+impl RemoteFileSpec {
+    pub fn candidate_urls(&self) -> Vec<String> {
+        let mut urls = vec![self.url.clone()];
+        for fb in &self.fallback_urls {
+            if !urls.contains(fb) {
+                urls.push(fb.clone());
+            }
+        }
+        urls
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -115,6 +127,7 @@ struct State {
     current: Option<String>,
     error: Option<String>,
     remote_latest: Option<RemotePack>,
+    prefer_fallback: bool,
 }
 
 pub struct Downloader {
@@ -159,13 +172,18 @@ pub fn is_source_configured(source: &ModelSource) -> bool {
 pub fn remote_pack_from_manifest(source: &ModelSource) -> RemotePack {
     let files = manifest::all_files()
         .iter()
-        .map(|f| RemoteFileSpec {
-            path: f.path.to_string(),
-            size: f.size,
-            sha256: Some(f.sha256.to_string()),
-            blob_id: None,
-            url: manifest::url_for(f, source),
-            source: f.source,
+        .map(|f| {
+            let mut urls = manifest::urls_for(f, source);
+            let url = urls.remove(0);
+            RemoteFileSpec {
+                path: f.path.to_string(),
+                size: f.size,
+                sha256: Some(f.sha256.to_string()),
+                blob_id: None,
+                url,
+                fallback_urls: urls,
+                source: f.source,
+            }
         })
         .collect();
     RemotePack {
@@ -183,7 +201,7 @@ pub fn parse_hf_api_pack(json_bytes: &[u8], source: &ModelSource) -> Result<Remo
     if sha.is_empty() {
         return Err("HF API response missing repository commit sha.".into());
     }
-    let host = source.hf_host.trim_end_matches('/');
+    let hosts = manifest::hf_hosts_for(source);
     let mut files = Vec::with_capacity(manifest::all_files().len());
     let mut total_bytes = 0u64;
 
@@ -204,24 +222,36 @@ pub fn parse_hf_api_pack(json_bytes: &[u8], source: &ModelSource) -> Result<Remo
                     .or(sib.size)
                     .ok_or_else(|| format!("Hugging Face repo entry '{}' has no size.", f.path))?;
                 let sha256 = sib.lfs.as_ref().map(|l| l.sha256.clone());
+                let mut urls = hosts
+                    .iter()
+                    .map(|host| format!("{host}/{}/resolve/{sha}/{}", source.tts_repo, f.path))
+                    .collect::<Vec<_>>();
+                let url = urls.remove(0);
                 total_bytes += size;
                 files.push(RemoteFileSpec {
                     path: f.path.to_string(),
                     size,
                     sha256,
                     blob_id: sib.blob_id.clone(),
-                    url: format!("{host}/{}/resolve/{sha}/{}", source.tts_repo, f.path),
+                    url,
+                    fallback_urls: urls,
                     source: FileSource::Tts,
                 });
             }
             FileSource::Codec => {
+                let mut urls = hosts
+                    .iter()
+                    .map(|host| manifest::url_for_host(f, source, host))
+                    .collect::<Vec<_>>();
+                let url = urls.remove(0);
                 total_bytes += f.size;
                 files.push(RemoteFileSpec {
                     path: f.path.to_string(),
                     size: f.size,
                     sha256: Some(f.sha256.to_string()),
                     blob_id: None,
-                    url: manifest::url_for(f, source),
+                    url,
+                    fallback_urls: urls,
                     source: FileSource::Codec,
                 });
             }
@@ -442,8 +472,13 @@ impl Downloader {
         if !is_source_configured(&source) {
             return Ok(false);
         }
-        let remote = fetch_remote_pack(&source).await?;
-        self.state.lock().unwrap().remote_latest = Some(remote.clone());
+        let prefer_fallback = self.state.lock().unwrap().prefer_fallback;
+        let (remote, used_fallback) = fetch_remote_pack(&source, prefer_fallback).await?;
+        {
+            let mut st = self.state.lock().unwrap();
+            st.remote_latest = Some(remote.clone());
+            st.prefer_fallback = used_fallback;
+        }
         Ok(self
             .active_pack()
             .is_some_and(|inst| pack_differs(&inst, &remote)))
@@ -461,6 +496,7 @@ impl Downloader {
                     return false;
                 }
                 st.remote_latest = None;
+                st.prefer_fallback = false;
             }
             let source = self.source();
             if !is_source_configured(&source) {
@@ -503,12 +539,15 @@ impl Downloader {
         }
         let remote = match remote_hint.filter(|r| r.repo == source.tts_repo) {
             Some(r) => r,
-            None if source.hf_host == manifest::DEFAULT_HF_HOST
+            None if source.hf_host.trim_end_matches('/') == manifest::DEFAULT_HF_HOST
                 && source.tts_repo == manifest::DEFAULT_TTS_REPO =>
             {
-                match fetch_remote_pack(source).await {
-                    Ok(r) => {
-                        self.state.lock().unwrap().remote_latest = Some(r.clone());
+                let prefer_fallback = self.state.lock().unwrap().prefer_fallback;
+                match fetch_remote_pack(&source, prefer_fallback).await {
+                    Ok((r, used_fallback)) => {
+                        let mut st = self.state.lock().unwrap();
+                        st.remote_latest = Some(r.clone());
+                        st.prefer_fallback = used_fallback;
                         r
                     }
                     Err(_) => remote_pack_from_manifest(source),
@@ -527,13 +566,18 @@ impl Downloader {
             total_bytes: files.iter().map(|f| f.size).sum(),
             files: files
                 .iter()
-                .map(|f| RemoteFileSpec {
-                    path: f.path.to_string(),
-                    size: f.size,
-                    sha256: Some(f.sha256.to_string()),
-                    blob_id: None,
-                    url: manifest::url_for(f, source),
-                    source: f.source,
+                .map(|f| {
+                    let mut urls = manifest::urls_for(f, source);
+                    let url = urls.remove(0);
+                    RemoteFileSpec {
+                        path: f.path.to_string(),
+                        size: f.size,
+                        sha256: Some(f.sha256.to_string()),
+                        blob_id: None,
+                        url,
+                        fallback_urls: urls,
+                        source: f.source,
+                    }
                 })
                 .collect(),
         };
@@ -554,7 +598,7 @@ impl Downloader {
         commit_manifest: bool,
     ) -> Result<(), String> {
         let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(20))
+            .connect_timeout(CONNECT_TIMEOUT)
             .build()
             .map_err(|e| format!("No HTTP client: {e}"))?;
 
@@ -567,6 +611,7 @@ impl Downloader {
         fs::create_dir_all(&target_dir)
             .map_err(|e| format!("Creating {}: {e}", target_dir.display()))?;
 
+        let mut prefer_fallback = self.state.lock().unwrap().prefer_fallback;
         let mut installed_files = Vec::with_capacity(remote.files.len());
         for file in &remote.files {
             self.state.lock().unwrap().current = Some(file.path.clone());
@@ -592,7 +637,9 @@ impl Downloader {
                 }
             }
 
-            let sha256 = fetch_remote_file(&client, file, &dst).await?;
+            let res = fetch_remote_file(&client, file, &dst, &mut prefer_fallback).await;
+            self.state.lock().unwrap().prefer_fallback = prefer_fallback;
+            let sha256 = res?;
             installed_files.push(InstalledFileMeta {
                 path: file.path.clone(),
                 size: file.size,
@@ -643,33 +690,63 @@ impl Downloader {
     }
 }
 
-async fn fetch_remote_pack(source: &ModelSource) -> Result<RemotePack, String> {
+async fn fetch_remote_pack_from_hosts(
+    source: &ModelSource,
+    hosts: &[String],
+    prefer_fallback: bool,
+) -> Result<(RemotePack, bool), String> {
+    if hosts.is_empty() {
+        return Err("Checking HF update: no host configured".into());
+    }
     let client = reqwest::Client::builder()
         .connect_timeout(API_TIMEOUT)
         .timeout(API_TIMEOUT)
         .build()
         .map_err(|e| format!("No HTTP client: {e}"))?;
-    let host = source.hf_host.trim_end_matches('/');
-    let url = format!("{host}/api/models/{}?blobs=true", source.tts_repo);
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Checking HF update: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("Checking HF update: HTTP {}", resp.status().as_u16()));
+    let order = candidate_order(hosts.len(), prefer_fallback);
+    let mut last_err = None;
+    for idx in order {
+        let host = hosts[idx].trim_end_matches('/');
+        let url = format!("{host}/api/models/{}?blobs=true", source.tts_repo);
+        let resp = match client.get(&url).send().await {
+            Ok(resp) => resp,
+            Err(e) => {
+                last_err = Some(format!("Checking HF update: {}", describe_reqwest_error(&e)));
+                continue;
+            }
+        };
+        if !resp.status().is_success() {
+            last_err = Some(format!("Checking HF update: HTTP {}", resp.status().as_u16()));
+            continue;
+        }
+        let body = match resp.bytes().await {
+            Ok(body) => body,
+            Err(e) => {
+                last_err = Some(format!("Reading HF update body: {}", describe_reqwest_error(&e)));
+                continue;
+            }
+        };
+        match parse_hf_api_pack(&body, source) {
+            Ok(pack) => return Ok((pack, idx > 0)),
+            Err(e) => last_err = Some(e),
+        }
     }
-    let body = resp
-        .bytes()
-        .await
-        .map_err(|e| format!("Reading HF update body: {e}"))?;
-    parse_hf_api_pack(&body, source)
+    Err(last_err.unwrap_or_else(|| "Checking HF update: no host configured".into()))
+}
+
+async fn fetch_remote_pack(
+    source: &ModelSource,
+    prefer_fallback: bool,
+) -> Result<(RemotePack, bool), String> {
+    let hosts = manifest::hf_hosts_for(source);
+    fetch_remote_pack_from_hosts(source, &hosts, prefer_fallback).await
 }
 
 async fn fetch_remote_file(
     client: &reqwest::Client,
     file: &RemoteFileSpec,
     dst: &Path,
+    prefer_fallback: &mut bool,
 ) -> Result<String, String> {
     if complete(dst, file.size) {
         let d = dst.to_path_buf();
@@ -682,18 +759,9 @@ async fn fetch_remote_file(
         fs::create_dir_all(dir).map_err(|e| format!("Creating {}: {e}", dir.display()))?;
     }
     let part = part_path(dst);
-    let mut attempt = 0;
-    loop {
-        attempt += 1;
-        match transfer(client, &file.url, file.size, &part).await {
-            Ok(()) => break,
-            Err(e) if attempt < ATTEMPTS => {
-                let _ = e;
-                tokio::time::sleep(Duration::from_secs(2 * attempt as u64)).await;
-            }
-            Err(e) => return Err(format!("{}: {e}", file.path)),
-        }
-    }
+    transfer_with_fallback(client, &file.candidate_urls(), file.size, &part, prefer_fallback)
+        .await
+        .map_err(|e| format!("{}: {e}", file.path))?;
     if file.path.ends_with(".json") {
         let raw = fs::read(&part).map_err(|e| format!("Reading {}: {e}", file.path))?;
         serde_json::from_slice::<serde_json::Value>(&raw)
@@ -717,71 +785,11 @@ async fn fetch_remote_file(
     Ok(got)
 }
 
-async fn transfer(
-    client: &reqwest::Client,
-    url: &str,
-    size: u64,
-    part: &Path,
-) -> Result<(), String> {
-    let mut have = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
-    if have > size {
-        let _ = fs::remove_file(part);
-        have = 0;
-    }
-    if have == size {
-        return Ok(());
-    }
-    let mut req = client.get(url);
-    if have > 0 {
-        req = req.header(reqwest::header::RANGE, format!("bytes={have}-"));
-    }
-    let mut resp = tokio::time::timeout(HEAD_TIMEOUT, req.send())
-        .await
-        .map_err(|_| "no response".to_string())?
-        .map_err(|e| e.to_string())?;
-    let status = resp.status().as_u16();
-    let mut out = match status {
-        206 => {
-            let start = resp
-                .headers()
-                .get(reqwest::header::CONTENT_RANGE)
-                .and_then(|v| v.to_str().ok())
-                .and_then(content_range_start);
-            if start != Some(have) {
-                let _ = fs::remove_file(part);
-                return Err(format!("range answer starts at {start:?}, asked for {have}"));
-            }
-            OpenOptions::new().append(true).open(part).map_err(|e| e.to_string())?
-        }
-        200 => File::create(part).map_err(|e| e.to_string())?,
-        416 => {
-            let _ = fs::remove_file(part);
-            return Err("range not satisfiable; starting over".into());
-        }
-        s => return Err(format!("HTTP {s}")),
-    };
-    loop {
-        let chunk = tokio::time::timeout(CHUNK_TIMEOUT, resp.chunk())
-            .await
-            .map_err(|_| "transfer stalled".to_string())?
-            .map_err(|e| e.to_string())?;
-        let Some(chunk) = chunk else { break };
-        out.write_all(&chunk).map_err(|e| e.to_string())?;
-    }
-    out.flush().map_err(|e| e.to_string())?;
-    drop(out);
-    let len = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
-    if len != size {
-        return Err(format!("ended at {len} of {size} bytes"));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
-    use std::io::{BufRead, BufReader};
+    use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
 
     fn scratch(name: &str) -> PathBuf {
@@ -970,6 +978,7 @@ mod tests {
                 sha256: Some(sha(v2_bytes)),
                 blob_id: None,
                 url: format!("http://{addr}/v2/{}", mf.path),
+                fallback_urls: Vec::new(),
                 source: mf.source,
             });
         }
@@ -1070,5 +1079,258 @@ mod tests {
         assert_eq!(fs::read(dl.root().join("tokenizer.model")).unwrap(), body);
         assert!(!part.exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn falls_back_to_mirror_and_sticks_to_mirror_for_remaining_files() {
+        let a: &'static [u8] = b"moss-alpha-mirror-bytes";
+        let b: &'static [u8] = b"moss-beta-mirror-bytes";
+
+        let primary_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let primary_addr = primary_listener.local_addr().unwrap();
+        let primary_hits = Arc::new(Mutex::new(Vec::<String>::new()));
+        let primary_log = Arc::clone(&primary_hits);
+        std::thread::spawn(move || {
+            for mut stream in primary_listener.incoming().flatten() {
+                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                let req = lines.next().and_then(|l| l.ok()).unwrap_or_default();
+                let path = req.split(' ').nth(1).unwrap_or("").to_string();
+                primary_log.lock().unwrap().push(path);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                );
+            }
+        });
+
+        let mirror_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mirror_addr = mirror_listener.local_addr().unwrap();
+        let mirror_hits = Arc::new(Mutex::new(Vec::<String>::new()));
+        let mirror_log = Arc::clone(&mirror_hits);
+        std::thread::spawn(move || {
+            for mut stream in mirror_listener.incoming().flatten() {
+                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                let req = lines.next().and_then(|l| l.ok()).unwrap_or_default();
+                let path = req.split(' ').nth(1).unwrap_or("").to_string();
+                mirror_log.lock().unwrap().push(path.clone());
+                let body = match path.as_str() {
+                    "/a.bin" => a,
+                    "/b.bin" => b,
+                    _ => {
+                        let _ = stream.write_all(
+                            b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                        );
+                        continue;
+                    }
+                };
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(body);
+            }
+        });
+
+        let dir = scratch("mirror-sticky");
+        let dl = Downloader::at(&dir);
+        let remote = RemotePack {
+            repo: "test/repo".into(),
+            revision: "333333333333".into(),
+            total_bytes: (a.len() + b.len()) as u64,
+            files: vec![
+                RemoteFileSpec {
+                    path: "a.bin".into(),
+                    size: a.len() as u64,
+                    sha256: Some(sha(a)),
+                    blob_id: None,
+                    url: format!("http://{primary_addr}/a.bin"),
+                    fallback_urls: vec![format!("http://{mirror_addr}/a.bin")],
+                    source: FileSource::Tts,
+                },
+                RemoteFileSpec {
+                    path: "b.bin".into(),
+                    size: b.len() as u64,
+                    sha256: Some(sha(b)),
+                    blob_id: None,
+                    url: format!("http://{primary_addr}/b.bin"),
+                    fallback_urls: vec![format!("http://{mirror_addr}/b.bin")],
+                    source: FileSource::Tts,
+                },
+            ],
+        };
+
+        dl.run_remote_pack_to_dir(&remote, "rev-333333333333", false)
+            .await
+            .unwrap();
+
+        let out_dir = dl.pack_base.join("rev-333333333333");
+        assert_eq!(fs::read(out_dir.join("a.bin")).unwrap(), a);
+        assert_eq!(fs::read(out_dir.join("b.bin")).unwrap(), b);
+        assert_eq!(*primary_hits.lock().unwrap(), vec!["/a.bin".to_string()]);
+        assert_eq!(
+            *mirror_hits.lock().unwrap(),
+            vec!["/a.bin".to_string(), "/b.bin".to_string()]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn rejects_html_block_page_without_corrupting_part_and_resumes_on_mirror() {
+        let body: &'static [u8] = b"0123456789abcdefghij";
+
+        let primary_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let primary_addr = primary_listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut stream in primary_listener.incoming().flatten() {
+                let lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                for line in lines.map_while(|l| l.ok()) {
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                let html = b"<html>blocked</html>";
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    html.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(html);
+            }
+        });
+
+        let mirror_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mirror_addr = mirror_listener.local_addr().unwrap();
+        let asked_range = Arc::new(Mutex::new(None::<String>));
+        let log = Arc::clone(&asked_range);
+        std::thread::spawn(move || {
+            for mut stream in mirror_listener.incoming().flatten() {
+                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                let _req = lines.next();
+                let mut range = None;
+                for line in lines.map_while(|l| l.ok()) {
+                    if line.is_empty() {
+                        break;
+                    }
+                    if let Some(v) = line.strip_prefix("range: ").or_else(|| line.strip_prefix("Range: ")) {
+                        range = Some(v.to_string());
+                    }
+                }
+                *log.lock().unwrap() = range.clone();
+                let from = range
+                    .as_deref()
+                    .and_then(|r| r.strip_prefix("bytes="))
+                    .and_then(|r| r.trim_end_matches('-').parse::<usize>().ok())
+                    .unwrap_or(0);
+                let slice = &body[from..];
+                let head = format!(
+                    "HTTP/1.1 206 Partial Content\r\ncontent-range: bytes {from}-{}/{}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    body.len() - 1,
+                    body.len(),
+                    slice.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(slice);
+            }
+        });
+
+        let dir = scratch("html-guard");
+        let dl = Downloader::at(&dir);
+        let out_dir = dl.pack_base.join("rev-444444444444");
+        fs::create_dir_all(&out_dir).unwrap();
+        let part = part_path(&out_dir.join("tokenizer.model"));
+        fs::write(&part, &body[..5]).unwrap();
+
+        let remote = RemotePack {
+            repo: "test/repo".into(),
+            revision: "444444444444".into(),
+            total_bytes: body.len() as u64,
+            files: vec![RemoteFileSpec {
+                path: "tokenizer.model".into(),
+                size: body.len() as u64,
+                sha256: Some(sha(body)),
+                blob_id: None,
+                url: format!("http://{primary_addr}/tokenizer.model"),
+                fallback_urls: vec![format!("http://{mirror_addr}/tokenizer.model")],
+                source: FileSource::Tts,
+            }],
+        };
+
+        dl.run_remote_pack_to_dir(&remote, "rev-444444444444", false)
+            .await
+            .unwrap();
+
+        assert_eq!(asked_range.lock().unwrap().as_deref(), Some("bytes=5-"));
+        assert_eq!(fs::read(out_dir.join("tokenizer.model")).unwrap(), body);
+        assert!(!part.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn remote_update_check_falls_back_to_mirror_host() {
+        let primary_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let primary_addr = primary_listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut stream in primary_listener.incoming().flatten() {
+                let lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                for line in lines.map_while(|l| l.ok()) {
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                let _ = stream.write_all(
+                    b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                );
+            }
+        });
+
+        let siblings: Vec<_> = manifest::all_files()
+            .iter()
+            .filter(|f| f.source == FileSource::Tts)
+            .map(|f| {
+                serde_json::json!({
+                    "rfilename": f.path,
+                    "size": f.size,
+                    "blobId": format!("blob-{}", f.path),
+                    "lfs": if f.path.ends_with(".json") {
+                        serde_json::Value::Null
+                    } else {
+                        serde_json::json!({ "sha256": f.sha256, "size": f.size })
+                    }
+                })
+            })
+            .collect();
+        let payload = serde_json::to_vec(&serde_json::json!({
+            "sha": "cccccccccccccccccccccccccccccccccccccccc",
+            "siblings": siblings,
+        }))
+        .unwrap();
+
+        let mirror_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mirror_addr = mirror_listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut stream in mirror_listener.incoming().flatten() {
+                let lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                for line in lines.map_while(|l| l.ok()) {
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&payload);
+            }
+        });
+
+        let source = ModelSource::default();
+        let hosts = vec![format!("http://{primary_addr}"), format!("http://{mirror_addr}")];
+        let (pack, used_fallback) = fetch_remote_pack_from_hosts(&source, &hosts, false)
+            .await
+            .unwrap();
+        assert!(used_fallback);
+        assert_eq!(pack.revision, "cccccccccccccccccccccccccccccccccccccccc");
+        assert_eq!(pack.files.len(), manifest::all_files().len());
     }
 }

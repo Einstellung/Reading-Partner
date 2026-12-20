@@ -17,6 +17,7 @@ pub const CODEC_REVISION: &str = "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae";
 /// Can be overridden at runtime via `<models_dir>/moss-nano-serena/source.json`
 /// or `MOSS_NANO_HF_HOST` / `MOSS_NANO_TTS_REPO` / `MOSS_NANO_TTS_REVISION` env vars.
 pub const DEFAULT_HF_HOST: &str = "https://huggingface.co";
+pub const FALLBACK_HF_HOST: &str = "https://hf-mirror.com";
 pub const DEFAULT_TTS_REPO: &str = "xinyuan-h/lumen-moss-nano-serena";
 /// Former names of `DEFAULT_TTS_REPO`. The content did not change when the repo moved, so a pack
 /// installed or a source stored under one of these names counts as the default repo.
@@ -166,12 +167,32 @@ pub fn all_files() -> &'static [ModelFile] {
     &FILES
 }
 
-pub fn url_for(file: &ModelFile, source: &ModelSource) -> String {
-    let host = source.hf_host.trim_end_matches('/');
+pub fn hf_hosts_for(source: &ModelSource) -> Vec<String> {
+    let primary = source.hf_host.trim_end_matches('/');
+    if primary == DEFAULT_HF_HOST {
+        vec![DEFAULT_HF_HOST.to_string(), FALLBACK_HF_HOST.to_string()]
+    } else {
+        vec![primary.to_string()]
+    }
+}
+
+pub fn url_for_host(file: &ModelFile, source: &ModelSource, host: &str) -> String {
+    let host = host.trim_end_matches('/');
     match file.source {
         FileSource::Tts => format!("{host}/{}/resolve/{}/{}", source.tts_repo, source.tts_revision, file.path),
         FileSource::Codec => format!("{host}/{CODEC_REPO}/resolve/{CODEC_REVISION}/{}", file.path),
     }
+}
+
+pub fn urls_for(file: &ModelFile, source: &ModelSource) -> Vec<String> {
+    hf_hosts_for(source)
+        .into_iter()
+        .map(|host| url_for_host(file, source, &host))
+        .collect()
+}
+
+pub fn url_for(file: &ModelFile, source: &ModelSource) -> String {
+    url_for_host(file, source, &source.hf_host)
 }
 
 pub fn pack_dir(models_root: &Path) -> PathBuf {
@@ -215,6 +236,51 @@ mod tests {
         assert_eq!(
             url_for(&FILES[7], &src),
             "https://hf-mirror.com/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_step.onnx"
+        );
+    }
+
+    #[test]
+    fn hf_hosts_for_adds_mirror_only_for_default_host() {
+        assert_eq!(
+            hf_hosts_for(&ModelSource::default()),
+            vec![DEFAULT_HF_HOST.to_string(), FALLBACK_HF_HOST.to_string()]
+        );
+        let trailing = ModelSource {
+            hf_host: "https://huggingface.co/".into(),
+            ..ModelSource::default()
+        };
+        assert_eq!(
+            hf_hosts_for(&trailing),
+            vec![DEFAULT_HF_HOST.to_string(), FALLBACK_HF_HOST.to_string()]
+        );
+        let mirror = ModelSource {
+            hf_host: "https://hf-mirror.com/".into(),
+            ..ModelSource::default()
+        };
+        assert_eq!(hf_hosts_for(&mirror), vec!["https://hf-mirror.com".to_string()]);
+        let local = ModelSource {
+            hf_host: "http://127.0.0.1:8080".into(),
+            ..ModelSource::default()
+        };
+        assert_eq!(hf_hosts_for(&local), vec!["http://127.0.0.1:8080".to_string()]);
+    }
+
+    #[test]
+    fn urls_for_includes_primary_and_mirror_for_tts_and_codec() {
+        let src = ModelSource::default();
+        assert_eq!(
+            urls_for(&FILES[0], &src),
+            vec![
+                format!("{DEFAULT_HF_HOST}/{DEFAULT_TTS_REPO}/resolve/{DEFAULT_TTS_REVISION}/moss_tts_prefill.onnx"),
+                format!("{FALLBACK_HF_HOST}/{DEFAULT_TTS_REPO}/resolve/{DEFAULT_TTS_REVISION}/moss_tts_prefill.onnx"),
+            ]
+        );
+        assert_eq!(
+            urls_for(&FILES[7], &src),
+            vec![
+                format!("{DEFAULT_HF_HOST}/{CODEC_REPO}/resolve/{CODEC_REVISION}/moss_audio_tokenizer_decode_step.onnx"),
+                format!("{FALLBACK_HF_HOST}/{CODEC_REPO}/resolve/{CODEC_REVISION}/moss_audio_tokenizer_decode_step.onnx"),
+            ]
         );
     }
 }
