@@ -121,6 +121,7 @@ export interface AudiobookStageProps {
   qaOpen: boolean;
   qaTurns: AudiobookQaTurn[];
   qaBusy: boolean;
+  qaSpeaking?: boolean;
   generating: boolean;
   error?: string | null;
   voiceTranscript?: string | null;

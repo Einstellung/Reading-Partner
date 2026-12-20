@@ -23,15 +23,19 @@ export {
   SPEECH_EVENT,
   VOICE_PLUGIN,
   createNativeSpeakSentence,
+  createNativeSpeechStream,
   createPlaybackSession,
+  createSentenceSpeechStream,
   prepareTextForSpeech,
   type NativeSpeakOptions,
   type NativeSpeechEvent,
+  type NativeSpeechStreamOptions,
   type NativeTtsBridge,
   type PlaybackRate,
   type PlaybackSession,
   type PlaybackSessionOptions,
   type SpeakSentenceFn,
+  type SpeechStream,
 } from "./playback";
 
 export { buildGlossary, glossaryTerms, type GlossarySource } from "./glossary";

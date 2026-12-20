@@ -231,3 +231,97 @@ test("chunking adversarial text gives the whole-text answer", () => {
     expect(stream(chunk(text, random))).toEqual(want);
   }
 });
+
+// --- page citations & preserveLatin -----------------------------------------
+
+test("page citations do not hold '[' open and block streaming freeze", () => {
+  const zh = createSpeechSplitter();
+  expect(texts(zh.push("第一句引用了 [p.3]。"))).toEqual([]);
+  expect(texts(zh.push("第二句。"))).toEqual(["第一句引用了。"]);
+  expect(texts(zh.end())).toEqual(["第二句。"]);
+
+  const en = createSpeechSplitter();
+  expect(texts(en.push("First cites [p.3] here. "))).toEqual([]);
+  expect(texts(en.push("Second."))).toEqual(["First cites here."]);
+  expect(texts(en.end())).toEqual(["Second."]);
+
+  // A plain unclosed bracket still blocks freezing until the end.
+  const open = createSpeechSplitter();
+  expect(texts(open.push("First [note. Second."))).toEqual([]);
+  expect(texts(open.end())).toEqual(["First，note.", "Second."]);
+});
+
+test("preserveLatin freezes English sentences ending in digits, %, or ] before Han", () => {
+  const cited = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(cited.push("First sentence cites [p.3]. "))).toEqual([]);
+  expect(texts(cited.push("Second sentence in 2026. "))).toEqual(["First sentence cites."]);
+  expect(texts(cited.push("中文。"))).toEqual(["Second sentence in 2026."]);
+  expect(texts(cited.end())).toEqual(["中文。"]);
+
+  const year = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(year.push("It grew 12% in 2026. "))).toEqual([]);
+  expect(texts(year.push("这是中文。"))).toEqual(["It grew 12% in 2026."]);
+  expect(texts(year.end())).toEqual(["这是中文。"]);
+
+  const pct = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(pct.push("Growth hit 12%. "))).toEqual([]);
+  expect(texts(pct.push("这是中文。"))).toEqual(["Growth hit 12%."]);
+  expect(texts(pct.end())).toEqual(["这是中文。"]);
+
+  const range = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(range.push("Source notes [pp. 3-4]. "))).toEqual([]);
+  expect(texts(range.push("中文。"))).toEqual(["Source notes."]);
+  expect(texts(range.end())).toEqual(["中文。"]);
+
+  // A citation spanning chunks stays held until its closing bracket arrives.
+  const splitCite = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(splitCite.push('First [p.3 "a. '))).toEqual([]);
+  expect(texts(splitCite.push('b"]. Second.'))).toEqual(["First."]);
+  expect(texts(splitCite.end())).toEqual(["Second."]);
+});
+
+test("preserveLatin decides Chinese normalization per fragment, not stickily", () => {
+  const chunked = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(chunked.push("中文 12%。"))).toEqual([]);
+  expect(texts(chunked.push("In 2026, growth was 12%. "))).toEqual(["中文百分之十二。"]);
+  expect(texts(chunked.push("Next."))).toEqual(["In 2026, growth was 12%."]);
+  expect(texts(chunked.end())).toEqual(["Next."]);
+
+  const chunkedEnd = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(chunkedEnd.push("中文 12%。"))).toEqual([]);
+  expect(texts(chunkedEnd.push("In 2026, growth was 12%."))).toEqual(["中文百分之十二。"]);
+  expect(texts(chunkedEnd.end())).toEqual(["In 2026, growth was 12%."]);
+
+  const singleTwo = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(singleTwo.push("中文 12%。In 2026, growth was 12%."))).toEqual(["中文百分之十二。"]);
+  expect(texts(singleTwo.end())).toEqual(["In 2026, growth was 12%."]);
+
+  const singleThree = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(singleThree.push("中文 12%。In 2026, growth was 12%. Next."))).toEqual([
+    "中文百分之十二。",
+    "In 2026, growth was 12%.",
+  ]);
+  expect(texts(singleThree.end())).toEqual(["Next."]);
+
+  // Ratios with spaces around ":" stay intact for Chinese normalization.
+  const ratio = createSpeechSplitter({ preserveLatin: true });
+  expect(texts(ratio.push("比例非常清楚地是 16: 9"))).toEqual([]);
+  expect(texts(ratio.end())).toEqual(["比例非常清楚地是十六比九"]);
+});
+
+test("default splitter keeps non-preserveLatin BEFORE_EN and normalization behavior", () => {
+  const splitter = createSpeechSplitter();
+  expect(texts(splitter.push("First sentence cites [p.3]. "))).toEqual([]);
+  expect(texts(splitter.push("Second sentence in 2026. "))).toEqual([]);
+  expect(texts(splitter.push("中文。"))).toEqual([]);
+  expect(texts(splitter.end())).toEqual([
+    "First sentence cites.",
+    "Second sentence in 二零二六.",
+    "中文。",
+  ]);
+
+  const mixed = createSpeechSplitter();
+  expect(texts(mixed.push("It grew 12% in 2026. "))).toEqual([]);
+  expect(texts(mixed.push("这是中文。"))).toEqual([]);
+  expect(texts(mixed.end())).toEqual(["It grew 百分之十二 in 二零二六.", "这是中文。"]);
+});

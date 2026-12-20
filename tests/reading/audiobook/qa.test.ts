@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { askAudiobookQuestion, summarizeQaForPin } from "../../../src/reading/audiobook/qa";
+import {
+  askAudiobookQuestion,
+  registerAudiobookDemoHandlers,
+  summarizeQaForPin,
+} from "../../../src/reading/audiobook/qa";
 import type { AudiobookAct, AudiobookChainCard, AudiobookQaTurn, AudiobookSentence } from "../../../src/reading/audiobook/types";
 
 const lecture = { bookId: "ev-42", bookTitle: "The Price of Patience", focusPrompt: "Explain the causal argument" };
@@ -100,4 +104,52 @@ test("uses the question as a one-line fallback for an empty pin summary", async 
     actId: act.id, sentenceId: sentence.id, question: "  Why do\n investors wait?  ", turns: prior,
   }, { complete: async () => " \n\t " });
   expect(pinned.summary).toBe("Why do investors wait?");
+});
+
+test("forwards streaming deltas from complete and emits demo answer deltas", async () => {
+  const chunks: string[] = [];
+  const result = await askAudiobookQuestion(
+    { lecture, act, sentence, question, onDelta: (delta) => chunks.push(delta) },
+    {
+      loadFulltext: async () => ({ ...pages, outline: [], pages: [...pages.pages] }),
+      complete: async (system, _prompt, _signal, onDelta) => {
+        expect(system).toContain("no markdown formatting");
+        onDelta?.("First part. ");
+        onDelta?.("Second part.");
+        return "First part. Second part.";
+      },
+    },
+  );
+  expect(chunks).toEqual(["First part. ", "Second part."]);
+  expect(result.answer).toBe("First part. Second part.");
+
+  const demoChunks: string[] = [];
+  const unregister = registerAudiobookDemoHandlers({
+    answerQa: async () => ({ answer: "Demo spoken reply." }),
+  });
+  try {
+    const demoResult = await askAudiobookQuestion(
+      { lecture, act, sentence, question, onDelta: (delta) => demoChunks.push(delta) },
+      {},
+    );
+    expect(demoChunks).toEqual(["Demo spoken reply."]);
+    expect(demoResult.answer).toBe("Demo spoken reply.");
+  } finally {
+    unregister();
+  }
+
+  const emptyChunks: string[] = [];
+  const unregisterEmpty = registerAudiobookDemoHandlers({
+    answerQa: async () => ({ answer: "" }),
+  });
+  try {
+    const emptyResult = await askAudiobookQuestion(
+      { lecture, act, sentence, question, onDelta: (delta) => emptyChunks.push(delta) },
+      {},
+    );
+    expect(emptyChunks).toEqual([]);
+    expect(emptyResult.answer).toBe("");
+  } finally {
+    unregisterEmpty();
+  }
 });

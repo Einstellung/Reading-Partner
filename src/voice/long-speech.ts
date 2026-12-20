@@ -3,6 +3,7 @@ import {
   prepareTextForSpeech,
   SPEAK_BEGIN,
   SPEAK_CLOSE,
+  SPEAK_PUSH_BATCH,
   SPEAK_STOP,
   SPEECH_EVENT,
   VOICE_PLUGIN,
@@ -10,8 +11,8 @@ import {
   type PlaybackRate,
 } from "./playback";
 
+export { SPEAK_PUSH_BATCH };
 export const PLAYHEAD_EVENT = "playhead";
-export const SPEAK_PUSH_BATCH = "plugin:voice|speak_push_batch";
 export const SPEAK_PAUSE = "plugin:voice|speak_pause";
 export const SPEAK_RESUME = "plugin:voice|speak_resume";
 export const SPEAK_POSITION = "plugin:voice|speak_position";

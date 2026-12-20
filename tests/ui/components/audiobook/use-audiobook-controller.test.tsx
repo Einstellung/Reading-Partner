@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import * as audiobook from "../../../../src/reading/audiobook";
+import * as platform from "../../../../src/platform/app/platform";
+import * as radioStation from "../../../../src/radio-station";
 import {
   callExtra,
   callNarrating,
   resetCallHost,
   setCallNarrating,
 } from "../../../../src/soul/voice/live/call-host";
-import { resetVoiceArbiter, voiceArbiter } from "../../../../src/voice";
+import { resetVoiceArbiter, voiceArbiter, voiceReadiness } from "../../../../src/voice";
+import { PLAYHEAD_EVENT, SPEAK_PAUSE, type LongSpeechBridge } from "../../../../src/voice/long-speech";
+import { SPEAK_BEGIN, SPEAK_CLOSE, SPEAK_PUSH_BATCH, SPEAK_STOP, SPEECH_EVENT } from "../../../../src/voice/playback";
 import { useDom } from "../../../support/dom";
 
 const { act, cleanup, fireEvent, render, renderHook, waitFor } = await useDom();
@@ -218,14 +222,20 @@ test("starts playback when the first generated act is ready and preserves a manu
     bookTitle: BOOK_TITLE,
     focusPrompt: FOCUS,
   }));
-  expect(result.current.stageProps).toMatchObject({ open: true, generating: true, playing: false });
+  expect(result.current.stageProps).toMatchObject({ open: true, generating: false, playing: false });
   expect(result.current.stageProps.lecture?.acts.map((item) => item.status)).toEqual(["pending", "pending"]);
   expect(speak).not.toHaveBeenCalled();
 
   const update = generate.mock.calls[0]?.[0].onUpdate;
   act(() => update?.(firstReady));
-  expect(result.current.stageProps).toMatchObject({ generating: true, playing: true });
+  expect(result.current.stageProps).toMatchObject({ generating: false, playing: true });
   expect(speak).toHaveBeenCalledTimes(1);
+
+  act(() => update?.({
+    ...firstReady,
+    acts: [ready.acts[0], { ...outline.acts[1], status: "generating" }],
+  }));
+  expect(result.current.stageProps).toMatchObject({ generating: true, playing: true });
 
   act(() => result.current.stageProps.onPlayPause());
   expect(result.current.stageProps.playing).toBe(false);
@@ -444,6 +454,285 @@ test("pauses active lecture playback when voiceArbiter is preempted by dictation
   );
   expect(dictation).not.toBeNull();
   expect(result.current.stageProps.playing).toBe(false);
+  await act(async () => {
+    await dictation!.release();
+  });
+});
+
+test("typed and voice Q&A stream replies into speech and clear qaSpeaking when done", async () => {
+  const lecture = lectureFixture();
+  const onToast = mock((_kind: "warn" | "error" | "info", _message: string) => {});
+  const finishSpeech = deferred<void>();
+  const spoken: string[] = [];
+  const speak = mock<audiobook.SpeakSentence>((text) => {
+    spoken.push(text);
+    if (spoken.length === 1) {
+      return new Promise<void>(() => {});
+    }
+    return finishSpeech.promise;
+  });
+  spyOn(audiobook, "createDefaultSpeakSentence").mockReturnValue(speak);
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const ask = spyOn(audiobook, "askAudiobookQuestion").mockImplementation(async (input) => {
+    input.onDelta?.("第一句回答已经生成。");
+    return {
+      answer: "第一句回答已经生成。第二句补充细节。",
+      turns: [
+        { role: "user", text: input.question, createdAt: 10 },
+        { role: "ai", text: "第一句回答已经生成。第二句补充细节。", createdAt: 11 },
+      ],
+    };
+  });
+
+  const { result } = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+
+  // Typed question also speaks aloud
+  act(() => result.current.stageProps.onOpenQa());
+  await act(async () => { await result.current.stageProps.onSubmitQa(QUESTION); });
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(result.current.stageProps.qaSpeaking).toBe(true);
+  expect(callNarrating()).toBe(true);
+  expect(spoken.slice(1)).toEqual(["第一句回答已经生成。"]);
+
+  await act(async () => { finishSpeech.resolve(); });
+  await waitFor(() => expect(result.current.stageProps.qaSpeaking).toBe(false));
+  expect(callNarrating()).toBe(false);
+  expect(onToast).not.toHaveBeenCalled();
+
+  // Voice-triggered question with non-streaming reply also speaks aloud
+  const voiceFinish = deferred<void>();
+  speak.mockImplementation((text) => {
+    spoken.push(text);
+    return voiceFinish.promise;
+  });
+  ask.mockResolvedValueOnce({
+    answer: ANSWER,
+    turns: [
+      { role: "user", text: "还有别的因素吗？", createdAt: 12 },
+      { role: "ai", text: ANSWER, createdAt: 13 },
+    ],
+  });
+  await act(async () => { result.current.stageProps.onVoiceUtterance?.("还有别的因素吗？"); });
+  await waitFor(() => expect(spoken[spoken.length - 1]).toBe(ANSWER));
+  expect(result.current.stageProps.qaSpeaking).toBe(true);
+  await act(async () => { voiceFinish.resolve(); });
+  await waitFor(() => expect(result.current.stageProps.qaSpeaking).toBe(false));
+  expect(onToast).not.toHaveBeenCalled();
+});
+
+test("follow-up question and voiceArbiter preemption stop QA speech without error toast", async () => {
+  const lecture = lectureFixture();
+  const onToast = mock((_kind: "warn" | "error" | "info", _message: string) => {});
+  const signals: AbortSignal[] = [];
+  const speak = mock<audiobook.SpeakSentence>((_text, _rate, signal) => {
+    signals.push(signal);
+    return new Promise<void>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+  });
+  spyOn(audiobook, "createDefaultSpeakSentence").mockReturnValue(speak);
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  spyOn(audiobook, "askAudiobookQuestion").mockImplementation(async (input) => ({
+    answer: `回答：${input.question}`,
+    turns: [
+      { role: "user", text: input.question, createdAt: 20 },
+      { role: "ai", text: `回答：${input.question}`, createdAt: 21 },
+    ],
+  }));
+
+  const { result } = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+  act(() => result.current.stageProps.onToggleMic?.());
+  act(() => result.current.stageProps.onOpenQa());
+
+  await act(async () => { await result.current.stageProps.onSubmitQa("第一个问题？"); });
+  await waitFor(() => expect(signals.length).toBe(2));
+  expect(result.current.stageProps.qaSpeaking).toBe(true);
+  expect(result.current.stageProps.qaBusy).toBe(false);
+
+  // Follow-up interrupts the first spoken reply cleanly
+  await act(async () => { await result.current.stageProps.onSubmitQa("第二个问题？"); });
+  expect(signals[1]?.aborted).toBe(true);
+  await waitFor(() => expect(signals.length).toBe(3));
+  expect(result.current.stageProps.qaSpeaking).toBe(true);
+
+  await waitFor(() => expect(voiceArbiter.current()).toEqual({ owner: "radio", mode: "playback" }));
+  const dictation = await act(async () =>
+    voiceArbiter.acquire({ owner: "dictation", mode: "dictation" }),
+  );
+  expect(dictation).not.toBeNull();
+  expect(signals[2]?.aborted).toBe(true);
+  expect(result.current.stageProps.qaSpeaking).toBe(false);
+  expect(onToast).not.toHaveBeenCalled();
+  await act(async () => {
+    await dictation!.release();
+  });
+});
+
+test("player.interruptForQa hard-stops a soft-paused long-speech turn so QA speech events cannot error the player", async () => {
+  const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+  const listeners = new Map<string, (ev: unknown) => void>();
+  const bridge: LongSpeechBridge = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args });
+      if (command === SPEAK_BEGIN) return 7 as T;
+      if (command === SPEAK_PUSH_BATCH) return ((args?.texts as string[] | undefined)?.length ?? 0) as T;
+      if (command === SPEAK_PAUSE) return true as T;
+      return undefined as T;
+    },
+    async subscribe(_plugin, event, cb) {
+      listeners.set(event, cb);
+      return { async unregister() { listeners.delete(event); } };
+    },
+  };
+  const player = new audiobook.AudiobookPlayer({
+    lecture: lectureFixture(),
+    useLongSpeech: true,
+    longSpeechBridge: bridge,
+    longSpeechClock: { now: () => 0 },
+  });
+
+  player.play();
+  await waitFor(() => expect(calls.some((c) => c.command === SPEAK_CLOSE)).toBe(true));
+
+  player.pause();
+  await waitFor(() => expect(calls.some((c) => c.command === SPEAK_PAUSE)).toBe(true));
+  expect(player.getSnapshot().status).toBe("paused");
+
+  player.interruptForQa();
+  await waitFor(() =>
+    expect(calls.some((c) => c.command === SPEAK_STOP && c.args?.utterance === 7)).toBe(true),
+  );
+
+  // An unscoped failed event from the QA turn must be ignored by longSpeech now.
+  listeners.get(SPEECH_EVENT)?.({ kind: "speaking", value: 0, reason: "failed" });
+  expect(player.getSnapshot().status).toBe("paused");
+  expect(player.getSnapshot().error).toBeNull();
+  listeners.get(PLAYHEAD_EVENT)?.({ kind: "ended", utterance: 7, reason: "interrupted" });
+  expect(player.getSnapshot().status).toBe("paused");
+  player.dispose();
+});
+
+test("qaSpeaking stays false until the first non-empty delta and voice commands cancel open Q&A", async () => {
+  const lecture = lectureFixture();
+  const onToast = mock((_kind: "warn" | "error" | "info", _message: string) => {});
+  const askDeferred = deferred<{ answer: string; turns: audiobook.AudiobookQaTurn[] }>();
+  let emitDelta: ((delta: string) => void) | undefined;
+  const finishSpeech = deferred<void>();
+  const speak = mock<audiobook.SpeakSentence>((_text, _rate, signal) =>
+    new Promise<void>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      void finishSpeech.promise.then(resolve);
+    }),
+  );
+  spyOn(audiobook, "createDefaultSpeakSentence").mockReturnValue(speak);
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  spyOn(audiobook, "askAudiobookQuestion").mockImplementation((input) => {
+    emitDelta = input.onDelta;
+    return askDeferred.promise;
+  });
+
+  const { result } = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => { await result.current.openLecture(); });
+
+  act(() => result.current.stageProps.onOpenQa());
+  act(() => { void result.current.stageProps.onSubmitQa(QUESTION); });
+  expect(result.current.stageProps.qaBusy).toBe(true);
+  expect(result.current.stageProps.qaSpeaking).toBe(false);
+  expect(callNarrating()).toBe(false);
+
+  await act(async () => { emitDelta?.("   "); });
+  expect(result.current.stageProps.qaSpeaking).toBe(false);
+
+  await act(async () => { emitDelta?.("第一句开始。"); });
+  await waitFor(() => expect(result.current.stageProps.qaSpeaking).toBe(true));
+  expect(callNarrating()).toBe(true);
+
+  act(() => { result.current.stageProps.onVoiceUtterance?.("上一幕"); });
+  expect(result.current.stageProps.qaOpen).toBe(false);
+  expect(result.current.stageProps.qaSpeaking).toBe(false);
+  expect(result.current.stageProps.playing).toBe(true);
+  expect(onToast).not.toHaveBeenCalled();
+
+  askDeferred.resolve({ answer: ANSWER, turns: [] });
+  finishSpeech.resolve();
+});
+
+test("skips QA speech without leaking or toasting when another owner holds voiceArbiter, and preempts duplexInput silently", async () => {
+  const lecture = lectureFixture();
+  const onToast = mock((_kind: "warn" | "error" | "info", _message: string) => {});
+  const speak = mockPlayback();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  spyOn(audiobook, "askAudiobookQuestion").mockImplementation(async (input) => {
+    input.onDelta?.("不该播放的回答。");
+    return {
+      answer: "不该播放的回答。",
+      turns: [
+        { role: "user", text: input.question, createdAt: 1 },
+        { role: "ai", text: "不该播放的回答。", createdAt: 2 },
+      ],
+    };
+  });
+
+  // Case 1: micActive false while dictation holds voiceArbiter.
+  const first = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(first.result.current.hasLecture).toBe(true));
+  await act(async () => { await first.result.current.openLecture(); });
+  act(() => first.result.current.stageProps.onToggleMic?.());
+  act(() => first.result.current.stageProps.onOpenQa());
+
+  const dictation = await act(async () =>
+    voiceArbiter.acquire({ owner: "dictation", mode: "dictation" }),
+  );
+  const callsBeforeSubmit = speak.mock.calls.length;
+  await act(async () => { await first.result.current.stageProps.onSubmitQa(QUESTION); });
+  expect(speak.mock.calls.length).toBe(callsBeforeSubmit);
+  expect(first.result.current.stageProps.qaSpeaking).toBe(false);
+  expect(first.result.current.stageProps.qaTurns).toHaveLength(2);
+  expect(onToast).not.toHaveBeenCalled();
+  first.unmount();
+
+  // Case 2: micActive true (native duplexInput) preempted by dictation stops silently without toast.
+  let duplexRunning = false;
+  let onDuplexState: ((running: boolean) => void) | undefined;
+  spyOn(platform, "hasNativeSpeech").mockReturnValue(true);
+  spyOn(voiceReadiness, "ensureReady").mockResolvedValue(true);
+  spyOn(radioStation, "createDuplexInput").mockImplementation((options) => {
+    onDuplexState = options.onStateChange;
+    return {
+      start: async () => {
+        duplexRunning = true;
+        options.onStateChange?.(true);
+        return true;
+      },
+      stop: async () => {
+        duplexRunning = false;
+        options.onStateChange?.(false);
+      },
+      isRunning: () => duplexRunning,
+    };
+  });
+
+  const second = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(second.result.current.hasLecture).toBe(true));
+  await act(async () => { await second.result.current.openLecture(); });
+  expect(duplexRunning).toBe(true);
+  expect(second.result.current.stageProps.playing).toBe(true);
+
+  act(() => {
+    duplexRunning = false;
+    onDuplexState?.(false);
+  });
+  expect(second.result.current.stageProps.playing).toBe(false);
+  expect(onToast).not.toHaveBeenCalled();
   await act(async () => {
     await dictation!.release();
   });

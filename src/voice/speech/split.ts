@@ -13,7 +13,9 @@
 // whitespace after it, unless the word before the period is an abbreviation or
 // an initial ("Inc.", "U.S.", "J."). A decimal point has no space after it.
 
-import { normalizeForSpeech } from "./normalize";
+import { normalizeForSpeech, stripCitationsAndMarkdown } from "./normalize";
+
+const HAN_SCRIPT_RE = /\p{Script=Han}/u;
 
 /** One TTS request's worth of text. */
 export interface SpokenSentence {
@@ -128,6 +130,7 @@ const BEFORE_NEWLINE = /[A-Za-z㐀-鿿。！？；：，、]/;
 function marksOpen(prefix: string): boolean {
   const line = prefix.slice(prefix.lastIndexOf("\n") + 1);
   const paired = line
+    .replace(/\[pp?\.\s*\d+[^[\]\n]*\]/gi, "")
     .replace(/\[[^\]\n]+\]\([^)\n]*\)/g, "")
     .replace(/\*\*[^*\n]+\*\*/g, "")
     .replace(/(^|[^\w*])\*[^*\n]+\*/g, "$1");
@@ -142,25 +145,50 @@ function marksOpen(prefix: string): boolean {
 // keeps every `\s*` rule out: each of them needs a digit, a currency sign or one
 // of - ~ / : on the left of the gap, the same argument as BEFORE_NEWLINE.
 const BEFORE_EN = /[A-Za-z㐀-鿿]/;
+// In preserveLatin mode, English sentences frequently end in a year/number, %,
+// or a stripped [p.N] citation bracket; allowing those prevents merging into a
+// following Han chunk and getting Chinese-normalized.
+const BEFORE_EN_LATIN = /[A-Za-z0-9%\]㐀-鿿]/;
 
-function freezesAt(raw: string, i: number): boolean {
+function freezeKindAt(raw: string, i: number, preserveLatin = false): "hard" | "soft" | null {
   const before = raw[i - 1];
-  if (HARD.includes(before) || SOFT.includes(before)) return true;
+  if (HARD.includes(before)) return "hard";
+  if (SOFT.includes(before)) return "soft";
   if (before === "\n") {
     let j = i - 2;
     while (j >= 0 && /\s/.test(raw[j])) j--;
-    return j >= 0 && BEFORE_NEWLINE.test(raw[j]);
+    return j >= 0 && BEFORE_NEWLINE.test(raw[j]) ? "hard" : null;
   }
-  if (before !== " " && before !== "\t") return false;
+  if (before !== " " && before !== "\t") return null;
   let j = i - 2;
   while (j >= 0 && (raw[j] === " " || raw[j] === "\t")) j--;
-  return j >= 1 && (EN_HARD + EN_SOFT).includes(raw[j]) && BEFORE_EN.test(raw[j - 1]);
+  if (j < 1) return null;
+  const punct = raw[j];
+  const isEnHard = EN_HARD.includes(punct);
+  if (!isEnHard && !EN_SOFT.includes(punct)) return null;
+  // Keep ":" between digits unsplit so Chinese ratios like "16: 9" stay intact.
+  const beforeEn =
+    preserveLatin && !(punct === ":" && /\d/.test(raw[j - 1]) && /\d/.test(raw[i]))
+      ? BEFORE_EN_LATIN
+      : BEFORE_EN;
+  return beforeEn.test(raw[j - 1]) ? (isEnHard ? "hard" : "soft") : null;
 }
 
-function lastFreezePoint(raw: string): number {
+function firstHardFreezePoint(raw: string): number {
+  for (let i = 1; i < raw.length; i++) {
+    if (!RESUMES.test(raw[i])) continue;
+    if (freezeKindAt(raw, i, true) !== "hard") continue;
+    if (marksOpen(raw.slice(0, i))) continue;
+    if (!spaceSettled(raw.slice(0, i), raw[i])) continue;
+    return i;
+  }
+  return 0;
+}
+
+function lastFreezePoint(raw: string, preserveLatin = false): number {
   for (let i = raw.length - 1; i >= 1; i--) {
     if (!RESUMES.test(raw[i])) continue;
-    if (!freezesAt(raw, i)) continue;
+    if (freezeKindAt(raw, i, preserveLatin) === null) continue;
     if (marksOpen(raw.slice(0, i))) continue;
     if (!spaceSettled(raw.slice(0, i), raw[i])) continue;
     return i;
@@ -210,17 +238,31 @@ export interface SpeechSplitter {
   end(): SpokenSentence[];
 }
 
-export function createSpeechSplitter(): SpeechSplitter {
+export interface SpeechSplitterOptions {
+  /**
+   * Skip Chinese number/unit/punctuation normalization for frozen fragments
+   * with no Han character, so English sentences keep ASCII digits and symbols
+   * even in mixed-language replies.
+   */
+  preserveLatin?: boolean;
+}
+
+export function createSpeechSplitter(options?: SpeechSplitterOptions): SpeechSplitter {
   // Raw text past the last freeze point, and normalized text past the last
   // sentence handed out.
   let raw = "";
   let normalized = "";
   let started = false;
+  const preserveLatin = Boolean(options?.preserveLatin);
 
   function freeze(upTo: number): void {
     const fragment = raw.slice(0, upTo);
     const next = upTo < raw.length ? raw[upTo] : undefined;
     raw = raw.slice(upTo);
+    if (preserveLatin && !HAN_SCRIPT_RE.test(fragment)) {
+      normalized += stripCitationsAndMarkdown(fragment).replace(/[^\S\n]+/g, " ");
+      return;
+    }
     normalized += normalizeFragment(fragment, next);
   }
 
@@ -234,7 +276,16 @@ export function createSpeechSplitter(): SpeechSplitter {
   return {
     push(chunk: string): SpokenSentence[] {
       raw += chunk;
-      const at = lastFreezePoint(raw);
+      if (preserveLatin) {
+        // Freeze hard sentence boundaries left-to-right so each sentence gets
+        // its own Han check when multiple sentences arrive in one chunk.
+        let hard = firstHardFreezePoint(raw);
+        while (hard > 0) {
+          freeze(hard);
+          hard = firstHardFreezePoint(raw);
+        }
+      }
+      const at = lastFreezePoint(raw, preserveLatin);
       if (at > 0) freeze(at);
       return drain(false);
     },

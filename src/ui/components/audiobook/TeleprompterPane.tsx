@@ -26,6 +26,7 @@ export interface TeleprompterPaneProps {
   qaOpen?: boolean;
   qaTurns?: AudiobookQaTurn[];
   qaBusy?: boolean;
+  qaSpeaking?: boolean;
   micActive?: boolean;
   voiceTranscript?: string | null;
   onSeekSentence: (actIndex: number, sentenceIndex: number) => void;
@@ -186,6 +187,7 @@ export function TeleprompterPane({
   qaOpen = false,
   qaTurns = [],
   qaBusy = false,
+  qaSpeaking = false,
   micActive = false,
   voiceTranscript,
   onSeekSentence,
@@ -240,7 +242,7 @@ export function TeleprompterPane({
       return;
     }
     scrollToAnchor(false);
-  }, [actIndex, activeSentenceIndex, qaOpen, qaTurns.length, scrollToAnchor]);
+  }, [actIndex, activeSentenceIndex, qaOpen, qaTurns, scrollToAnchor]);
 
   const blocks = useMemo(
     () =>
@@ -480,7 +482,7 @@ export function TeleprompterPane({
                       ) : (
                         <InlineQaConversation
                           turns={qaTurns}
-                          busy={qaBusy}
+                          busy={qaBusy && !qaSpeaking}
                           label={tr("audiobook.qaInlineTitle", "随时插话")}
                         />
                       )}
@@ -552,12 +554,19 @@ export function TeleprompterPane({
               <span className="truncate font-medium text-foreground">
                 {voiceTranscript
                   ? `正在听：“${voiceTranscript}”`
-                  : micActive
-                    ? tr(
-                        "audiobook.qaVoiceListeningHeader",
-                        "正在听你追问 · 说「OK，我懂了」原地继续讲",
-                      )
-                    : tr("audiobook.qaDrawerHeader", "插话提问 · 已暂停")}
+                  : qaSpeaking
+                    ? micActive
+                      ? tr(
+                          "audiobook.qaVoiceSpeakingHeader",
+                          "Lumen 正在语音回答 · 随时开口可打断",
+                        )
+                      : tr("audiobook.qaSpeakingHeader", "Lumen 正在语音回答")
+                    : micActive
+                      ? tr(
+                          "audiobook.qaVoiceListeningHeader",
+                          "正在听你追问 · 说「OK，我懂了」原地继续讲",
+                        )
+                      : tr("audiobook.qaDrawerHeader", "插话提问 · 已暂停")}
               </span>
             </div>
 

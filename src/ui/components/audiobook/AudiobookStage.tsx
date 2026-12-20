@@ -33,6 +33,7 @@ export function AudiobookStage({
   qaOpen,
   qaTurns,
   qaBusy,
+  qaSpeaking,
   generating,
   error,
   voiceTranscript,
@@ -289,6 +290,7 @@ export function AudiobookStage({
             qaOpen={qaOpen}
             qaTurns={qaTurns}
             qaBusy={qaBusy}
+            qaSpeaking={qaSpeaking}
             micActive={micActive}
             voiceTranscript={voiceTranscript}
             onSeekSentence={onSeekSentence}

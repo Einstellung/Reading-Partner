@@ -7,6 +7,8 @@ import {
   buildAudiobookTools,
   classifyAudiobookUtterance,
   createDefaultSpeakSentence,
+  createNativeSpeechStream,
+  createSentenceSpeechStream,
   loadAudiobookLecture,
   startAudiobookGeneration,
   summarizeQaForPin,
@@ -16,6 +18,7 @@ import {
   type AudiobookPlayerSnapshot,
   type AudiobookQaTurn,
   type AudiobookQuestionInput,
+  type SpeechStream,
 } from "../../../reading/audiobook";
 import {
   hasNativeSpeech,
@@ -63,6 +66,7 @@ const closedController: AudiobookController = {
     qaOpen: false,
     qaTurns: [],
     qaBusy: false,
+    qaSpeaking: false,
     generating: false,
     error: null,
     voiceTranscript: null,
@@ -91,8 +95,16 @@ const closedController: AudiobookController = {
 interface QaSession {
   anchor: Pick<AudiobookQuestionInput, "lecture" | "act" | "card" | "sentence">;
   turns: AudiobookQaTurn[];
+  draftTurns?: AudiobookQaTurn[];
   answer?: AbortController;
+  speech?: SpeechStream;
+  speechHasContent?: boolean;
+  wantSpeech?: boolean;
   pin?: AbortController;
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
 }
 
 function ready(act: AudiobookLecture["acts"][number] | undefined): boolean {
@@ -144,13 +156,14 @@ function startBookSession(
   publish: (controller: AudiobookController) => void,
 ): () => void {
   const useLong = hasPlayheadLongSpeech() && import.meta.env?.VITE_DEMO !== "1";
+  const fallbackSpeakSentence = useLong ? null : createDefaultSpeakSentence();
   const player = new AudiobookPlayer(
     useLong
       ? {
           useLongSpeech: true,
           canRemoteControl: () => canControl() && !qa,
         }
-      : { speakSentence: createDefaultSpeakSentence() },
+      : { speakSentence: fallbackSpeakSentence! },
   );
   let disposed = false;
   let open = false;
@@ -166,14 +179,47 @@ function startBookSession(
   let qa: QaSession | undefined;
   let generation: { abort: AbortController; focus?: string; loaded: boolean } | undefined;
   let radioLease: VoiceLease | null = null;
+  let pendingLease: Promise<boolean> | null = null;
   let leaseToken = 0;
   const pendingStars = new Map<string, { count: number; persisted?: boolean }>();
 
+  function wantsAudioOutput(): boolean {
+    return wantsPlayback(player.getSnapshot()) || Boolean(qa?.speech || qa?.wantSpeech);
+  }
+
+  function isQaSpeaking(): boolean {
+    return Boolean(qa?.speech && qa.speechHasContent);
+  }
+
+  function syncCallNarrating(): void {
+    setCallNarrating(!disposed && open && (player.getSnapshot().isNarrating || isQaSpeaking()));
+  }
+
+  function stopQaSpeech(): void {
+    if (!qa) return;
+    const active = qa.speech;
+    const changed = Boolean(active || qa.wantSpeech || qa.speechHasContent);
+    qa.speech = undefined;
+    qa.speechHasContent = false;
+    qa.wantSpeech = false;
+    active?.abort();
+    if (changed) {
+      syncCallNarrating();
+      emit();
+    }
+  }
+
   function releasePlaybackLease(): void {
     leaseToken += 1;
+    pendingLease = null;
     const held = radioLease;
     radioLease = null;
     void held?.release();
+  }
+
+  function otherOwnerHoldsChannel(): boolean {
+    const holder = voiceArbiter.current();
+    return Boolean(holder && holder.owner !== "radio");
   }
 
   function duplexDesired(): boolean {
@@ -195,8 +241,12 @@ function startBookSession(
       emit();
     },
     onBargeIn: () => {
-      if (!disposed && wantsPlayback(player.getSnapshot())) {
+      if (disposed) return;
+      if (wantsPlayback(player.getSnapshot())) {
         player.pause();
+      }
+      if (qa?.speech || qa?.wantSpeech) {
+        stopQaSpeech();
       }
     },
     onUtterance: (text) => {
@@ -212,42 +262,62 @@ function startBookSession(
     },
   });
 
-  function syncPlaybackLease(): void {
-    if (disposed || duplexInput.isRunning()) return;
-    if (wantsPlayback(player.getSnapshot())) {
-      if (!radioLease?.active) {
-        const token = ++leaseToken;
-        void voiceArbiter
-          .acquire({
-            owner: "radio",
-            mode: "playback",
-            onPreempt: () => {
-              radioLease = null;
-              leaseToken += 1;
-              if (!disposed) player.pause();
-            },
-          })
-          .then((acquired) => {
-            if (
-              disposed ||
-              token !== leaseToken ||
-              !wantsPlayback(player.getSnapshot()) ||
-              duplexInput.isRunning()
-            ) {
-              void acquired?.release();
-              return;
-            }
-            if (!acquired) {
-              player.pause();
-              reportError(new Error("Audio channel is busy."));
-              return;
-            }
-            radioLease = acquired;
-          });
-      }
-    } else {
+  function acquirePlaybackLease(options: { silentIfBusy?: boolean } = {}): Promise<boolean> {
+    if (disposed || duplexInput.isRunning()) return Promise.resolve(true);
+    if (!wantsAudioOutput()) {
       releasePlaybackLease();
+      return Promise.resolve(false);
     }
+    if (radioLease?.active) return Promise.resolve(true);
+    if (otherOwnerHoldsChannel()) {
+      player.pause();
+      stopQaSpeech();
+      return Promise.resolve(false);
+    }
+    if (pendingLease) return pendingLease;
+    const token = ++leaseToken;
+    const promise = voiceArbiter
+      .acquire({
+        owner: "radio",
+        mode: "playback",
+        onPreempt: () => {
+          radioLease = null;
+          pendingLease = null;
+          leaseToken += 1;
+          if (!disposed) {
+            player.pause();
+            stopQaSpeech();
+          }
+        },
+      })
+      .then((acquired) => {
+        if (token === leaseToken) pendingLease = null;
+        if (
+          disposed ||
+          token !== leaseToken ||
+          !wantsAudioOutput() ||
+          duplexInput.isRunning()
+        ) {
+          void acquired?.release();
+          return false;
+        }
+        if (!acquired) {
+          player.pause();
+          stopQaSpeech();
+          if (!options.silentIfBusy && !otherOwnerHoldsChannel()) {
+            reportError(new Error("Audio channel is busy."));
+          }
+          return false;
+        }
+        radioLease = acquired;
+        return true;
+      });
+    pendingLease = promise;
+    return promise;
+  }
+
+  function syncPlaybackLease(): void {
+    void acquirePlaybackLease();
   }
 
   function syncChannelState(): void {
@@ -309,8 +379,9 @@ function startBookSession(
         playhead: snapshot.playhead,
         micActive,
         qaOpen: Boolean(qa),
-        qaTurns: qa?.turns ?? [],
+        qaTurns: qa?.draftTurns ?? qa?.turns ?? [],
         qaBusy: Boolean(qa?.answer || qa?.pin),
+        qaSpeaking: isQaSpeaking(),
         generating:
           Boolean(generation) &&
           (!generation?.loaded || Boolean(lecture?.acts.some((act) => act.status === "generating"))),
@@ -333,7 +404,9 @@ function startBookSession(
     const previous = qa;
     qa = undefined;
     previous?.answer?.abort();
+    previous?.speech?.abort();
     previous?.pin?.abort();
+    syncCallNarrating();
   }
 
   function onClose(): void {
@@ -521,23 +594,192 @@ function startBookSession(
       return;
     }
     const exchange = qa;
-    if (!exchange || exchange.answer || exchange.pin) return;
+    if (!exchange || exchange.pin) return;
+    const session: QaSession = exchange;
+
+    const previousAnswer = session.answer;
+    const previousSpeech = session.speech;
+    session.answer = undefined;
+    session.speech = undefined;
+    session.speechHasContent = false;
+    session.wantSpeech = false;
+    session.draftTurns = undefined;
+    previousAnswer?.abort();
+    previousSpeech?.abort();
+
     const answer = new AbortController();
-    exchange.answer = answer;
+    const rate = player.getSnapshot().rate;
+    session.answer = answer;
+    session.wantSpeech = true;
+
+    const speechRef: { current: SpeechStream | null } = { current: null };
+    let pendingChunks: string[] = [];
+    let hasSpeechText = false;
+    let speechClosed = false;
+    let speechAllowed: boolean | null =
+      duplexInput.isRunning() || Boolean(radioLease?.active) ? true : null;
+
+    function startSpeechStream(): SpeechStream {
+      const stream: SpeechStream =
+        hasNativeSpeech() && import.meta.env?.VITE_DEMO !== "1"
+          ? createNativeSpeechStream({
+              rate,
+              onSettled: (error) => {
+                if (qa !== session || session.speech !== stream) return;
+                session.speech = undefined;
+                session.speechHasContent = false;
+                session.wantSpeech = false;
+                if (error && !isAbortError(error)) {
+                  reportError(error);
+                }
+                syncCallNarrating();
+                emit();
+              },
+            })
+          : createSentenceSpeechStream(fallbackSpeakSentence ?? createDefaultSpeakSentence(), { rate });
+      session.speech = stream;
+      session.speechHasContent = true;
+      return stream;
+    }
+
+    function finalizeSpeech(stream: SpeechStream): void {
+      void stream
+        .finish()
+        .catch((error) => {
+          if (!isAbortError(error) && qa === session && session.speech === stream) {
+            reportError(error);
+          }
+        })
+        .finally(() => {
+          if (qa === session && session.speech === stream) {
+            session.speech = undefined;
+            session.speechHasContent = false;
+            session.wantSpeech = false;
+            syncCallNarrating();
+            emit();
+          }
+        });
+    }
+
+    function abortIfCurrent(stream: SpeechStream): void {
+      if (session.speech === stream) {
+        session.speech = undefined;
+        stream.abort();
+      }
+    }
+
+    function pushSpeech(chunk: string): void {
+      if (qa !== session || !session.wantSpeech || speechAllowed === false) return;
+      if (chunk.trim().length > 0) hasSpeechText = true;
+      if (!hasSpeechText) return;
+      if (speechAllowed === null) {
+        pendingChunks.push(chunk);
+        return;
+      }
+      if (!speechRef.current) {
+        speechRef.current = startSpeechStream();
+      }
+      const stream = speechRef.current;
+      if (session.speech === stream) stream.push(chunk);
+    }
+
+    const leaseReady =
+      speechAllowed === null
+        ? acquirePlaybackLease({ silentIfBusy: true }).then((ok) => {
+            if (qa !== session || session.answer !== answer || !session.wantSpeech) {
+              pendingChunks = [];
+              return false;
+            }
+            if (!ok) {
+              speechAllowed = false;
+              pendingChunks = [];
+              session.wantSpeech = false;
+              syncCallNarrating();
+              emit();
+              return false;
+            }
+            speechAllowed = true;
+            if (pendingChunks.length > 0 && hasSpeechText && !speechRef.current) {
+              const stream = startSpeechStream();
+              speechRef.current = stream;
+              for (const chunk of pendingChunks) {
+                if (session.speech === stream) stream.push(chunk);
+              }
+              pendingChunks = [];
+              if (speechClosed && session.speech === stream) {
+                finalizeSpeech(stream);
+              }
+              syncCallNarrating();
+              emit();
+            } else {
+              pendingChunks = [];
+            }
+            return true;
+          })
+        : null;
+
+    syncCallNarrating();
     emit();
+
+    const askedAt = Date.now();
+    const baseTurns = session.turns;
+    let streamedText = "";
+    let streamedAny = false;
     try {
       const result = await askAudiobookQuestion({
-        ...exchange.anchor,
-        question,
-        turns: exchange.turns,
+        ...session.anchor,
+        question: trimmed,
+        turns: baseTurns,
         signal: answer.signal,
+        onDelta: (delta) => {
+          if (qa !== session || session.answer !== answer || answer.signal.aborted) return;
+          streamedAny = true;
+          streamedText += delta;
+          session.draftTurns = [
+            ...baseTurns,
+            { role: "user", text: trimmed, createdAt: askedAt },
+            { role: "ai", text: streamedText, createdAt: askedAt },
+          ];
+          pushSpeech(delta);
+          syncCallNarrating();
+          emit();
+        },
       });
-      if (qa === exchange && exchange.answer === answer) exchange.turns = result.turns;
+      if (qa !== session || session.answer !== answer) {
+        speechRef.current?.abort();
+        return;
+      }
+      if (!streamedAny && result.answer.trim()) {
+        pushSpeech(result.answer);
+      }
+      if (leaseReady && hasSpeechText) {
+        await leaseReady;
+        if (qa !== session || session.answer !== answer) {
+          speechRef.current?.abort();
+          return;
+        }
+      }
+      speechClosed = true;
+      session.draftTurns = undefined;
+      session.turns = result.turns;
+      session.answer = undefined;
+      const stream = speechRef.current;
+      if (stream && session.speech === stream) {
+        finalizeSpeech(stream);
+      } else {
+        session.wantSpeech = false;
+      }
+      syncCallNarrating();
+      emit();
     } catch (error) {
-      if (qa === exchange && exchange.answer === answer) reportError(error);
-    } finally {
-      if (qa === exchange && exchange.answer === answer) {
-        exchange.answer = undefined;
+      if (qa === session && session.answer === answer) {
+        session.draftTurns = undefined;
+        session.answer = undefined;
+        session.wantSpeech = false;
+        session.speechHasContent = false;
+        if (speechRef.current) abortIfCurrent(speechRef.current);
+        if (!isAbortError(error)) reportError(error);
+        syncCallNarrating();
         emit();
       }
     }
@@ -547,8 +789,15 @@ function startBookSession(
     const exchange = qa;
     if (!exchange || exchange.pin) return;
     const answer = exchange.answer;
+    const speech = exchange.speech;
     exchange.answer = undefined;
+    exchange.speech = undefined;
+    exchange.speechHasContent = false;
+    exchange.wantSpeech = false;
+    exchange.draftTurns = undefined;
     answer?.abort();
+    speech?.abort();
+    syncCallNarrating();
     const question = exchange.turns.find(({ role }) => role === "user")?.text;
     try {
       if (question) {
@@ -578,6 +827,7 @@ function startBookSession(
       if (qa === exchange) {
         qa = undefined;
         player.resumeAfterQa();
+        syncCallNarrating();
         emit();
       }
     }
@@ -634,6 +884,7 @@ function startBookSession(
         return;
       }
       case "repeat": {
+        if (qa) cancelQa();
         const { cursor } = player.getSnapshot();
         player.seekToSentence(cursor.actIndex, cursor.sentenceIndex);
         player.play();
@@ -759,7 +1010,7 @@ function startBookSession(
         if (open) reportError(error);
       });
     }
-    setCallNarrating(open && snapshot.isNarrating);
+    syncCallNarrating();
     if (snapshot.error && snapshot.error !== before.error &&
         !(generation && snapshot.lecture?.acts[cursor.actIndex]?.status === "error")) {
       reportError(snapshot.error);

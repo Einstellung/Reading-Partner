@@ -221,6 +221,10 @@ export function callModel(
 					chars += t.length;
 					opts.onProgress(chars);
 				};
+				const onDelta = (t: string) => {
+					bump(t);
+					opts.onDelta?.(t);
+				};
 				void streamChat({
 					providerId: model.providerId,
 					modelId: model.modelId,
@@ -236,7 +240,7 @@ export function callModel(
 					sessionId: newRunId(),
 					reasoning: model.reasoning,
 					spend: observer?.spend ?? { caller: CALLER_FOR[purpose] },
-					onDelta: bump,
+					onDelta,
 					onThinking: bump,
 					onResponse: observer?.onResponse,
 					onDone: (text, assistant) => {

@@ -415,7 +415,7 @@ export class AudiobookPlayer {
   }
 
   private pauseInternal(hardStop: boolean): void {
-    if (this.disposed || this.snapshot.status === "paused") return;
+    if (this.disposed || (!hardStop && this.snapshot.status === "paused")) return;
     this.cancelSpeech();
     if (this.longSpeech) {
       void this.longSpeech.pause(hardStop ? { hardStop: true } : undefined);
