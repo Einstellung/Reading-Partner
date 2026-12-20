@@ -170,7 +170,12 @@ export async function deliverBookBell(
 ): Promise<TurnDeliveryOutcome | null> {
   const { origin } = input;
   if (origin.place !== "book") return null;
-  const durable = await deps.durable();
+  let durable: ReadingDurable | undefined;
+  try {
+    durable = await deps.durable();
+  } catch (e) {
+    return { status: "failed", reason: e instanceof Error ? e.message : String(e) };
+  }
   if (!durable) return { status: "failed", reason: "the turn runtime has not started" };
   const book: BookOrigin = { ...origin, home: origin.bookId };
   const { threadId, bookId, home } = book;

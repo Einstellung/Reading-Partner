@@ -313,3 +313,42 @@ test("prepare: a refusal is not sent, and a turn not ending on the reader's line
   expect(ok.kind === "turn" && ok.request.origin).toEqual({ place: COACH_PLACE, id: "o1" });
   expect(assembled.get(coach.key)!.history).toEqual(coach.before);
 });
+
+test("place session surfaces a rejected durable open without freezing and recovers on retry", async () => {
+  const coach = CASES[0]!;
+  const { durable, assembled } = await rig(coach, ["Recovered reply."]);
+  let failOnce = true;
+  let screen: CallRow[] = [EARLIER, LINE];
+  const streamingEvents: boolean[] = [];
+  const s = createPlaceSession({
+    durable: () =>
+      failOnce
+        ? ((failOnce = false), Promise.reject(new Error("the turn runtime could not start (database is locked)")))
+        : Promise.resolve(durable),
+    key: coach.key,
+    surface: "talk",
+    assemble: () => coach.prepare(assembled, built([...coach.before, { role: "user", text: LINE.text }]), LINE.ts),
+    lastLine: () => LINE.ts,
+    draw: (after, rows) => {
+      screen = withPlaceTurnRows(screen, after, rows);
+    },
+    file: () => {},
+    streaming: (on) => streamingEvents.push(on),
+  });
+
+  s.ask();
+  await s.idle();
+  expect(s.running()).toBe(false);
+  expect(streamingEvents[streamingEvents.length - 1]).toBe(false);
+  expect(screen.some((row) => row.failed && row.text.includes("database is locked"))).toBe(true);
+
+  s.ask();
+  await s.idle();
+  expect(s.running()).toBe(false);
+  expect(screen.map((r) => [r.role, r.text])).toEqual([
+    ["ai", EARLIER.text],
+    ["user", LINE.text],
+    ["ai", "Recovered reply."],
+  ]);
+  await durable.runtime.close(ctx);
+});

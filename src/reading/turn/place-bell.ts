@@ -92,7 +92,12 @@ export async function deliverPlaceBell(
   place: PlaceBell,
   deps: PlaceBellDeps,
 ): Promise<TurnDeliveryOutcome | null> {
-  const durable = await deps.durable();
+  let durable: DeviceDurable | undefined;
+  try {
+    durable = await deps.durable();
+  } catch (e) {
+    return { status: "failed", reason: e instanceof Error ? e.message : String(e) };
+  }
   if (!durable) return { status: "failed", reason: "the turn runtime has not started" };
   const { runtime } = durable;
   const answered = (reply: string): TurnDeliveryOutcome => ({

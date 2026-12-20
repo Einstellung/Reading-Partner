@@ -115,7 +115,6 @@ export async function openReadingDurable(options: ReadingDurableOptions): Promis
   return { ...device, assembled };
 }
 
-let started: Promise<ReadingDurable> | undefined;
 const watchingProbes = new Set<(origin: BookOrigin) => boolean>();
 
 /**
@@ -128,29 +127,90 @@ export function setBookWatching(probe: (origin: BookOrigin) => boolean): () => v
   return () => watchingProbes.delete(probe);
 }
 
+type DurableLauncher = {
+  catalog: () => readonly AgentTool[];
+  places: () => Readonly<Record<string, PlaceFactory>>;
+};
+
+export interface ReadingDurableSlot {
+  start(
+    catalog: () => readonly AgentTool[],
+    places?: () => Readonly<Record<string, PlaceFactory>>,
+  ): Promise<ReadingDurable>;
+  get(): Promise<ReadingDurable> | undefined;
+}
+
+function runtimeStartError(error: unknown): Error {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : typeof error === "object" && error !== null && typeof (error as { message?: unknown }).message === "string"
+          ? (error as { message: string }).message
+          : String(error);
+  const detail = raw.trim();
+  const message = detail ? `the turn runtime could not start (${detail})` : "the turn runtime could not start";
+  return Object.assign(new Error(message), { cause: error });
+}
+
+export function createReadingDurableSlot(
+  open: (options: ReadingDurableOptions) => Promise<ReadingDurable> = openReadingDurable,
+): ReadingDurableSlot {
+  let started: Promise<ReadingDurable> | undefined;
+  let launcher: DurableLauncher | undefined;
+
+  const launch = (
+    catalog: () => readonly AgentTool[],
+    places: () => Readonly<Record<string, PlaceFactory>>,
+  ): Promise<ReadingDurable> => {
+    const pending = Promise.resolve()
+      .then(() =>
+        open({
+          catalog: catalog(),
+          places: places(),
+          watching: (origin) => [...watchingProbes].some((probe) => probe(origin)),
+          onReport: (error) => console.warn("durable runtime", error),
+        }),
+      )
+      .catch((error: unknown) => {
+        if (started === pending) started = undefined;
+        throw runtimeStartError(error);
+      });
+    started = pending;
+    return pending;
+  };
+
+  return {
+    start(catalog, places = () => ({})) {
+      launcher = { catalog, places };
+      return started ?? launch(catalog, places);
+    },
+    get() {
+      if (started) return started;
+      if (launcher) return launch(launcher.catalog, launcher.places);
+      return undefined;
+    },
+  };
+}
+
+const defaultSlot = createReadingDurableSlot();
+
 /**
  * Open the device's durable runtime once, at app start, with the places the
- * shell hands in beside the book's. Failures are logged; the next call tries again.
+ * shell hands in beside the book's. Failures are logged and wrapped; later calls
+ * to `readingDurable()` retry automatically.
  */
 export function startReadingDurable(
   catalog: () => readonly AgentTool[],
   places: () => Readonly<Record<string, PlaceFactory>> = () => ({}),
 ): Promise<ReadingDurable> {
   // Background passes (distillation, lesson prep, link take) run on this runtime too.
-  provideBackgroundHost(() => started?.then(deviceBackgroundHost));
-  started ??= openReadingDurable({
-    catalog: catalog(),
-    places: places(),
-    watching: (origin) => [...watchingProbes].some((probe) => probe(origin)),
-    onReport: (error) => console.warn("durable runtime", error),
-  }).catch((error: unknown) => {
-    started = undefined;
-    throw error;
-  });
-  return started;
+  provideBackgroundHost(() => defaultSlot.get()?.then(deviceBackgroundHost));
+  return defaultSlot.start(catalog, places);
 }
 
-/** The runtime once started, or undefined before startReadingDurable ran. */
+/** The runtime once started, retrying after a failed open, or undefined before startReadingDurable ran. */
 export function readingDurable(): Promise<ReadingDurable> | undefined {
-  return started;
+  return defaultSlot.get();
 }

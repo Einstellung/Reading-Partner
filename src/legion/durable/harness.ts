@@ -246,19 +246,30 @@ export async function openDurable(options: DurableOptions): Promise<DurableRunti
   const openGeneration = async (next: number) => {
     code = next;
     path = `${dir}/turns-${next}.sqlite`;
-    storage = await SqliteStorage.open(await options.host.open(path));
-    harness = await Harness.open(
-      storage,
-      { models: options.models, registry, settings, ...(options.onReport ? { onReport: options.onReport } : {}) },
-      BACKGROUND_CONTEXT,
-    );
+    const db = await options.host.open(path);
+    try {
+      storage = await SqliteStorage.open(db);
+      harness = await Harness.open(
+        storage,
+        { models: options.models, registry, settings, ...(options.onReport ? { onReport: options.onReport } : {}) },
+        BACKGROUND_CONTEXT,
+      );
+    } catch (error) {
+      await db.close().catch(() => {});
+      throw error;
+    }
   };
 
-  const codes = (await options.host.list(dir)).flatMap((name) => {
-    const match = GENERATION.exec(name);
-    return match ? [Number(match[1])] : [];
-  });
-  await openGeneration(codes.length > 0 ? Math.max(...codes) : now());
+  try {
+    const codes = (await options.host.list(dir)).flatMap((name) => {
+      const match = GENERATION.exec(name);
+      return match ? [Number(match[1])] : [];
+    });
+    await openGeneration(codes.length > 0 ? Math.max(...codes) : now());
+  } catch (error) {
+    offPrograms();
+    throw error;
+  }
 
   const find = async (key: string, origin: ThreadOrigin, context: Context): Promise<Conversation> => {
     const id = (await harness.snapshot(ConversationsDoc, context))?.threads[key];

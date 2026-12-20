@@ -10,12 +10,13 @@
 
 import { useEffect } from "react";
 import type { Shell } from "../../../platform/app/shell";
+import { observeAppLifecycle } from "../../../platform/app/lifecycle";
 import { loadSettings, type Settings } from "../../../platform/app/settings";
 import { firstSyncPassSettled, initSync, markSyncEdge, TICK_MS } from "../../../platform/sync";
 import { registerPullRoute } from "../../../platform/sync/pull-routes";
 import { doorPlace, openDoorTurn, startBellWatch } from "../../../soul";
 import { removeOldSessions } from "../../../legion/durable/harness";
-import { startReadingDurable } from "../../../reading/turn/durable-runtime";
+import { readingDurable, startReadingDurable } from "../../../reading/turn/durable-runtime";
 import { COACH_PLACE, coachPlace } from "../../../reading/rehearsal";
 import { RETELL_PLACE, retellPlace } from "../../../reading/retell";
 import { appToolCatalog } from "./durable-catalog";
@@ -129,6 +130,12 @@ export function useBackgroundServices({
       [COACH_PLACE]: coachPlace(),
       [RETELL_PLACE]: retellPlace(),
     })).catch((e: unknown) => console.warn("the durable runtime could not be opened", e));
+    return observeAppLifecycle(window, {
+      onForeground: () => {
+        void readingDurable()?.catch((e: unknown) => console.warn("the durable runtime could not be opened", e));
+      },
+      onBackground: () => {},
+    });
   }, []);
 
   // Where the app is, for the turns that are streaming (legion/durable/stall.ts).

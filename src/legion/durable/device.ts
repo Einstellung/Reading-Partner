@@ -244,8 +244,14 @@ export async function openDeviceDurable(options: DeviceDurableOptions): Promise<
     now,
     ...(options.onReport ? { onReport: options.onReport } : {}),
   });
-  const recovered = await recoverBeforeResume(runtime, BACKGROUND_CONTEXT);
-  await fileWithdrawnSteers(runtime, recovered, places, threads, now, BACKGROUND_CONTEXT);
+  let recovered: Recovered[];
+  try {
+    recovered = await recoverBeforeResume(runtime, BACKGROUND_CONTEXT);
+    await fileWithdrawnSteers(runtime, recovered, places, threads, now, BACKGROUND_CONTEXT);
+  } catch (error) {
+    await runtime.close(BACKGROUND_CONTEXT).catch(() => {});
+    throw error;
+  }
   return {
     runtime,
     recovered,

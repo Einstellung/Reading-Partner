@@ -13,7 +13,14 @@ import { join } from "node:path";
 import type { AgentTool } from "../../../src/legion/durable/contract";
 import { startTurn } from "../../../src/legion/durable/turn";
 import { bookThreadKey, bookThreadOrigin, type BookOrigin } from "../../../src/reading/turn/durable-book";
-import { landWithdrawnSteers, openReadingDurable, type SettledEvent } from "../../../src/reading/turn/durable-runtime";
+import {
+  createReadingDurableSlot,
+  landWithdrawnSteers,
+  openReadingDurable,
+  type ReadingDurable,
+  type SettledEvent,
+} from "../../../src/reading/turn/durable-runtime";
+import { deliverPlaceBell } from "../../../src/reading/turn/place-bell";
 import { appToolCatalog } from "../../../src/ui/components/common/durable-catalog";
 import { testHost } from "../../legion/durable/support/runtime";
 import { fakeThreads } from "./support/durable-threads";
@@ -133,4 +140,75 @@ test("the catalog holds every tool once, the research sub-agent with its real de
   expect(catalog.find((t) => t.name === "research_literature")?.description.length).toBeGreaterThan(20);
   expect(names).toContain("read_pages");
   expect(names).toContain("observation_search");
+});
+
+test("reading durable slot wraps failures, deduplicates retries, and recovers", async () => {
+  const slot = createReadingDurableSlot(async () => {
+    throw "database is locked";
+  });
+  expect(slot.get()).toBeUndefined();
+
+  const first = slot.start(() => []);
+  await expect(first).rejects.toThrow("the turn runtime could not start (database is locked)");
+
+  let attempts = 0;
+  let release!: (value: ReadingDurable) => void;
+  const fake = {} as ReadingDurable;
+  const recovering = createReadingDurableSlot(async () => {
+    attempts += 1;
+    if (attempts === 1) throw "database is locked";
+    return new Promise<ReadingDurable>((resolve) => {
+      release = resolve;
+    });
+  });
+
+  await expect(recovering.start(() => [])).rejects.toThrow("the turn runtime could not start (database is locked)");
+  const retryA = recovering.get()!;
+  const retryB = recovering.get()!;
+  expect(retryA).toBe(retryB);
+  await Promise.resolve();
+  expect(attempts).toBe(2);
+  release(fake);
+  expect(await retryA).toBe(fake);
+  expect(attempts).toBe(2);
+
+  let catalogCalls = 0;
+  const syncThrow = createReadingDurableSlot(async () => fake);
+  await expect(
+    syncThrow.start(() => {
+      catalogCalls += 1;
+      if (catalogCalls === 1) throw new Error("catalog boom");
+      return [];
+    }),
+  ).rejects.toThrow("the turn runtime could not start (catalog boom)");
+  expect(await syncThrow.get()).toBe(fake);
+  expect(catalogCalls).toBe(2);
+});
+
+test("deliverPlaceBell reports a failed outcome when the runtime rejects", async () => {
+  const outcome = await deliverPlaceBell(
+    {
+      origin: { place: "door", date: "2026-12-20" },
+      settings: {} as never,
+      bell: "bell",
+      bellId: "bell-1",
+    },
+    {
+      key: "door:2026-12-20:d1",
+      origin: { place: "door", date: "2026-12-20", threadId: "d1" },
+      address: { key: "conversation-2026-12-20", threadId: "d1" },
+      assemble: async () => null,
+      watching: () => false,
+    },
+    {
+      durable: () => Promise.reject(new Error("the turn runtime could not start (database is locked)")),
+      threads: fakeThreads([]).threads,
+      session: () => undefined,
+      now: Date.now,
+    },
+  );
+  expect(outcome).toEqual({
+    status: "failed",
+    reason: "the turn runtime could not start (database is locked)",
+  });
 });

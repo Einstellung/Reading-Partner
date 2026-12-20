@@ -395,7 +395,14 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
       finish(turn, attempt, undefined, { kind: "failed", rows: [], message: "the turn runtime has not started" });
       return false;
     }
-    const runtime = await durable;
+    let runtime: DeviceDurable;
+    try {
+      runtime = await durable;
+    } catch (e) {
+      if (turn.settled || turn.controller.signal.aborted) return false;
+      finish(turn, attempt, undefined, { kind: "failed", rows: [], message: e instanceof Error ? e.message : String(e) });
+      return false;
+    }
     if (turn.settled || turn.controller.signal.aborted) return false;
     const request = { ...assembled.request, describe: catalogDescribe(assembled.request.tools), ...deps.stall };
     turn.again = (onRows) => drivePlaceTurn(runtime, request, onRows);
@@ -413,8 +420,8 @@ export function createPlaceSession(deps: PlaceSessionDeps): PlaceSession {
     const turn = open(after);
     const ended = new Promise<BookTurnEnd>((resolve, reject) => (turn.bell = { resolve, reject }));
     turn.begun = holdStarting(deps.key);
-    const durable = deps.durable();
     follow(turn, 0, undefined, async (onRows) => {
+      const durable = deps.durable();
       if (!durable) throw new Error("the turn runtime has not started");
       return drivePlaceTurn(await durable, { ...request, ...deps.stall }, onRows);
     });

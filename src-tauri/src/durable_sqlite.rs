@@ -17,16 +17,22 @@ use rusqlite::fallible_iterator::FallibleIterator;
 use rusqlite::{params_from_iter, Batch, Connection};
 use serde_json::{Map, Number, Value as Json};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
+struct OpenConnection {
+    path: PathBuf,
+    conn: Arc<Mutex<Connection>>,
+}
+
 /// Open connections by the handle `durable_sqlite_open` returned.
 #[derive(Default)]
 pub struct DurableSqliteState {
     next: AtomicU32,
-    connections: Mutex<HashMap<u32, Arc<Mutex<Connection>>>>,
+    connections: Mutex<HashMap<u32, OpenConnection>>,
 }
 
 const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
@@ -87,7 +93,7 @@ fn connection(state: &DurableSqliteState, handle: u32) -> Result<Arc<Mutex<Conne
         .lock()
         .map_err(|_| "connection table poisoned".to_string())?
         .get(&handle)
-        .cloned()
+        .map(|open| open.conn.clone())
         .ok_or_else(|| format!("no open database {handle}"))
 }
 
@@ -120,20 +126,36 @@ fn query(conn: &Connection, sql: &str, params: Vec<Value>, limit: Option<usize>)
     Ok(out)
 }
 
-/// Open (creating it and its directory) the database at an AppData-relative
-/// path, in WAL mode with `synchronous = NORMAL`.
-#[tauri::command]
-pub async fn durable_sqlite_open(
-    app: AppHandle,
-    state: State<'_, DurableSqliteState>,
-    path: String,
-) -> Result<u32, String> {
-    let root = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let file = crate::atomic_fs::safe_join(&root, &path)?;
+/// Release any stale handles already open for `file` before opening a fresh
+/// connection. When a mobile WebView process is killed and reloaded inside the
+/// same native process, an orphaned handle left inside `BEGIN IMMEDIATE` would
+/// otherwise hold SQLite's write lock indefinitely.
+fn open_connection(state: &DurableSqliteState, file: &Path) -> Result<u32, String> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let conn = Connection::open(&file).map_err(sql_error)?;
+    let stale: Vec<Arc<Mutex<Connection>>> = {
+        let mut table = state
+            .connections
+            .lock()
+            .map_err(|_| "connection table poisoned".to_string())?;
+        let stale_handles: Vec<u32> = table
+            .iter()
+            .filter(|(_, open)| open.path == file)
+            .map(|(handle, _)| *handle)
+            .collect();
+        stale_handles
+            .into_iter()
+            .filter_map(|handle| table.remove(&handle).map(|open| open.conn))
+            .collect()
+    };
+    for shared in stale {
+        if let Ok(conn) = shared.lock() {
+            let _ = conn.execute_batch("ROLLBACK");
+        }
+        drop(shared);
+    }
+    let conn = Connection::open(file).map_err(sql_error)?;
     conn.busy_timeout(Duration::from_millis(5000)).map_err(sql_error)?;
     conn.set_prepared_statement_cache_capacity(128);
     conn.query_row("PRAGMA journal_mode = WAL", [], |row| row.get::<_, String>(0))
@@ -144,8 +166,27 @@ pub async fn durable_sqlite_open(
         .connections
         .lock()
         .map_err(|_| "connection table poisoned".to_string())?
-        .insert(handle, Arc::new(Mutex::new(conn)));
+        .insert(
+            handle,
+            OpenConnection {
+                path: file.to_path_buf(),
+                conn: Arc::new(Mutex::new(conn)),
+            },
+        );
     Ok(handle)
+}
+
+/// Open (creating it and its directory) the database at an AppData-relative
+/// path, in WAL mode with `synchronous = NORMAL`.
+#[tauri::command]
+pub async fn durable_sqlite_open(
+    app: AppHandle,
+    state: State<'_, DurableSqliteState>,
+    path: String,
+) -> Result<u32, String> {
+    let root = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let file = crate::atomic_fs::safe_join(&root, &path)?;
+    open_connection(&state, &file)
 }
 
 /// SQL text without bindings, possibly several statements; rows are discarded.
@@ -229,8 +270,8 @@ pub async fn durable_sqlite_close(state: State<'_, DurableSqliteState>, handle: 
         .lock()
         .map_err(|_| "connection table poisoned".to_string())?
         .remove(&handle);
-    let Some(shared) = removed else { return Ok(()) };
-    let conn = shared.lock().map_err(|_| "connection poisoned".to_string())?;
+    let Some(removed) = removed else { return Ok(()) };
+    let conn = removed.conn.lock().map_err(|_| "connection poisoned".to_string())?;
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
         .map_err(sql_error)?;
     Ok(())
@@ -292,5 +333,44 @@ mod tests {
             serde_json::to_string(&rows).unwrap(),
             r#"[{"b":{"$blob":[1,2,255]},"i":{"$bigint":"9007199254740993"},"r":1.5,"s":"x"},{"b":null,"i":7,"r":null,"s":null}]"#
         );
+    }
+
+    #[test]
+    fn reopening_same_path_releases_abandoned_transaction_lock() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let file = std::env::temp_dir().join(format!("rp-durable-reopen-{}-{stamp}.sqlite", std::process::id()));
+        let state = DurableSqliteState::default();
+
+        let h1 = open_connection(&state, &file).unwrap();
+        with_connection(&state, h1, |conn| {
+            conn.execute_batch("CREATE TABLE items (name TEXT NOT NULL)")?;
+            conn.execute_batch("BEGIN IMMEDIATE; INSERT INTO items (name) VALUES ('abandoned');")?;
+            Ok(())
+        })
+        .unwrap();
+
+        let h2 = open_connection(&state, &file).unwrap();
+        assert_ne!(h1, h2);
+        assert!(connection(&state, h1).is_err());
+
+        let names: Vec<String> = with_connection(&state, h2, |conn| {
+            conn.execute_batch("BEGIN IMMEDIATE; INSERT INTO items (name) VALUES ('committed'); COMMIT;")?;
+            let mut stmt = conn.prepare("SELECT name FROM items")?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(rows)
+        })
+        .unwrap();
+        assert_eq!(names, vec!["committed".to_string()]);
+
+        state.connections.lock().unwrap().clear();
+        for suffix in ["", "-wal", "-shm"] {
+            let mut target = file.clone().into_os_string();
+            target.push(suffix);
+            let _ = std::fs::remove_file(target);
+        }
     }
 }

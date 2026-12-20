@@ -198,3 +198,15 @@ test("a failed bell turn says so, so the bell stays queued", async () => {
   expect(turns.has("t1")).toBe(false);
   await close(durable);
 });
+
+test("a rejecting durable runtime reports a failed bell outcome instead of throwing", async () => {
+  const { durable, deps, turns } = await setup([]);
+  deps.durable = () => Promise.reject(new Error("the turn runtime could not start (database is locked)"));
+  const outcome = await deliverBookBell(input, deps);
+  expect(outcome).toEqual({
+    status: "failed",
+    reason: "the turn runtime could not start (database is locked)",
+  });
+  expect(turns.has("t1")).toBe(false);
+  await close(durable);
+});
