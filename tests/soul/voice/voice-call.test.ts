@@ -29,7 +29,7 @@ import type { TurnActivity } from "../../../src/ai/turn-view/activity";
 
 // Three sentences as the splitter cuts them (a fullwidth comma is a boundary),
 // so two go out mid-stream and the last waits for the model to finish.
-const S0 = "好的，";
+const S0 = "好的，今天先看最重要的这一部分，";
 const S1 = "今天有三条要闻，第一条是这个。";
 const S2 = "第二条明天再说。";
 const REPLY = S0 + S1 + S2;

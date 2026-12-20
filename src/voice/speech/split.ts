@@ -75,9 +75,10 @@ function boundaryAt(cps: string[], from: number, i: number): "hard" | "soft" | n
 // "OpenAI，" does not become a sentence of its own. Top of the 8-12 band in
 // docs/33.
 const SOFT_MIN = 12;
-// The first sentence of a turn cuts at the first soft boundary it sees, which is
-// what puts the first audio out soonest.
-const SOFT_MIN_FIRST = 1;
+// Ultra-short 1–5 char opening clauses trigger EOS and cross-lingual onset
+// drift in on-device autoregressive TTS (MOSS-TTS-Nano), so the first sentence
+// uses the same 12-code-point soft boundary guard as subsequent sentences.
+const SOFT_MIN_FIRST = 12;
 
 function isHard(c: string): boolean {
   return c === "\n" || HARD.includes(c);

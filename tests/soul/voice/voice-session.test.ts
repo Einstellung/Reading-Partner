@@ -245,12 +245,10 @@ test("a turn runs from the user's silence to the last sentence spoken", async ()
     "plugin:voice|speak_begin",
     "plugin:voice|speak_push",
     "plugin:voice|speak_push",
-    "plugin:voice|speak_push",
     "plugin:voice|speak_close",
   ]);
   expect(h.calls.filter((c) => c.args?.text).map((c) => c.args?.text)).toEqual([
-    "好的，",
-    "今天有三条要闻，第一条是这个。",
+    "好的，今天有三条要闻，第一条是这个。",
     "第二条明天再说。",
   ]);
   expect(h.session.snapshot().phase).toBe("speaking");
@@ -263,23 +261,28 @@ test("a turn runs from the user's silence to the last sentence spoken", async ()
   ]);
 });
 
-test("the first sentence of a turn is cut at the first soft boundary", async () => {
+test("the first sentence of a turn holds short commas and cuts once long enough", async () => {
   const h = new Harness();
   await h.open();
   await h.userSaid(1, "今天有什么");
 
-  // The comma is a freeze point of its own: the first sentence goes out on the
-  // character after it, without waiting for the full stop.
+  // Short opening commas are skipped to avoid ultra-short AR TTS onset drift.
   await h.delta(1, "好的，今");
-  expect(h.of("speak-push")).toEqual([{ type: "speak-push", turn: 1, text: "好的，" }]);
+  expect(h.of("speak-push")).toEqual([]);
+
+  // Once past SOFT_MIN_FIRST, the next soft boundary releases the first sentence.
+  await h.delta(1, "天先看最重要的第一条，再");
+  expect(h.of("speak-push")).toEqual([
+    { type: "speak-push", turn: 1, text: "好的，今天先看最重要的第一条，" },
+  ]);
 
   // The full stop still waits for the character after it.
-  await h.delta(1, "天有三条要闻。");
+  await h.delta(1, "看剩下的内容。");
   expect(h.of("speak-push")).toHaveLength(1);
   await h.delta(1, "第");
   expect(h.of("speak-push")).toEqual([
-    { type: "speak-push", turn: 1, text: "好的，" },
-    { type: "speak-push", turn: 1, text: "今天有三条要闻。" },
+    { type: "speak-push", turn: 1, text: "好的，今天先看最重要的第一条，" },
+    { type: "speak-push", turn: 1, text: "再看剩下的内容。" },
   ]);
   expect(h.session.snapshot().phase).toBe("speaking");
 });
@@ -344,8 +347,7 @@ test("a resume puts the volume back and undoes nothing", async () => {
   await h.stream(1, "还有第三条。");
   await h.done(1);
   expect(h.calls.filter((c) => c.args?.text).map((c) => c.args?.text)).toEqual([
-    "好的，",
-    "今天有三条要闻，第一条是这个。",
+    "好的，今天有三条要闻，第一条是这个。",
     "第二条明天再说。",
     "还有第三条。",
   ]);

@@ -42,10 +42,13 @@ test("a soft boundary cuts only once the sentence is long enough", () => {
   ]);
 });
 
-test("the first sentence of a turn goes at the first soft boundary", () => {
-  expect(texts(splitSentences("好的，今天有三条要闻，第一条是这个。"))).toEqual([
-    "好的，",
-    "今天有三条要闻，第一条是这个。",
+test("the first sentence of a turn skips short soft boundaries until long enough", () => {
+  expect(texts(splitSentences("好的，今天有三条要闻，第一条是这个，说完了。"))).toEqual([
+    "好的，今天有三条要闻，第一条是这个，",
+    "说完了。",
+  ]);
+  expect(texts(splitSentences("好的，今天有三条要闻。"))).toEqual([
+    "好的，今天有三条要闻。",
   ]);
 });
 
@@ -59,15 +62,15 @@ test("chars counts the code points handed to TTS", () => {
 
 test("no boundary lands inside a date, a URL, a number or an abbreviation", () => {
   expect(texts(splitForSpeech("生成于 2026-08-12，见 https://www.jiqizhixin.com/x ，作者是 Smith et al.。"))).toEqual([
-    "生成于二〇二六年八月十二日，",
+    "生成于二零二六年八月十二日，",
     "见 jiqizhixin 链接，",
     "作者是 Smith 等人。",
   ]);
   // The ASCII period survives normalization, on purpose, and is not a boundary.
   expect(texts(splitForSpeech("总部在 U.S. 的 Inc. 公司。"))).toEqual(["总部在 U.S. 的 Inc. 公司。"]);
   expect(texts(splitForSpeech("显存 80GB，带宽 2TB/s，价格 ¥12,000。"))).toEqual([
-    "显存八十 G B，",
-    "带宽二 T B 每秒，价格一万两千元。",
+    "显存八十 G B，带宽二 T B 每秒，",
+    "价格一万两千元。",
   ]);
 });
 
@@ -83,22 +86,26 @@ function stream(chunks: string[]): SpokenSentence[] {
 
 test("a sentence goes out on the chunk that finishes it, not at the end", () => {
   const splitter = createSpeechSplitter();
-  expect(texts(splitter.push("首先，今天有三条。第二"))).toEqual(["首先，", "今天有三条。"]);
+  expect(texts(splitter.push("首先，今天有三条。第二"))).toEqual(["首先，今天有三条。"]);
   expect(texts(splitter.push("条还没"))).toEqual([]);
   expect(texts(splitter.end())).toEqual(["第二条还没"]);
 });
 
-test("the first sentence goes out at its first comma, before any full stop", () => {
+test("the first sentence holds past a short opening comma until long enough", () => {
   const splitter = createSpeechSplitter();
-  expect(texts(splitter.push("好的，我"))).toEqual(["好的，"]);
-  expect(texts(splitter.push("们先看第一条"))).toEqual([]);
+  expect(texts(splitter.push("好的，我"))).toEqual([]);
+  expect(texts(splitter.push("们先看今天最重要的第一条，再"))).toEqual([
+    "好的，我们先看今天最重要的第一条，",
+  ]);
 });
 
-test("an English reply goes out at its first comma and at each sentence end", () => {
+test("an English reply holds past a short opening comma and goes out at each sentence end", () => {
   const splitter = createSpeechSplitter();
   // normalize turns , ! ? ; : into their full-width forms on the way in.
-  expect(texts(splitter.push("Sure, let"))).toEqual(["Sure，"]);
-  expect(texts(splitter.push(" me check that for you. The"))).toEqual(["let me check that for you."]);
+  expect(texts(splitter.push("Sure, let"))).toEqual([]);
+  expect(texts(splitter.push(" me check that for you. The"))).toEqual([
+    "Sure，let me check that for you.",
+  ]);
   expect(texts(splitter.push(" answer is yes! Any"))).toEqual(["The answer is yes！"]);
   expect(texts(splitter.end())).toEqual(["Any"]);
 });
@@ -128,7 +135,7 @@ test("end flushes a text that has no boundary at all", () => {
 test("a rewrite that spans a chunk break still happens", () => {
   // The date, the URL and the abbreviation each arrive in pieces.
   expect(texts(stream(["生成于 2026-0", "8-12，见 https://ji", "qizhixin.com/x ，作者是 Smith et a", "l.。"]))).toEqual([
-    "生成于二〇二六年八月十二日，",
+    "生成于二零二六年八月十二日，",
     "见 jiqizhixin 链接，",
     "作者是 Smith 等人。",
   ]);

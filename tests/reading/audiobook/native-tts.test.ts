@@ -76,7 +76,7 @@ function fakeBridge(options: {
 
 test("prepareTextForSpeech strips citations and markdown, normalizes Chinese, and keeps English ASCII", () => {
   expect(prepareTextForSpeech("这是**2026年**的 12% 增长 [p.42]。")).toBe(
-    "这是二〇二六年的百分之十二增长。",
+    "这是二零二六年的百分之十二增长。",
   );
   expect(
     prepareTextForSpeech(

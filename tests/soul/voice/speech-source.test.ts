@@ -41,7 +41,7 @@ test("what is spoken and what is kept differ, and both are right", () => {
   const said = stream([...text]);
   expect(said.map((s) => s.text)).toEqual([
     "英伟达涨了百分之三点五；",
-    "分析师说这是二〇二六年以来最大的一次。",
+    "分析师说这是二零二六年以来最大的一次。",
   ]);
   expect(sources(text)).toEqual([
     "英伟达涨了 3.5%；",
@@ -158,9 +158,9 @@ test("random chunking gives the same spans", () => {
 test("cutting after a sentence gives a prefix of the raw text", () => {
   const text = "好的，今天有三条要闻，第一条是这个，说完了。";
   const said = stream([...text]);
-  expect(text.slice(0, said[0].source.end)).toBe("好的，");
-  expect(text.slice(0, said[1].source.end)).toBe("好的，今天有三条要闻，第一条是这个，");
-  expect(text.slice(0, said[2].source.end)).toBe(text);
+  expect(said).toHaveLength(2);
+  expect(text.slice(0, said[0].source.end)).toBe("好的，今天有三条要闻，第一条是这个，");
+  expect(text.slice(0, said[1].source.end)).toBe(text);
 });
 
 // --- clauses that start where a line does not ---------------------------------

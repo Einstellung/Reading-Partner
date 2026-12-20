@@ -28,8 +28,9 @@ import {
 // --- numbers --------------------------------------------------------------
 
 const HAN_DIGITS = "零一二三四五六七八九";
-// Years use 〇, not 零: "二〇二六年", never "二零二六年".
-const YEAR_DIGITS = "〇一二三四五六七八九";
+// Years use 零, not 〇 (U+3007): MOSS-TTS-Nano's SentencePiece vocabulary lacks
+// U+3007 and falls back to raw UTF-8 bytes, whereas 二零 is a native token.
+const YEAR_DIGITS = "零一二三四五六七八九";
 const HAN_UNITS = ["", "十", "百", "千"];
 const GROUP_MARKS = ["", "万", "亿", "万亿"];
 

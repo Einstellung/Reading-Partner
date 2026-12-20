@@ -9,13 +9,13 @@ import { chineseInteger, normalizeForSpeech } from "../../../src/voice/speech/no
 // --- the five readings docs/33 names --------------------------------------
 
 test("a date is read as a Chinese date", () => {
-  expect(normalizeForSpeech("2026-08-09")).toBe("二〇二六年八月九日");
-  expect(normalizeForSpeech("2026/08/09")).toBe("二〇二六年八月九日");
-  expect(normalizeForSpeech("生成于 2026-08-12。")).toBe("生成于二〇二六年八月十二日。");
+  expect(normalizeForSpeech("2026-08-09")).toBe("二零二六年八月九日");
+  expect(normalizeForSpeech("2026/08/09")).toBe("二零二六年八月九日");
+  expect(normalizeForSpeech("生成于 2026-08-12。")).toBe("生成于二零二六年八月十二日。");
 });
 
 test("a year-month with no day keeps the month", () => {
-  expect(normalizeForSpeech("2026-08")).toBe("二〇二六年八月");
+  expect(normalizeForSpeech("2026-08")).toBe("二零二六年八月");
 });
 
 test("a version number is spelled and then read", () => {
@@ -46,9 +46,9 @@ test("a URL becomes its domain body, never its path", () => {
 });
 
 test("a year is read digit by digit and a count by its places", () => {
-  expect(normalizeForSpeech("2021 年 3 月")).toBe("二〇二一年三月");
+  expect(normalizeForSpeech("2021 年 3 月")).toBe("二零二一年三月");
   expect(normalizeForSpeech("过去 37 年")).toBe("过去三十七年");
-  expect(normalizeForSpeech("ICML 2026 paper")).toBe("I C M L 二〇二六 paper");
+  expect(normalizeForSpeech("ICML 2026 paper")).toBe("I C M L 二零二六 paper");
   // A measure word right after says it was a count, not a year.
   expect(normalizeForSpeech("2000 个任务")).toBe("两千个任务");
 });
@@ -147,7 +147,7 @@ test("a rank and an ordinal are said as ordinals", () => {
 });
 
 test("an arXiv id is read digit by digit", () => {
-  expect(normalizeForSpeech("arXiv:2408.12345")).toBe("archive 编号二四〇八点一二三四五");
+  expect(normalizeForSpeech("arXiv:2408.12345")).toBe("archive 编号二四零八点一二三四五");
 });
 
 test("a permille, a ratio and a clock time each get their own reading", () => {
@@ -202,7 +202,7 @@ test("normalization does not split sentences", () => {
 
 test("newlines survive, because the splitter uses them as hard boundaries", () => {
   expect(normalizeForSpeech("第一条 50%\n第二条 2026-08-09")).toBe(
-    "第一条百分之五十\n第二条二〇二六年八月九日",
+    "第一条百分之五十\n第二条二零二六年八月九日",
   );
 });
 
@@ -213,7 +213,7 @@ test("nothing readable as a digit survives a Chinese briefing line", () => {
   const out = normalizeForSpeech(line);
   expect(out).not.toMatch(/\d/);
   expect(out).toBe(
-    "美联储九月加息概率被 swaps 定价在约百分之五十，周三 C P I 是关键：核心 C P I 环比正百分之零点一，前值负百分之零点四，同比降至百分之二点四、二〇二一年三月以来最低。",
+    "美联储九月加息概率被 swaps 定价在约百分之五十，周三 C P I 是关键：核心 C P I 环比正百分之零点一，前值负百分之零点四，同比降至百分之二点四、二零二一年三月以来最低。",
   );
 });
 
