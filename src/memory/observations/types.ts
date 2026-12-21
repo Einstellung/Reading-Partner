@@ -169,6 +169,13 @@ export interface Observation {
   // Book-scoped key symbol/object/paper role anchors recorded during reading so
   // adjacent pages and threads reconnect seamlessly.
   conceptAnchors?: ConceptAnchor[];
+  // The stuck points (observation ids) this one records the reader getting
+  // past. Set only when it is created, on an understood-concept or can-explain
+  // backed by a line the reader said (tools.ts), and never edited: a stuck point
+  // is closed by a later observation pointing back at it, not by rewriting it,
+  // so closing one adds a file and changes none (open-stuck.ts). Absent on
+  // everything else.
+  resolves?: string[];
   // Frontmatter pairs this build has no field for, kept so it can write them
   // back out (files.ts). Opaque above the file format: nothing reads a value
   // here, and the store carries it through an update only because it spreads
@@ -217,6 +224,7 @@ export interface RetainInput {
   analogy?: string;
   analogyBoundary?: string;
   conceptAnchors?: ConceptAnchor[];
+  resolves?: string[];
 }
 
 // A correction patch; every field optional, anchors replace when given.

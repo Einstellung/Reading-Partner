@@ -381,6 +381,7 @@ export class ObservationFileStore {
       ...(input.conceptAnchors && input.conceptAnchors.length > 0
         ? { conceptAnchors: input.conceptAnchors }
         : {}),
+      ...(input.resolves && input.resolves.length > 0 ? { resolves: [...input.resolves] } : {}),
     };
     await this.fs.write(this.entryPath(entry.id), serializeObservation(entry));
     await this.rebuildIndex();
