@@ -31,6 +31,14 @@ interface Reservation {
   cancel(): void;
 }
 
+/** A waiting precheck lost its slot because the app went to the background. */
+export class VisualSlotUnavailable extends Error {
+  constructor() {
+    super("The app went to the background before a live frame slot was free.");
+    this.name = "VisualSlotUnavailable";
+  }
+}
+
 function scheduleGrace(unload: () => void) {
   const timer = setTimeout(unload, OFFSCREEN_UNLOAD_MS);
   return () => clearTimeout(timer);
@@ -164,7 +172,7 @@ export function createVisualBudget(schedule = scheduleGrace) {
         cancel() {
           waiting.delete(slot);
           signal?.removeEventListener("abort", slot.cancel);
-          reject(signal?.reason ?? new DOMException("Visual precheck was cancelled", "AbortError"));
+          reject(signal?.aborted ? signal.reason : new VisualSlotUnavailable());
           reconcile();
         },
       };

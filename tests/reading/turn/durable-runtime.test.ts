@@ -6,8 +6,8 @@
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText } from "@earendil-works/pi-ai/providers/faux";
-import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { expect, spyOn, test } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentTool } from "../../../src/legion/durable/contract";
@@ -22,7 +22,15 @@ import {
 } from "../../../src/reading/turn/durable-runtime";
 import { deliverPlaceBell } from "../../../src/reading/turn/place-bell";
 import { appToolCatalog } from "../../../src/ui/components/common/durable-catalog";
+import type { DurableHost } from "../../../src/legion/durable/harness";
+import {
+  durableSqliteSize,
+  openDurableSqlite,
+  removeDurableSqlite,
+  type HostCall,
+} from "../../../src/platform/app/durable-sqlite";
 import { testHost } from "../../legion/durable/support/runtime";
+import { bunSqliteHost } from "../../platform/app/durable-sqlite-host";
 import { fakeThreads } from "./support/durable-threads";
 
 const BOOK: BookOrigin = { place: "book", bookId: "b1", threadId: "t1", home: "b1" };
@@ -183,6 +191,114 @@ test("reading durable slot wraps failures, deduplicates retries, and recovers", 
   ).rejects.toThrow("the turn runtime could not start (catalog boom)");
   expect(await syncThrow.get()).toBe(fake);
   expect(catalogCalls).toBe(2);
+});
+
+test("a runtime whose Session failed is let go: the next get() opens a new one and the old one is closed", async () => {
+  let reports: ((report: unknown) => void)[] = [];
+  const closed: number[] = [];
+  const runtimes = [1, 2].map(
+    (n) => ({ runtime: { close: async () => void closed.push(n) } }) as unknown as ReadingDurable,
+  );
+  let opened = 0;
+  const slot = createReadingDurableSlot(async (options) => {
+    reports.push(options.onReport!);
+    return runtimes[opened++]!;
+  });
+  const first = await slot.start(() => []);
+  expect(first).toBe(runtimes[0]!);
+  // A faulted task or a throwing listener leaves the runtime in place.
+  reports[0]!({ kind: "task_faulted", error: new Error("a tool threw") });
+  expect(await slot.get()).toBe(first);
+  expect(opened).toBe(1);
+
+  reports[0]!({ kind: "storage_failed", error: new Error("database is locked") });
+  const second = await slot.get();
+  expect(second).toBe(runtimes[1]!);
+  expect(opened).toBe(2);
+  expect(closed).toEqual([1]);
+  // The dead runtime saying it again changes nothing.
+  reports[0]!({ kind: "storage_failed", error: new Error("database is locked") });
+  expect(await slot.get()).toBe(second);
+  reports = [];
+});
+
+test("a runtime whose storage failed mid-open is not handed out", async () => {
+  let opened = 0;
+  const fake = { runtime: { close: async () => {} } } as unknown as ReadingDurable;
+  const slot = createReadingDurableSlot(async (options) => {
+    opened += 1;
+    if (opened === 1) options.onReport!({ kind: "storage_failed", error: new Error("disk I/O error") });
+    return fake;
+  });
+  await expect(slot.start(() => [])).rejects.toThrow("the turn runtime could not start");
+  expect(await slot.get()).toBe(fake);
+  expect(opened).toBe(2);
+});
+
+/** The test host with a switch: broken, every statement fails the way a locked or vanished database does. */
+function breakableHost(root: string): { host: DurableHost; broken: { on: boolean } } {
+  const call = bunSqliteHost(root);
+  const broken = { on: false };
+  const guarded: HostCall = async (command, args) => {
+    if (broken.on && command !== "durable_sqlite_open" && command !== "durable_sqlite_close") {
+      throw new Error("database is locked");
+    }
+    return call(command, args);
+  };
+  return {
+    broken,
+    host: {
+      open: (path) => openDurableSqlite(path, guarded),
+      remove: (path) => removeDurableSqlite(path, guarded),
+      size: (path) => durableSqliteSize(path, guarded),
+      list: async (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : []),
+    },
+  };
+}
+
+test("after a storage failure kills the runtime's Session, the slot's next runtime answers the turn", async () => {
+  const { host, broken } = breakableHost(mkdtempSync(join(tmpdir(), "reading-durable-")));
+  const { threads, messages } = fakeThreads([{ role: "user", ts: 1000, text: "What moves the tides?" }]);
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const slot = createReadingDurableSlot((options) =>
+      openReadingDurable({
+        ...options,
+        host,
+        models: fauxModels(["The moon."]),
+        threads,
+        openDesk: async () => [lookup],
+        now: () => 1000,
+      }),
+    );
+    const request = {
+      key: bookThreadKey(BOOK),
+      origin: bookThreadOrigin(BOOK),
+      content: "What moves the tides?",
+      sections: { turn: "You are a reading partner." },
+      tools: ["lookup"],
+      model: { provider: "faux", modelId: "faux-1" },
+      excludeTs: 1000,
+    };
+    const first = await slot.start(() => [lookup]);
+    broken.on = true;
+    await expect(startTurn(first.runtime, request, ctx)).rejects.toThrow();
+    broken.on = false;
+    // The old runtime refuses everything from now on, as pi-durable says it will.
+    await expect(startTurn(first.runtime, request, ctx)).rejects.toThrow();
+
+    const second = await slot.get()!;
+    expect(second).not.toBe(first);
+    const turn = await startTurn(second.runtime, request, ctx);
+    expect((await turn.settled)?.landed).toBe(true);
+    expect(messages.map((m) => [m.role, m.text])).toEqual([
+      ["user", "What moves the tides?"],
+      ["ai", "The moon."],
+    ]);
+    await second.runtime.close(ctx);
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 test("deliverPlaceBell reports a failed outcome when the runtime rejects", async () => {

@@ -168,7 +168,7 @@ export function fakeBookTurns() {
       next = undefined;
       return { after, follow: async (onRows) => fake({} as Omit<BookTurnRequest, "onView">, onRows, where) };
     }),
-  ];
+  ] as const;
   return {
     turns,
     last: (): FakeBookTurn => turns[turns.length - 1]!,

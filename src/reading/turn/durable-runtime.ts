@@ -8,8 +8,9 @@
 // conversation is free again. Input meant for a busy conversation waits for it
 // rather than being queued in pi-durable as a follow-up.
 
-import type { Context } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai/models";
+import { SessionFailed } from "@earendil-works/pi-durable";
 import type { AgentTool } from "../../legion/durable/contract";
 import type { TurnLogSink } from "../../legion/durable/turn-log-sink";
 import { provideBackgroundHost } from "../../legion/durable/background";
@@ -154,6 +155,19 @@ function runtimeStartError(error: unknown): Error {
   return Object.assign(new Error(message), { cause: error });
 }
 
+/**
+ * Whether a runtime report says the Harness's Session failed. pi-durable fails
+ * the whole Session on a storage error in its own commits ("close and reopen
+ * it"): every later call throws `SessionFailed`, so the runtime is dead until a
+ * new one is opened. The Harness reports it once as `{ kind: "storage_failed" }`.
+ */
+export function sessionFailed(report: unknown): boolean {
+  if (report instanceof SessionFailed) return true;
+  if (typeof report !== "object" || report === null) return false;
+  const { kind, error } = report as { kind?: unknown; error?: unknown };
+  return kind === "storage_failed" || error instanceof SessionFailed;
+}
+
 export function createReadingDurableSlot(
   open: (options: ReadingDurableOptions) => Promise<ReadingDurable> = openReadingDurable,
 ): ReadingDurableSlot {
@@ -164,15 +178,30 @@ export function createReadingDurableSlot(
     catalog: () => readonly AgentTool[],
     places: () => Readonly<Record<string, PlaceFactory>>,
   ): Promise<ReadingDurable> => {
-    const pending = Promise.resolve()
+    let dead = false;
+    // A runtime whose Session failed is let go: the next `get()` opens a new
+    // one, and the old one is closed so its connection goes too. Turns already
+    // on it fail with `SessionFailed` and offer Retry, which lands on the new one.
+    const bury = (durable: ReadingDurable) => void durable.runtime.close(BACKGROUND_CONTEXT).catch(() => {});
+    const pending: Promise<ReadingDurable> = Promise.resolve()
       .then(() =>
         open({
           catalog: catalog(),
           places: places(),
           watching: (origin) => [...watchingProbes].some((probe) => probe(origin)),
-          onReport: (error) => console.warn("durable runtime", error),
+          onReport: (report) => {
+            console.warn("durable runtime", report);
+            if (dead || !sessionFailed(report)) return;
+            dead = true;
+            if (started === pending) started = undefined;
+            void pending.then(bury, () => {});
+          },
         }),
       )
+      .then((durable) => {
+        if (dead) throw new Error("its storage failed while it was opening");
+        return durable;
+      })
       .catch((error: unknown) => {
         if (started === pending) started = undefined;
         throw runtimeStartError(error);
@@ -199,7 +228,8 @@ const defaultSlot = createReadingDurableSlot();
 /**
  * Open the device's durable runtime once, at app start, with the places the
  * shell hands in beside the book's. Failures are logged and wrapped; later calls
- * to `readingDurable()` retry automatically.
+ * to `readingDurable()` retry automatically, as they do once a storage failure
+ * has failed the open runtime's Session.
  */
 export function startReadingDurable(
   catalog: () => readonly AgentTool[],
@@ -210,7 +240,10 @@ export function startReadingDurable(
   return defaultSlot.start(catalog, places);
 }
 
-/** The runtime once started, retrying after a failed open, or undefined before startReadingDurable ran. */
+/**
+ * The runtime once started, or undefined before startReadingDurable ran. A
+ * failed open, or a runtime whose Session failed since, is opened again here.
+ */
 export function readingDurable(): Promise<ReadingDurable> | undefined {
   return defaultSlot.get();
 }

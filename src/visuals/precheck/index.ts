@@ -2,6 +2,7 @@ import {
   PIXEL_RATIO_MAX, PRECHECK_BUDGET_MS, PRECHECK_THEMES, PRECHECK_WIDTHS,
   type Precheck, type PrecheckResult, type VisualColors, type VisualTheme, type VisualViewport,
 } from "../contract";
+import { VisualSlotUnavailable } from "../frame/budget";
 import { buildFrameDocument } from "../frame/document";
 import { checkMeasures, planProbe } from "./probe";
 import { decodeSnapshot, FrameFault, openPrecheckFrame } from "./session";
@@ -176,7 +177,9 @@ export function livePrecheck(options: LivePrecheckOptions = {}): Precheck {
       if (signal.aborted && signal.reason !== timeout) throw signal.reason;
       const cause = signal.aborted ? signal.reason : error;
       result.issues.push({
-        code: cause === timeout ? "timeout" : cause instanceof FrameFault ? cause.code : "runtime-error",
+        code: cause === timeout ? "timeout"
+          : cause instanceof VisualSlotUnavailable ? "host-unavailable"
+          : cause instanceof FrameFault ? cause.code : "runtime-error",
         message: cause instanceof Error ? cause.message : String(cause),
         line: cause instanceof FrameFault ? cause.line : undefined,
         viewport: current,

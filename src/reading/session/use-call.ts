@@ -73,9 +73,23 @@ import {
   type ReadingTurnContext,
   type TurnFailure,
 } from "../turn/turn";
+import { UNANSWERED_TEXT, unansweredLine } from "../turn/unanswered";
+import { applyRowChange } from "../../ai/turn-view/turn-rows";
+import { stallWatches } from "../../legion/durable/stall";
 
 // A ref the shell owns and this hook only reads.
 type HostRef<T> = { readonly current: T };
+
+/** What a turn that never got started says: assembled, opened and begun, nothing came back. */
+export const START_STALL_MESSAGE = "the turn did not start";
+
+// The start of a turn on the stall watch's clock (legion/durable/stall.ts):
+// nothing beats it, so it fires once the window passes, or once the app comes
+// back after a long absence with the start still not through.
+function watchStart(onStall: () => void): { stop(): void } {
+  const watch = stallWatches().watch({ onStall });
+  return { stop: () => watch.stop() };
+}
 
 // A line into a running durable turn. It stays among the entry's unsent lines
 // until a run takes it; one no run takes is filed when the turn ends.
@@ -155,6 +169,10 @@ export interface CallHost<M extends CallRow, I extends StagedImage> extends Call
   // Deleting a conversation takes its anchoring AI-pen mark with it, through the
   // shell's one deletion path so the file, the map and sync stay in agreement.
   removeMark(annotationId: string): void;
+  // The watch on a turn's start, from assembling it to its first view: fired,
+  // the turn is shown as failed with Retry instead of "Thinking" for good. The
+  // stall watch's window unless a test hands in its own.
+  startWatch?(onStall: () => void): { stop(): void };
 }
 
 // What a reader's line can carry besides its text.
@@ -612,6 +630,8 @@ export function useCall<M extends CallRow, I extends StagedImage>(
     // Rides the answering row on screen only: persisted, it would replay next
     // turn as if the model had written it.
     let notice = "";
+    // The watch on the turn's start (watchStart), from assembly to the first view.
+    let starting: { stop(): void } | undefined;
 
     // The turn's rows as the runtime last projected them, then the reader's
     // lines no run has taken yet. Mirrored on the registry entry, which goes
@@ -676,6 +696,7 @@ export function useCall<M extends CallRow, I extends StagedImage>(
     // How the turn ended, drawn and filed. A thread deleted meanwhile has no
     // entry left: nothing to show and nowhere to write.
     const finish = (end: BookTurnEnd) => {
+      starting?.stop();
       const live = liveTurns.settle(threadId, controller);
       if (!live) return;
       const unsent = live.unsent ?? [];
@@ -749,6 +770,8 @@ export function useCall<M extends CallRow, I extends StagedImage>(
     const onRows = (rows: CallRow[]) => draw(rows.map((row) => shapes.current.newRow(row)));
     // The turn's handle goes on the entry, and its ending is drawn when it comes.
     const follow = async (driven: DrivenBookTurn) => {
+      // Started: from here the turn's own stall watch has it.
+      starting?.stop();
       const live = liveTurns.get(threadId);
       if (live?.controller !== controller) {
         // Stopped, or the thread deleted, while the turn was starting.
@@ -775,50 +798,63 @@ export function useCall<M extends CallRow, I extends StagedImage>(
     void (async () => {
       // Checked above; a resumed turn needs none of them.
       if (!docId || !providerId || !modelId) return;
-      // Assemble the live reading context and topic-scoped tools (M6). The
-      // current book's extraction may still be running; await it so the AI can
-      // see the page. Thread images (stored as filenames) are read back too.
-      const currentFulltext = (await currentFulltextRef.current) ?? null;
-      const figures = (await currentFiguresRef.current)?.figures ?? [];
-      const supplements = supplementsRef.current;
-      const viewing = supplements.find((one) => one.hash === docId) ?? null;
-      const audiobook = shapes.current.audiobookRef?.current;
-      const turn = await buildReadingTurn({
-        bookId,
-        ...(audiobook ? { audiobook } : {}),
-        docId,
-        viewing: viewing ? { title: viewing.title } : null,
-        supplements,
-        threadId,
-        annotationId,
-        annotation: ann,
-        annotations: [...annsRef.current.values()],
-        fulltext: currentFulltext,
-        figures,
-        buffer: bufferRef.current,
-        context: ctxRef.current,
-        settings: s,
-        getPipeline: () => pipelineRef.current,
-        distillAnnotations,
-        onSupplement: () => shapes.current.onSupplement?.(),
-        onSupplementGone: (hash) => shapes.current.onSupplementGone?.(hash),
-        signal: controller.signal,
-      });
-      if (!turn || controller.signal.aborted) {
-        liveTurns.settle(threadId, controller); // stopped or deleted while reading history
-        return;
-      }
-      // The turn could not be assembled small enough to leave the model room to
-      // answer. Say so instead of sending it: an over-full request comes back one
-      // token long with a normal `done` and no error (docs/pitfall/65), which
-      // reads as a one-word reply. No Retry offered — the same inputs assemble
-      // the same call, so there is nothing for a second press to change.
-      if (turn.refusal) {
-        finish({ kind: "refused", rows: [], message: turn.refusal });
-        return;
-      }
-      notice = turn.notice;
       try {
+        // Assemble the live reading context and topic-scoped tools (M6). The
+        // current book's extraction may still be running; await it so the AI can
+        // see the page. Thread images (stored as filenames) are read back too.
+        const currentFulltext = (await currentFulltextRef.current) ?? null;
+        const figures = (await currentFiguresRef.current)?.figures ?? [];
+        // From here to the turn's first view nothing waits on the book: a start
+        // that never comes back (the runtime not opening, its storage stuck) is
+        // cut and shown as failed, and a turn that turns up after that is stopped
+        // (follow).
+        if (!controller.signal.aborted) {
+          starting = (shapes.current.startWatch ?? watchStart)(() => {
+            finish({ kind: "failed", rows: [], message: START_STALL_MESSAGE });
+            controller.abort();
+          });
+        }
+        const supplements = supplementsRef.current;
+        const viewing = supplements.find((one) => one.hash === docId) ?? null;
+        const audiobook = shapes.current.audiobookRef?.current;
+        const turn = await buildReadingTurn({
+          bookId,
+          ...(audiobook ? { audiobook } : {}),
+          docId,
+          viewing: viewing ? { title: viewing.title } : null,
+          supplements,
+          threadId,
+          annotationId,
+          annotation: ann,
+          annotations: [...annsRef.current.values()],
+          fulltext: currentFulltext,
+          figures,
+          buffer: bufferRef.current,
+          context: ctxRef.current,
+          settings: s,
+          getPipeline: () => pipelineRef.current,
+          distillAnnotations,
+          onSupplement: () => shapes.current.onSupplement?.(),
+          onSupplementGone: (hash) => shapes.current.onSupplementGone?.(hash),
+          signal: controller.signal,
+        });
+        if (!turn || controller.signal.aborted) {
+          // Stopped or deleted while reading history: nothing to show. A desk that
+          // opened into nothing with nobody stopping it is a failure like any other.
+          if (controller.signal.aborted) liveTurns.settle(threadId, controller);
+          else finish({ kind: "failed", rows: [], message: "the book could not be opened for the turn" });
+          return;
+        }
+        // The turn could not be assembled small enough to leave the model room to
+        // answer. Say so instead of sending it: an over-full request comes back one
+        // token long with a normal `done` and no error (docs/pitfall/65), which
+        // reads as a one-word reply. No Retry offered — the same inputs assemble
+        // the same call, so there is nothing for a second press to change.
+        if (turn.refusal) {
+          finish({ kind: "refused", rows: [], message: turn.refusal });
+          return;
+        }
+        notice = turn.notice;
         const durable = await readingDurable();
         if (controller.signal.aborted) return;
         if (!durable) throw new Error("the turn runtime has not started");
@@ -859,6 +895,10 @@ export function useCall<M extends CallRow, I extends StagedImage>(
         );
         await follow(driven);
       } catch (e) {
+        // Anything thrown on the way — the book's text or figures, the desk, the
+        // runtime, the turn's start — ends the turn as a failure with Retry. Left
+        // unhandled it would keep the placeholder spinning and swallow every
+        // later line on the thread as a queued steer.
         finish({ kind: "failed", rows: [], message: e instanceof Error ? e.message : String(e) });
       }
     })();
@@ -983,22 +1023,48 @@ export function useCall<M extends CallRow, I extends StagedImage>(
   // Stop and steering on it (docs/soul/87, "被杀之后"). Until the runtime has
   // said whether there is one, a line said on the thread waits (send).
   const lookingRef = useRef(new Map<string, Promise<void>>());
+  // The reader's last line on the open thread went unanswered and nothing is
+  // on its way to answer it: the failure row that said so lived on screen only
+  // (turn/unanswered.ts). It goes back, with Retry.
+  const offerRetryIfUnanswered = useCallback(
+    (threadId: string, home: string) => {
+      if (liveTurnsRef.current.has(threadId)) return;
+      const s = settingsRef.current;
+      if (!s.defaultProviderId || !s.defaultModelId) return;
+      const line = unansweredLine(getThread(home, threadId)?.messages ?? [], Date.now());
+      if (!line) return;
+      // As the rows after the line, so a second look puts no second row; the
+      // reducer drops both for a call that has moved to another thread.
+      const ts = line.ts + 1;
+      const failed = applyRowChange(shapes.current.newRow({ role: "ai", text: "", ts }), {
+        kind: "error",
+        text: `⚠️ ${UNANSWERED_TEXT}`,
+      });
+      dispatch({ type: "turn-rows", threadId, after: line.ts, rows: [failed] });
+      dispatch({ type: "row-changed", threadId, ts, change: { kind: "error", text: failed.text }, error: true });
+    },
+    [settingsRef],
+  );
   const joinInFlight = useCallback((threadId: string, annotationId: string, home: string) => {
     if (liveTurnsRef.current.has(threadId)) return;
     const pending = readingDurable();
-    if (!pending) return;
     const looking: Promise<void> = (async () => {
-      const resumed = await resumedBookTurn(await pending, { home, threadId });
-      if (resumed && !liveTurnsRef.current.has(threadId)) {
-        runTurnRef.current?.(threadId, annotationId, home, 0, resumed);
+      try {
+        const resumed = pending ? await resumedBookTurn(await pending, { home, threadId }) : undefined;
+        if (liveTurnsRef.current.has(threadId)) return;
+        if (resumed) {
+          runTurnRef.current?.(threadId, annotationId, home, 0, resumed);
+          return;
+        }
+      } catch (e) {
+        console.warn("could not look for a turn in flight", e);
       }
-    })()
-      .catch((e: unknown) => console.warn("could not look for a turn in flight", e))
-      .finally(() => {
-        if (lookingRef.current.get(threadId) === looking) lookingRef.current.delete(threadId);
-      });
+      offerRetryIfUnanswered(threadId, home);
+    })().finally(() => {
+      if (lookingRef.current.get(threadId) === looking) lookingRef.current.delete(threadId);
+    });
     lookingRef.current.set(threadId, looking);
-  }, []);
+  }, [offerRetryIfUnanswered]);
 
   const openThread = useCallback(
     (opening: OpeningCall<M>, stored: ThreadMessage[]) => {

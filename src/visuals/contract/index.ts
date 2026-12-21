@@ -123,6 +123,8 @@ export interface PrecheckIssue {
     | "runtime-error"
     | "mount-missing"
     | "timeout"
+    /** The app could not run the check (e.g. it went to the background). */
+    | "host-unavailable"
     | "empty-frame"
     | "non-finite"
     | "out-of-bounds"
