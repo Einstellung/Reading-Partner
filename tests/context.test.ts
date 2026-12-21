@@ -268,7 +268,43 @@ test("both entries diagnose before explaining and scope the first screen", () =>
     expect(out).toContain("(4) what concrete judgment would\n  confirm understanding");
     expect(out).toContain("Default the first screen to one core conclusion\n  plus one key relation");
     expect(out).toContain("keep full derivations and worked arithmetic expandable unless the\n  reader explicitly asks for them");
-    expect(out).toContain("state its boundary so it does not harden into an over-broad rule");
+    expect(out).not.toContain("state its boundary so it does not harden into an over-broad rule");
+  }
+});
+
+// 2026-12-20 replies: "what is a singular vector" got a v_i/u_i table first and
+// the reader asked for it again "in plain words"; nearly every reply opened with
+// "you've got the core" and closed on a "boundary:" paragraph, at 600-1100
+// characters for a voice-typed one-liner. Pin the rules that replace that.
+test("both entries answer term questions plain-first, without notation tables up front", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("- When they ask what a term or a passage means, open with one or two sentences\n  in everyday words");
+    expect(out).toContain("no\n  symbols, formulas or tables in that opening");
+    expect(out).toContain("tying each symbol back to the plain sentence and the page");
+    expect(out).toContain("Don't answer such a question with a table of symbols.");
+  }
+});
+
+test("both entries add a caveat only when an analogy could mislead, in one sentence", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("- Caveats only where needed.");
+    expect(out).toContain("say in one sentence,\n  inline, where it stops holding");
+    expect(out).toContain("no standing caveat or\n  \"boundary\" paragraph at the end");
+    // The memory-side boundary fields stay; they are not a reply section.
+    expect(out).toContain("The boundary fields on memory records are\n  bookkeeping for later turns and never call for one in the reply.");
+  }
+});
+
+test("both entries drop praise openers and keep short questions short", () => {
+  for (const bookLevel of [true, false]) {
+    const out = buildSystemPrompt({ ...base, bookLevel });
+    expect(out).toContain("- Don't open by praising them or grading their grasp");
+    expect(out).toContain("When they are right, confirm it in a few words and go straight to what needs\n  correcting or adding.");
+    expect(out).toContain("a short spoken question gets a short answer — one point in a few\n  sentences — unless they ask for more");
+    // Diagnostic-first teaching stays.
+    expect(out).toContain("- Diagnose before explaining.");
   }
 });
 

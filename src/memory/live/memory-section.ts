@@ -406,8 +406,9 @@ const PROFILE_HEADER = [
 const PROFILE_FOOTER = [
   "",
   "Pitch your explanations to these: match the depth to the background they state,",
-  "explain things the way they have asked to have them explained, and connect to an",
-  "interest only where it is actually relevant.",
+  "explain things the way they have asked to have them explained — on every answer,",
+  "without their asking again — and connect to an interest only where it is",
+  "actually relevant.",
 ];
 
 interface ProfileBlockOptions {
@@ -632,7 +633,10 @@ function continuityBlock(
   };
 
   if (analogies.length > 0) {
-    const head = "Working analogies (keep each boundary intact):";
+    // The boundary steers how the analogy is used; it is not text for the reply,
+    // which otherwise tends to grow a closing "boundary" paragraph.
+    const head =
+      "Working analogies (don't stretch one past its boundary; no need to restate it to the reader):";
     const first = `- ${analogies[0].analogy} | Boundary: ${analogies[0].boundary} (id ${analogies[0].observationId})`;
     if (canPush([...lines, head, first], head.length + first.length + 2)) {
       pushLine(head);

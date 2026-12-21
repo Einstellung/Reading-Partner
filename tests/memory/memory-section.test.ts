@@ -75,6 +75,16 @@ test("each statement carries its id, and the reader's own come before the conclu
   expect(out.indexOf("no diagrams")).toBeLessThan(out.indexOf("reads past the maths"));
 });
 
+// A stated way of explaining ("plain words first") held only on the turns where
+// the reader repeated it (2026-12-20); the footer says it holds on every answer.
+test("the profile footer applies a stated explaining preference without being asked again", () => {
+  const out = memorySection({
+    statements: [statement({ id: "s-said", text: "plain words first, no examples up front", author: "reader" })],
+    hasObservationTools: false,
+  });
+  expect(out).toContain("explain things the way they have asked to have them explained — on every answer,\nwithout their asking again");
+});
+
 test("superseded statements, concerns and empty text are not in the block", () => {
   const out = memorySection({
     statements: [
