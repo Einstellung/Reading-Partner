@@ -34,7 +34,9 @@ test("the model guide encodes the four modality boundaries and semantic self-che
   // 4. Semantic correctness guardrail + analogy boundary.
   expect(VISUAL_GUIDE).toContain("Semantic correctness self-check");
   expect(VISUAL_GUIDE).toContain("never label single-direction projected variance as total variance");
-  expect(VISUAL_GUIDE).toContain("state its boundary");
+  expect(VISUAL_GUIDE).toContain("label it as such in the frame");
+  expect(VISUAL_GUIDE).toContain("does not call for a caveat paragraph in the reply");
+  expect(VISUAL_GUIDE).not.toContain("state its boundary");
 });
 
 test("the gallery contains the two teaching visuals and a WebGL example", () => {

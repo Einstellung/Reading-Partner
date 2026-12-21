@@ -622,7 +622,10 @@ test("math symbols preserve case (U matrix vs u vector) and continuity is releva
     hasObservationTools: true,
   });
   expect(text).toContain("1D dual-ruler stick stretched 3x | Boundary: A⁻¹TA = T iff AT = TA");
-  expect(text).toContain("U — matrix of orthogonal eigenvectors");
+  // The boundary guides how the analogy is used; it is not a reply section.
+  expect(text).toContain(
+    "Working analogies (don't stretch one past its boundary; no need to restate it to the reader):",
+  );
   expect(text).toContain("u — single unit eigenvector");
   expect(text).not.toContain("Unrelated ch9 analogy");
   expect(text).not.toContain("Lagrangian");
