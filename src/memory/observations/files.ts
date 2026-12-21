@@ -90,6 +90,7 @@ const KNOWN_KEYS = new Set([
   "analogy",
   "analogy-boundary",
   "concept-anchors",
+  "resolves",
 ]);
 
 // Unknown pairs, sorted by key and appended after the known lines. Two
@@ -154,6 +155,7 @@ export function serializeObservation(entry: Observation): string {
     line("analogy", entry.analogy ? oneLine(entry.analogy) : ""),
     line("analogy-boundary", entry.analogyBoundary ? oneLine(entry.analogyBoundary) : ""),
     line("concept-anchors", serializeConceptAnchors(entry.conceptAnchors)),
+    line("resolves", (entry.resolves ?? []).join(", ")),
   ].filter((l): l is string => l !== null);
   lines.push(...extraLines(entry.extra));
   return `---\n${lines.join("\n")}\n---\n\n${entry.body.trim()}\n`;
@@ -187,6 +189,7 @@ export function parseObservation(text: string): Observation | null {
   const analogy = fields.get("analogy") ?? "";
   const analogyBoundary = fields.get("analogy-boundary") ?? "";
   const conceptAnchors = parseConceptAnchors(fields.get("concept-anchors") ?? "");
+  const resolves = splitList(fields.get("resolves") ?? "");
   // A key repeated in the file was already last-one-wins for the known fields
   // (Map.set), and stays that way here: the Map carries one entry per key, so a
   // duplicate unknown key comes back as one pair with the last value.
@@ -206,6 +209,7 @@ export function parseObservation(text: string): Observation | null {
     ...(analogy ? { analogy } : {}),
     ...(analogyBoundary ? { analogyBoundary } : {}),
     ...(conceptAnchors ? { conceptAnchors } : {}),
+    ...(resolves.length ? { resolves } : {}),
     body: text.slice(m[0].length).trim(),
     created: fields.get("created") ?? "",
     updated: fields.get("updated") ?? "",

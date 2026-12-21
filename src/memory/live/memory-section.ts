@@ -527,10 +527,11 @@ const OPEN_HEADER = [
 
 const OPEN_FOOTER = [
   "",
-  "Mastery closes ONLY on verified-transfer (applied on a new case), never on",
-  'explained-to-reader or reader-said-understood ("懂了" / formula parroting).',
-  "Record reader-recalled-one-relation as provisional with `unverified`, and check",
-  "where they are before re-explaining an open point.",
+  "A stuck point closes only on the reader's own words: a correct restatement",
+  "(reader-recalled-one-relation, gaps in `unverified`) or use on a new case",
+  "(verified-transfer), recorded with `resolves`. Never on explained-to-reader or",
+  'reader-said-understood ("懂了" / formula parroting). Check where they are',
+  "before re-explaining an open point.",
 ];
 
 // What this book has left open. Summaries only — bounded by `tokenBudget` so

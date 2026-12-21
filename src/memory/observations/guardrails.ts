@@ -13,6 +13,7 @@
 //   hard-blocking legitimate mathematical prose.
 
 import { oneLine } from "../../platform/std/text";
+import { recordsGraspedProgress } from "./open-stuck";
 import {
   isPaperAnchorField,
   PAPER_ANCHOR_FIELDS,
@@ -30,7 +31,11 @@ export type GuardrailIssueCode =
   | "missing-analogy-boundary"
   | "overbroad-generalization"
   | "quantity-conflation"
-  | "invalid-concept-anchor";
+  | "invalid-concept-anchor"
+  | "question-shaped-known"
+  | "unverified-paraphrase"
+  | "stuck-point-records-progress"
+  | "invalid-resolves";
 
 export type GuardrailSeverity = "error" | "warning";
 
@@ -217,6 +222,8 @@ export interface ObservationGuardrailInput {
   // Whether this write has verified reader (user) evidence backing a
   // `verified-transfer` claim (e.g., at least one cited user transcript line).
   hasReaderEvidence?: boolean;
+  // Stuck-point ids this observation says the reader got past (types.ts).
+  resolves?: readonly string[];
 }
 
 export function validateObservationWrite(input: ObservationGuardrailInput): GuardrailIssue[] {
@@ -292,6 +299,64 @@ export function validateObservationWrite(input: ObservationGuardrailInput): Guar
       message:
         'Mastery level "reader-recalled-one-relation" is provisional/partial progress and requires ' +
         "`unverified`: record what has not yet been tested (e.g., applying on a new 2D example).",
+    });
+  }
+
+  // Closing a stuck point: only on the reader's own words. An independent,
+  // correct paraphrase (reader-recalled-one-relation, gaps in `unverified`) or
+  // an application to a new case (verified-transfer), never the AI's
+  // explanation or a bare "懂了", and only with a line the reader said cited.
+  if ((input.resolves?.length ?? 0) > 0) {
+    if (input.type !== "understood-concept" && input.type !== "can-explain") {
+      issues.push({
+        code: "invalid-resolves",
+        severity: "error",
+        message:
+          "`resolves` closes a stuck point and goes only on an understood-concept or can-explain " +
+          "observation recording what the reader produced.",
+      });
+    } else if (
+      input.mastery !== "reader-recalled-one-relation" &&
+      input.mastery !== "verified-transfer"
+    ) {
+      issues.push({
+        code: "invalid-resolves",
+        severity: "error",
+        message:
+          "`resolves` needs mastery \"reader-recalled-one-relation\" (they restated it correctly " +
+          'in their own words, with `unverified`) or "verified-transfer" (they applied it to a new ' +
+          'case). Your explanation, or their saying "懂了", closes nothing: leave `resolves` out.',
+      });
+    }
+    if (input.hasReaderEvidence !== true) {
+      issues.push({
+        code: "invalid-resolves",
+        severity: "error",
+        message:
+          "`resolves` needs the reader's own line as evidence: cite the transcript line where " +
+          "they said it (messageIndices). Where there is no transcript to cite, record the " +
+          "progress naming the stuck point's id in the body and leave `resolves` out.",
+      });
+    }
+  }
+
+  // Progress is not a stuck point. "已抓住……迁移尚待验证" filed as one stays
+  // open forever and gets re-taught (open-stuck.ts reads the old ones as
+  // covered). Checked on create only: an existing entry is not refused an
+  // unrelated edit for how its summary was worded back then.
+  if (
+    input.type === "stuck-point" &&
+    input.previousType === undefined &&
+    recordsGraspedProgress(input.summary)
+  ) {
+    issues.push({
+      code: "stuck-point-records-progress",
+      severity: "error",
+      message:
+        "This summary records the reader getting it, so it is not a stuck point. Write an " +
+        'understood-concept with mastery "reader-recalled-one-relation" and what is still ' +
+        "untested in `unverified` (and the stuck point it answers in `resolves`, if there is " +
+        "one). A stuck point is what they are still confused by.",
     });
   }
 

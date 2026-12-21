@@ -14,6 +14,7 @@ import {
   type StatementStore,
 } from "../statements/store";
 import type { DaySpan } from "../statements/dates";
+import { repairOverturnedNegativeKnowns } from "../statements/repair";
 import { observationFs } from "./fs";
 
 // Unlike observationFs, a read that throws is not treated as a missing file.
@@ -43,3 +44,18 @@ export const addEvidence = store.addEvidence;
 export const addContradiction = store.addContradiction;
 export const supersede = store.supersede;
 export const markSuperseded = store.markSuperseded;
+
+/**
+ * Retire the standing negative knowns a later reader-written known contradicts
+ * (statements/repair.ts). Rides the memory round beside the dream, after the
+ * first sync pass, so it reads what the other devices already wrote. Writes
+ * nothing when there is nothing to retire. Never throws.
+ */
+export async function repairOverturnedKnownsNow(): Promise<number> {
+  try {
+    return (await repairOverturnedNegativeKnowns(store)).length;
+  } catch (e) {
+    console.warn("the known-statement repair was skipped", e);
+    return 0;
+  }
+}

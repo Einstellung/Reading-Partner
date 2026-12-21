@@ -4,6 +4,7 @@
 import { realTimers } from "../legion/durable/observable-run";
 import { stallWatches } from "../legion/durable/stall";
 import { runDreamIfOwed } from "../memory/dream/live";
+import { repairOverturnedKnownsNow } from "../memory/live/statements";
 import { sweepProseConflictsNow } from "../memory/adjudicate/live";
 import { observeAppExit, observeAppLifecycle } from "../platform/app/lifecycle";
 import { firstSyncPassSettled, markSyncEdge } from "../platform/sync";
@@ -21,7 +22,13 @@ export function startMemoryRound(): void {
     synced: firstSyncPassSettled,
     foreground: () => document.visibilityState === "visible",
     turnRunning: () => stallWatches().activity().live > 0,
-    dream: () => runDreamIfOwed(),
+    // The known-statement repair rides the same gate as the dream: after the
+    // first sync pass, in front, with no turn running. It writes only when a
+    // contradiction is on disk (memory/statements/repair.ts).
+    dream: async () => {
+      await repairOverturnedKnownsNow();
+      return runDreamIfOwed();
+    },
     sweep: () => sweepProseConflictsNow(),
     setTimer: realTimers.setTimer,
     onForeground: (cb) => {

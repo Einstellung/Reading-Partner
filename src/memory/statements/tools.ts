@@ -26,6 +26,11 @@ import {
   type MasteryEvidenceLevel,
 } from "../observations/types";
 import { anchorSpan } from "./dates";
+import {
+  isNegativeKnownText,
+  overturnedNegativeKnowns,
+  validateReaderKnownWrite,
+} from "./polarity";
 import type { StatementStore } from "./store";
 import { isStatementKind, STATEMENT_KINDS, type CreateStatementInput } from "./types";
 import { t } from "../../i18n";
@@ -34,9 +39,14 @@ import { t } from "../../i18n";
 export type ReaderMessage = Pick<AnchoredMessage, "id" | "ts" | "threadId"> & { role: "user" | "ai" };
 
 export interface StatementToolContext {
-  // Only the three operations this tool performs, so a caller can hand it a
-  // narrower object than the whole store and a test needs no file behind it.
-  store: Pick<StatementStore, "getStatement" | "createStatement" | "supersede">;
+  // Only the operations this tool performs, so a caller can hand it a narrower
+  // object than the whole store and a test needs no file behind it.
+  // listStatements and markSuperseded are for a positive known that retires
+  // the standing negative ones on the same term (polarity.ts).
+  store: Pick<
+    StatementStore,
+    "getStatement" | "createStatement" | "supersede" | "listStatements" | "markSuperseded"
+  >;
   // The message the reader sent this turn, already appended to the thread and so
   // already carrying its id (platform/app/threads.ts mints one in `append`).
   // Null where the turn is not answering anything the reader typed — a kickoff,
@@ -92,14 +102,20 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
       description:
         "Write down something the reader has just told you about themselves, in their own " +
         "words. Call it when they say how they want to be taught (\"stop drawing diagrams\", " +
-        "\"give me an example first\"), what they have understood or are still stuck on, or " +
-        "what they are keeping an eye on at the moment. A question asking what a term means " +
-        "counts as them saying they do not know it: answer it, then write a known statement. " +
+        "\"give me an example first\"), what background they have or lack (\"I already know " +
+        "RL\", \"I never studied statistics\"), or what they are keeping an eye on at the moment. " +
+        "A question is not a statement about themselves: when they ask what a term means or " +
+        "what a passage says, answer it and write nothing here; if they turn out to be stuck " +
+        "on it, that is an observation. " +
         "Only what they said: your own conclusions about this reader are observations and " +
         "go through observation_update, never through here. " +
         "Keep their wording — this is their claim about themselves, not your summary of it. " +
         "When what they now say overturns something already written down, pass that " +
-        "statement's id as `supersedes`; the old one is kept, not deleted. " +
+        "statement's id as `supersedes`; the old one is kept, not deleted. A known that shows " +
+        "they now understand something a standing known says they do not supersedes that one " +
+        "automatically. Understanding shown on the spot (they put it back in their own words) " +
+        "is provisional: such a known needs `unverified` (what is still untested, e.g. using it " +
+        "on a new case) and/or `boundary`. " +
         'Never mark a concept mastered merely because they said "懂了"/"got it" or parroted a ' +
         "formula; pair conceptual/analogy claims with `boundary` and keep local/projected vs " +
         "global/total quantities distinct. " +
@@ -111,9 +127,9 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
             `One of: ${KIND_LIST}. "profile" is how they read and how to teach them — the ` +
             `way they want things explained. "known" is one thing they understand or do not, ` +
             `one per statement ("Familiar with reinforcement learning", "Not familiar with ` +
-            `symbolic regression"): write one when they ask what a term means (they do not ` +
-            `know it) or say they already know it. "concern" is one thing they are watching ` +
-            `at the moment; it is about now, not about who they are.`,
+            `symbolic regression"), as they state it about themselves; never written for a ` +
+            `question they asked or a page they found hard. "concern" is one thing they are ` +
+            `watching at the moment; it is about now, not about who they are.`,
         }),
         text: Type.String({
           description:
@@ -143,7 +159,9 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         ),
         unverified: Type.Optional(
           Type.String({
-            description: 'What remains untested (required for "reader-recalled-one-relation").',
+            description:
+              'What remains untested (required for "reader-recalled-one-relation", and for a ' +
+              "known they showed on the spot by paraphrasing, unless `boundary` is given).",
           }),
         ),
         boundary: Type.Optional(
@@ -167,7 +185,24 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         }
         const unverified = args.unverified === undefined ? undefined : String(args.unverified).trim();
         const boundary = args.boundary === undefined ? undefined : String(args.boundary).trim();
-        const issues = validateStatementWrite({ kind, text, mastery, unverified, boundary });
+        const supersedes = args.supersedes === undefined ? "" : String(args.supersedes).trim();
+        const old = supersedes ? await ctx.store.getStatement(supersedes) : null;
+        // The standing negative knowns this one retires without being told to:
+        // those naming a term it mentions (polarity.ts). Read only for a known
+        // that is not itself negative, the one write that can retire any.
+        const matched =
+          kind === "known" && !isNegativeKnownText(text)
+            ? overturnedNegativeKnowns(await ctx.store.listStatements(), text).filter(
+                (s) => s.id !== supersedes,
+              )
+            : [];
+        const overturnsNegative =
+          matched.length > 0 ||
+          Boolean(old && !old.supersededBy && old.kind === "known" && isNegativeKnownText(old.text));
+        const issues = [
+          ...validateStatementWrite({ kind, text, mastery, unverified, boundary }),
+          ...validateReaderKnownWrite({ kind, text, mastery, unverified, boundary, overturnsNegative }),
+        ];
         const errors = blockingGuardrailIssues(issues);
         if (errors.length > 0) {
           throw new Error(errors.map((i) => i.message).join(" "));
@@ -190,8 +225,32 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
           ...(boundary ? { boundary } : {}),
         };
 
-        const supersedes = args.supersedes === undefined ? "" : String(args.supersedes).trim();
+        // The matched negatives beyond the first point at the new statement
+        // once it exists; the first is superseded by writing it.
+        const retireRest = async (writtenId: string, rest: readonly { id: string }[]) => {
+          const retired: string[] = [];
+          for (const s of rest) {
+            if (await ctx.store.markSuperseded(s.id, writtenId)) retired.push(s.id);
+          }
+          return retired;
+        };
+        const retiredLine = (ids: readonly string[]) =>
+          ids.length === 0
+            ? ""
+            : `\nIt supersedes ${ids.join(", ")}, which said they did not know this; kept, no longer standing.`;
+
         if (!supersedes) {
+          if (matched.length > 0) {
+            const [first, ...rest] = matched;
+            const written = await ctx.store.supersede(first.id, input);
+            if (written) {
+              const retired = [first.id, ...(await retireRest(written.id, rest))];
+              return {
+                text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}${retiredLine(retired)}${warningTail}`,
+                receipt: { label: wroteLabel(written.kind, true), summary: written.text },
+              };
+            }
+          }
           const written = await ctx.store.createStatement(input);
           return {
             text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}${warningTail}`,
@@ -203,7 +262,6 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
         // thrown away: a supersedes that names nothing would otherwise write a
         // second statement saying the same thing as the first, with nothing
         // linking the two.
-        const old = await ctx.store.getStatement(supersedes);
         if (!old) {
           return {
             text: `No statement with id "${supersedes}", so nothing was written. Check the id, or leave supersedes out to write this as a new statement.`,
@@ -223,8 +281,9 @@ export function buildStatementTools(ctx: StatementToolContext): AgentTool[] {
             receipt: null,
           };
         }
+        const retired = await retireRest(written.id, matched);
         return {
-          text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}\nIt supersedes ${supersedes}, which is kept.${warningTail}`,
+          text: `Wrote ${written.id} (${written.kind}, in the reader's own words): ${written.text}\nIt supersedes ${supersedes}, which is kept.${retiredLine(retired)}${warningTail}`,
           receipt: { label: wroteLabel(written.kind, true), summary: written.text },
         };
       },

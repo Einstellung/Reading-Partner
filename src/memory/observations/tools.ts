@@ -491,7 +491,8 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             (anchors.length > 0 ? " and/or the messageIndices" : "") +
             " it came from."
           : "") +
-        " For understood-concept, set explicit `mastery` (only reader-backed verified-transfer closes a stuck-point; partial recall needs `unverified`). Pair every `analogy` with `analogyBoundary`, and distinguish local/projected vs global/total quantities.",
+        " For understood-concept, set explicit `mastery` (only reader-backed verified-transfer closes a stuck-point; partial recall needs `unverified`). Pair every `analogy` with `analogyBoundary`, and distinguish local/projected vs global/total quantities." +
+        " To close a stuck point, create an understood-concept (or can-explain) naming its id in `resolves`, only when the reader's own words answer it: a correct restatement in their words (mastery reader-recalled-one-relation, what is still untested in `unverified`) or a correct use on a new case (verified-transfer), citing their line. Your explanation or a bare \"懂了\" closes nothing. Progress the reader made is never a stuck-point; a stuck-point is what they are still confused by.",
       parameters: Type.Object({
         action: Type.String({
           description: relations
@@ -573,6 +574,14 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
         analogyBoundary: Type.Optional(
           Type.String({
             description: "Validity boundary of `analogy` (required with analogy).",
+          }),
+        ),
+        resolves: Type.Optional(
+          Type.Array(Type.String(), {
+            description:
+              "create only: ids (m-…) of the stuck-point observations the reader's own words in " +
+              "this observation answer. Needs type understood-concept or can-explain, mastery " +
+              "reader-recalled-one-relation or verified-transfer, and the reader's line cited.",
           }),
         ),
         conceptAnchors: Type.Optional(
@@ -712,6 +721,29 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             ? Boolean(indices?.some((i) => lines[i - 1]?.role === "user"))
             : opts.hasReaderEvidence === true;
 
+        // The stuck points a create says it closes, checked against what is on
+        // record: each id has to name a stuck-point observation this mount can
+        // see. Refused rather than dropped, so the model never believes it
+        // closed something it did not.
+        const parseResolves = async (raw: unknown): Promise<string[] | undefined> => {
+          if (raw === undefined) return undefined;
+          if (!Array.isArray(raw)) throw new Error("resolves must be a list of observation ids.");
+          const ids = [...new Set(raw.map((v) => String(v).trim()).filter(Boolean))];
+          if (ids.length === 0) return undefined;
+          const visible = [
+            ...(await adapter.listObservations()),
+            ...(await readOtherTopics()).flatMap((t) => [...t.entries]),
+          ];
+          const bad = ids.filter((id) => visible.find((e) => e.id === id)?.type !== "stuck-point");
+          if (bad.length > 0) {
+            throw new Error(
+              `resolves names no stuck-point observation: ${bad.join(", ")}. Copy the id of the ` +
+                "stuck point the reader got past, or leave resolves out.",
+            );
+          }
+          return ids;
+        };
+
         if (action === "create") {
           // Not a gate rejection: nothing was handed in to resolve. The gate
           // counts ids that name nothing, and this call named none.
@@ -732,6 +764,7 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
           const analogy = parseOptionalText(args.analogy);
           const analogyBoundary = parseOptionalText(args.analogyBoundary);
           const conceptAnchors = parseConceptAnchors(args.conceptAnchors);
+          const resolves = await parseResolves(args.resolves);
           // Read before anything is written: an observation created and only
           // then found to name a statement that is not there would be on disk
           // with the edge it declared missing, and nothing afterwards says so.
@@ -746,6 +779,7 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             analogy,
             analogyBoundary,
             hasReaderEvidence,
+            resolves,
           });
           const errors = blockingGuardrailIssues(issues);
           if (errors.length > 0) {
@@ -764,6 +798,7 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             ...(analogy ? { analogy } : {}),
             ...(analogyBoundary ? { analogyBoundary } : {}),
             ...(conceptAnchors && conceptAnchors.length > 0 ? { conceptAnchors } : {}),
+            ...(resolves ? { resolves } : {}),
           });
           if (relations && relation && relation.kind !== "new") {
             if (relation.kind === "predicted-by") {
@@ -798,11 +833,12 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
             args.unverified !== undefined ||
             args.analogy !== undefined ||
             args.analogyBoundary !== undefined ||
-            args.conceptAnchors !== undefined
+            args.conceptAnchors !== undefined ||
+            args.resolves !== undefined
           ) {
             throw new Error(
               "same-as only adds evidence to an observation that already says this; it never " +
-                "modifies summary/body/type/mastery/unverified/analogy/analogyBoundary/conceptAnchors. " +
+                "modifies summary/body/type/mastery/unverified/analogy/analogyBoundary/conceptAnchors/resolves. " +
                 'Drop those fields, or create a new observation with relation "new" to record new progress, analogies, or anchors.',
             );
           }
@@ -850,6 +886,15 @@ export function buildObservationTools(adapter: ObservationAdapter, opts: Observa
         if (!relations && action === "update") {
           const foreign = await otherTopicOwner(id);
           if (foreign) return { text: notYours(id, foreign), receipt: null };
+          // Closing is a new observation pointing back (types.ts), never an
+          // edit: an update that could add `resolves` is the in-place closing
+          // the stuck-transition guard exists to refuse.
+          if (args.resolves !== undefined) {
+            throw new Error(
+              "resolves goes only on create: to close a stuck point, create an understood-concept " +
+                "naming it in resolves; never edit an observation into a closing.",
+            );
+          }
           const type = args.type === undefined ? undefined : String(args.type);
           if (type !== undefined && !isObservationType(type)) {
             throw new Error(`type must be one of: ${TYPE_LIST}`);

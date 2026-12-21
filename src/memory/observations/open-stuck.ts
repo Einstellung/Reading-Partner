@@ -3,12 +3,23 @@
 // reader is having, and everything it needs is already in the observations the
 // turn holds.
 //
-// A stuck point closes only on later evidence that the reader got it — verified
-// transfer on a new example or case (or a legacy understood-concept written
-// before mastery levels existed) naming the stuck point's id in its body.
+// A stuck point closes only on later evidence that the reader got it, in their
+// own words. Two ways:
+// - an understood-concept or can-explain that names it in `resolves`, written
+//   with mastery `reader-recalled-one-relation` (an independent, correct
+//   paraphrase; what is still untested sits in `unverified`) or
+//   `verified-transfer` (applied on a new case), and backed by a line the
+//   reader said (tools.ts refuses the field otherwise);
+// - verified transfer (or a legacy understood-concept written before mastery
+//   levels existed) naming the stuck point's id in its body.
 // "The AI explained it again", "the reader said 懂了 / parroted a formula", or
-// partial single-relation recall with unverified gaps do NOT close a stuck
-// point as mastered.
+// partial recall merely mentioning the id do NOT close a stuck point.
+//
+// Two read-time projections cover what was written before `resolves` existed,
+// without rewriting the synced files: a stuck point whose own summary says it
+// was resolved, and one whose summary records the reader grasping it with only
+// verification or transfer left ("已抓住……迁移尚待验证"). Neither is open: it
+// is ground the reader has covered, and re-teaching it is the failure below.
 //
 // The cost of the rule runs the other way too: a stuck point the reader has
 // quietly got over stays here until something records it, and the companion
@@ -17,7 +28,12 @@
 // cannot.
 
 import { mentionedIds } from "./links";
-import { closesStuckPoint, type Observation } from "./types";
+import {
+  closesStuckPoint,
+  type MasteryEvidenceLevel,
+  type Observation,
+  type ObservationType,
+} from "./types";
 
 // Negative / still-stuck / unresolved cues in the same sentence as a referenced
 // observation id. When present, the mention is noting a continuing gap (e.g.
@@ -46,6 +62,29 @@ const REMAINING_GAP_SUMMARY_RE =
 
 const UNRESOLVED_BODY_RE =
   /(?:未验收|待验收|未解决|仍不懂|还是不懂|仍卡|尚未验证|待确认|\bunverified\b|\bstill\s+stuck\b|\bnot\s+yet\s+verified\b)/i;
+
+// The reader putting it in their own words, as a summary records it.
+const GRASP_CUE_RE =
+  /已抓住|抓住了|复述出|复述了|准确复述|正确复述|用自己的话|已理解|已掌握|已搞懂|已弄懂|概括出|主动解释|\b(?:paraphrased|restated|grasped)\b|\bin (?:their|his|her) own words\b|\bexplained (?:it )?back\b/i;
+
+// Anything in the same summary that says a gap is still there. "仍待" and
+// "尚待" are verification still owed, not confusion, and do not count. Read
+// outside quotation marks: a quoted phrase is the reader's or the book's words
+// ("缩放但保持正交"), not the summary's verdict.
+const STILL_CONFUSED_RE =
+  /不理解|不明白|不清楚|不懂|没懂|没听懂|没把握|不确定|仍(?!待)|还是|依然|混淆|搞混|误(?:以为|把|将|解|认)|说成|区分|分不清|卡在|卡住|但|却|反而|忘了|模糊|疑问|纠正|泛化|错|\bstill\b|\bconfus|\bmistak|\bbut\b|\bhowever\b|\bforgot\b|\bover-?generali[sz]|\bcorrect(?:ed|ion)\b|\bwrong|\bincorrect|\bmisread|\bmisunderst/i;
+const QUOTED_SPAN_RE = /“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"/g;
+
+/**
+ * Whether a summary records the reader grasping something with no gap left
+ * beyond verification or transfer: "复述出奇异值是拉伸倍数，新矩阵迁移尚待验证".
+ * Any sign of a remaining confusion in the same summary ("但仍以……需区分……")
+ * keeps it a gap.
+ */
+export function recordsGraspedProgress(summary: string): boolean {
+  const s = summary.trim();
+  return GRASP_CUE_RE.test(s) && !STILL_CONFUSED_RE.test(s.replace(QUOTED_SPAN_RE, ""));
+}
 
 function splitSentences(text: string): string[] {
   return text
@@ -109,6 +148,35 @@ export function isSelfResolvedStuckPoint(
   return true;
 }
 
+/**
+ * Whether a stuck-point observation's own summary records the reader grasping
+ * it, transfer still pending — progress filed under the wrong type before
+ * observation_update refused that (guardrails.ts). Read as covered ground.
+ */
+export function isGraspedProgressStuckPoint(obs: Pick<Observation, "type" | "summary">): boolean {
+  return obs.type === "stuck-point" && recordsGraspedProgress(obs.summary);
+}
+
+// The types and mastery levels a `resolves` closing counts for. The same set
+// tools.ts checks at write time, held again here so a file written by hand or
+// by another build cannot close anything on weaker evidence.
+const RESOLVING_TYPES: ReadonlySet<ObservationType> = new Set(["understood-concept", "can-explain"]);
+const RESOLVING_MASTERY: ReadonlySet<MasteryEvidenceLevel> = new Set([
+  "reader-recalled-one-relation",
+  "verified-transfer",
+]);
+
+export function isResolvingObservation(
+  o: Pick<Observation, "type" | "mastery" | "resolves">,
+): boolean {
+  return (
+    (o.resolves?.length ?? 0) > 0 &&
+    RESOLVING_TYPES.has(o.type) &&
+    o.mastery !== undefined &&
+    RESOLVING_MASTERY.has(o.mastery)
+  );
+}
+
 interface ClosingEvent {
   day: string;
   closerId: string;
@@ -132,7 +200,8 @@ export function openStuckPoints(
       o.type === "stuck-point" &&
       o.bookId === bookId &&
       !isRetractedStuckPoint(o) &&
-      !isSelfResolvedStuckPoint(o),
+      !isSelfResolvedStuckPoint(o) &&
+      !isGraspedProgressStuckPoint(o),
   );
 
   // Every positive closing understood-concept referencing each observation id,
@@ -140,15 +209,20 @@ export function openStuckPoints(
   // wherever it is stored, and the reader can well get a book's stuck point
   // while reading another one. Negative/still-stuck references never close.
   const closingsByTarget = new Map<string, ClosingEvent[]>();
+  const addClosing = (id: string, ev: ClosingEvent) => {
+    const list = closingsByTarget.get(id);
+    if (list) list.push(ev);
+    else closingsByTarget.set(id, [ev]);
+  };
   for (const o of observations) {
+    if (isResolvingObservation(o)) {
+      for (const id of o.resolves ?? []) addClosing(id, { day: o.created, closerId: o.id });
+    }
     if (o.type !== "understood-concept") continue;
     if (!closesStuckPoint(o)) continue;
     for (const id of mentionedIds(o.body, o.id)) {
       if (!isClosingReference(o.body, id)) continue;
-      const list = closingsByTarget.get(id);
-      const ev: ClosingEvent = { day: o.created, closerId: o.id };
-      if (list) list.push(ev);
-      else closingsByTarget.set(id, [ev]);
+      addClosing(id, { day: o.created, closerId: o.id });
     }
   }
 
@@ -159,7 +233,9 @@ export function openStuckPoints(
   const latestRelapseByRef = new Map<string, string>();
   for (const o of observations) {
     if (o.type !== "stuck-point" && o.type !== "cannot-explain") continue;
-    if (isRetractedStuckPoint(o) || isSelfResolvedStuckPoint(o)) continue;
+    if (isRetractedStuckPoint(o) || isSelfResolvedStuckPoint(o) || isGraspedProgressStuckPoint(o)) {
+      continue;
+    }
     for (const id of mentionedIds(o.body, o.id)) {
       const seen = latestRelapseByRef.get(id);
       if (seen === undefined || o.created > seen) latestRelapseByRef.set(id, o.created);
@@ -195,9 +271,14 @@ export function openStuckPoints(
   // `explained-to-reader`, or unrecognized mastery) without referencing any
   // stuck-point observation (i.e. it is not a progress child of an existing
   // stuck-point), keep it open until closed by a later `verified-transfer`.
+  // Progress written as such is not that: an observation that names what it
+  // resolves, or whose summary records the reader grasping it, was created as
+  // progress.
   const openStandalonePartial = observations.filter((o) => {
     if (o.type !== "understood-concept" || o.bookId !== bookId) return false;
     if (closesStuckPoint(o)) return false;
+    if ((o.resolves?.length ?? 0) > 0) return false;
+    if (recordsGraspedProgress(o.summary)) return false;
     if (mentionedIds(o.body, o.id).some((ref) => allStuckIds.has(ref))) return false;
     return isStillOpen(o);
   });

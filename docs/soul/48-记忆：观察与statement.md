@@ -102,7 +102,7 @@ statement 目录 `src/memory/statements/`，合并策略 `records`。"profile"�
 
 ## 读者自己写
 
-聊天里挂一个写 statement 的工具，是 `update_profile` 的归处。读者说了关于自己的话（"以后别画图"、"我懂了"、"我最近在盯 X"）模型就调它：写一条 statement，`author` 记读者，`kind` 由模型在 profile、known 和 concern 之间选，evidence 是那条消息的 id。问「X 是什么」算他说了不懂 X，答完写一条 known；说「这个我清楚」写「清楚 X」。推翻旧的用同一个工具带目标下标，新条 supersede 旧条，旧条不删。
+聊天里挂一个写 statement 的工具，是 `update_profile` 的归处。读者说了关于自己的话（"以后别画图"、"我懂了"、"我最近在盯 X"）模型就调它：写一条 statement，`author` 记读者，`kind` 由模型在 profile、known 和 concern 之间选，evidence 是那条消息的 id。问「X 是什么」是提问，不是他对自己的陈述：答完不写 statement，真卡住了记 stuck-point 观察；问句式和带页码的否定 known 工具直接拒收（`memory/statements/polarity.ts`）。说「这个我清楚」写「清楚 X」。当场复述出来的正向 known 必须带 `unverified` 或 `boundary`；它提到的术语正好是某条还站着的「不知道 X」时，新条自动 supersede 那条。存量的矛盾对由 memory round 在 dream 之前修（`memory/statements/repair.ts`），只在真有矛盾时写盘。推翻旧的用同一个工具带目标下标，新条 supersede 旧条，旧条不删。
 
 这个工具随 soul 挂在每张桌上，门口对话也有（`soul/self.ts`）。
 
@@ -124,9 +124,9 @@ statement 目录 `src/memory/statements/`，合并策略 `records`。"profile"�
 
 concern 不进聊天段，消费者是 info 分拣和 dream。
 
-悬项是程序判的，不等 dream：一条 stuck-point 观察，没有被任何更晚的 understood-concept 观察在正文里提及，就算悬着。拷问的出题池就是这个集合。答对了白天写一条 understood-concept 观察提及那条 stuck-point，当天它就从悬项里消失，下一次 dream 再把它升成 known。
+悬项是程序判的，不等 dream（`memory/observations/open-stuck.ts`），拷问的出题池就是这个集合。卡点只在读者自己的话上收口：一条更晚的 understood-concept 或 can-explain 在 `resolves` 里点名它，mastery 是 `reader-recalled-one-relation`（独立、正确地用自己的话复述，没验的写进 `unverified`）或 `verified-transfer`（用到新情形上），并引用读者说的那一行。AI 讲了一遍、他只说「懂了」、引不出读者的行，工具都拒收 `resolves`。收口是新增一个观察指回去，卡点文件不改，同步不多一个版本。正文里提及卡点 id 只在 `verified-transfer` 时算收口。之后又糊涂了，更晚的 stuck-point 提及原卡点或收口观察就重新打开。
 
-收口只认后续证据——答对、复述对、亲口说懂了——不认"AI 又讲了一遍"。resolved 的卡点还读作开着，AI 会把他已经懂的再讲一遍，这是最容易被读者看见的失败。
+「已抓住……迁移尚待验证」是进展，写成 understood-concept 加 `unverified`，这种摘要的新 stuck-point 工具拒收；存量里摘要已记读者抓住、只剩验证或迁移的卡点，读时当已覆盖，不改文件。resolved 的卡点还读作开着，AI 会把他已经懂的再讲一遍，这是最容易被读者看见的失败。
 
 ## dream
 
