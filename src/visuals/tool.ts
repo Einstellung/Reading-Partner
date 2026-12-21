@@ -30,7 +30,13 @@ import { saveVisualSnapshot } from "./store";
 export const RENDER_VISUAL_TOOL = "render_visual";
 
 const MAX_DRAFTS = 1 + VISUAL_MAX_REVISIONS;
+/** Host-side precheck failures per turn that do not spend a draft. */
+const HOST_RETRIES = 2;
+/** The tool's deadline is a safety net behind the precheck's own budget. */
+const DEADLINE_MARGIN_MS = 1000;
+const HOST_CODES: ReadonlySet<PrecheckIssue["code"]> = new Set(["timeout", "host-unavailable"]);
 const NO_VISUAL = "Tell the reader the interactive graphic could not be shown, and keep the explanation in words.";
+const RETRY = "The app could not finish the check, for example because it was in the background or busy. Call render_visual again with the same code.";
 const queue = new Map<string, Promise<void>>();
 
 export interface VisualToolDeps {
@@ -116,10 +122,23 @@ async function render(args: Record<string, unknown>, call: TurnToolCall, deps: V
   if (reservation.kind === "spent") return { text: NO_VISUAL, receipt: null };
 
   const { left, data } = reservation;
+  const revisions = `${left} revision${left === 1 ? "" : "s"} left.`;
   const reject = (detail: string): ToolResult => ({
-    text: [detail, left ? `${left} revision${left === 1 ? "" : "s"} left. Correct the draft and call render_visual again.` : NO_VISUAL].join("\n"),
+    text: [detail, left ? `${revisions} Correct the draft and call render_visual again.` : NO_VISUAL].join("\n"),
     receipt: null,
   });
+  // The draft was not at fault: give the attempt back, a bounded number of times per turn.
+  const hostFailure = async (detail: string): Promise<ToolResult> => {
+    const spared = await updateVisualTurn(call, (state) => {
+      const used = state.hostFailures ?? 0;
+      if (used >= HOST_RETRIES || !state.attempts.includes(call.id)) return false;
+      state.hostFailures = used + 1;
+      state.attempts = state.attempts.filter((id) => id !== call.id);
+      return true;
+    });
+    const next = spared ? RETRY : left ? `${RETRY} ${revisions}` : NO_VISUAL;
+    return { text: [detail, next].join("\n"), receipt: null };
+  };
   if (Object.prototype.hasOwnProperty.call(args, "data")) return reject("Supply host-issued sourceRefs for data.");
   if (!visualText(args.code, VISUAL_CODE_MAX_BYTES)) return reject("code must be nonempty and at most 32 KiB in UTF-8.");
   if (!visualLibraries(args.libraries)) return reject("libraries must contain unique names drawn from d3, three, and katex.");
@@ -142,11 +161,21 @@ async function render(args: Record<string, unknown>, call: TurnToolCall, deps: V
     data: JSON.parse(json),
     ...(args.steps !== undefined ? { steps: JSON.parse(JSON.stringify(args.steps)) } : {}),
   };
+  let check: PrecheckResult;
   try {
-    const check = await checkDraft(spec, deps.precheck ?? livePrecheck({ acquireSlot: reserveVisualPrecheck }), deps.budgetMs ?? PRECHECK_BUDGET_MS, call.signal);
-    if (!check.ok) return reject(formatIssues(check.issues));
+    const precheck = deps.precheck ?? livePrecheck({ acquireSlot: reserveVisualPrecheck });
+    check = await checkDraft(spec, precheck, deps.budgetMs ?? PRECHECK_BUDGET_MS + DEADLINE_MARGIN_MS, call.signal);
+  } catch (error) {
     call.signal?.throwIfAborted();
-    if (!check.snapshot) return reject("Precheck could not capture the first frame.");
+    return hostFailure(`Could not run the precheck: ${errorText(error)}`);
+  }
+  if (!check.ok) {
+    const host = check.issues.length > 0 && check.issues.every((issue) => HOST_CODES.has(issue.code));
+    return host ? hostFailure(formatIssues(check.issues, "Precheck did not finish.")) : reject(formatIssues(check.issues));
+  }
+  call.signal?.throwIfAborted();
+  if (!check.snapshot) return reject("Precheck could not capture the first frame.");
+  try {
     const snapshot = await (deps.saveSnapshot ?? saveVisualSnapshot)(check.snapshot);
     call.signal?.throwIfAborted();
     const id = `v-${await contentHash(new TextEncoder().encode(JSON.stringify([deps.threadId, call.turn, call.id])))}`;
@@ -165,8 +194,12 @@ async function render(args: Record<string, unknown>, call: TurnToolCall, deps: V
     return ready(body);
   } catch (error) {
     call.signal?.throwIfAborted();
-    return reject(`Could not prepare the graphic: ${error instanceof Error ? error.message.slice(0, 300) : "unknown error"}`);
+    return hostFailure(`Could not prepare the graphic: ${errorText(error)}`);
   }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 300) : "unknown error";
 }
 
 function ready(body: VisualBody): ToolResult {
@@ -193,7 +226,7 @@ async function checkDraft(spec: VisualSpec, precheck: Precheck, budget: number, 
   }
 }
 
-function formatIssues(issues: readonly PrecheckIssue[]): string {
+function formatIssues(issues: readonly PrecheckIssue[], heading = "Precheck failed."): string {
   const lines = issues.slice(0, 6).map((issue) => {
     const where = [
       `${issue.viewport.width}px ${issue.viewport.theme}`,
@@ -205,5 +238,5 @@ function formatIssues(issues: readonly PrecheckIssue[]): string {
     ].filter(Boolean).join(", ");
     return `- ${issue.code} (${where}): ${issue.message.slice(0, 300)}`;
   });
-  return ["Precheck failed.", ...lines].join("\n");
+  return [heading, ...lines].join("\n");
 }

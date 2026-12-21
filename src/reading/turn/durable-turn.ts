@@ -144,6 +144,12 @@ interface TurnWatch {
   pulse(live: Live | undefined, providerSession: string | undefined): void;
   /** The steers the cut withdrew; undefined unless the watch cut the turn. */
   stalled(): WithdrawnSteer[] | undefined;
+  /**
+   * Resolves when the watch fired with no run to cut, or could not cut it: an
+   * `rp.turn` that never got a run going, or one stuck landing. Its own end may
+   * never come, so the follower ends the turn here instead.
+   */
+  readonly gaveUp: Promise<void>;
   /** Stop watching, recording nothing: another follower watches the turn now. */
   unwatch(): void;
   stop(): void;
@@ -151,7 +157,9 @@ interface TurnWatch {
 
 /**
  * The stall watch on one turn (docs/soul/87 "停摆"): silent past the window,
- * the run in flight is superseded, so it lands nothing. The view's first
+ * the run in flight is superseded, so it lands nothing. With no run in flight
+ * to supersede, or when superseding it fails, the watch gives up on the turn
+ * (`gaveUp`) rather than leave the reader on "Thinking" for good. The view's first
  * partial of each round is the turn log's first byte; a follower `joining` a
  * turn already in flight writes none for a round whose answer was already
  * streaming when it came (durable-turn-log.ts `joined`).
@@ -174,6 +182,8 @@ function watchTurn(
   let session: string | undefined;
   let unheard: (() => void) | undefined;
   let over = false;
+  let giveUp!: () => void;
+  const gaveUp = new Promise<void>((resolve) => (giveUp = resolve));
   const deaf = () => {
     over = true;
     unheard?.();
@@ -183,11 +193,20 @@ function watchTurn(
     ...(stall.stallMs ? { stallMs: stall.stallMs } : {}),
     onStall: () => {
       void (async () => {
-        const live = await runtime.harness.snapshot(LiveDoc, conversation.id, context);
-        const submission = live?.run?.inputs[0];
-        if (submission === undefined) return;
+        try {
+          const live = await runtime.harness.snapshot(LiveDoc, conversation.id, context);
+          const submission = live?.run?.inputs[0];
+          if (submission !== undefined) {
+            durable.turnLog.stalled(key);
+            stalled = await supersede(runtime, conversation, submission, context);
+            return;
+          }
+        } catch (error) {
+          console.warn("a stalled turn could not be cut", error);
+        }
+        if (over) return;
         durable.turnLog.stalled(key);
-        stalled = await supersede(runtime, conversation, submission, context);
+        giveUp();
       })();
     },
   });
@@ -217,6 +236,7 @@ function watchTurn(
       }
     },
     stalled: () => stalled,
+    gaveUp,
     unwatch: () => {
       deaf();
       watch.stop();
@@ -304,7 +324,7 @@ export async function runPlaceTurn(durable: DeviceDurable, request: PlaceTurnReq
     context,
   );
 
-  const settled = started.settled.then(async (result) => {
+  const settled = Promise.race([started.settled, watch.gaveUp.then(() => undefined)]).then(async (result) => {
     watch.stop();
     await unfollow();
     durable.turnLog.end(key, result);
@@ -394,7 +414,7 @@ export async function resumedPlaceTurn(
         conversation,
         steer: (text, ts) => steerTurn(runtime, conversation, text, ts, context),
         stop: () => stopTurn(runtime, conversation, context),
-        settled: found.settled.then(async (result) => {
+        settled: Promise.race([found.settled, watch.gaveUp.then(() => undefined)]).then(async (result) => {
           watch.stop();
           await unfollow();
           durable.turnLog.end(key, result);

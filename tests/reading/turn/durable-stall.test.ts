@@ -115,6 +115,7 @@ async function setup(
   responses: Parameters<ReturnType<typeof fauxProvider>["setResponses"]>[0],
   tools: AgentTool[] = [],
   fetch?: FetchFunction,
+  options: { stuckFlush?: boolean } = {},
 ) {
   const faux = fauxProvider({ models: [{ id: "faux-1", contextWindow: 200_000, maxTokens: 4096 }] });
   faux.setResponses(responses);
@@ -127,6 +128,8 @@ async function setup(
     faux.provider.streamSimple(model, context, tappingBytes({ ...options, ...wired }) as typeof options);
   models.setProvider(Object.assign(Object.create(faux.provider) as Provider, { stream, streamSimple }));
   const { threads, messages } = fakeThreads([{ role: "user", ts: 1000, text: "Why tides?" }]);
+  // The thread file's write never comes back, so `rp.turn` never finishes landing.
+  if (options.stuckFlush) threads.flush = () => new Promise<void>(() => {});
   const lines: TurnLogLine[] = [];
   const durable = await openReadingDurable({
     catalog: tools,
@@ -309,6 +312,22 @@ test(`${how}: back in the app after a long absence with nothing on the connectio
   expect(end.kind).toBe("stalled");
   expect(messages.length).toBe(1);
   await durable.runtime.close(ctx);
+});
+
+test(`${how}: a turn with no run left to cut, stuck landing, ends failed when the watch fires instead of never`, async () => {
+  const { durable, lines } = await setup([fauxAssistantMessage(fauxText("The moon."))], [], undefined, { stuckFlush: true });
+  const clock = fakeClock();
+  const turn = await drive(durable, request(clock), () => {});
+  let end: Awaited<typeof turn.ended> | undefined;
+  void turn.ended.then((value) => (end = value));
+  await settle();
+  expect(end).toBeUndefined();
+  clock.advance(TURN_STALL_MS + 1_000);
+  await settle();
+  expect(end?.kind).toBe("failed");
+  expect(ended(lines)).toEqual(["stalled"]);
+  // Not closed: the landing never returns, and closing would reject the
+  // unobserved `rp.turn` wait the joined driver started.
 });
 }
 

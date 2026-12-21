@@ -11,6 +11,8 @@ export interface VisualData extends VisualSource {
 interface VisualTurnState {
   sources: Record<string, VisualData>;
   attempts: string[];
+  /** Precheck failures on the host's side that gave their attempt back. */
+  hostFailures?: number;
   ready?: { callId: string; body: JsonValue };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createVisualBudget, visualHeight, visualPixelRatio } from "../../../src/visuals/frame/budget";
+import { createVisualBudget, visualHeight, visualPixelRatio, VisualSlotUnavailable } from "../../../src/visuals/frame/budget";
 
 function harness() {
   const events: string[] = [];
@@ -132,6 +132,14 @@ describe("visual frame budget", () => {
     await expect(lease).rejects.toBe(reason);
     await disposed("WebGL");
     expect(last()).toBe("mount WebGL");
+  });
+
+  test("going to the background rejects a waiting precheck with a typed error", async () => {
+    const { add, budget } = harness();
+    add("WebGL", true);
+    const lease = budget.reserve({ webgl: true, signal: new AbortController().signal });
+    budget.setForeground(false);
+    await expect(lease).rejects.toBeInstanceOf(VisualSlotUnavailable);
   });
 
   test("unregistering retains the slot until teardown has finished", async () => {

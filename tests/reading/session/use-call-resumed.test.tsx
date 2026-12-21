@@ -78,7 +78,7 @@ async function settle(fn: () => void) {
 }
 const ai = (ts: number, text: string, over: Partial<CallRow> = {}): CallRow => ({ role: "ai", text, ts, ...over });
 
-test("a thread with nothing in flight opens as it was, with no turn", async () => {
+test("a thread with nothing in flight opens with no turn, its old unanswered line offered again (use-call-lost.test.tsx)", async () => {
   const r = rig();
   try {
     const view = render();
@@ -86,7 +86,11 @@ test("a thread with nothing in flight opens as it was, with no turn", async () =
     expect(r.book.lookups).toEqual([{ home: BOOK, threadId: THREAD }]);
     expect(r.book.turns).toHaveLength(0);
     expect(view.result.current.isAnswering(THREAD)).toBe(false);
-    expect(shape(view)).toEqual([["user", "why this?", false]]);
+    expect(shape(view)).toEqual([
+      ["user", "why this?", false],
+      ["ai", "⚠️ No reply came back for this message.", false],
+    ]);
+    expect(view.result.current.call!.error).toBe(true);
   } finally {
     r.restore();
   }

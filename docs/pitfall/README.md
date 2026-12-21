@@ -364,6 +364,8 @@
 
 ## WebKit / webview
 
+- [1039-precheck-timeouts-and-background-cancels-burned-visual-revisions](./webview/1039-precheck-timeouts-and-background-cancels-burned-visual-revisions.md) — iPad 切后台或忙时交互图预检超时、等槽位被取消，都被当成代码错误报给模型并占掉草稿，三次全败后回复"图加载不出来"。宿主侧失败每轮前两次不计数、提示原样重试，取消记成 `host-unavailable`，外层截止留 1000 ms 余量让内层带位置的超时到达模型。
+
 - [1024-the-press-task-renders-before-the-overlay-is-drawn](./webview/1024-the-press-task-renders-before-the-overlay-is-drawn.md) — 开书覆盖层在 click 里 3 ms 建好，第一帧却晚 45–80 ms：同一任务里 React 同步渲染阅读器或首页。按下的任务只建覆盖层起动画，其余等 scrim 不透明后再做；交给合成器后主线程长任务不再卡动画。emphasized 曲线起点速度为零，动画从 32 ms 起播。
 - [1032-frame-callbacks-on-time-while-frames-drop](./webview/1032-frame-callbacks-on-time-while-frames-drop.md) — 用 rAF 间隔判断"提交的代价过去了"再开始动画，iPad 上放行后头几帧仍被合成器丢掉：光栅和 GPU 上传不在主线程，回调照样准时，20ms 的阈值在 120Hz 下也放过了丢帧。按最短帧间隔的 1.5 倍判准时，另加 64ms 下限、160ms 上限，动画区间内丢帧归零。
 - [1022-a-commit-before-the-update-callback-lands-in-the-old-picture](./webview/1022-a-commit-before-the-update-callback-lands-in-the-old-picture.md) — `startViewTransition` 先拍旧快照再调更新回调，中间照常提交的状态会进旧快照：开书时会话第二次报同一书名被直接 `setTitle`，封面变形变成阅读框到阅读框、全屏白板。同一件事的后续更新在回调前丢掉，验证读组的起止关键帧。
@@ -480,6 +482,8 @@
 - [156-a-display-fence-must-be-alone-on-its-line](./markdown/156-a-display-fence-must-be-alone-on-its-line.md) — remark-math 只认独占一行的 `$$`：开头行 `$$` 后面的内容变成 `meta` 被丢掉，`\end{bmatrix}$$` 不算收尾，没收上的块把后面的正文一起吃进同一个 math 节点渲染成红色原文；模型写的多行公式全是这个形状，一处规范形式都没有。解析前逐行走一遍，把这个形状的开头行和收尾行各切一刀（`mathFences.ts`），行中间的 `$$`、单行成对的、代码里的都不动；只有被切开又等不到收尾的开头行（流式写到一半）转义成 `&#36;&#36;`
 
 ## AI 调用与上下文窗口
+
+- [1040-a-failed-durable-session-stays-cached](./ai/1040-a-failed-durable-session-stays-cached.md) — pi-durable 碰到一次存储错误就让整个 Session 失败，之后每个调用都抛 `SessionFailed`，只经 `onReport` 报一次 `storage_failed`；app 缓存着这个运行时，重启前每个回合都失败。收到 `storage_failed` 就放掉并关掉它，下次 `readingDurable()` 重开；失败行不进文件，重开对话时对超过 90 秒无人回答的最后一行补失败行和重试。
 
 - [1003-about-app-omits-mounted-desk-abilities](./ai/1003-about-app-omits-mounted-desk-abilities.md) — 划线对话挂了 `draw_picture`，`about_app` 漏列，书里的配图规则也写着不能画。工具清单和配图规则都从本回合的挂载情况生成，读者明确要画时调用该工具。
 - [64-replayed-assistant-timestamp-without-usage](./ai/64-replayed-assistant-timestamp-without-usage.md) — 重放的 assistant 消息缺 `timestamp` 和 `usage` 正好绕开 pi 的估算路径；单补 `timestamp` 会让 `clampMaxTokensToContext` 在每一次 AI 调用里抛 TypeError，全 app 的 AI 当场全死
