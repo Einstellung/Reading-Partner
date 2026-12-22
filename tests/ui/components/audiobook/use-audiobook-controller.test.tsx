@@ -699,6 +699,9 @@ test("skips QA speech without leaking or toasting when another owner holds voice
   expect(first.result.current.stageProps.qaTurns).toHaveLength(2);
   expect(onToast).not.toHaveBeenCalled();
   first.unmount();
+  await act(async () => {
+    await dictation!.release();
+  });
 
   // Case 2: micActive true (native duplexInput) preempted by dictation stops silently without toast.
   let duplexRunning = false;
@@ -727,6 +730,9 @@ test("skips QA speech without leaking or toasting when another owner holds voice
   expect(duplexRunning).toBe(true);
   expect(second.result.current.stageProps.playing).toBe(true);
 
+  const dictation2 = await act(async () =>
+    voiceArbiter.acquire({ owner: "dictation", mode: "dictation" }),
+  );
   act(() => {
     duplexRunning = false;
     onDuplexState?.(false);
@@ -734,6 +740,113 @@ test("skips QA speech without leaking or toasting when another owner holds voice
   expect(second.result.current.stageProps.playing).toBe(false);
   expect(onToast).not.toHaveBeenCalled();
   await act(async () => {
-    await dictation!.release();
+    await dictation2!.release();
   });
+});
+
+test("external interruption pauses audiobook and disables micActive without auto-restart storm", async () => {
+  const lecture = lectureFixture();
+  const onToast = mock((_kind: "warn" | "error" | "info", _message: string) => {});
+  mockPlayback();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  spyOn(platform, "hasNativeSpeech").mockReturnValue(true);
+  spyOn(voiceReadiness, "ensureReady").mockResolvedValue(true);
+
+  let duplexRunning = false;
+  let startCount = 0;
+  let onDuplexState: ((running: boolean, reason?: "interrupted" | "lost" | "failed" | "opened" | "closed" | "released") => void) | undefined;
+  spyOn(radioStation, "createDuplexInput").mockImplementation((options) => {
+    onDuplexState = options.onStateChange;
+    return {
+      start: async () => {
+        startCount += 1;
+        duplexRunning = true;
+        options.onStateChange?.(true, "opened");
+        return true;
+      },
+      stop: async () => {
+        duplexRunning = false;
+        options.onStateChange?.(false, "closed");
+      },
+      isRunning: () => duplexRunning,
+    };
+  });
+
+  const { result } = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  await act(async () => {
+    await result.current.openLecture();
+  });
+  expect(startCount).toBe(1);
+  expect(result.current.stageProps.micActive).toBe(true);
+  expect(result.current.stageProps.playing).toBe(true);
+
+  act(() => {
+    duplexRunning = false;
+    onDuplexState?.(false, "interrupted");
+  });
+  expect(result.current.stageProps.micActive).toBe(false);
+  expect(result.current.stageProps.playing).toBe(false);
+
+  // Subsequent visibilitychange / rerender must NOT auto-restart duplex listening.
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(startCount).toBe(1);
+});
+
+test("duplex startup error disables micActive and does not retry on emit, and active call blocks duplex start", async () => {
+  const lecture = lectureFixture();
+  const onToast = mock((_kind: "warn" | "error" | "info", _message: string) => {});
+  mockPlayback();
+  spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  spyOn(platform, "hasNativeSpeech").mockReturnValue(true);
+  spyOn(voiceReadiness, "ensureReady").mockResolvedValue(true);
+
+  let startCount = 0;
+  let onDuplexState: ((running: boolean, reason?: "interrupted" | "lost" | "failed" | "opened" | "closed" | "released") => void) | undefined;
+  let onDuplexError: ((error: Error) => void) | undefined;
+  spyOn(radioStation, "createDuplexInput").mockImplementation((options) => {
+    onDuplexState = options.onStateChange;
+    onDuplexError = options.onError;
+    return {
+      start: async () => {
+        startCount += 1;
+        options.onStateChange?.(false, "failed");
+        options.onError?.(new Error("Maximum number of recognizers reached"));
+        return false;
+      },
+      stop: async () => {},
+      isRunning: () => false,
+    };
+  });
+
+  const first = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(first.result.current.hasLecture).toBe(true));
+  await act(async () => {
+    await first.result.current.openLecture();
+  });
+  expect(startCount).toBe(1);
+  expect(first.result.current.stageProps.micActive).toBe(false);
+  expect(onToast).toHaveBeenCalledTimes(1);
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(startCount).toBe(1);
+  first.unmount();
+
+  // While a voice call holds voiceArbiter, opening audiobook must not start duplexInput.
+  const callLease = await voiceArbiter.acquire({ owner: "call", mode: "duplex" });
+  const beforeCall = startCount;
+  const second = mountController(controllerArgs({ onToast }));
+  await waitFor(() => expect(second.result.current.hasLecture).toBe(true));
+  await act(async () => {
+    await second.result.current.openLecture();
+  });
+  expect(startCount).toBe(beforeCall);
+  expect(onDuplexState).toBeDefined();
+  expect(onDuplexError).toBeDefined();
+  await callLease!.release();
 });

@@ -180,7 +180,7 @@ class VoicePlugin: Plugin {
             // but a second engine on the same session is worse than a lost run.
             if let previous = self.takeRun() {
                 NSLog("RP-DICT start while a run was live; stopping the old one")
-                await previous.stop()
+                await previous.stop(finalize: false)
             }
 
             let run = DictationRun(captureAudio: captureAudio) { [weak self] payload in
@@ -191,7 +191,7 @@ class VoicePlugin: Plugin {
             } catch {
                 // Tear the half-built run down before answering, so the audio
                 // session is not left active behind a failed start.
-                await run.stop()
+                await run.stop(finalize: false)
                 // The steps it did reach say where it stopped, which is the
                 // whole of what a failed start has to report.
                 self.emitTiming(run)
@@ -264,12 +264,16 @@ class VoicePlugin: Plugin {
             // the case this command is the last defence for.
             if let previous = self.takeRun() {
                 NSLog("RP-DICT voice mode ended with a run still live; stopping it")
-                await previous.stop()
+                await previous.stop(finalize: false)
             }
-            if self.hasConversation() {
-                NSLog("RP-CALL voice mode ended under a live call; leaving the call up")
-                invoke.resolve()
-                return
+            if let call = self.takeConversation() {
+                if call.isLive {
+                    self.setConversation(call)
+                    NSLog("RP-CALL voice mode ended under a live call; leaving the call up")
+                    invoke.resolve()
+                    return
+                }
+                await call.stop(reason: "released")
             }
             // The voice goes with the microphone: they are one engine, and an
             // engine about to be torn down cannot go on speaking through.
@@ -303,7 +307,7 @@ class VoicePlugin: Plugin {
             // hold nobody released.
             if let previous = self.takeRun() {
                 NSLog("RP-DICT indicator probe while a run was live; stopping the old one")
-                await previous.stop()
+                await previous.stop(finalize: false)
             }
             if let call = self.takeConversation() {
                 NSLog("RP-CALL indicator probe while a call was live; stopping it")
@@ -539,11 +543,17 @@ class VoicePlugin: Plugin {
     /// Cut the voice off and say where it got to. The position is read before
     /// the player is stopped, because stopping it resets the timeline the
     /// position is measured on.
+    /// Playback controls bypass `serial` because `SpeechOut.shared` owns its
+    /// own serial `DispatchQueue`. Queuing pause/stop/resume/position behind
+    /// `start_conversation`, `stop_conversation`, or `enqueue_speech` adds
+    /// multi-second lag when the user taps Pause. `enqueue_speech` and
+    /// `finish_speech` stay on `serial` so speaker acquisition never races
+    /// microphone lifecycle calls.
     @objc(stop_speaking:)
     public func stopSpeaking(_ invoke: Invoke) {
         let args = try? invoke.parseArgs(StopSpeakingArgs.self)
         let reason = args?.reason ?? "interrupted"
-        serial {
+        DispatchQueue.global(qos: .userInteractive).async {
             let position = SpeechOut.shared.stop(reason: reason)
             invoke.resolve(position)
         }
@@ -552,7 +562,7 @@ class VoicePlugin: Plugin {
     @objc(pause_speaking:)
     public func pauseSpeaking(_ invoke: Invoke) {
         let args = try? invoke.parseArgs(PauseResumeArgs.self)
-        serial {
+        DispatchQueue.global(qos: .userInteractive).async {
             let ok = SpeechOut.shared.pause(utterance: args?.utterance)
             if ok {
                 NowPlayingBridge.shared.setPlaybackState(playing: false)
@@ -564,7 +574,7 @@ class VoicePlugin: Plugin {
     @objc(resume_speaking:)
     public func resumeSpeaking(_ invoke: Invoke) {
         let args = try? invoke.parseArgs(PauseResumeArgs.self)
-        serial {
+        DispatchQueue.global(qos: .userInteractive).async {
             let ok = SpeechOut.shared.resume(utterance: args?.utterance)
             if ok {
                 NowPlayingBridge.shared.setPlaybackState(playing: true)
@@ -575,7 +585,7 @@ class VoicePlugin: Plugin {
 
     @objc(speech_position:)
     public func speechPosition(_ invoke: Invoke) {
-        serial {
+        DispatchQueue.global(qos: .userInteractive).async {
             let position =
                 SpeechOut.shared.position()
                 ?? SpeechPosition(
@@ -725,7 +735,7 @@ class VoicePlugin: Plugin {
                 return
             }
             run.endEmitting()
-            await run.stop()
+            await run.stop(finalize: false)
             self.emitTiming(run)
             invoke.resolve()
         }
@@ -839,14 +849,6 @@ class VoicePlugin: Plugin {
         runLock.lock()
         conversation = value
         runLock.unlock()
-    }
-
-    /// Whether a call is up. Peeks, unlike takeConversation: the one caller
-    /// that asks is deciding to leave the call alone.
-    private func hasConversation() -> Bool {
-        runLock.lock()
-        defer { runLock.unlock() }
-        return conversation != nil
     }
 
     private func takeConversation() -> ConversationRun? {

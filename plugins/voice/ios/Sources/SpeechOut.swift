@@ -175,6 +175,11 @@ final class SpeechOut {
     private var player: AVAudioPlayerNode?
     private var speaking = false
     private var remotePaused = false
+    /// Monotonic token invalidating queued async `pauseSpeakerEngineForRemote`
+    /// calls whenever playback resumes, restarts, stops, or is lost. Leaf lock
+    /// only — never held across AudioFront or queue calls.
+    private let pauseTokenLock = NSLock()
+    private var pauseToken: UInt64 = 0
     private var utterance: UInt64 = 0
     /// Bumped before every `stop()`. `stop()` calls the completion handler of
     /// every buffer it discards, and the handler cannot tell "played" from
@@ -700,11 +705,25 @@ final class SpeechOut {
                 self.cutUtterance = max(self.cutUtterance ?? 0, self.utterance)
             }
             self.remotePaused = false
+            _ = self.bumpPauseToken()
             self.player = nil
             self.pending = 0
             self.stops.append("lost")
             self.finishLocked(reason: "lost")
         }
+    }
+
+    private func bumpPauseToken() -> UInt64 {
+        pauseTokenLock.lock()
+        defer { pauseTokenLock.unlock() }
+        pauseToken &+= 1
+        return pauseToken
+    }
+
+    private func isPauseTokenCurrent(_ token: UInt64) -> Bool {
+        pauseTokenLock.lock()
+        defer { pauseTokenLock.unlock() }
+        return pauseToken == token
     }
 
     func pause(utterance: UInt64? = nil) -> Bool {
@@ -714,7 +733,12 @@ final class SpeechOut {
             if remotePaused { return utterance != nil }
             remotePaused = true
             node.pause()
-            AudioFront.shared.pauseSpeakerEngineForRemote()
+            let tok = bumpPauseToken()
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                AudioFront.shared.pauseSpeakerEngineForRemote {
+                    self?.isPauseTokenCurrent(tok) ?? false
+                }
+            }
             turn?.playbackStopped(atMs: CFAbsoluteTimeGetCurrent() * 1000)
             emit(kind: "level", value: 0, reason: nil)
             return true
@@ -730,6 +754,7 @@ final class SpeechOut {
                 return (try? AudioFront.shared.speakerEngine())?.isRunning == true
             }
             guard (try? AudioFront.shared.speakerEngine())?.isRunning == true else { return false }
+            _ = bumpPauseToken()
             remotePaused = false
             node.play()
             turn?.playbackStarted(atMs: CFAbsoluteTimeGetCurrent() * 1000)
@@ -1070,6 +1095,7 @@ final class SpeechOut {
     private func beginLocked(utterance: UInt64) {
         speaking = true
         remotePaused = false
+        _ = bumpPauseToken()
         audioCaptureAllowed = false
         self.utterance = utterance
         generation &+= 1
@@ -1109,6 +1135,10 @@ final class SpeechOut {
         // discards are already stale when they arrive.
         generation &+= 1
         remotePaused = false
+        _ = bumpPauseToken()
+        if reason != "done", utterance > 0 {
+            cutUtterance = max(cutUtterance ?? 0, utterance)
+        }
         node.stop()
         pending = 0
         openIndex = nil

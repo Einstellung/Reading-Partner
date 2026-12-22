@@ -209,6 +209,73 @@ test("starting a call preempts active radio playback before invoking start_conve
   expect(voiceArbiter.current()).toBeNull();
 });
 
+test("preempting a native conversation awaits stop_conversation before the new owner acquires", async () => {
+  let resolveStop: (() => void) | undefined;
+  const order: string[] = [];
+  const b = bridge();
+  const rawInvoke = b.it.invoke.bind(b.it);
+  b.it.invoke = async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+    order.push(`start:${command}`);
+    if (command === "plugin:voice|stop_conversation") {
+      await new Promise<void>((resolve) => {
+        resolveStop = resolve;
+      });
+    }
+    const res = await rawInvoke<T>(command, args);
+    order.push(`done:${command}`);
+    return res;
+  };
+
+  const radio = createNativeConversation({ owner: "radio" }, b.it);
+  await radio.start(() => {});
+
+  let callAcquired = false;
+  const acquiring = voiceArbiter.acquire({ owner: "call", mode: "duplex" }).then((lease) => {
+    callAcquired = true;
+    order.push("call-acquired");
+    return lease;
+  });
+
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(callAcquired).toBe(false);
+  expect(order).toContain("start:plugin:voice|stop_conversation");
+
+  resolveStop!();
+  const callLease = await acquiring;
+  expect(callAcquired).toBe(true);
+  expect(order.indexOf("done:plugin:voice|stop_conversation")).toBeLessThan(
+    order.indexOf("call-acquired"),
+  );
+  await callLease!.release();
+});
+
+test("calling stop twice on a native conversation invokes stop_conversation only once", async () => {
+  let resolveStop: (() => void) | undefined;
+  const b = bridge();
+  const rawInvoke = b.it.invoke.bind(b.it);
+  b.it.invoke = async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+    if (command === "plugin:voice|stop_conversation") {
+      await new Promise<void>((resolve) => {
+        resolveStop = resolve;
+      });
+    }
+    return rawInvoke<T>(command, args);
+  };
+
+  const call = createNativeConversation({}, b.it);
+  await call.start(() => {});
+
+  const first = call.stop();
+  const second = call.stop();
+  resolveStop!();
+  await Promise.all([first, second]);
+  await call.stop();
+
+  const stopCalls = b.calls.filter((c) => c.command === "plugin:voice|stop_conversation");
+  expect(stopCalls).toHaveLength(1);
+});
+
 // --- the reducer ------------------------------------------------------------
 
 function fold(events: ConversationEvent[], from: ConversationState = EMPTY_CONVERSATION) {

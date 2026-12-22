@@ -317,10 +317,13 @@ private final class MacVoiceBridge {
                 self?.replyOk(reqId, "null", replyCb)
             }
 
+        // Playback controls bypass `serial` because `SpeechOut.shared` owns its
+        // own serial `DispatchQueue`. `enqueue_speech` and `finish_speech` stay
+        // on `serial` so speaker acquisition never races microphone lifecycle.
         case "stop_speaking":
             let args = try? decoder.decode(StopSpeakingArgs.self, from: argsData)
             let reason = args?.reason ?? "interrupted"
-            serial { [weak self] in
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
                 let position = SpeechOut.shared.stop(reason: reason)
                 self?.replyEncodable(reqId, position, replyCb)
             }
@@ -331,7 +334,7 @@ private final class MacVoiceBridge {
                 return
             }
             let args = try? decoder.decode(PauseResumeArgs.self, from: argsData)
-            serial { [weak self] in
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
                 let ok = SpeechOut.shared.pause(utterance: args?.utterance)
                 self?.replyEncodable(reqId, PauseResumeReply(ok: ok), replyCb)
             }
@@ -342,13 +345,13 @@ private final class MacVoiceBridge {
                 return
             }
             let args = try? decoder.decode(PauseResumeArgs.self, from: argsData)
-            serial { [weak self] in
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
                 let ok = SpeechOut.shared.resume(utterance: args?.utterance)
                 self?.replyEncodable(reqId, PauseResumeReply(ok: ok), replyCb)
             }
 
         case "speech_position":
-            serial { [weak self] in
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
                 let position =
                     SpeechOut.shared.position()
                     ?? SpeechPosition(
@@ -392,7 +395,7 @@ private final class MacVoiceRuntime {
 
         if let previous = takeRun() {
             NSLog("RP-DICT start while a run was live; stopping the old one")
-            await previous.stop()
+            await previous.stop(finalize: false)
         }
 
         let run = DictationRun(captureAudio: captureAudio) { [weak self] payload in
@@ -401,7 +404,7 @@ private final class MacVoiceRuntime {
         do {
             try await run.start(locale: locale, contextualStrings: contextualStrings)
         } catch {
-            await run.stop()
+            await run.stop(finalize: false)
             emit("dictation", AnyEncodable(DictationTimingEvent(timing: run.timingReport())))
             throw error
         }
@@ -429,18 +432,22 @@ private final class MacVoiceRuntime {
     func cancelDictation() async {
         guard let run = takeRun() else { return }
         run.endEmitting()
-        await run.stop()
+        await run.stop(finalize: false)
         emit("dictation", AnyEncodable(DictationTimingEvent(timing: run.timingReport())))
     }
 
     func releaseMicrophone() async {
         if let previous = takeRun() {
             NSLog("RP-DICT voice mode ended with a run still live; stopping it")
-            await previous.stop()
+            await previous.stop(finalize: false)
         }
-        if hasConversation() {
-            NSLog("RP-CALL voice mode ended under a live call; leaving the call up")
-            return
+        if let call = takeConversation() {
+            if call.isLive {
+                setConversation(call)
+                NSLog("RP-CALL voice mode ended under a live call; leaving the call up")
+                return
+            }
+            await call.stop(reason: "released")
         }
         _ = SpeechOut.shared.stop(reason: "released")
         AudioFront.shared.close()
@@ -507,12 +514,6 @@ private final class MacVoiceRuntime {
         runLock.lock()
         conversation = value
         runLock.unlock()
-    }
-
-    private func hasConversation() -> Bool {
-        runLock.lock()
-        defer { runLock.unlock() }
-        return conversation != nil
     }
 
     private func takeConversation() -> ConversationRun? {

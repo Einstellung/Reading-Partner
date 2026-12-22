@@ -696,9 +696,10 @@ final class AudioFront {
 
     /// Pauses the shared engine for an immediate native lock-screen pause while
     /// preserving the active `speakerHeld` guard for subsequent resume or teardown.
-    func pauseSpeakerEngineForRemote() {
+    func pauseSpeakerEngineForRemote(ifStillValid: (() -> Bool)? = nil) {
         lock.lock()
         defer { lock.unlock() }
+        if let check = ifStillValid, !check() { return }
         guard !holding, let engine = engine, engine.isRunning else { return }
         engine.pause()
     }

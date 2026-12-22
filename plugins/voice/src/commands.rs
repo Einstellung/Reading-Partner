@@ -217,7 +217,11 @@ pub(crate) async fn speak_pause<R: Runtime>(
     utterance: Option<u64>,
 ) -> Result<bool> {
     crate::harness::mark("speak-pause", serde_json::json!({ "utterance": utterance }));
-    app.voice().pause_speaking(utterance).await
+    let ok = app.voice().pause_speaking(utterance).await?;
+    if ok {
+        app.state::<SpeechSession>().set_paused(utterance, true).await;
+    }
+    Ok(ok)
 }
 
 /// Resume a previously paused native playback node from the paused sample.
@@ -227,7 +231,11 @@ pub(crate) async fn speak_resume<R: Runtime>(
     utterance: Option<u64>,
 ) -> Result<bool> {
     crate::harness::mark("speak-resume", serde_json::json!({ "utterance": utterance }));
-    app.voice().resume_speaking(utterance).await
+    let ok = app.voice().resume_speaking(utterance).await?;
+    if ok {
+        app.state::<SpeechSession>().set_paused(utterance, false).await;
+    }
+    Ok(ok)
 }
 
 /// Queue a batch of sentences in order into the currently open turn.

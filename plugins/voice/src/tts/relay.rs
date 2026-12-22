@@ -507,6 +507,7 @@ async fn run(
         }
 
         tokio::select! {
+            biased;
             command = commands.recv(), if listening => match command {
                 Some(Command::Push(text)) => {
                     pending.push_back(Pending { id: next_id, text });
@@ -531,11 +532,12 @@ async fn run(
                 }
                 Some(Command::Close) => closed = true,
                 Some(Command::Stop(reply)) => {
+                    inflight.abort_all();
+                    // Stop the speaker before waiting on aborted synthesis
+                    // futures so audible playback halts immediately.
+                    let outcome = player.stop().await;
                     inflight.shutdown().await;
-                    // Whatever the player says, including that it would not
-                    // stop: the caller falls back to stopping it itself on an
-                    // error, and cannot if this answers with a position.
-                    let _ = reply.send(player.stop().await);
+                    let _ = reply.send(outcome);
                     return;
                 }
                 // The handle was dropped. Finishing is the only safe reading:
@@ -1190,5 +1192,158 @@ mod tests {
         // playing. Whoever wants the end of it has to ask the player.
         let left = player.state().await.unwrap().queued_ahead_ms;
         assert!(left > 1500.0, "{left} ms of audio left");
+    }
+
+    #[tokio::test]
+    async fn paused_player_halts_admission_until_resumed() {
+        struct PausablePlayer {
+            paused: AtomicBool,
+            queued: Mutex<Vec<u64>>,
+        }
+        use std::sync::atomic::AtomicBool;
+        #[async_trait::async_trait]
+        impl Player for PausablePlayer {
+            async fn enqueue(&self, sentence: SentenceAudio) -> Result<PlaybackState, TtsError> {
+                self.queued.lock().unwrap().push(sentence.id);
+                Ok(PlaybackState {
+                    queued_ahead_ms: 0.0,
+                    playing: true,
+                })
+            }
+            async fn state(&self) -> Result<PlaybackState, TtsError> {
+                if self.paused.load(Ordering::SeqCst) {
+                    Ok(PlaybackState {
+                        queued_ahead_ms: f64::INFINITY,
+                        playing: false,
+                    })
+                } else {
+                    Ok(PlaybackState {
+                        queued_ahead_ms: 0.0,
+                        playing: true,
+                    })
+                }
+            }
+            async fn stop(&self) -> Result<Heard, TtsError> {
+                Ok(Heard {
+                    sentence: 0,
+                    position_ms: 0.0,
+                    duration_ms: 0.0,
+                })
+            }
+            async fn finish(&self) -> Result<(), TtsError> {
+                Ok(())
+            }
+        }
+
+        let tone = Arc::new(Tone::new(150.0));
+        let player = Arc::new(PausablePlayer {
+            paused: AtomicBool::new(true),
+            queued: Mutex::new(Vec::new()),
+        });
+        let (events, mut incoming) = mpsc::unbounded_channel();
+        let relay = SpeechRelay::start(tone.clone(), player.clone(), RelayConfig::default(), events);
+        relay.push("一");
+        relay.push("二");
+        relay.close();
+
+        tokio::time::sleep(Duration::from_millis(160)).await;
+        assert_eq!(tone.started.load(Ordering::SeqCst), 0);
+        assert!(player.queued.lock().unwrap().is_empty());
+
+        player.paused.store(false, Ordering::SeqCst);
+        let seen = timeline(&mut incoming).await;
+        assert!(matches!(seen.last(), Some(RelayEvent::Drained { .. })), "{seen:?}");
+        assert_eq!(tone.started.load(Ordering::SeqCst), 2);
+        assert_eq!(*player.queued.lock().unwrap(), vec![0, 1]);
+    }
+
+    #[tokio::test]
+    async fn stop_calls_player_stop_promptly_while_synthesis_is_in_flight() {
+        struct SlowTone {
+            started: Arc<tokio::sync::Notify>,
+        }
+        #[async_trait::async_trait]
+        impl TtsBackend for SlowTone {
+            fn id(&self) -> &'static str {
+                "slow"
+            }
+            fn model(&self) -> &str {
+                "slow"
+            }
+            fn format(&self) -> AudioFormat {
+                AudioFormat::PCM16_24K_MONO
+            }
+            fn default_voice(&self) -> &str {
+                "slow"
+            }
+            async fn synthesize(
+                &self,
+                _request: &SpeechRequest,
+                _out: mpsc::Sender<Vec<u8>>,
+            ) -> Result<(), TtsError> {
+                self.started.notify_one();
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                Ok(())
+            }
+        }
+        struct NotifyStopPlayer {
+            stop_called: Arc<tokio::sync::Notify>,
+            saw_stop: std::sync::atomic::AtomicBool,
+        }
+        #[async_trait::async_trait]
+        impl Player for NotifyStopPlayer {
+            async fn enqueue(&self, _sentence: SentenceAudio) -> Result<PlaybackState, TtsError> {
+                Ok(PlaybackState {
+                    queued_ahead_ms: 0.0,
+                    playing: true,
+                })
+            }
+            async fn state(&self) -> Result<PlaybackState, TtsError> {
+                Ok(PlaybackState {
+                    queued_ahead_ms: 0.0,
+                    playing: false,
+                })
+            }
+            async fn stop(&self) -> Result<Heard, TtsError> {
+                self.saw_stop.store(true, Ordering::SeqCst);
+                self.stop_called.notify_one();
+                Ok(Heard {
+                    sentence: 0,
+                    position_ms: 0.0,
+                    duration_ms: 0.0,
+                })
+            }
+            async fn finish(&self) -> Result<(), TtsError> {
+                Ok(())
+            }
+        }
+
+        let started = Arc::new(tokio::sync::Notify::new());
+        let stop_called = Arc::new(tokio::sync::Notify::new());
+        let player = Arc::new(NotifyStopPlayer {
+            stop_called: stop_called.clone(),
+            saw_stop: std::sync::atomic::AtomicBool::new(false),
+        });
+        let (events, _incoming) = mpsc::unbounded_channel();
+        let relay = SpeechRelay::start(
+            Arc::new(SlowTone {
+                started: started.clone(),
+            }),
+            player.clone(),
+            RelayConfig::default(),
+            events,
+        );
+        relay.push("慢句子");
+        tokio::time::timeout(Duration::from_secs(1), started.notified())
+            .await
+            .unwrap();
+
+        let t0 = Instant::now();
+        let res = tokio::time::timeout(Duration::from_secs(1), relay.stop())
+            .await
+            .expect("relay.stop timed out waiting on slow synthesis");
+        assert!(res.is_ok(), "{res:?}");
+        assert!(player.saw_stop.load(Ordering::SeqCst));
+        assert!(t0.elapsed() < Duration::from_millis(500), "elapsed={:?}", t0.elapsed());
     }
 }

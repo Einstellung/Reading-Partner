@@ -229,6 +229,7 @@ function startBookSession(
       !minimized &&
       micActive &&
       hasNativeSpeech() &&
+      !otherOwnerHoldsChannel() &&
       import.meta.env?.VITE_DEMO !== "1"
     );
   }
@@ -252,13 +253,28 @@ function startBookSession(
     onUtterance: (text) => {
       onVoiceUtterance(text);
     },
-    onStateChange: (running) => {
+    onStateChange: (running, reason) => {
       if (!running && !disposed) {
+        if (reason === "interrupted" || reason === "lost" || reason === "failed") {
+          micActive = false;
+          if (reason === "interrupted" || reason === "lost") {
+            if (wantsPlayback(player.getSnapshot())) {
+              player.pause();
+            }
+            stopQaSpeech();
+            setTransientFeedback("音频被其他应用打断，语音监听已暂停");
+          }
+          emit();
+          return;
+        }
         syncPlaybackLease();
       }
     },
     onError: (error) => {
+      if (disposed) return;
+      micActive = false;
       reportError(error);
+      emit();
     },
   });
 

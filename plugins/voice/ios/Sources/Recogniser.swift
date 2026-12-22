@@ -16,6 +16,139 @@ import AVFoundation
 import Foundation
 import Speech
 
+private final class FinalizeOutcome: @unchecked Sendable {
+    private let lock = NSLock()
+    private var timedOut = false
+    private var error: Error?
+
+    func setError(_ value: Error) {
+        lock.lock()
+        if error == nil { error = value }
+        lock.unlock()
+    }
+
+    func markTimedOut() {
+        lock.lock()
+        timedOut = true
+        lock.unlock()
+    }
+
+    func snapshot() -> (timedOut: Bool, error: Error?) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (timedOut, error)
+    }
+}
+
+/// Process-wide slot ensuring at most one live SpeechAnalyzer exists and every
+/// teardown finishes (with cancelAndFinishNow fallback) before the next starts.
+@available(macOS 26.0, iOS 26.0, *)
+actor RecogniserSlot {
+    static let shared = RecogniserSlot()
+
+    struct FinishResult {
+        let timedOut: Bool
+        let error: Error?
+    }
+
+    private var active: SpeechAnalyzer?
+    private var teardownTask: Task<Void, Never>?
+    private var teardownId: UInt64 = 0
+
+    private func awaitPendingTeardown() async {
+        while let pending = teardownTask {
+            await pending.value
+        }
+    }
+
+    private func runTrackedTeardown(_ body: @escaping () async -> Void) async {
+        teardownId &+= 1
+        let id = teardownId
+        let task = Task {
+            await body()
+        }
+        teardownTask = task
+        await task.value
+        if teardownId == id {
+            teardownTask = nil
+        }
+    }
+
+    func drain(cancelGraceMs: UInt64 = 1500) async {
+        await awaitPendingTeardown()
+        guard let previous = active else { return }
+        active = nil
+        await runTrackedTeardown {
+            await Self.cancelNow(previous, graceMs: cancelGraceMs)
+        }
+    }
+
+    func register(_ analyzer: SpeechAnalyzer) async {
+        await awaitPendingTeardown()
+        if let previous = active, previous !== analyzer {
+            active = nil
+            await runTrackedTeardown {
+                await Self.cancelNow(previous, graceMs: 1500)
+            }
+        }
+        active = analyzer
+    }
+
+    func finish(
+        _ analyzer: SpeechAnalyzer,
+        finalize: Bool,
+        finalizeGraceMs: UInt64 = 2000,
+        cancelGraceMs: UInt64 = 1500
+    ) async -> FinishResult {
+        await awaitPendingTeardown()
+        if active === analyzer {
+            active = nil
+        }
+        let outcome = FinalizeOutcome()
+        await runTrackedTeardown {
+            if finalize {
+                let done = Gate()
+                let finalizing = Task {
+                    do {
+                        try await analyzer.finalizeAndFinishThroughEndOfInput()
+                    } catch {
+                        outcome.setError(error)
+                    }
+                    done.signal()
+                }
+                await done.wait(upToMs: finalizeGraceMs) {
+                    outcome.markTimedOut()
+                    finalizing.cancel()
+                }
+                let snap = outcome.snapshot()
+                if snap.timedOut || snap.error != nil {
+                    NSLog(
+                        "RP-RECOG finalize incomplete (timedOut=%d error=%@); cancelling analyzer",
+                        snap.timedOut ? 1 : 0,
+                        snap.error.map { DictationError.describe($0) } ?? "none")
+                    await Self.cancelNow(analyzer, graceMs: cancelGraceMs)
+                }
+            } else {
+                await Self.cancelNow(analyzer, graceMs: cancelGraceMs)
+            }
+        }
+        let snap = outcome.snapshot()
+        return FinishResult(timedOut: snap.timedOut, error: snap.error)
+    }
+
+    private static func cancelNow(_ analyzer: SpeechAnalyzer, graceMs: UInt64) async {
+        let done = Gate()
+        let cancelling = Task {
+            await analyzer.cancelAndFinishNow()
+            done.signal()
+        }
+        await done.wait(upToMs: graceMs) {
+            NSLog("RP-RECOG cancelAndFinishNow did not return in %llums", graceMs)
+            cancelling.cancel()
+        }
+    }
+}
+
 struct UncertainSpan: Encodable {
     let text: String
     let confidence: Double

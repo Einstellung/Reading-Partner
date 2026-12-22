@@ -125,6 +125,9 @@ pub trait Player: Send + Sync + 'static {
     /// player is told anyway. Called at most once per turn, and only when no
     /// sentence carried the flag.
     async fn finish(&self) -> Result<(), TtsError>;
+
+    /// Pause or resume wall-clock prefetch decay while playback is held.
+    fn set_paused(&self, _paused: bool) {}
 }
 
 /// A player that keeps the clock and throws the audio away.

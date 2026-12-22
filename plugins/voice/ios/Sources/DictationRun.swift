@@ -466,8 +466,10 @@ final class DictationRun {
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         inputContinuation = continuation
 
+        await RecogniserSlot.shared.drain()
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         self.analyzer = analyzer
+        await RecogniserSlot.shared.register(analyzer)
 
         // Hot words, before prepareToAnalyze. docs/33 measured that these do not
         // cross a language boundary and help only weakly within one, so they are
@@ -533,7 +535,7 @@ final class DictationRun {
     /// survives, so a stop that follows an interruption or the backstop still
     /// has the words. A normal release may return its opted-in audio.
     @discardableResult
-    func stop(returnAudio: Bool = false) async -> String? {
+    func stop(returnAudio: Bool = false, finalize: Bool = true) async -> String? {
         // The lock is taken in a synchronous helper on purpose: taking one
         // directly in an async function blocks a cooperative thread, which the
         // compiler warns about and Swift 6 rejects outright.
@@ -570,22 +572,27 @@ final class DictationRun {
         dropPreroll()
 
         // Ending the input sequence is what lets the analyzer finish; finalize
-        // then flushes whatever it was still holding as volatile.
+        // flushes pending volatile words on normal stop, while cancel/abort
+        // immediately releases the recognizer slot.
         inputContinuation?.finish()
+        let analyzer = self.analyzer
+        self.analyzer = nil
+        self.transcriber = nil
         if let analyzer = analyzer {
-            let finalized = Gate()
-            Task {
-                do {
-                    try await analyzer.finalizeAndFinishThroughEndOfInput()
-                } catch {
+            let result = await RecogniserSlot.shared.finish(
+                analyzer,
+                finalize: finalize,
+                finalizeGraceMs: Self.finalizeGraceMs,
+                cancelGraceMs: 1500)
+            if finalize {
+                if let error = result.error {
                     self.recordFailure("Dictation stopped unexpectedly.")
                     NSLog("RP-DICT finalize failed: %@", DictationError.describe(error))
                 }
-                finalized.signal()
-            }
-            await finalized.wait(upToMs: Self.finalizeGraceMs) {
-                self.audio?.discard()
-                NSLog("RP-DICT finalize did not return in %llums", Self.finalizeGraceMs)
+                if result.timedOut {
+                    self.audio?.discard()
+                    NSLog("RP-DICT finalize did not return in %llums", Self.finalizeGraceMs)
+                }
             }
         }
         markTeardown("finalized", since: t0)
@@ -595,7 +602,8 @@ final class DictationRun {
         // what makes the accumulator complete; the grace period keeps a stuck
         // stream from holding the next hold's start behind it.
         if resultsTask != nil {
-            await resultsGate.wait(upToMs: Self.resultsGraceMs) {
+            let graceMs: UInt64 = finalize ? Self.resultsGraceMs : 300
+            await resultsGate.wait(upToMs: graceMs) {
                 self.audio?.discard()
                 NSLog("RP-DICT results grace expired")
             }

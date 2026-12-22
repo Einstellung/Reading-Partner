@@ -101,3 +101,62 @@ test("duplex input returns false cleanly when no native conversation source exis
   expect(duplex.isRunning()).toBe(false);
   await duplex.stop();
 });
+
+test("native interrupted state calls source.stop, unregisters listener, releases lease, and reports reason", async () => {
+  const arbiter = createVoiceArbiter();
+  const fake = fakeBridge();
+  const source = createNativeConversation(
+    { owner: "radio", locale: "zh-CN", allowBackground: true },
+    fake.bridge,
+    arbiter,
+  );
+
+  const states: Array<[boolean, string | undefined]> = [];
+  const duplex = createDuplexInput({
+    conversation: source,
+    onUtterance: () => {},
+    onStateChange: (running, reason) => states.push([running, reason]),
+  });
+
+  expect(await duplex.start()).toBe(true);
+  fake.emit({ kind: "state", turn: 0, running: true, reason: "opened" });
+  fake.emit({ kind: "state", turn: 0, running: false, reason: "interrupted" });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(duplex.isRunning()).toBe(false);
+  expect(fake.unregisters()).toBe(1);
+  expect(arbiter.current()).toBeNull();
+  expect(states).toEqual([
+    [true, "opened"],
+    [false, "interrupted"],
+  ]);
+  expect(fake.calls.map((c) => c.command)).toEqual([
+    "plugin:voice|start_conversation",
+    "plugin:voice|stop_conversation",
+  ]);
+});
+
+test("stale pre-open released state does not tear down an opening duplex session", async () => {
+  const arbiter = createVoiceArbiter();
+  const fake = fakeBridge();
+  const source = createNativeConversation(
+    { owner: "radio", locale: "zh-CN" },
+    fake.bridge,
+    arbiter,
+  );
+
+  const states: Array<[boolean, string | undefined]> = [];
+  const duplex = createDuplexInput({
+    conversation: source,
+    onUtterance: () => {},
+    onStateChange: (running, reason) => states.push([running, reason]),
+  });
+
+  expect(await duplex.start()).toBe(true);
+  fake.emit({ kind: "state", turn: 0, running: false, reason: "released" });
+  expect(duplex.isRunning()).toBe(true);
+  expect(arbiter.current()).toEqual({ owner: "radio", mode: "duplex" });
+  expect(states).toEqual([[true, "opened"]]);
+  await duplex.stop();
+});
