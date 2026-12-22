@@ -729,8 +729,10 @@ final class TurnProbe {
             // The detector first, the transcriber second, the order Apple's own
             // note uses. It gates the transcriber, and the module list is the
             // only place that relationship is expressed.
+            await RecogniserSlot.shared.drain()
             let analyzer = SpeechAnalyzer(modules: [detector, transcriber])
             self.analyzer = analyzer
+            await RecogniserSlot.shared.register(analyzer)
 
             let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
 
@@ -882,14 +884,8 @@ final class TurnProbe {
             continuation?.finish()
 
             if let analyzer = analyzer {
-                let done = ProbeGate()
-                Task {
-                    try? await analyzer.finalizeAndFinishThroughEndOfInput()
-                    done.signal()
-                }
-                await done.wait(upToMs: 3000) {
-                    NSLog("RP-TURN finalizeAndFinish did not return in 3000ms")
-                }
+                _ = await RecogniserSlot.shared.finish(
+                    analyzer, finalize: true, finalizeGraceMs: 3000, cancelGraceMs: 1500)
             }
             if resultsTask != nil {
                 await resultsGate.wait(upToMs: 1000) { NSLog("RP-TURN results grace expired") }

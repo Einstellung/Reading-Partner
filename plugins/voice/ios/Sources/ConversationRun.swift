@@ -271,8 +271,10 @@ final class ConversationRun {
         try await Recogniser.installModelIfNeeded(for: transcriber, locale: locale)
         let format = try await Recogniser.resolveAnalyzerFormat(for: transcriber)
 
+        await RecogniserSlot.shared.drain()
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         self.analyzer = analyzer
+        await RecogniserSlot.shared.register(analyzer)
         let hints = Recogniser.capContextualStrings(contextualStrings)
         if !hints.isEmpty {
             let context = AnalysisContext()
@@ -442,34 +444,24 @@ final class ConversationRun {
             emit(ConversationEvent(kind: "state", turn: currentTurn(), running: false, reason: reason))
         }
 
-        // The recogniser is finished off the caller's time. Its stream has
-        // nowhere to send to any more; this is bookkeeping, and a hold started
-        // meanwhile builds its own analyzer.
+        // Finish the recogniser before returning so the next run cannot hit
+        // SFSpeechErrorDomain 16 (maximum number of recognizers reached).
         let analyzer = self.analyzer
         let resultsTask = self.resultsTask
         self.analyzer = nil
         self.resultsTask = nil
-        let resultsGate = self.resultsGate
-        Task.detached {
-            if let analyzer = analyzer {
-                let finished = Gate()
-                let finishing = Task {
-                    try? await analyzer.finalizeAndFinishThroughEndOfInput()
-                    finished.signal()
-                }
-                await finished.wait(upToMs: Self.finishGraceMs) {
-                    NSLog("RP-CALL finalizeAndFinish did not return in %llums", Self.finishGraceMs)
-                    finishing.cancel()
-                }
-            }
-            if resultsTask != nil {
-                await resultsGate.wait(upToMs: Self.resultsGraceMs) {
-                    NSLog("RP-CALL results grace expired")
-                }
-            }
-            resultsTask?.cancel()
-            NSLog("RP-CALL recogniser finished")
+        self.transcriber = nil
+        if let analyzer = analyzer {
+            _ = await RecogniserSlot.shared.finish(
+                analyzer, finalize: false, cancelGraceMs: 1500)
         }
+        if resultsTask != nil {
+            await resultsGate.wait(upToMs: 300) {
+                NSLog("RP-CALL results grace expired")
+            }
+        }
+        resultsTask?.cancel()
+        NSLog("RP-CALL recogniser finished")
     }
 
     private func claimStop() -> Bool {

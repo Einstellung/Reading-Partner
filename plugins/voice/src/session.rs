@@ -390,6 +390,17 @@ impl SpeechSession {
         Ok(())
     }
 
+    /// Mirror native pause/resume into the active turn's player so prefetch
+    /// stops decaying by wall clock while paused.
+    pub async fn set_paused(&self, expected_utterance: Option<u64>, paused: bool) {
+        let turn = self.turn.lock().await;
+        if let Some(turn) = turn.as_ref() {
+            if expected_utterance.is_none_or(|u| turn.utterance == u) {
+                turn.player.set_paused(paused);
+            }
+        }
+    }
+
     /// Stop now: cancel what the vendor is still synthesising, drop what came
     /// back and was never queued, and tell the player to stop.
     ///

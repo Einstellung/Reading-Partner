@@ -90,6 +90,9 @@ struct Book {
     /// it decays with the wall clock, which is what playback does anyway.
     queued_ahead_ms: f64,
     measured_at: Option<Instant>,
+    /// Set while native playback is paused so wall-clock decay stops and the
+    /// relay holds back further synthesis admission.
+    paused_at: Option<Instant>,
     /// Where each sentence starts on the player's timeline and how long it is.
     /// Swift answers a stop with a sentence index and a position on that same
     /// timeline, and this is what turns the pair back into `Heard`.
@@ -183,6 +186,12 @@ impl<O: SpeechOut> Player for DevicePlayer<O> {
 
     async fn state(&self) -> Result<PlaybackState, TtsError> {
         let book = self.book.lock().unwrap();
+        if book.paused_at.is_some() {
+            return Ok(PlaybackState {
+                queued_ahead_ms: f64::INFINITY,
+                playing: false,
+            });
+        }
         let Some(measured_at) = book.measured_at else {
             return Ok(PlaybackState {
                 queued_ahead_ms: 0.0,
@@ -195,6 +204,23 @@ impl<O: SpeechOut> Player for DevicePlayer<O> {
             queued_ahead_ms,
             playing: queued_ahead_ms > 0.0,
         })
+    }
+
+    fn set_paused(&self, paused: bool) {
+        let mut book = self.book.lock().unwrap();
+        if paused {
+            if book.paused_at.is_none() {
+                let now = Instant::now();
+                if let Some(measured_at) = book.measured_at {
+                    let since = now.saturating_duration_since(measured_at).as_secs_f64() * 1000.0;
+                    book.queued_ahead_ms = (book.queued_ahead_ms - since).max(0.0);
+                    book.measured_at = Some(now);
+                }
+                book.paused_at = Some(now);
+            }
+        } else if book.paused_at.take().is_some() && book.measured_at.is_some() {
+            book.measured_at = Some(Instant::now());
+        }
     }
 
     async fn finish(&self) -> Result<(), TtsError> {
@@ -214,6 +240,7 @@ impl<O: SpeechOut> Player for DevicePlayer<O> {
         let mut book = self.book.lock().unwrap();
         book.queued_ahead_ms = 0.0;
         book.measured_at = None;
+        book.paused_at = None;
         // -1 is Swift saying nothing was playing. The same answer VirtualPlayer
         // gives for a queue that never started.
         if at.index < 0 {
@@ -270,5 +297,94 @@ impl<O: SpeechOut + Clone> DeviceSpeakers<O> {
 impl<O: SpeechOut + Clone> Speakers for DeviceSpeakers<O> {
     fn player(&self, utterance: u64) -> Arc<dyn Player> {
         Arc::new(DevicePlayer::new(self.app.clone(), utterance))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tts::AudioFormat;
+    use std::time::Duration;
+
+    struct StubOut;
+
+    #[async_trait]
+    impl SpeechOut for StubOut {
+        async fn enqueue_speech(
+            &self,
+            _utterance: u64,
+            _index: u32,
+            _chars: u32,
+            _last: bool,
+            _part: u32,
+            _complete: bool,
+            _marks: SentenceMarks,
+            _sample_rate: u32,
+            _pcm: Vec<u8>,
+        ) -> crate::Result<SpeechEnqueued> {
+            Ok(SpeechEnqueued {
+                dropped: false,
+                busy: false,
+                queued_ms: 4000.0,
+                start_ms: 0.0,
+            })
+        }
+
+        async fn finish_speech(&self, _utterance: u64) -> crate::Result<()> {
+            Ok(())
+        }
+
+        async fn stop_speaking(&self, _reason: String) -> crate::Result<SpeechPosition> {
+            Ok(SpeechPosition {
+                speaking: false,
+                utterance: 1,
+                index: -1,
+                char_offset: 0,
+                played_ms: 0.0,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn set_paused_freezes_decay_and_stops_admission_until_resumed() {
+        let player = DevicePlayer::new(StubOut, 1);
+        player
+            .enqueue(SentenceAudio {
+                id: 0,
+                format: AudioFormat::PCM16_24K_MONO,
+                pcm: vec![0; 4800],
+                chars: 4,
+                last: false,
+                part: 0,
+                complete: true,
+                marks: SentenceMarks::default(),
+            })
+            .await
+            .unwrap();
+
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        player.set_paused(true);
+        let frozen = player.book.lock().unwrap().queued_ahead_ms;
+        assert!(frozen > 3000.0 && frozen < 4000.0, "frozen={frozen}");
+
+        let paused_state = player.state().await.unwrap();
+        assert!(paused_state.queued_ahead_ms.is_infinite());
+        assert!(!paused_state.playing);
+
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        player.set_paused(false);
+        let resumed_state = player.state().await.unwrap();
+        assert!(resumed_state.queued_ahead_ms.is_finite());
+        assert!(resumed_state.playing);
+        assert!(
+            resumed_state.queued_ahead_ms > frozen - 40.0
+                && resumed_state.queued_ahead_ms <= frozen,
+            "resumed={} frozen={frozen}",
+            resumed_state.queued_ahead_ms
+        );
+
+        player.set_paused(true);
+        player.stop().await.unwrap();
+        assert!(player.book.lock().unwrap().paused_at.is_none());
     }
 }

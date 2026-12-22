@@ -1,6 +1,7 @@
 import {
   nativeConversation,
   type ConversationEvent,
+  type ConversationReason,
   type ConversationSource,
 } from "../voice/conversation";
 
@@ -12,7 +13,7 @@ export interface DuplexInputOptions {
   onPartial?: (text: string) => void;
   onBargeIn?: () => void;
   onUtterance: (text: string) => void;
-  onStateChange?: (running: boolean) => void;
+  onStateChange?: (running: boolean, reason?: ConversationReason) => void;
   onError?: (error: Error) => void;
 }
 
@@ -31,6 +32,8 @@ export function createDuplexInput(
 ): DuplexInputController {
   let activeSource: ConversationSource | null = null;
   let running = false;
+  let starting = false;
+  let opened = false;
 
   const handleEvent = (event: ConversationEvent) => {
     switch (event.kind) {
@@ -53,11 +56,19 @@ export function createDuplexInput(
         return;
       }
       case "state": {
+        if (event.running === true) {
+          opened = true;
+          return;
+        }
         if (event.running === false) {
-          running = false;
+          if (!opened && event.reason === "released") return;
+          const source = activeSource;
           activeSource = null;
+          running = false;
+          opened = false;
+          void source?.stop().catch(() => {});
           options.onPartial?.("");
-          options.onStateChange?.(false);
+          options.onStateChange?.(false, event.reason);
         }
         return;
       }
@@ -67,7 +78,7 @@ export function createDuplexInput(
   };
 
   async function start(): Promise<boolean> {
-    if (running) return true;
+    if (running || starting) return true;
     const source =
       options.conversation !== undefined
         ? options.conversation
@@ -81,25 +92,30 @@ export function createDuplexInput(
 
     activeSource = source;
     running = true;
+    starting = true;
+    opened = false;
     try {
       await source.start(handleEvent);
       if (activeSource !== source) {
         await source.stop().catch(() => {});
         return false;
       }
-      options.onStateChange?.(true);
+      options.onStateChange?.(true, "opened");
       return true;
     } catch (error) {
       if (activeSource === source) {
         activeSource = null;
         running = false;
+        opened = false;
       }
       options.onPartial?.("");
-      options.onStateChange?.(false);
+      options.onStateChange?.(false, "failed");
       options.onError?.(
         error instanceof Error ? error : new Error(String(error)),
       );
       return false;
+    } finally {
+      starting = false;
     }
   }
 
@@ -108,6 +124,7 @@ export function createDuplexInput(
     activeSource = null;
     const wasRunning = running;
     running = false;
+    opened = false;
     options.onPartial?.("");
     if (source) {
       try {
@@ -117,7 +134,7 @@ export function createDuplexInput(
       }
     }
     if (wasRunning) {
-      options.onStateChange?.(false);
+      options.onStateChange?.(false, "closed");
     }
   }
 

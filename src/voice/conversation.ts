@@ -412,6 +412,8 @@ export interface ConversationSource {
 class NativeConversation implements ConversationSource {
   private listener: { unregister(): Promise<void> } | null = null;
   private lease: VoiceLease | null = null;
+  private active = false;
+  private stopPromise: Promise<void> | null = null;
 
   constructor(
     private readonly options: ConversationOptions,
@@ -424,8 +426,8 @@ class NativeConversation implements ConversationSource {
     const lease = await this.arbiter.acquire({
       owner,
       mode: "duplex",
-      onPreempt: () => {
-        void this.stop().catch(() => {});
+      onPreempt: async () => {
+        await this.stop().catch(() => {});
       },
     });
     if (!lease) {
@@ -434,6 +436,7 @@ class NativeConversation implements ConversationSource {
     this.lease = lease;
     try {
       this.listener = await this.bridge.subscribe(VOICE_PLUGIN, CONVERSATION_EVENT, onEvent);
+      this.active = true;
       await this.bridge.invoke<void>(START_CONVERSATION, {
         locale: this.options.locale,
         contextualStrings: this.options.contextualStrings,
@@ -441,16 +444,31 @@ class NativeConversation implements ConversationSource {
         ...(this.options.allowBackground ? { allowBackground: true } : {}),
       });
     } catch (e) {
+      this.active = false;
       this.drop();
       throw e;
     }
   }
 
   async stop(): Promise<void> {
+    if (this.stopPromise) return this.stopPromise;
+    if (!this.active && !this.listener && !this.lease) return;
+    const shouldInvoke = this.active;
+    this.active = false;
+    const promise = (async () => {
+      try {
+        if (shouldInvoke) {
+          await this.bridge.invoke<void>(STOP_CONVERSATION);
+        }
+      } finally {
+        this.drop();
+      }
+    })();
+    this.stopPromise = promise;
     try {
-      await this.bridge.invoke<void>(STOP_CONVERSATION);
+      await promise;
     } finally {
-      this.drop();
+      if (this.stopPromise === promise) this.stopPromise = null;
     }
   }
 
