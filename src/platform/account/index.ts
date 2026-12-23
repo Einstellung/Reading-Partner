@@ -14,6 +14,13 @@ import { currentPlatform } from "../app/platform";
 import { cleanTauriFetch } from "../app/tauri-fetch";
 import { readAppVersion } from "../app/version";
 import { signInAppleAccount, type AppleAccountSignInResult } from "./apple";
+import {
+  EMAIL_SIGN_IN_ENABLED,
+  sendEmailOtpCode,
+  verifyEmailOtpCode,
+  type EmailOtpRequestResult,
+  type EmailOtpVerifyResult,
+} from "./email";
 import { ACCOUNT_BACKEND } from "./endpoint";
 import { sendFailureReport, type FailureReport } from "./failures";
 import {
@@ -26,15 +33,16 @@ import {
   type DeviceInfo,
   type ReportDeps,
 } from "./report";
-import { appleSessionRefused, ensureSession, type SessionOutcome } from "./session";
+import { standaloneSessionRefused, ensureSession, type SessionOutcome } from "./session";
 import { createAccountStore } from "./store";
-import { refreshSession, type SupabaseSession } from "./supabase";
+import { isStandaloneProvider, refreshSession, type SupabaseSession } from "./supabase";
 
 export { ACCOUNT_BACKEND } from "./endpoint";
 export { functionUrl, type FetchLike, type SupabaseBackend, type SupabaseSession } from "./supabase";
 export type { SessionOutcome } from "./session";
 export type { FailureJob, FailureReport } from "./failures";
 export type { AppleAccountSignInResult } from "./apple";
+export { EMAIL_SIGN_IN_ENABLED, type EmailOtpRequestResult, type EmailOtpVerifyResult } from "./email";
 
 const ACCOUNT_FILE = "account.json";
 
@@ -115,7 +123,7 @@ function refreshStoredSession(stored: SupabaseSession): Promise<SupabaseSession>
       if (saved === false) throw new Error("The account changed.");
       return session;
     } catch (error) {
-      if (stored.provider === "apple" && appleSessionRefused(error)) {
+      if (isStandaloneProvider(stored.provider) && standaloneSessionRefused(error)) {
         if (await store.clearSession({ expected: stored }).catch(() => false)) accountIdentityChanged();
       }
       throw error;
@@ -160,9 +168,11 @@ export function reportOnStartup(idToken: () => Promise<string | null>): Promise<
 }
 
 export async function reportAppleOnStartup(): Promise<boolean> {
-  if ((await loadState()).session?.provider !== "apple") return false;
+  if (!isStandaloneProvider((await loadState()).session?.provider)) return false;
   return reportOnStartup(async () => null);
 }
+
+export const reportStandaloneOnStartup = reportAppleOnStartup;
 
 async function googleAccountToken(idToken: () => Promise<string | null>): Promise<string | null> {
   return (await appAccountUsesGoogle()) ? idToken() : null;
@@ -180,13 +190,15 @@ export async function markGoogleDriveOnly(): Promise<void> {
   await store.markDriveOnly();
 }
 
-export type AppAccountIdentity = { provider: "apple" | "google"; email: string | null };
+export type AppAccountIdentity = { provider: "apple" | "email" | "google"; email: string | null };
 
 export async function appAccountIdentity(
   google: () => Promise<{ signedIn: boolean; email: string | null }>,
 ): Promise<AppAccountIdentity | null> {
   const state = await loadState();
-  if (state.session?.provider === "apple") return { provider: "apple", email: state.session.email ?? null };
+  if (isStandaloneProvider(state.session?.provider)) {
+    return { provider: state.session.provider, email: state.session.email ?? null };
+  }
   if (!usesGoogleAccount(state)) return null;
   const profile = await google();
   return profile.signedIn ? { provider: "google", email: profile.email } : null;
@@ -194,6 +206,45 @@ export async function appAccountIdentity(
 
 export function appAppleSignInAvailable(): Promise<boolean> {
   return ACCOUNT_BACKEND.url ? appleSignInAvailable() : Promise.resolve(false);
+}
+
+export function appEmailSignInAvailable(): boolean {
+  return EMAIL_SIGN_IN_ENABLED && Boolean(ACCOUNT_BACKEND.url);
+}
+
+export function requestEmailSignInCode(email: string): Promise<EmailOtpRequestResult> {
+  return sendEmailOtpCode({
+    backend: ACCOUNT_BACKEND,
+    email,
+    fetch: tauriFetch,
+  });
+}
+
+export function verifyEmailSignInCode(email: string, code: string): Promise<EmailOtpVerifyResult> {
+  const activate = store.standaloneSignInWriter();
+  return verifyEmailOtpCode({
+    backend: ACCOUNT_BACKEND,
+    email,
+    code,
+    activateSession: async (session) => {
+      const saved = await activate(session);
+      if (saved) {
+        accountIdentityChanged();
+        void reportSignedInSession(session, reportDeps());
+      }
+      return saved;
+    },
+    fetch: tauriFetch,
+    now: Date.now,
+  });
+}
+
+export async function isWelcomeDismissed(): Promise<boolean> {
+  return (await loadState()).welcomeDismissed === true;
+}
+
+export function dismissWelcomeScreen(): Promise<void> {
+  return store.dismissWelcome();
 }
 
 let appleSignIn: Promise<AppleAccountSignInResult> | null = null;

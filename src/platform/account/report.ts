@@ -8,6 +8,7 @@
 import { localDate } from "../std/day";
 import {
   exchangeIdToken,
+  isStandaloneProvider,
   parseStoredSession,
   refreshSession,
   reportDevice,
@@ -29,6 +30,8 @@ export interface AccountState {
   session: SupabaseSession | null;
   // Google Drive credentials can exist without a Google app account.
   driveOnly?: true;
+  // Set once the user skips or finishes the first-launch welcome screen.
+  welcomeDismissed?: true;
 }
 
 export const DEFAULT_ACCOUNT_STATE: AccountState = {
@@ -46,11 +49,12 @@ export function parseAccountState(raw: unknown): AccountState {
     lastReportDay: typeof r.lastReportDay === "string" ? r.lastReportDay : null,
     session: parseStoredSession(r.session),
     ...(r.driveOnly === true ? { driveOnly: true } : {}),
+    ...(r.welcomeDismissed === true ? { welcomeDismissed: true } : {}),
   };
 }
 
 export function usesGoogleAccount(state: AccountState): boolean {
-  return !state.driveOnly && state.session?.provider !== "apple";
+  return !state.driveOnly && !isStandaloneProvider(state.session?.provider);
 }
 
 export interface ReportDeps {

@@ -380,12 +380,10 @@ export function observeAppAccount(onChange: () => void): () => void {
   let active = true;
   let last: Pick<SyncStatus, "signedIn" | "email"> | null = null;
   const offGoogle = subscribeSyncStatus((status) => {
-    const changed = last !== null && (last.signedIn !== status.signedIn ||
-      (APPLE_SIGN_IN_ENABLED && last.email !== status.email));
+    const changed = last !== null && (last.signedIn !== status.signedIn || last.email !== status.email);
     last = status;
     if (!changed) return;
-    if (!APPLE_SIGN_IN_ENABLED) onChange();
-    else void appAccountUsesGoogle().then((usesGoogle) => {
+    void appAccountUsesGoogle().then((usesGoogle) => {
       if (active && usesGoogle) onChange();
     });
   });

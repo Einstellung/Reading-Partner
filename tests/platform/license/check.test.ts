@@ -118,27 +118,41 @@ const ON = true;
 test("an unconfigured key, backend or sign-in leaves the app open without a request", async () => {
   for (const over of [{ publicKey: null }, { backend: { url: "", key: "" } }, { signInAvailable: false }]) {
     const h = harness({});
-    expect(await checkLicense({ ...h.deps, ...over }, ON)).toEqual({ view: "open" });
+    expect(await checkLicense({ ...h.deps, ...over }, ON)).toEqual({
+      view: "open",
+      tier: "unlimited",
+      userId: null,
+    });
     expect(h.requests).toEqual([]);
     expect(h.sessionCalls).toEqual([]);
   }
 });
 
-test("no session asks for a sign-in and requests nothing", async () => {
-  const h = harness({ session: { kind: "signed-out" } });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "sign-in" });
-  expect(h.requests).toEqual([]);
+test("no session shows welcome until dismissed, then opens on the free tier", async () => {
+  const h1 = harness({ session: { kind: "signed-out" } });
+  expect(await checkLicense({ ...h1.deps, welcomeDismissed: async () => false }, ON)).toEqual({
+    view: "welcome",
+  });
+  expect(h1.requests).toEqual([]);
+
+  const h2 = harness({ session: { kind: "signed-out" } });
+  expect(await checkLicense({ ...h2.deps, welcomeDismissed: async () => true }, ON)).toEqual({
+    view: "open",
+    tier: "free",
+    userId: null,
+  });
+  expect(h2.requests).toEqual([]);
 });
 
-test("a verified trial opens the app and is cached", async () => {
+test("a verified trial opens on the free tier and is cached", async () => {
   const answer = await signed(serverPayload());
   const h = harness({ routes: [{ status: 200, body: answer }] });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
   expect(h.requests).toEqual([{ url: STATUS_URL, auth: "Bearer acc-1" }]);
   expect(parseCache(h.cache())).toEqual(answer);
 });
 
-test("a verified expired answer locks", async () => {
+test("a verified expired answer stays open on the free tier", async () => {
   const expired = buildPayload(
     "u1",
     { ...TRIAL_ROW, trial_started_at: new Date(NOW - 200 * DAY).toISOString() },
@@ -147,83 +161,85 @@ test("a verified expired answer locks", async () => {
   );
   expect(expired.status).toBe("expired");
   const h = harness({ routes: [{ status: 200, body: await signed(expired) }] });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "locked", reason: "expired", userId: "u1" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
 });
 
-test("the server switch off answers open, and the client opens", async () => {
+test("the server switch off answers open, and the client opens unlimited", async () => {
   const open = buildPayload("u1", { ...TRIAL_ROW, banned: true }, false, new Date(NOW));
   const h = harness({ routes: [{ status: 200, body: await signed(open) }] });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "unlimited", userId: "u1" });
 });
 
 test("offline within the grace uses the cache", async () => {
   const cache = serializeCache(await signed(serverPayload({ status: "purchased" }, NOW - 6 * DAY)));
   const h = harness({ routes: ["offline"], cache });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "unlimited", userId: "u1" });
   expect(h.writes).toEqual([]);
 });
 
-test("offline past the grace locks", async () => {
+test("offline past the grace drops to the free tier instead of locking", async () => {
   const cache = serializeCache(await signed(serverPayload({ status: "purchased" }, NOW - 8 * DAY)));
   const h = harness({ routes: ["offline"], cache });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "locked", reason: "offline", userId: "u1" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
 });
 
 test("no session to be had offline still uses the cache", async () => {
   const cache = serializeCache(await signed(serverPayload({ status: "purchased" }, NOW - DAY)));
   const h = harness({ session: { kind: "unreachable", userId: null }, cache });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "unlimited", userId: "u1" });
   expect(h.requests).toEqual([]);
 });
 
 test("a server error falls back on the cache", async () => {
   const cache = serializeCache(await signed(serverPayload({ status: "purchased" }, NOW - DAY)));
   const h = harness({ routes: [{ status: 503, body: {} }], cache });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "unlimited", userId: "u1" });
 });
 
 test("an answer signed by another key is no answer", async () => {
   const forged = await signed(serverPayload({ status: "purchased" }), otherKey);
   const h = harness({ routes: [{ status: 200, body: forged }] });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "locked", reason: "offline", userId: "u1" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
   expect(h.writes).toEqual([]);
 });
 
 test("an edited cache is no cache", async () => {
-  const real = await signed(serverPayload({ status: "expired" }, NOW - DAY));
-  const edited = serializeCache({ ...real, payload: real.payload.replace('"expired"', '"purchased"') });
+  const real = await signed(serverPayload({ status: "banned" }, NOW - DAY));
+  const edited = serializeCache({ ...real, payload: real.payload.replace('"banned"', '"purchased"') });
   const h = harness({ routes: ["offline"], cache: edited });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "locked", reason: "offline", userId: "u1" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
 });
 
 test("an answer for another user is no answer", async () => {
   const theirs = await signed(serverPayload({ userId: "u2", status: "purchased" }));
   const h = harness({ routes: [{ status: 200, body: theirs }] });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "locked", reason: "offline", userId: "u1" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
 });
 
 test("a 401 refreshes the session once and asks again", async () => {
   const fresh: SupabaseSession = { ...SESSION, accessToken: "acc-2" };
   const h = harness({
     session: (force) => ({ kind: "session", session: force ? fresh : SESSION }),
-    routes: [{ status: 401, body: {} }, { status: 200, body: await signed(serverPayload()) }],
+    routes: [{ status: 401, body: {} }, { status: 200, body: await signed(serverPayload({ status: "purchased" })) }],
   });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "unlimited", userId: "u1" });
   expect(h.sessionCalls).toEqual([false, true]);
   expect(h.requests.map((r) => r.auth)).toEqual(["Bearer acc-1", "Bearer acc-2"]);
 });
 
-test("a 401 whose refresh finds no account asks for a sign-in", async () => {
+test("a 401 whose refresh finds no account shows welcome if not dismissed", async () => {
   const h = harness({
     session: (force) => (force ? { kind: "signed-out" } : { kind: "session", session: SESSION }),
     routes: [{ status: 401, body: {} }],
   });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "sign-in" });
+  expect(await checkLicense({ ...h.deps, welcomeDismissed: async () => false }, ON)).toEqual({
+    view: "welcome",
+  });
 });
 
 test("a malformed body falls back on the cache", async () => {
   const h = harness({ routes: [{ status: 200, body: { nope: true } }] });
-  expect(await checkLicense(h.deps, ON)).toEqual({ view: "locked", reason: "offline", userId: "u1" });
+  expect(await checkLicense(h.deps, ON)).toEqual({ view: "open", tier: "free", userId: "u1" });
 });
 
 test("the payload the server builds is the payload the client reads", async () => {

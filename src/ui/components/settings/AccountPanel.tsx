@@ -15,6 +15,7 @@ import {
   type ProviderInfo,
 } from "../../../ai";
 import { useT } from "../../../i18n";
+import { appEmailSignInAvailable } from "../../../platform/account";
 import { type Settings, type ThinkingSetting } from "../../../platform/app/settings";
 import { CARD_ROW, ROW_HINT } from "./cardStyles";
 import { useAppleSignInAvailable } from "../common/useAppleSignInAvailable";
@@ -42,6 +43,8 @@ export default function AccountPanel({
 }) {
   const t = useT();
   const appleAvailable = useAppleSignInAvailable();
+  const emailAvailable = appEmailSignInAvailable();
+  const showLumenAccount = appleAvailable || emailAvailable;
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const refresh = () => {
     listProviders().then(setProviders).catch(() => {});
@@ -194,8 +197,10 @@ export default function AccountPanel({
       </SettingsSection>
 
       <SettingsSection title={t("settings.account.sync")} grouped>
-        {appleAvailable && <LumenAccountCard flat />}
-        <SyncCard flat separateDrive={appleAvailable} />
+        {showLumenAccount && (
+          <LumenAccountCard flat appleAvailable={appleAvailable} emailAvailable={emailAvailable} />
+        )}
+        <SyncCard flat separateDrive={showLumenAccount} />
       </SettingsSection>
     </div>
   );

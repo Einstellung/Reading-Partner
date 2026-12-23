@@ -1,12 +1,13 @@
-// The license gate over the app's lifetime (docs/platform/713): a check on
+// The license gate over the app's lifetime (docs/platform/1038): a check on
 // start, again on coming back to the foreground when the last one is old or
-// the app is not open, and again whenever the app sign-in changes. It holds
-// what the screens show and runs what their buttons ask for. Disabled, it
-// never checks and stays open.
+// the app is not unlimited, and again whenever the app sign-in changes. It
+// holds the view, whether the upgrade dialog is open, and runs what their
+// buttons ask for. Disabled, it never checks and stays open.
 
-import { OPEN, shouldRecheck, type GateView } from "./decide";
-import type { PurchasePath } from "./purchase-path";
+import type { EmailOtpRequestResult, EmailOtpVerifyResult } from "../account/email";
 import type { IdTokenProvider } from "../account/supabase";
+import { canImportBook, FREE_OPEN, OPEN, shouldRecheck, type GateView } from "./decide";
+import type { PurchasePath } from "./purchase-path";
 
 export type PurchaseResult = { ok: true } | { ok: false; error: string };
 
@@ -41,10 +42,19 @@ export interface GateDeps {
   // Opens the web checkout for this user in the system browser; false when
   // there is no link to open.
   openCheckout: (userId: string) => Promise<boolean>;
+  // Counts active books/documents toward the free 1-book limit.
+  countActiveBooks?: () => Promise<number>;
+  // Persists that the first-launch welcome screen was skipped.
+  dismissWelcome?: () => Promise<void>;
+  requestEmailOtp?: (email: string) => Promise<EmailOtpRequestResult>;
+  verifyEmailOtp?: (email: string, code: string) => Promise<EmailOtpVerifyResult>;
 }
 
 export interface LicenseGate {
   get: () => GateView;
+  upgradeOpen: () => boolean;
+  openUpgrade: () => void;
+  closeUpgrade: () => void;
   purchasePath: () => PurchasePath;
   subscribe: (listener: () => void) => () => void;
   // Starts the checks; returns the undo. A no-op while disabled.
@@ -52,14 +62,18 @@ export interface LicenseGate {
   recheck: () => Promise<GateView>;
   // recheck, as a button's press.
   retry: () => Promise<ActionResult>;
+  dismissWelcome: () => Promise<void>;
+  requireImportSlot: () => Promise<boolean>;
   signIn: (provider?: IdTokenProvider) => Promise<ActionResult>;
+  requestEmailOtp: (email: string) => Promise<EmailOtpRequestResult>;
+  verifyEmailOtp: (email: string, code: string) => Promise<EmailOtpVerifyResult>;
   signOut: () => Promise<ActionResult>;
   deleteAccount: () => Promise<ActionResult>;
   // Store path: the purchase, then a re-check. Web path: opens the checkout
   // and answers ok once it is open; the purchase shows up on Refresh.
   buy: () => Promise<ActionResult>;
   restore: () => Promise<ActionResult>;
-  // A re-check that says "not-yet" when the account is still locked.
+  // A re-check that says "not-yet" when the account is still not unlocked.
   refresh: () => Promise<ActionResult>;
 }
 
@@ -67,16 +81,32 @@ function storeError(error: string): ActionError {
   return error === "unavailable" || error === "cancelled" ? error : "failed";
 }
 
+function isUnlimited(view: GateView): boolean {
+  return view.view === "open" && view.tier === "unlimited";
+}
+
 export function createLicenseGate(deps: GateDeps): LicenseGate {
   let view: GateView = OPEN;
+  let upgradeVisible = false;
   let lastCheckAt: number | null = null;
   let inflight: Promise<GateView> | null = null;
   let checkAgain = false;
   const listeners = new Set<() => void>();
 
+  const emit = (): void => {
+    for (const l of listeners) l();
+  };
+
   const set = (next: GateView): void => {
     view = next;
-    for (const l of listeners) l();
+    if (isUnlimited(next)) upgradeVisible = false;
+    emit();
+  };
+
+  const setUpgradeVisible = (next: boolean): void => {
+    if (upgradeVisible === next) return;
+    upgradeVisible = next;
+    emit();
   };
 
   const recheck = (): Promise<GateView> => {
@@ -99,12 +129,13 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
     return inflight;
   };
 
-  const userId = (): string | null => (view.view === "locked" ? view.userId : null);
+  const userId = (): string | null =>
+    view.view === "open" || view.view === "locked" ? view.userId : null;
 
   const afterStore = async (result: PurchaseResult): Promise<ActionResult> => {
     if (!result.ok) return { ok: false, error: storeError(result.error) };
     const next = await recheck();
-    return next.view === "open" ? { ok: true } : { ok: false, error: "pending" };
+    return isUnlimited(next) ? { ok: true } : { ok: false, error: "pending" };
   };
 
   const guarded = async (run: () => Promise<ActionResult>): Promise<ActionResult> => {
@@ -118,14 +149,21 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
 
   return {
     get: () => view,
-    purchasePath: deps.purchasePath,
+    upgradeOpen: () => upgradeVisible,
+    openUpgrade: () => {
+      if (!deps.enabled) return;
+      setUpgradeVisible(true);
+    },
+    closeUpgrade: () => setUpgradeVisible(false),
+    purchasePath: () => deps.purchasePath(),
     subscribe: (listener) => {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     start: () => {
       if (!deps.enabled) return () => {};
-      void recheck();
       const offForeground = deps.observeForeground(() => {
         if (shouldRecheck(view, lastCheckAt, deps.now())) void recheck();
       });
@@ -133,6 +171,7 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
         if (inflight) checkAgain = true;
         else void recheck();
       });
+      void recheck();
       return () => {
         offForeground();
         offSignIn();
@@ -144,6 +183,23 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
         await recheck();
         return { ok: true };
       }),
+    dismissWelcome: async () => {
+      if (!deps.enabled) return;
+      await deps.dismissWelcome?.().catch(() => {});
+      if (view.view === "welcome") {
+        view = FREE_OPEN;
+        emit();
+      }
+    },
+    requireImportSlot: async () => {
+      if (!deps.enabled) return true;
+      if (isUnlimited(view)) return true;
+      if (view.view === "locked") return false;
+      const count = deps.countActiveBooks ? await deps.countActiveBooks().catch(() => 0) : 0;
+      if (canImportBook(view, count)) return true;
+      setUpgradeVisible(true);
+      return false;
+    },
     signIn: (provider = "google") =>
       guarded(async () => {
         const result = await deps.signIn(provider);
@@ -151,9 +207,28 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
         await recheck();
         return { ok: true };
       }),
+    requestEmailOtp: async (email) => {
+      if (!deps.requestEmailOtp) return { ok: false, error: "unavailable" };
+      try {
+        return await deps.requestEmailOtp(email);
+      } catch {
+        return { ok: false, error: "failed" };
+      }
+    },
+    verifyEmailOtp: async (email, code) => {
+      if (!deps.verifyEmailOtp) return { ok: false, error: "unavailable" };
+      try {
+        const result = await deps.verifyEmailOtp(email, code);
+        if (result.ok) await recheck();
+        return result;
+      } catch {
+        return { ok: false, error: "failed" };
+      }
+    },
     signOut: () =>
       guarded(async () => {
         await deps.signOut();
+        setUpgradeVisible(false);
         await recheck();
         return { ok: true };
       }),
@@ -161,6 +236,7 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
       guarded(async () => {
         if (!(await deps.deleteAccount())) return { ok: false, error: "failed" };
         await deps.signOut();
+        setUpgradeVisible(false);
         await recheck();
         return { ok: true };
       }),
@@ -168,14 +244,12 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
       guarded(async () => {
         const id = userId();
         if (!id) return { ok: false, error: "failed" };
-        switch (deps.purchasePath()) {
-          case "store":
-            return afterStore(await deps.purchases.buy(id));
-          case "web":
-            return (await deps.openCheckout(id)) ? { ok: true } : { ok: false, error: "unavailable" };
-          case "none":
-            return { ok: false, error: "unavailable" };
+        const path = deps.purchasePath();
+        if (path === "web") {
+          return (await deps.openCheckout(id)) ? { ok: true } : { ok: false, error: "unavailable" };
         }
+        if (path !== "store") return { ok: false, error: "unavailable" };
+        return afterStore(await deps.purchases.buy(id));
       }),
     restore: () =>
       guarded(async () => {
@@ -187,7 +261,7 @@ export function createLicenseGate(deps: GateDeps): LicenseGate {
     refresh: () =>
       guarded(async () => {
         const next = await recheck();
-        return next.view === "open" ? { ok: true } : { ok: false, error: "not-yet" };
+        return isUnlimited(next) ? { ok: true } : { ok: false, error: "not-yet" };
       }),
   };
 }

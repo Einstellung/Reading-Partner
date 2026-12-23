@@ -15,6 +15,7 @@ import { forwardRef, useCallback, useEffect, useRef, useState, type ReactNode } 
 import { flushSync } from "react-dom";
 import { useT, type Translate } from "../../../i18n";
 import { libraryHas, type LibraryEntry } from "../../../platform/app/library";
+import { licenseGate } from "../../../platform/license";
 import { getBookThread, loadThreads } from "../../../platform/app/threads";
 import { fetchBook, subscribeSyncStatus } from "../../../platform/sync";
 import { createTopic, sortedFiles, type Topic } from "../../../platform/app/topics";
@@ -501,6 +502,7 @@ function TopicShelf(props: {
   );
 
   const importBook = useCallback(async (): Promise<void> => {
+    if (!(await licenseGate.requireImportSlot())) return;
     setImporting(true);
     let bookId: string;
     try {

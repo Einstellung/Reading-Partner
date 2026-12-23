@@ -11,6 +11,12 @@ export interface SupabaseBackend {
   key: string;
 }
 
+export type StandaloneProvider = "apple" | "email";
+
+export function isStandaloneProvider(provider: unknown): provider is StandaloneProvider {
+  return provider === "apple" || provider === "email";
+}
+
 export interface SupabaseSession {
   accessToken: string;
   // Single use: every refresh answers with a new one, which replaces it.
@@ -18,8 +24,8 @@ export interface SupabaseSession {
   // Epoch ms.
   expiresAt: number;
   userId: string;
-  // Google and older sessions omit this. The Apple email comes from Supabase.
-  provider?: "apple";
+  // Google and older sessions omit this. Apple and email OTP sessions carry it.
+  provider?: StandaloneProvider;
   email?: string;
 }
 
@@ -50,6 +56,14 @@ function base(backend: SupabaseBackend): string {
 
 export function tokenUrl(backend: SupabaseBackend, grant: "id_token" | "refresh_token"): string {
   return `${base(backend)}/auth/v1/token?grant_type=${grant}`;
+}
+
+export function otpUrl(backend: SupabaseBackend): string {
+  return `${base(backend)}/auth/v1/otp`;
+}
+
+export function verifyOtpUrl(backend: SupabaseBackend): string {
+  return `${base(backend)}/auth/v1/verify`;
 }
 
 // An Edge Function under supabase/functions/.
@@ -97,8 +111,8 @@ export function parseSession(
       ? r.expires_at * 1000
       : now + (typeof r.expires_in === "number" ? r.expires_in : 0) * 1000;
   const session: SupabaseSession = { accessToken: access, refreshToken: refresh, expiresAt, userId };
-  if (identity?.provider === "apple") {
-    session.provider = "apple";
+  if (isStandaloneProvider(identity?.provider)) {
+    session.provider = identity.provider;
     const email = typeof user.email === "string" && user.email ? user.email : identity.email;
     if (email) session.email = email;
   }
@@ -116,13 +130,14 @@ export function parseStoredSession(raw: unknown): SupabaseSession | null {
   ) {
     return null;
   }
+  const provider = isStandaloneProvider(r.provider) ? r.provider : undefined;
   return {
     accessToken: r.accessToken,
     refreshToken: r.refreshToken,
     expiresAt: r.expiresAt,
     userId: r.userId,
-    ...(r.provider === "apple" ? { provider: "apple" } : {}),
-    ...(r.provider === "apple" && typeof r.email === "string" && r.email ? { email: r.email } : {}),
+    ...(provider ? { provider } : {}),
+    ...(provider && typeof r.email === "string" && r.email ? { email: r.email } : {}),
   };
 }
 
@@ -187,6 +202,37 @@ export function refreshSession(
   identity?: Pick<SupabaseSession, "provider" | "email">,
 ): Promise<SupabaseSession> {
   return grant(backend, "refresh_token", { refresh_token: refreshToken }, fetch, now, identity);
+}
+
+export async function requestEmailOtp(
+  backend: SupabaseBackend,
+  email: string,
+  fetch: FetchLike,
+): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  const res = await fetch(otpUrl(backend), {
+    method: "POST",
+    headers: { apikey: backend.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: normalized, create_user: true }),
+  });
+  if (!res.ok) throw new SupabaseHttpError(`supabase: otp ${res.status}`, res.status);
+}
+
+export async function verifyEmailOtp(
+  backend: SupabaseBackend,
+  email: string,
+  token: string,
+  fetch: FetchLike,
+  now: number,
+): Promise<SupabaseSession> {
+  const normalized = email.trim().toLowerCase();
+  const res = await fetch(verifyOtpUrl(backend), {
+    method: "POST",
+    headers: { apikey: backend.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: normalized, token: token.trim(), type: "email" }),
+  });
+  if (!res.ok) throw new SupabaseHttpError(`supabase: verify ${res.status}`, res.status);
+  return parseSession(await res.json(), now, { provider: "email", email: normalized });
 }
 
 export async function reportDevice(

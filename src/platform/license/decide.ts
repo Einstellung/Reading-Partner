@@ -1,18 +1,20 @@
-// What the app shows, from what the license check learned (docs/platform/713).
+// What the app shows, from what the license check learned (docs/platform/1038).
 // Pure: the clock and every answer are arguments.
 
-import { CLOCK_SKEW_MS, OFFLINE_GRACE_MS, RECHECK_AFTER_MS } from "./config";
+import { CLOCK_SKEW_MS, FREE_BOOK_LIMIT, OFFLINE_GRACE_MS, RECHECK_AFTER_MS } from "./config";
 import type { PurchasePath } from "./purchase-path";
 import type { LicensePayload } from "./signed";
 
-export type LockReason = "expired" | "banned" | "offline";
+export type LicenseTier = "unlimited" | "free";
+export type LockReason = "banned";
 
 export type GateView =
-  | { view: "open" }
-  | { view: "sign-in" }
+  | { view: "open"; tier: LicenseTier; userId: string | null }
+  | { view: "welcome" }
   | { view: "locked"; reason: LockReason; userId: string | null };
 
-export const OPEN: GateView = { view: "open" };
+export const OPEN: GateView = { view: "open", tier: "unlimited", userId: null };
+export const FREE_OPEN: GateView = { view: "open", tier: "free", userId: null };
 
 // What one check came back with.
 export type CheckOutcome =
@@ -24,21 +26,20 @@ export type CheckOutcome =
   // error, a timeout, or an answer whose signature did not check out.
   | { kind: "unreachable"; userId: string | null };
 
-// A verified payload, read against the clock. A trial whose end has passed is
-// over whatever the status says, so a cached "trial" runs out offline too.
-export function viewOfPayload(payload: LicensePayload, now: number): GateView {
+// A verified payload mapped to the 1-book freemium model:
+// - "open" / "purchased" -> unlimited library
+// - "banned" -> suspended full-screen lock
+// - "trial" / "expired" -> open on the free tier (never locks out local reading)
+export function viewOfPayload(payload: LicensePayload, _now?: number): GateView {
   switch (payload.status) {
     case "open":
     case "purchased":
-      return OPEN;
-    case "trial":
-      return payload.trialEndsAt !== null && now < payload.trialEndsAt
-        ? OPEN
-        : { view: "locked", reason: "expired", userId: payload.userId };
-    case "expired":
-      return { view: "locked", reason: "expired", userId: payload.userId };
+      return { view: "open", tier: "unlimited", userId: payload.userId };
     case "banned":
       return { view: "locked", reason: "banned", userId: payload.userId };
+    case "trial":
+    case "expired":
+      return { view: "open", tier: "free", userId: payload.userId };
   }
 }
 
@@ -52,59 +53,62 @@ export function decideGate(
   outcome: CheckOutcome,
   cached: LicensePayload | null,
   now: number,
+  welcomeDismissed = true,
 ): GateView {
   switch (outcome.kind) {
     case "signed-out":
-      return { view: "sign-in" };
+      return welcomeDismissed ? FREE_OPEN : { view: "welcome" };
     case "answer":
       return viewOfPayload(outcome.payload, now);
     case "unreachable": {
       // A cached answer counts only for the account it was issued to.
-      const usable =
-        cached !== null &&
-        (outcome.userId === null || cached.userId === outcome.userId) &&
-        withinGrace(cached.issuedAt, now);
-      return usable
-        ? viewOfPayload(cached, now)
-        : { view: "locked", reason: "offline", userId: outcome.userId ?? cached?.userId ?? null };
+      const belongs =
+        cached !== null && (outcome.userId === null || cached.userId === outcome.userId);
+      if (belongs && withinGrace(cached.issuedAt, now)) return viewOfPayload(cached, now);
+      if (belongs && cached.status === "banned") {
+        return { view: "locked", reason: "banned", userId: cached.userId };
+      }
+      return { view: "open", tier: "free", userId: outcome.userId ?? cached?.userId ?? null };
     }
   }
 }
 
-// Whether coming back to the foreground re-checks. A locked or sign-in screen
-// always does: the purchase or the sign-in may have happened elsewhere.
+// Whether importing another book is allowed under the current license view.
+export function canImportBook(view: GateView, activeBookCount: number): boolean {
+  if (view.view === "locked") return false;
+  if (view.view === "open" && view.tier === "unlimited") return true;
+  return activeBookCount < FREE_BOOK_LIMIT;
+}
+
+// Whether coming back to the foreground re-checks. A welcome or locked screen,
+// or a free-tier open app (which may have been upgraded elsewhere), always
+// re-checks; an unlimited app re-checks once the last answer is old.
 export function shouldRecheck(view: GateView, lastCheckAt: number | null, now: number): boolean {
-  if (view.view !== "open") return true;
+  if (view.view !== "open" || view.tier !== "unlimited") return true;
   return lastCheckAt === null || now - lastCheckAt >= RECHECK_AFTER_MS;
 }
 
-// The lock screen's actions for a reason. A suspended account gets no Buy or
-// Restore: a purchase would not lift the suspension. An ended trial buys the
-// way the device can (purchase-path.ts): the store with Buy and Restore; web
-// checkout with Buy, then Refresh once the checkout has been opened; neither,
-// only Refresh, for a purchase made on another device.
-export type LockAction = "buy" | "restore" | "refresh" | "delete-account" | "sign-out" | "retry";
+// The lock screen's actions for a suspended account.
+export type LockAction = "delete-account" | "sign-out";
 
-export function lockActions(
-  reason: LockReason,
+export function lockActions(_reason: LockReason): LockAction[] {
+  return ["delete-account", "sign-out"];
+}
+
+// The upgrade dialog's purchase actions for a signed-in user on the device's
+// purchase path.
+export type UpgradeAction = "buy" | "restore" | "refresh";
+
+export function upgradeActions(
   path: PurchasePath = "store",
   checkoutOpened = false,
-): LockAction[] {
-  switch (reason) {
-    case "expired": {
-      const buying: LockAction[] =
-        path === "store"
-          ? ["buy", "restore"]
-          : path === "web"
-            ? checkoutOpened
-              ? ["buy", "refresh"]
-              : ["buy"]
-            : ["refresh"];
-      return [...buying, "delete-account", "sign-out"];
-    }
-    case "banned":
-      return ["delete-account", "sign-out"];
-    case "offline":
-      return ["retry", "sign-out"];
+): UpgradeAction[] {
+  switch (path) {
+    case "store":
+      return ["buy", "restore"];
+    case "web":
+      return checkoutOpened ? ["buy", "refresh"] : ["buy"];
+    case "none":
+      return ["refresh"];
   }
 }

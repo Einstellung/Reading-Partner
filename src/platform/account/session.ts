@@ -11,6 +11,7 @@
 
 import {
   exchangeIdToken,
+  isStandaloneProvider,
   refreshSession,
   SupabaseHttpError,
   type FetchLike,
@@ -40,9 +41,11 @@ export interface SessionDeps {
 // How long before its stated expiry an access token stops being used.
 export const SESSION_EXPIRY_MARGIN_MS = 60_000;
 
-export function appleSessionRefused(error: unknown): boolean {
+export function standaloneSessionRefused(error: unknown): boolean {
   return error instanceof SupabaseHttpError && [400, 401, 403].includes(error.status);
 }
+
+export const appleSessionRefused = standaloneSessionRefused;
 
 // Never throws.
 export async function ensureSession(
@@ -68,8 +71,8 @@ export async function ensureSession(
       if (!deps.refreshStoredSession) await deps.storeSession(session).catch(() => {});
       return { kind: "session", session };
     } catch (e) {
-      if (stored.provider === "apple") {
-        return appleSessionRefused(e) ? { kind: "signed-out" } : { kind: "unreachable", userId };
+      if (isStandaloneProvider(stored.provider)) {
+        return standaloneSessionRefused(e) ? { kind: "signed-out" } : { kind: "unreachable", userId };
       }
       // A refusal (a spent or revoked refresh token) falls through to a new
       // exchange; a server error or no network is not a sign-out.

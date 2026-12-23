@@ -13,8 +13,17 @@ export const LICENSING_ENABLED = false;
 // unconfigured check leaves the app open.
 export const LICENSE_PUBLIC_KEY: JsonWebKey | null = null;
 
-// The one-time purchase as the lock screen states it.
+// The one-time purchase as the upgrade dialog states it.
 export const LIFETIME_PRICE = "US$9.99";
+
+// Free users may keep this many active books/documents at the same time.
+export const FREE_BOOK_LIMIT = 1;
+
+// Public legal links shown on the welcome and upgrade screens.
+export const LEGAL_URLS = {
+  terms: "https://einstellung.github.io/Reading-Partner/terms.html",
+  privacy: "https://einstellung.github.io/Reading-Partner/",
+} as const;
 
 // How long a verified answer stands in for the server when it cannot be
 // reached, counted from the time the server issued it.

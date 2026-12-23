@@ -8,6 +8,7 @@
 import type { SessionOutcome } from "../account/session";
 import {
   functionUrl,
+  isStandaloneProvider,
   type FetchLike,
   type SupabaseBackend,
   type SupabaseSession,
@@ -34,6 +35,8 @@ export interface CheckDeps {
   // license.json's text, null when there is none.
   readCache: () => Promise<string | null>;
   writeCache: (text: string) => Promise<void>;
+  // Whether the user has already dismissed the first-launch welcome screen.
+  welcomeDismissed?: () => Promise<boolean>;
   now: () => number;
   timeoutMs?: number;
 }
@@ -136,8 +139,12 @@ export async function checkLicense(
     const available = typeof deps.signInAvailable === "function" ? await deps.signInAvailable() : deps.signInAvailable;
     if (!available) return OPEN;
     const outcome = await fetchOutcome(deps, key);
+    if (outcome.kind === "signed-out") {
+      const dismissed = deps.welcomeDismissed ? await deps.welcomeDismissed() : true;
+      return decideGate(outcome, null, deps.now(), dismissed);
+    }
     const cached = outcome.kind === "unreachable" ? await readCached(deps, key) : null;
-    return decideGate(outcome, cached, deps.now());
+    return decideGate(outcome, cached, deps.now(), true);
   } catch {
     return OPEN;
   }
@@ -161,7 +168,7 @@ export async function requestAccountDeletion(
     const got = await deps.session();
     if (got.kind !== "session") return false;
     const res = await remove(got.session);
-    if (res.status !== 401 || got.session.provider !== "apple") return res.ok;
+    if (res.status !== 401 || !isStandaloneProvider(got.session.provider)) return res.ok;
     const refreshed = await deps.session({ forceRefresh: true });
     return refreshed.kind === "session" &&
       refreshed.session.userId === got.session.userId &&

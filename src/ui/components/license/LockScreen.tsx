@@ -1,35 +1,23 @@
-// The lock screen (docs/platform/713): the trial has ended, the account is
-// suspended, or the server has been out of reach past the grace period. Only
-// the actions lockActions() names for the reason and the device's purchase
-// path; no way into the app.
+// The lock screen (docs/platform/1038): only a suspended account locks the
+// whole app. Free-tier users keep reading their local book and see the
+// dismissible UpgradeDialog instead.
 
 import { useState } from "react";
 import { useT } from "../../../i18n";
 // The headless parts, not the index: that one binds the host, and these
 // screens are rendered by tests without one. LicenseGate.tsx hands the live
 // gate in.
-import { LIFETIME_PRICE } from "../../../platform/license/config";
 import { lockActions, type LockReason } from "../../../platform/license/decide";
 import type { ActionResult, LicenseGate } from "../../../platform/license/gate";
 import { Button } from "../ui/button";
 import { DeleteAccountButton } from "./DeleteAccountButton";
 import { LicensePage } from "./LicensePage";
-import {
-  actionErrorKey,
-  actionLabelKey,
-  lockBodyKey,
-  lockNoteKey,
-  lockTitleKey,
-} from "./license-text";
+import { actionErrorKey, actionLabelKey, lockBodyKey, lockTitleKey } from "./license-text";
 
 export function LockScreen({ reason, gate }: { reason: LockReason; gate: LicenseGate }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [path] = useState(gate.purchasePath);
-  // The web checkout has been opened in the browser: Refresh shows from then on.
-  const [checkoutOpened, setCheckoutOpened] = useState(false);
-  const note = lockNoteKey(reason, path, checkoutOpened);
 
   const run = async (action: () => Promise<ActionResult>): Promise<ActionResult> => {
     setBusy(true);
@@ -43,49 +31,30 @@ export function LockScreen({ reason, gate }: { reason: LockReason; gate: License
     return result;
   };
 
-  const buy = async () => {
-    const result = await run(gate.buy);
-    if (result.ok && path === "web") setCheckoutOpened(true);
-  };
-
   return (
     <LicensePage title={t(lockTitleKey(reason))} body={t(lockBodyKey(reason))}>
-      {note && <p className="m-0 text-sm">{t(note)}</p>}
-      {lockActions(reason, path, checkoutOpened).map((action) => {
+      {lockActions(reason).map((action) => {
         switch (action) {
-          case "buy":
-            return (
-              <Button key={action} size="lg" disabled={busy} onClick={buy}>
-                {t("shell.license.buy", { price: LIFETIME_PRICE })}
-              </Button>
-            );
-          case "refresh":
-            return (
-              <Button key={action} size="lg" variant="outline" disabled={busy} onClick={() => run(gate.refresh)}>
-                {t(actionLabelKey(action))}
-              </Button>
-            );
-          case "retry":
-            return (
-              <Button key={action} size="lg" disabled={busy} onClick={() => run(gate.retry)}>
-                {t(actionLabelKey(action))}
-              </Button>
-            );
-          case "restore":
-            return (
-              <Button key={action} size="lg" variant="outline" disabled={busy} onClick={() => run(gate.restore)}>
-                {t(actionLabelKey(action))}
-              </Button>
-            );
           case "sign-out":
             return (
-              <Button key={action} size="lg" variant="subtle" disabled={busy} onClick={() => run(gate.signOut)}>
+              <Button
+                key={action}
+                size="lg"
+                variant="subtle"
+                disabled={busy}
+                onClick={() => void run(gate.signOut)}
+              >
                 {t(actionLabelKey(action))}
               </Button>
             );
           case "delete-account":
             return (
-              <DeleteAccountButton key={action} size="lg" busy={busy} onDelete={() => void run(gate.deleteAccount)} />
+              <DeleteAccountButton
+                key={action}
+                size="lg"
+                busy={busy}
+                onDelete={() => void run(gate.deleteAccount)}
+              />
             );
         }
       })}

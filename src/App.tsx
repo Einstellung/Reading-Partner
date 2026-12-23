@@ -127,6 +127,7 @@ import { OVERLAY_Z } from "./ui/components/ui/overlay";
 import LibraryScreen from "./ui/components/library/LibraryScreen";
 import Toast, { useToasts } from "./ui/components/common/Toast";
 import { LicenseGate } from "./ui/components/license/LicenseGate";
+import { licenseGate } from "./platform/license";
 import TranslateStatus from "./ui/components/reader/TranslateStatus";
 import AppSidebar, { ShellSidebarToggle } from "./ui/components/common/AppSidebar";
 import { toggleShellSidebar as moveShellSidebar } from "./ui/components/base/shell-motion";
@@ -1090,12 +1091,14 @@ export default function App() {
         // The import belongs to this door now (shared-file.ts); openFile takes
         // the row from there and refreshes the shelf. The bytes are read here,
         // so a sandbox copy the system already swept is said here too.
-        void fileSharedBook(url)
-          .then((filed) => filed && openFile(filed.file, filed.topicId))
-          .catch((e) => {
-            console.error("failed to file a shared book", e);
-            pushToast("error", t("shell.toast.cantOpenFile"));
-          });
+        void (async () => {
+          if (!(await licenseGate.requireImportSlot())) return;
+          const filed = await fileSharedBook(url);
+          if (filed) await openFile(filed.file, filed.topicId);
+        })().catch((e) => {
+          console.error("failed to file a shared book", e);
+          pushToast("error", t("shell.toast.cantOpenFile"));
+        });
       }),
     [openFile, pushToast, t],
   );
@@ -1114,6 +1117,7 @@ export default function App() {
   // one by hand.
   const addFile = useCallback(async () => {
     if (!activeTopicId) return;
+    if (!(await licenseGate.requireImportSlot())) return;
     try {
       const filed = await importPickedBook(activeTopicId);
       if (filed.kind === "cancelled") return;

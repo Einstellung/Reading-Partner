@@ -50,7 +50,7 @@ function touched() {
 
 test("with the switch as shipped, the start-up gate is open and nothing is called", async () => {
   const { calls, deps } = touched();
-  expect(await checkLicense(deps)).toEqual({ view: "open" });
+  expect(await checkLicense(deps)).toEqual({ view: "open", tier: "unlimited", userId: null });
   expect(calls).toEqual([]);
 });
 
@@ -60,7 +60,7 @@ test("with the switch as shipped, the gate never checks or listens", async () =>
     enabled: LICENSING_ENABLED,
     check: async () => {
       calls.push("check");
-      return { view: "sign-in" };
+      return { view: "welcome" };
     },
     now: () => 0,
     observeForeground: () => {
@@ -98,8 +98,9 @@ test("with the switch as shipped, the gate never checks or listens", async () =>
     },
   });
   gate.start()();
-  expect(await gate.recheck()).toEqual({ view: "open" });
-  expect(gate.get()).toEqual({ view: "open" });
+  expect(await gate.recheck()).toEqual({ view: "open", tier: "unlimited", userId: null });
+  expect(gate.get()).toEqual({ view: "open", tier: "unlimited", userId: null });
+  expect(await gate.requireImportSlot()).toBe(true);
   expect((await gate.buy()).ok).toBe(false);
   expect((await gate.refresh()).ok).toBe(false);
   expect((await gate.deleteAccount()).ok).toBe(false);
