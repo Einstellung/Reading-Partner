@@ -367,6 +367,7 @@ const LAYER: Record<string, Layer> = {
   // screen that mounts it is one caller.
   "ui/components/orb": "ui",
   "ui/components/phone": "ui",
+  "ui/components/phone/audiobook": "ui",
   "ui/components/phone/gesture": "ui",
   "ui/components/phone/lesson": "ui",
   "ui/components/phone/reader": "ui",

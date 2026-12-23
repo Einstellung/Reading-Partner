@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { OVERLAY_SAFE, OVERLAY_Z, OverlayLayer } from "../ui/overlay";
@@ -19,6 +20,8 @@ export interface AudiobookMiniPillProps {
   onExpand: () => void;
   onClose?: () => void;
   className?: string;
+  /** Where it floats when the screen under it has a bar of its own on the bottom edge. */
+  style?: CSSProperties;
 }
 
 export function AudiobookMiniPill({
@@ -29,6 +32,7 @@ export function AudiobookMiniPill({
   onExpand,
   onClose,
   className,
+  style,
 }: AudiobookMiniPillProps) {
   const tr = useAudiobookText();
 
@@ -50,6 +54,7 @@ export function AudiobookMiniPill({
         OVERLAY_SAFE.bottom,
         className,
       )}
+      style={style}
     >
       <OverlayLayer />
 
