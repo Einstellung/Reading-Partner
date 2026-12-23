@@ -208,6 +208,25 @@ async function invoke(cmd: string, raw: Args, options: Options): Promise<unknown
       return (args.paths as string[]).join("/");
     case "device_model":
       return null;
+    // The fake phone's speech engine is installed, so a lecture never stops at
+    // the model download (voice/readiness.ts reads this before it speaks).
+    case "plugin:voice|tts_engine_status": {
+      const engine = { running: false, error: null, ready: true, configured: true, haveBytes: 0, totalBytes: 0, files: [] };
+      return {
+        active: "moss-nano",
+        selected: "moss-nano",
+        latestReady: true,
+        usingLegacy: false,
+        updateAvailable: false,
+        updateBytes: 0,
+        listenReady: true,
+        listenHaveBytes: 0,
+        listenTotalBytes: 0,
+        engines: [],
+        mossNano: engine,
+        kokoro: engine,
+      };
+    }
   }
   if (cmd.startsWith("plugin:http|")) throw "demo: the network is off";
   if (!unknown.has(cmd)) {

@@ -55,7 +55,7 @@ import {
 } from "../../../../reading/session/open-epub";
 import { AI_PEN_COLOR } from "../../../../reading/session/use-marks";
 import type { Settings } from "../../../../platform/app/settings";
-import { AudiobookStage } from "../../audiobook/AudiobookStage";
+import { PhoneAudiobookStage } from "../audiobook/PhoneAudiobookStage";
 import { useAudiobookController } from "../../audiobook/use-audiobook-controller";
 import { createViewGate } from "../lesson/epub-lesson";
 import PhoneBookLesson from "../lesson/PhoneBookLesson";
@@ -201,11 +201,27 @@ export default function PhoneReader(props: {
   });
   const audiobookDeskRef = useRef(audiobook.deskConfig);
   audiobookDeskRef.current = audiobook.deskConfig;
+  // The lecture covers the page while it is up (PhoneAudiobookStage.tsx).
+  const audiobookUp = audiobook.stageProps.open && !audiobook.stageProps.minimized;
 
   const openGatedAudiobook = useCallback(() => {
     if (!isDemoBook && !bookPrep.requestEntry(bookId, name, "audiobook")) return;
+    setChrome(false);
     audiobook.openLecture();
   }, [isDemoBook, bookId, name, audiobook]);
+
+  // Two things drawn over the page answer the shell's back (nav-stack.ts): the
+  // lecture, when it is up, and the lesson. The lecture opens over a closed
+  // lesson, so it is the one on top whenever both are registered.
+  const [lessonDismiss, setLessonDismiss] = useState<(() => void) | null>(null);
+  const [audiobookDismiss, setAudiobookDismiss] = useState<(() => void) | null>(null);
+  const onLessonOverlay = useCallback((dismiss: (() => void) | null) => setLessonDismiss(() => dismiss), []);
+  const onAudiobookBack = useCallback((dismiss: (() => void) | null) => setAudiobookDismiss(() => dismiss), []);
+  const { onOverlayChange } = props;
+  useEffect(() => {
+    onOverlayChange?.(audiobookDismiss ?? lessonDismiss);
+  }, [onOverlayChange, audiobookDismiss, lessonDismiss]);
+  useEffect(() => () => onOverlayChange?.(null), [onOverlayChange]);
 
   // Above the open/close effect below, so leaving the book hangs the lesson up
   // before the reader lets the book go (use-book-lesson.ts).
@@ -216,7 +232,7 @@ export default function PhoneReader(props: {
     settingsRef: props.settingsRef,
     audiobookRef: audiobookDeskRef,
     pushToast: props.pushToast,
-    ...(props.onOverlayChange ? { onOverlayChange: props.onOverlayChange } : {}),
+    onOverlayChange: onLessonOverlay,
     ...(props.threadId ? { openThreadId: props.threadId } : {}),
     book,
     stats,
@@ -369,15 +385,15 @@ export default function PhoneReader(props: {
       ? (marksRef.current.find((a) => a.id === call.annotationId)?.text as string | undefined) ?? null
       : null;
 
-  const covered = panel !== null || lesson.onScreen;
+  const covered = panel !== null || lesson.onScreen || audiobookUp;
   useReadingFocus(!!book && !failed && !covered && !props.readingFocusCovered, columnRef, viewRef, stats);
 
   // Lumen comes up with the bars and the lesson; in a call his circle or card
   // stands over the page, which keeps its place (companion/phone-row.ts).
   const lumen = usePhoneLumen();
   useEffect(() => {
-    readerWantsLumen.set(chrome || lesson.onScreen);
-  }, [chrome, lesson.onScreen]);
+    readerWantsLumen.set(!audiobookUp && (chrome || lesson.onScreen));
+  }, [audiobookUp, chrome, lesson.onScreen]);
   useEffect(() => () => readerWantsLumen.set(false), []);
 
   return (
@@ -396,7 +412,7 @@ export default function PhoneReader(props: {
       data-chrome={chrome ? "shown" : "hidden"}
       // Covered, not unmounted, while the lesson is up: the column keeps its
       // place and its layout, so a citation can be found and marked in it.
-      aria-hidden={lesson.onScreen || undefined}
+      aria-hidden={lesson.onScreen || audiobookUp || undefined}
     >
       {/* The paper runs full-bleed behind the notch and the home indicator,
           as the iPad's page does; everything that is read or pressed stands in
@@ -594,7 +610,12 @@ export default function PhoneReader(props: {
         />
       </div>
     )}
-    <AudiobookStage {...audiobook.stageProps} />
+    <PhoneAudiobookStage
+      {...audiobook.stageProps}
+      pillLifted={chrome}
+      pillHidden={lesson.onScreen}
+      onBackChange={onAudiobookBack}
+    />
     </div>
   );
 }

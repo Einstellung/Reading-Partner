@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes } from "react";
 import { inkGlyphOpacity } from "../../../radio-station/transcript";
 import { estimateSpeechDurationMs } from "../../../reading/audiobook";
 import type { PlayheadSnapshot } from "../../../voice/long-speech";
@@ -37,6 +37,16 @@ export interface TeleprompterPaneProps {
   onToggleMic?: () => void;
   onVoiceUtterance?: (text: string) => void;
   className?: string;
+  /** A tap on a sentence moves the lecture there. Off on the phone, where a tap brings the bars. */
+  seekable?: boolean;
+  /** Each sentence carries its star key. Off on the phone; a starred sentence still shows its star. */
+  starrable?: boolean;
+  /** No card frame and no act header: the phone draws the lecture full-bleed. */
+  bare?: boolean;
+  /** Room the scrolling column keeps clear at its ends, for bars floating over it. */
+  scrollStyle?: CSSProperties;
+  /** Where the "back to live" key floats, when a bar covers the pane's own bottom. */
+  liveButtonBottom?: string;
 }
 
 interface IndexedSentence {
@@ -197,6 +207,11 @@ export function TeleprompterPane({
   onToggleMic,
   onVoiceUtterance,
   className,
+  seekable = true,
+  starrable = true,
+  bare = false,
+  scrollStyle,
+  liveButtonBottom,
 }: TeleprompterPaneProps) {
   const tr = useAudiobookText();
   const [draft, setDraft] = useState("");
@@ -309,7 +324,32 @@ export function TeleprompterPane({
       </div>
     ));
 
-  const renderStarChip = (sentence: AudiobookSentence) => (
+  const seekProps = (index: number): HTMLAttributes<HTMLSpanElement> =>
+    seekable
+      ? {
+          role: "button",
+          tabIndex: 0,
+          onClick: () => onSeekSentence(actIndex, index),
+          onKeyDown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onSeekSentence(actIndex, index);
+            }
+          },
+        }
+      : {};
+
+  const renderStarChip = (sentence: AudiobookSentence) => !starrable ? (
+    sentence.starred ? (
+      <span
+        aria-hidden
+        data-starred-mark={sentence.id}
+        className="ml-1 inline-flex align-middle text-accent-line"
+      >
+        <IconStar size={12} filled />
+      </span>
+    ) : null
+  ) : (
     <button
       type="button"
       onClick={() => onToggleStar(act.id, sentence.id)}
@@ -336,10 +376,12 @@ export function TeleprompterPane({
       aria-label={tr("audiobook.teleprompter", "讲书内容流")}
       data-audiobook="teleprompter"
       className={cn(
-        "relative flex h-full min-h-0 flex-col rounded-2xl border border-border-soft bg-card",
+        "relative flex h-full min-h-0 flex-col",
+        !bare && "rounded-2xl border border-border-soft bg-card",
         className,
       )}
     >
+      {!bare && (
       <div className="flex shrink-0 items-center justify-between border-b border-border-faint px-5 py-3.5">
         <div className="min-w-0">
           <h2 className="truncate text-headline font-semibold text-foreground">
@@ -356,9 +398,11 @@ export function TeleprompterPane({
           {act.sentences.length}
         </span>
       </div>
+      )}
 
       <div
         ref={scrollRef}
+        style={scrollStyle}
         onScroll={onContainerScroll}
         onWheel={onUserInteract}
         onTouchMove={onUserInteract}
@@ -386,17 +430,12 @@ export function TeleprompterPane({
                         className="group/sent inline"
                       >
                         <span
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => onSeekSentence(actIndex, index)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              onSeekSentence(actIndex, index);
-                            }
-                          }}
-                          data-sentence-seek={sentence.id}
-                          className="cursor-pointer rounded px-0.5 transition-colors can-hover:hover:bg-muted-faint"
+                          {...seekProps(index)}
+                          data-sentence-seek={seekable ? sentence.id : undefined}
+                          className={cn(
+                            "rounded px-0.5",
+                            seekable && "cursor-pointer transition-colors can-hover:hover:bg-muted-faint",
+                          )}
                         >
                           {sentence.text}
                         </span>
@@ -435,17 +474,9 @@ export function TeleprompterPane({
                       )}
                     />
                     <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => onSeekSentence(actIndex, index)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onSeekSentence(actIndex, index);
-                        }
-                      }}
-                      data-sentence-seek={sentence.id}
-                      className="cursor-pointer"
+                      {...seekProps(index)}
+                      data-sentence-seek={seekable ? sentence.id : undefined}
+                      className={cn(seekable && "cursor-pointer")}
                     >
                       {chars.map((ch, idx) => (
                         <span
@@ -500,20 +531,15 @@ export function TeleprompterPane({
                 data-sentence-id={sentence.id}
                 data-sentence-index={index}
                 data-sentence-preview="true"
-                className="pl-4 text-body leading-loose text-foreground opacity-25 transition-opacity duration-base can-hover:hover:opacity-65"
+                className={cn(
+                  "pl-4 text-body leading-loose text-foreground opacity-25 transition-opacity duration-base",
+                  seekable && "can-hover:hover:opacity-65",
+                )}
               >
                 <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onSeekSentence(actIndex, index)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSeekSentence(actIndex, index);
-                    }
-                  }}
-                  data-sentence-seek={sentence.id}
-                  className="cursor-pointer"
+                  {...seekProps(index)}
+                  data-sentence-seek={seekable ? sentence.id : undefined}
+                  className={cn(seekable && "cursor-pointer")}
                 >
                   {sentence.text}
                 </span>
@@ -524,7 +550,10 @@ export function TeleprompterPane({
       </div>
 
       {detached && !qaOpen && (
-        <div className="pointer-events-none absolute right-5 bottom-4 z-10 flex justify-end">
+        <div
+          className="pointer-events-none absolute right-5 bottom-4 z-10 flex justify-end"
+          style={liveButtonBottom ? { bottom: liveButtonBottom } : undefined}
+        >
           <Button
             type="button"
             variant="outline"
