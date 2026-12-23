@@ -244,6 +244,41 @@ test("a question in progress swaps the bottom bar for the question field", () =>
   expect(container.querySelector('[data-audiobook-chrome="bottom"]')).toBeNull();
   expect(container.querySelector('[data-audiobook="qa-drawer"]')).not.toBeNull();
   expect(container.querySelector("form input")).not.toBeNull();
+  // No resume key and no phrase to say: a tap on the screen closes the question.
+  expect(container.querySelector('[data-audiobook-action="resume-from-qa"]')).toBeNull();
+  expect(container.textContent).not.toContain("OK");
+  expect(container.textContent).toContain("tap the screen");
+});
+
+test("a tap on the lecture or the shell's back closes the question and the lecture goes on", () => {
+  let resumed = 0;
+  let minimized = 0;
+  let back: (() => void) | null = null;
+  const { container } = render(
+    <PhoneAudiobookStage
+      {...makeProps({
+        qaOpen: true,
+        onResumeFromQa: () => {
+          resumed += 1;
+        },
+        onMinimize: () => {
+          minimized += 1;
+        },
+        onBackChange: (dismiss) => {
+          back = dismiss;
+        },
+      })}
+    />,
+  );
+  fireEvent.click(lectureArea(container));
+  expect(resumed).toBe(1);
+  // A tap in the question field is typing, not closing.
+  fireEvent.click(container.querySelector("form input")!);
+  expect(resumed).toBe(1);
+
+  act(() => back!());
+  expect(resumed).toBe(2);
+  expect(minimized).toBe(0);
 });
 
 test("the first lecture on a device says once that a tap brings the controls", () => {

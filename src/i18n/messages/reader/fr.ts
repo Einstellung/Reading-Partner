@@ -201,4 +201,5 @@ export default {
   "audiobook.phone.actQueued": "En attente",
   "audiobook.phone.minutes": "{n} min",
   "audiobook.phone.listening": "À l’écoute : « {text} »",
+  "audiobook.phone.qaHint": "Arrêté ici. Posez votre question à voix haute ou par écrit ; touchez l’écran quand vous avez fini et le cours reprend.",
 } satisfies Translation<typeof en>;

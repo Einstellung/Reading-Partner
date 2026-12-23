@@ -381,7 +381,7 @@ test("interrupts playback, answers and pins a question, then resumes at the same
   expect(callNarrating()).toBe(true);
 });
 
-test("hands-free voice utterances open Q&A on questions, control playback, and auto-collapse on OK 我懂了", async () => {
+test("hands-free voice utterances open Q&A on questions, control playback, and close when the model reads the reader as done", async () => {
   const lecture = lectureFixture();
   const turns: audiobook.AudiobookQaTurn[] = [
     { role: "user", text: QUESTION, createdAt: 3 },
@@ -398,7 +398,9 @@ test("hands-free voice utterances open Q&A on questions, control playback, and a
   };
   spyOn(audiobook, "loadAudiobookLecture").mockResolvedValue(lecture);
   spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
-  const ask = spyOn(audiobook, "askAudiobookQuestion").mockResolvedValue({ answer: ANSWER, turns });
+  const ask = spyOn(audiobook, "askAudiobookQuestion")
+    .mockResolvedValueOnce({ answer: ANSWER, turns })
+    .mockResolvedValueOnce({ answer: "", turns, resume: true });
   spyOn(audiobook, "summarizeQaForPin").mockResolvedValue(pin);
   spyOn(audiobook, "appendPinnedQa").mockResolvedValue({ ...lecture, pinnedQas: [pin] });
   mockPlayback();
@@ -426,8 +428,12 @@ test("hands-free voice utterances open Q&A on questions, control playback, and a
     qaTurns: turns,
   });
 
-  // Saying "OK，我懂了" auto-pins Q&A, collapses drawer, and resumes exact sentence
+  // "OK，我懂了" goes to the model like any line; it answers that the reader is
+  // done, so Q&A is pinned, collapsed, and the lecture resumes at the sentence.
   await act(async () => { result.current.stageProps.onVoiceUtterance?.("OK，我懂了"); });
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(ask.mock.calls[1]?.[0]).toMatchObject({ question: "OK，我懂了" });
+  await waitFor(() => expect(result.current.stageProps.qaOpen).toBe(false));
   expect(result.current.stageProps).toMatchObject({
     qaOpen: false,
     playing: true,

@@ -118,6 +118,12 @@ export async function loadDemo(fetchLocal: typeof fetch): Promise<Scenario> {
         : null;
     },
     async answerQa(input) {
+      // The real path asks the model whether the reader is closing the
+      // question (reading/audiobook/qa.ts); the demo has no model, so a plain
+      // acknowledgement stands in for that judgement.
+      if (/^(?:ok|okay|好的?|行|懂了|我懂了|明白了?|知道了|清楚了|继续|接着讲|got it|understood)[，,。.!！\s]*(?:我懂了|明白了|继续讲?|谢谢)?[。.!！]?$/i.test(input.question.trim())) {
+        return { answer: "", resume: true };
+      }
       return answerTradeWarsDemoQa(input.question, input.act.index);
     },
     async summarizeQa(input) {

@@ -615,11 +615,6 @@ function startBookSession(
   async function onSubmitQa(question: string): Promise<void> {
     const trimmed = question.trim();
     if (!trimmed) return;
-    if (classifyAudiobookUtterance(trimmed, { qaOpen: true }).kind === "resume_lecture") {
-      setTransientFeedback("收到，已收起问答并继续讲书");
-      await onResumeFromQa();
-      return;
-    }
     const exchange = qa;
     if (!exchange || exchange.pin) return;
     const session: QaSession = exchange;
@@ -774,6 +769,17 @@ function startBookSession(
       });
       if (qa !== session || session.answer !== answer) {
         speechRef.current?.abort();
+        return;
+      }
+      // The model read the line as the reader closing the question, not asking
+      // one (qa.ts AUDIOBOOK_RESUME_TOKEN): nothing was shown or spoken.
+      if (result.resume) {
+        session.answer = undefined;
+        session.draftTurns = undefined;
+        session.wantSpeech = false;
+        speechRef.current?.abort();
+        setTransientFeedback("好，接着讲");
+        await onResumeFromQa();
         return;
       }
       if (!streamedAny && result.answer.trim()) {
