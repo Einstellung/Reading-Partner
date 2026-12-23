@@ -201,5 +201,6 @@ export default {
   "audiobook.phone.actQueued": "대기 중",
   "audiobook.phone.minutes": "{n}분",
   "audiobook.phone.listening": "듣는 중: “{text}”",
-  "audiobook.phone.qaHint": "여기서 멈췄어요. 말하거나 입력해서 질문하고, 다 물어봤으면 화면을 탭하면 이어서 강의해요.",
+  "audiobook.qaTapHint": "여기서 멈췄어요. 말하거나 입력해서 질문하고, 다 물어봤으면 화면을 탭하면 이어서 강의해요.",
+  "audiobook.qaTapShort": "화면을 탭하면 이어서",
 } satisfies Translation<typeof en>;

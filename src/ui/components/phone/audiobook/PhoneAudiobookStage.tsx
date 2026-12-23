@@ -294,12 +294,10 @@ export function PhoneAudiobookStage(props: PhoneAudiobookStageProps) {
           onToggleStar={props.onToggleStar}
           onJumpPage={props.onJumpPage}
           onSubmitQa={props.onSubmitQa}
-          onResumeFromQa={props.onResumeFromQa}
           onToggleMic={props.onToggleMic}
           onVoiceUtterance={props.onVoiceUtterance}
           scrollStyle={{ paddingTop: TOP_ROOM, paddingBottom: qaOpen ? "1.25rem" : BOTTOM_ROOM }}
           liveButtonBottom={BOTTOM_ROOM}
-          resumeByTap
           className="h-full"
         />
       </div>

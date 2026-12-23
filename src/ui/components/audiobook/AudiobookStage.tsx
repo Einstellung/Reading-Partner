@@ -5,6 +5,7 @@ import { ActRail } from "./ActRail";
 import { AudiobookMiniPill } from "./AudiobookMiniPill";
 import { BlackboardPane } from "./BlackboardPane";
 import { useAudiobookText } from "./i18n";
+import { isLectureTap } from "./lecture-tap";
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -260,7 +261,15 @@ export function AudiobookStage({
         className="pr-safe-6 pl-safe-6"
       />
 
-      <main className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 gap-4 overflow-hidden pt-4 pr-safe-4 pb-4 pl-safe-4 md:grid-cols-12">
+      <main
+        className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 gap-4 overflow-hidden pt-4 pr-safe-4 pb-4 pl-safe-4 md:grid-cols-12"
+        data-audiobook="lecture"
+        // A press anywhere on the lecture while a question is open closes it,
+        // and the lecture goes on from where it stopped.
+        onClick={(event) => {
+          if (qaOpen && isLectureTap(event.target)) onResumeFromQa();
+        }}
+      >
         <div
           className={cn(
             "min-h-0 overflow-y-auto md:col-span-5",
@@ -297,9 +306,9 @@ export function AudiobookStage({
             onToggleStar={onToggleStar}
             onJumpPage={onJumpPage}
             onSubmitQa={onSubmitQa}
-            onResumeFromQa={onResumeFromQa}
             onToggleMic={onToggleMic}
             onVoiceUtterance={onVoiceUtterance}
+            seekable={!qaOpen}
           />
         </div>
       </main>

@@ -16,15 +16,8 @@ export function chromePinned(state: { playing: boolean; qaOpen: boolean; sheetOp
   return !state.playing || state.qaOpen || state.sheetOpen;
 }
 
-// What a tap on the lecture leaves to the thing it landed on rather than
-// toggling the bars.
-const OWN_TAP = "button, a, input, textarea, select, label, form, [role='button'], [data-own-tap]";
-
-/** Whether a tap that landed on `target` is a tap on the lecture itself. */
-export function isChromeTap(target: EventTarget | null): boolean {
-  if (!target || typeof (target as Element).closest !== "function") return true;
-  return (target as Element).closest(OWN_TAP) === null;
-}
+// A tap on the lecture text toggles the bars; a tap on a control is the control's.
+export { isLectureTap as isChromeTap } from "../../audiobook/lecture-tap";
 
 // How far a finger has to travel before the touch is a drag, not a tap.
 export const DRAG_SLOP_PX = 10;
