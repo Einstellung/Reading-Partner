@@ -7,7 +7,7 @@ import { useInkFrontier, useTranscriptFollow } from "../transcript";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useAudiobookText } from "./i18n";
-import { IconMic, IconMicOff, IconPlay, IconSend, IconStar } from "./icons";
+import { IconMic, IconMicOff, IconSend, IconStar } from "./icons";
 import type {
   AudiobookAct,
   AudiobookPinnedQa,
@@ -33,7 +33,6 @@ export interface TeleprompterPaneProps {
   onToggleStar: (actId: string, sentenceId: string) => void;
   onJumpPage?: (page: number) => void;
   onSubmitQa?: (question: string) => void;
-  onResumeFromQa?: () => void;
   onToggleMic?: () => void;
   onVoiceUtterance?: (text: string) => void;
   className?: string;
@@ -47,8 +46,6 @@ export interface TeleprompterPaneProps {
   scrollStyle?: CSSProperties;
   /** Where the "back to live" key floats, when a bar covers the pane's own bottom. */
   liveButtonBottom?: string;
-  /** A tap on the lecture closes a question (the phone): no resume key, and the hint says so. */
-  resumeByTap?: boolean;
 }
 
 interface IndexedSentence {
@@ -205,7 +202,6 @@ export function TeleprompterPane({
   onSeekSentence,
   onToggleStar,
   onSubmitQa,
-  onResumeFromQa,
   onToggleMic,
   onVoiceUtterance,
   className,
@@ -214,7 +210,6 @@ export function TeleprompterPane({
   bare = false,
   scrollStyle,
   liveButtonBottom,
-  resumeByTap = false,
 }: TeleprompterPaneProps) {
   const tr = useAudiobookText();
   const [draft, setDraft] = useState("");
@@ -508,12 +503,10 @@ export function TeleprompterPane({
                     >
                       {qaTurns.length === 0 && !qaBusy ? (
                         <div className="border-l-2 border-accent-line pl-4 text-caption text-muted-foreground">
-                          {resumeByTap
-                            ? tr(
-                                "audiobook.phone.qaHint",
-                                "讲到这里停下了。直接说或打字提问，问完点一下屏幕就接着讲。",
-                              )
-                            : tr("audiobook.qaEmptyHint", "讲到这里停下了，直接说出你的疑问。")}
+                          {tr(
+                            "audiobook.qaTapHint",
+                            "讲到这里停下了。直接说或打字提问，问完点一下屏幕就接着讲。",
+                          )}
                         </div>
                       ) : (
                         <InlineQaConversation
@@ -573,7 +566,9 @@ export function TeleprompterPane({
       )}
 
       {qaOpen && (
-        <div className="shrink-0 space-y-2 border-t border-border-faint bg-card px-5 py-3">
+        // The question's own controls: a press here is typing or the mic, never
+        // the press on the lecture that closes the question (lecture-tap.ts).
+        <div data-own-tap className="shrink-0 space-y-2 border-t border-border-faint bg-card px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
               {micActive ? (
@@ -599,21 +594,12 @@ export function TeleprompterPane({
                       ? tr("audiobook.qaVoiceListeningHeader", "正在听你追问")
                       : tr("audiobook.qaDrawerHeader", "插话提问 · 已暂停")}
               </span>
+              {!voiceTranscript && !qaSpeaking && !qaBusy && (
+                <span className="shrink-0 text-faint-foreground">
+                  {tr("audiobook.qaTapShort", "点一下屏幕接着讲")}
+                </span>
+              )}
             </div>
-
-            {onResumeFromQa && !resumeByTap && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                data-audiobook-action="resume-from-qa"
-                onClick={onResumeFromQa}
-                className="gap-1.5 rounded-full px-3 text-caption font-medium text-muted-foreground hover:text-foreground"
-              >
-                <IconPlay size={11} />
-                <span>{tr("audiobook.resumeLecture", "懂了，继续讲书")}</span>
-              </Button>
-            )}
           </div>
 
           {demoVoiceChips && (

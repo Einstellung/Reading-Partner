@@ -372,8 +372,9 @@ test("inline Q&A keeps both BlackboardPane and lecture text visible, submits fol
   );
 
   const teleprompter = container.querySelector('[data-audiobook="teleprompter"]')!;
-  const resumeBtn = teleprompter.querySelector('[data-audiobook-action="resume-from-qa"]')!;
-  expect(resumeBtn.textContent).not.toContain("▶");
+  // No resume key: a press on the lecture closes the question.
+  expect(teleprompter.querySelector('[data-audiobook-action="resume-from-qa"]')).toBeNull();
+  expect(teleprompter.textContent).not.toContain("OK");
 
   const input = teleprompter.querySelector<HTMLInputElement>("input")!;
   fireEvent.change(input, { target: { value: "  这和关税有什么关系？ " } });
@@ -383,8 +384,13 @@ test("inline Q&A keeps both BlackboardPane and lecture text visible, submits fol
 
   fireEvent.click(teleprompter.querySelector('[data-audiobook-action="toggle-mic"]')!);
   expect(micToggled).toBe(true);
+  // Typing and the mic are the question's own; they do not close it.
+  fireEvent.click(input);
+  expect(resumed).toBe(false);
 
-  fireEvent.click(resumeBtn);
+  // While a question is open a sentence is lecture to press, not a seek target.
+  expect(container.querySelector("[data-sentence-seek]")).toBeNull();
+  fireEvent.click(container.querySelector('[data-sentence-id="s-2"]')!);
   expect(resumed).toBe(true);
 });
 

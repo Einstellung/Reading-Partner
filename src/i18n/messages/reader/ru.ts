@@ -211,5 +211,6 @@ export default {
   "audiobook.phone.actQueued": "В очереди",
   "audiobook.phone.minutes": "{n} мин",
   "audiobook.phone.listening": "Слушаю: «{text}»",
-  "audiobook.phone.qaHint": "Остановились здесь. Спросите голосом или текстом; когда закончите, коснитесь экрана — лекция продолжится.",
+  "audiobook.qaTapHint": "Остановились здесь. Спросите голосом или текстом; когда закончите, коснитесь экрана — лекция продолжится.",
+  "audiobook.qaTapShort": "Коснитесь экрана, чтобы продолжить",
 } satisfies Translation<typeof en>;

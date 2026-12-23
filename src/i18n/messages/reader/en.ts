@@ -223,5 +223,6 @@ export default {
   "audiobook.phone.actQueued": "Queued",
   "audiobook.phone.minutes": "{n} min",
   "audiobook.phone.listening": "Listening: “{text}”",
-  "audiobook.phone.qaHint": "Stopped here. Ask by voice or typing; tap the screen when you're done and the lecture goes on.",
+  "audiobook.qaTapHint": "Stopped here. Ask by voice or typing; tap the screen when you're done and the lecture goes on.",
+  "audiobook.qaTapShort": "Tap the screen to go on",
 } as const;
