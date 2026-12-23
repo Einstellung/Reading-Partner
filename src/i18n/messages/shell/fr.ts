@@ -230,6 +230,7 @@ export default {
   "bookPrep.phasePlan": "Analyse de la structure…",
   "bookPrep.phaseChapters": "Lecture des chapitres ({done} / {total})…",
   "bookPrep.phaseOverview": "Mise en relation du livre…",
+  "bookPrep.phaseAudiobook": "Préparation du premier acte du livre audio…",
   "bookPrep.progressHint": "Leçon et Livre audio s’éclaireront dès que ce sera prêt. Vous pouvez fermer et continuer à lire.",
   "bookPrep.continueReading": "Continuer à lire",
   "bookPrep.failedTitle": "Échec de préparation de « {title} »",

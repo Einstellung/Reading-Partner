@@ -48,6 +48,9 @@ function makeDeps(overrides: Partial<BookPrepDeps> = {}): BookPrepDeps {
     },
     getFigures: async () => null,
     isDemo: () => false,
+    shouldPrepareAudiobook: () => false,
+    hasReadyAudiobookFirstAct: async () => false,
+    prepareAudiobookFirstAct: async () => {},
     ...overrides,
   };
 }
@@ -143,6 +146,63 @@ test("BookPrepGate drives import confirmation, progress dismiss, failure retry, 
   });
 
   resolveSecondRun();
+  await waitFor(() => {
+    expect(toasts).toEqual(["“Outlive” is ready for Lesson and Audiobook"]);
+  });
+});
+
+test("BookPrepGate shows Audiobook Act 1 phase and waits to toast until Act 1 finishes", async () => {
+  let snap: ChapterSpineSnapshot = { running: false, activity: null, state: null };
+  const listeners = new Set<() => void>();
+  const publish = (next: ChapterSpineSnapshot) => {
+    snap = next;
+    for (const fn of listeners) fn();
+  };
+
+  let resolveAct1!: () => void;
+  const act1Gate = new Promise<void>((r) => {
+    resolveAct1 = r;
+  });
+
+  const pipeline = {
+    snapshot: () => snap,
+    subscribe(fn: () => void) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    async run() {},
+    ensureStarted: () => false,
+    async retryFailedAndResume() {
+      publish({
+        running: false,
+        activity: null,
+        state: makeState({
+          planStatus: "done",
+          overviewStatus: "done",
+          chapters: [makeChapter(1, "done")],
+        }),
+      });
+    },
+  } as unknown as ChapterSpinePipeline;
+
+  const service = createBookPrepService(
+    makeDeps({
+      getSpinePipeline: () => pipeline,
+      shouldPrepareAudiobook: () => true,
+      prepareAudiobookFirstAct: () => act1Gate,
+    }),
+  );
+
+  const toasts: string[] = [];
+  render(<BookPrepGate service={service} onReadyToast={(msg) => toasts.push(msg)} />);
+
+  service.requestEntry("b1", "Outlive", "audiobook");
+  await waitFor(() => {
+    expect(document.body.textContent).toContain("Preparing Audiobook Act 1…");
+  });
+  expect(toasts).toEqual([]);
+
+  resolveAct1();
   await waitFor(() => {
     expect(toasts).toEqual(["“Outlive” is ready for Lesson and Audiobook"]);
   });

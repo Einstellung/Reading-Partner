@@ -231,6 +231,7 @@ export default {
   "bookPrep.phasePlan": "Mapeando a estrutura do livro…",
   "bookPrep.phaseChapters": "Lendo capítulos ({done} / {total})…",
   "bookPrep.phaseOverview": "Conectando o livro inteiro…",
+  "bookPrep.phaseAudiobook": "Preparando o primeiro ato do audiolivro…",
   "bookPrep.progressHint": "Aula e Audiolivro acendem assim que terminar. Você pode fechar isto e continuar lendo.",
   "bookPrep.continueReading": "Continuar lendo",
   "bookPrep.failedTitle": "Não foi possível preparar “{title}”",

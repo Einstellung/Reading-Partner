@@ -227,6 +227,7 @@ export default {
   "bookPrep.phasePlan": "책 구조 파악 중…",
   "bookPrep.phaseChapters": "장 읽는 중 ({done} / {total})…",
   "bookPrep.phaseOverview": "전체 맥락 연결 중…",
+  "bookPrep.phaseAudiobook": "오디오북 제1막을 준비하는 중…",
   "bookPrep.progressHint": "준비가 끝나면 수업 및 오디오북 버튼이 켜집니다. 창을 닫고 계속 읽으실 수 있습니다.",
   "bookPrep.continueReading": "계속 읽기",
   "bookPrep.failedTitle": "“{title}” 준비를 마치지 못했습니다",

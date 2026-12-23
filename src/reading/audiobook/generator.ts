@@ -24,6 +24,7 @@ export interface AudiobookGenerationInput {
   focusPrompt?: string;
   hostName?: string;
   resume?: boolean;
+  stopAfterInitial?: boolean;
   signal?: AbortSignal;
   demand?: AudiobookGenerationDemand;
   onUpdate?(lecture: AudiobookLecture): void;
@@ -624,6 +625,19 @@ export function startAudiobookGeneration(
       onUpdate?.(lecture);
     };
 
+    if (input.stopAfterInitial) {
+      if (lecture.acts[0]?.status === "ready" && lecture.acts[0].sentences.length > 0) {
+        return lecture;
+      }
+      if (lecture.acts.length > 0) {
+        await runActAt(0);
+        if (lecture.acts[0]?.status !== "ready") {
+          throw new Error(`Could not prepare "${lecture.acts[0]?.title ?? "Act 1"}".`);
+        }
+      }
+      return lecture;
+    }
+
     if (demand) {
       const attempted = new Set<number>();
       const lookahead = demand.lookahead ?? 2;
@@ -665,4 +679,14 @@ export function generateAudiobookLecture(
   deps?: AudiobookGeneratorDeps,
 ): Promise<AudiobookLecture> {
   return startAudiobookGeneration(input, deps).done;
+}
+
+export function prepareAudiobookFirstAct(
+  input: Omit<AudiobookGenerationInput, "stopAfterInitial" | "demand">,
+  deps?: AudiobookGeneratorDeps,
+): Promise<AudiobookLecture> {
+  return startAudiobookGeneration(
+    { ...input, resume: true, stopAfterInitial: true },
+    deps,
+  ).done;
 }

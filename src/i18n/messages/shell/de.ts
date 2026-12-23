@@ -229,6 +229,7 @@ export default {
   "bookPrep.phasePlan": "Buchstruktur wird erfasst…",
   "bookPrep.phaseChapters": "Kapitel werden gelesen ({done} / {total})…",
   "bookPrep.phaseOverview": "Gesamtzusammenhang wird erstellt…",
+  "bookPrep.phaseAudiobook": "Erster Akt des Hörbuchs wird vorbereitet…",
   "bookPrep.progressHint": "Lektion und Hörbuch leuchten auf, sobald die Vorbereitung abgeschlossen ist. Du kannst dies schließen und weiterlesen.",
   "bookPrep.continueReading": "Weiterlesen",
   "bookPrep.failedTitle": "Vorbereitung von „{title}“ fehlgeschlagen",

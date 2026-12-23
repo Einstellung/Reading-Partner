@@ -850,3 +850,51 @@ test("duplex startup error disables micActive and does not retry on emit, and ac
   expect(onDuplexError).toBeDefined();
   await callLease!.release();
 });
+
+test("reloads a background-pregenerated Act 1 on openLecture and plays immediately while resuming Act 2", async () => {
+  const base = lectureFixture();
+  const pregenerated: audiobook.AudiobookLecture = {
+    ...base,
+    cursor: { actIndex: 0, sentenceIndex: 0, updatedAt: 2 },
+    acts: [
+      base.acts[0],
+      { ...base.acts[1], status: "pending", cards: [], sentences: [] },
+    ],
+  };
+  let callCount = 0;
+  spyOn(audiobook, "loadAudiobookLecture").mockImplementation(async () => {
+    callCount += 1;
+    return callCount === 1 ? null : pregenerated;
+  });
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+  const done = deferred<audiobook.AudiobookLecture>();
+  const generate = spyOn(audiobook, "startAudiobookGeneration").mockImplementation((input) => ({
+    initial: Promise.resolve().then(() => {
+      input.onUpdate?.(pregenerated);
+      return pregenerated;
+    }),
+    done: done.promise,
+  }));
+  const speak = mockPlayback();
+
+  const { result } = mountController();
+  await waitFor(() => expect(callCount).toBe(1));
+  expect(result.current.hasLecture).toBe(false);
+
+  await act(async () => {
+    void result.current.openLecture();
+  });
+
+  await waitFor(() => expect(callCount).toBe(2));
+  expect(result.current.hasLecture).toBe(true);
+  expect(result.current.stageProps).toMatchObject({ open: true, playing: true });
+  expect(speak).toHaveBeenCalledWith(pregenerated.acts[0].sentences[0].text, 1, expect.any(AbortSignal));
+  expect(generate).toHaveBeenCalledWith(expect.objectContaining({
+    bookId: BOOK_ID,
+    resume: true,
+  }));
+
+  await act(async () => {
+    done.resolve(pregenerated);
+  });
+});

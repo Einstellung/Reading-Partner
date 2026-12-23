@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   generateAudiobookLecture,
+  prepareAudiobookFirstAct,
   startAudiobookGeneration,
   type AudiobookGeneratorDeps,
 } from "../../../src/reading/audiobook/generator";
@@ -399,4 +400,37 @@ test("embeds custom companion hostName into Act 1 welcome and Final Act sign-off
   const lastPrompt = prompts[prompts.length - 1];
   expect(lastPrompt).toContain("Write Act 5:");
   expect(lastPrompt).toContain("我是 小橘");
+});
+
+test("prepareAudiobookFirstAct generates blueprint + Act 1 and stops before Act 2", async () => {
+  const { deps, prompts, saves } = fakeDeps();
+  const lecture = await prepareAudiobookFirstAct(book, deps);
+  expect(prompts).toHaveLength(1);
+  expect(statuses(lecture)).toEqual(["ready", "pending", "pending", "pending", "pending"]);
+  expect(saves).toHaveLength(1);
+});
+
+test("prepareAudiobookFirstAct is idempotent when Act 1 is already ready on disk", async () => {
+  const saved = existing(["ready", "pending", "pending", "pending", "pending"]);
+  const { deps, prompts, saves } = fakeDeps(saved);
+  const lecture = await prepareAudiobookFirstAct(book, deps);
+  expect(lecture).toBe(saved);
+  expect(prompts).toHaveLength(0);
+  expect(saves).toHaveLength(0);
+});
+
+test("prepareAudiobookFirstAct recovers a saved non-ready Act 1 and throws if Act 1 fails", async () => {
+  const savedPending = existing(["pending", "pending", "pending", "pending", "pending"]);
+  const ok = fakeDeps(savedPending);
+  const recovered = await prepareAudiobookFirstAct(book, ok.deps);
+  expect(ok.prompts.map((prompt) => /Write Act (\d+):/.exec(prompt)?.[1])).toEqual(["1"]);
+  expect(statuses(recovered)).toEqual(["ready", "pending", "pending", "pending", "pending"]);
+
+  const savedError = existing(["error", "pending", "pending", "pending", "pending"]);
+  const fail = fakeDeps(savedError);
+  fail.deps.complete = async () => "not JSON";
+  await expect(prepareAudiobookFirstAct(book, fail.deps)).rejects.toThrow(
+    'Could not prepare "The opening puzzle".',
+  );
+  expect(statuses(fail.saves[fail.saves.length - 1])).toEqual(["error", "pending", "pending", "pending", "pending"]);
 });

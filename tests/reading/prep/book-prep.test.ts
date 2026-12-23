@@ -89,6 +89,9 @@ function makeDeps(overrides: Partial<BookPrepDeps> = {}): BookPrepDeps {
     },
     getFigures: async () => null,
     isDemo: () => false,
+    shouldPrepareAudiobook: () => false,
+    hasReadyAudiobookFirstAct: async () => false,
+    prepareAudiobookFirstAct: async () => {},
     ...overrides,
   };
 }
@@ -287,5 +290,144 @@ describe("BookPrepService", () => {
 
     const demoService = createBookPrepService(makeDeps({ isDemo: () => true }));
     expect(demoService.requestEntry("d1", "Demo", "audiobook")).toBe(true);
+  });
+
+  test("pre-generates Audiobook Act 1 before marking ready and emitting ready notice", async () => {
+    let resolveAct1!: () => void;
+    const act1Gate = new Promise<void>((r) => {
+      resolveAct1 = r;
+    });
+    let act1Calls = 0;
+    const fake = makeFakePipeline(makeSnap(false, null));
+    fake.setRetryBehavior(async (publish) => {
+      publish(
+        makeSnap(
+          true,
+          makeState({ planStatus: "done", chapters: [makeChapter(1, "running")] }),
+        ),
+      );
+      publish(
+        makeSnap(
+          false,
+          makeState({
+            planStatus: "done",
+            overviewStatus: "done",
+            chapters: [makeChapter(1, "done")],
+          }),
+        ),
+      );
+    });
+
+    const service = createBookPrepService(
+      makeDeps({
+        getFulltext: async () =>
+          ({ status: "ok", kind: "epub", pages: [{ page: 1, text: "hi" }], outline: [] }) as unknown as Fulltext,
+        getSpinePipeline: () => fake.pipeline,
+        shouldPrepareAudiobook: (_id, ft) => ft?.kind === "epub",
+        prepareAudiobookFirstAct: async () => {
+          act1Calls += 1;
+          await act1Gate;
+        },
+      }),
+    );
+
+    const run = service.startPreparation("b1", "Outlive");
+    await new Promise((r) => setTimeout(r, 15));
+
+    expect(act1Calls).toBe(1);
+    expect(service.getRecord("b1")?.status).toBe("running");
+    expect(service.getRecord("b1")?.phase).toBe("audiobook");
+    expect(service.getSnapshot().lastReadyNotice).toBeNull();
+
+    resolveAct1();
+    await run;
+
+    expect(service.getRecord("b1")?.status).toBe("ready");
+    expect(service.getRecord("b1")?.phase).toBe("done");
+    expect(service.getSnapshot().lastReadyNotice?.bookId).toBe("b1");
+  });
+
+  test("retries only Audiobook Act 1 after an Act 1 failure, reusing the finished spine", async () => {
+    let act1Attempt = 0;
+    let livePipeline: ChapterSpinePipeline | null = null;
+    const fake = makeFakePipeline(makeSnap(false, null));
+    fake.setRetryBehavior(async (publish) => {
+      publish(
+        makeSnap(
+          false,
+          makeState({
+            planStatus: "done",
+            overviewStatus: "done",
+            chapters: [makeChapter(1, "done")],
+          }),
+        ),
+      );
+    });
+
+    const service = createBookPrepService(
+      makeDeps({
+        getFulltext: async () =>
+          ({ status: "ok", kind: "epub", pages: [{ page: 1, text: "hi" }], outline: [] }) as unknown as Fulltext,
+        peekSpinePipeline: () => livePipeline,
+        getSpinePipeline: () => {
+          livePipeline = fake.pipeline;
+          return fake.pipeline;
+        },
+        shouldPrepareAudiobook: () => true,
+        prepareAudiobookFirstAct: async () => {
+          act1Attempt += 1;
+          if (act1Attempt === 1) throw new Error("act1 timeout");
+        },
+      }),
+    );
+
+    await service.startPreparation("b1", "Outlive");
+    expect(act1Attempt).toBe(1);
+    expect(service.getRecord("b1")?.status).toBe("failed");
+    expect(service.getSnapshot().modal).toEqual({
+      kind: "failed",
+      bookId: "b1",
+      bookTitle: "Outlive",
+      error: "act1 timeout",
+    });
+
+    service.retryFromModal();
+    await new Promise((r) => setTimeout(r, 15));
+
+    expect(act1Attempt).toBe(2);
+    expect(service.getRecord("b1")?.status).toBe("ready");
+    expect(service.getSnapshot().modal.kind).toBe("none");
+    expect(service.getSnapshot().lastReadyNotice?.bookId).toBe("b1");
+  });
+
+  test("skips Audiobook Act 1 pre-generation when already ready or disabled", async () => {
+    let act1Calls = 0;
+    const fake = makeFakePipeline(
+      makeSnap(
+        false,
+        makeState({
+          planStatus: "done",
+          overviewStatus: "done",
+          chapters: [makeChapter(1, "done")],
+        }),
+      ),
+    );
+    const service = createBookPrepService(
+      makeDeps({
+        getFulltext: async () =>
+          ({ status: "ok", kind: "epub", pages: [{ page: 1, text: "hi" }], outline: [] }) as unknown as Fulltext,
+        getSpinePipeline: () => fake.pipeline,
+        shouldPrepareAudiobook: () => true,
+        hasReadyAudiobookFirstAct: async () => true,
+        prepareAudiobookFirstAct: async () => {
+          act1Calls += 1;
+        },
+      }),
+    );
+
+    await service.startPreparation("b1", "Outlive");
+    expect(act1Calls).toBe(0);
+    expect(service.getRecord("b1")?.status).toBe("ready");
+    expect(service.getSnapshot().lastReadyNotice?.bookId).toBe("b1");
   });
 });

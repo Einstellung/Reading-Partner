@@ -226,6 +226,7 @@ export default {
   "bookPrep.phasePlan": "正在梳理全书结构…",
   "bookPrep.phaseChapters": "正在精读章节（{done} / {total}）…",
   "bookPrep.phaseOverview": "正在串联全书脉络…",
+  "bookPrep.phaseAudiobook": "正在准备听书第一幕…",
   "bookPrep.progressHint": "准备完成后，讲课和听书按钮会自动亮起。你可以先关掉弹窗继续看书。",
   "bookPrep.continueReading": "后台继续 · 先看书",
   "bookPrep.failedTitle": "《{title}》未能完成准备",

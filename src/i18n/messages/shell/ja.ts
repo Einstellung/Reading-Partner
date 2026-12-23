@@ -227,6 +227,7 @@ export default {
   "bookPrep.phasePlan": "全体の構成を整理しています…",
   "bookPrep.phaseChapters": "章を読み込んでいます（{done} / {total}）…",
   "bookPrep.phaseOverview": "全体のつながりをまとめています…",
+  "bookPrep.phaseAudiobook": "聴くための第1幕を準備しています…",
   "bookPrep.progressHint": "準備が終わるとレッスンと聴くボタンが明るくなります。閉じて読書を続けられます。",
   "bookPrep.continueReading": "読書を続ける",
   "bookPrep.failedTitle": "「{title}」の準備を完了できませんでした",

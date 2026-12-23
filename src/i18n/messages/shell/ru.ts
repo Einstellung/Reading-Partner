@@ -234,6 +234,7 @@ export default {
   "bookPrep.phasePlan": "Разбор структуры книги…",
   "bookPrep.phaseChapters": "Чтение глав ({done} / {total})…",
   "bookPrep.phaseOverview": "Связывание всей книги…",
+  "bookPrep.phaseAudiobook": "Подготовка первого акта аудиокниги…",
   "bookPrep.progressHint": "Урок и Аудиокнига станут активны после завершения. Можно закрыть окно и читать дальше.",
   "bookPrep.continueReading": "Читать дальше",
   "bookPrep.failedTitle": "Не удалось подготовить «{title}»",

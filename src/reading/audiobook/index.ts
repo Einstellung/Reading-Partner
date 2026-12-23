@@ -33,6 +33,7 @@ export {
 
 export {
   generateAudiobookLecture,
+  prepareAudiobookFirstAct,
   startAudiobookGeneration,
   type AudiobookGenerationInput,
   type AudiobookGeneratorDeps,

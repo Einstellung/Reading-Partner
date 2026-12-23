@@ -6,7 +6,9 @@ import { documentShape } from "../../fulltext";
 import { ensureFulltext, getFulltext } from "../../fulltext/store";
 import type { Fulltext } from "../../fulltext/types";
 import { formatOfBytes, readLibraryBook, type BookFormat } from "../../platform/app/library";
+import { experimentOn } from "../../platform/experiments/state";
 import { errMsg } from "../../platform/std/errors";
+import { loadAudiobookLecture, prepareAudiobookFirstAct } from "../audiobook";
 import { extractEpubFulltext } from "../epub/live";
 import { getFigures } from "../figures";
 import {
@@ -27,6 +29,7 @@ export type BookPrepPhase =
   | "plan"
   | "chapters"
   | "overview"
+  | "audiobook"
   | "done"
   | "failed";
 
@@ -91,6 +94,9 @@ export interface BookPrepDeps {
   ): ChapterSpinePipeline;
   getFigures(bookId: string): Promise<import("../figures").FiguresIndex | null>;
   isDemo(): boolean;
+  shouldPrepareAudiobook(bookId: string, fulltext: Fulltext | null): boolean;
+  hasReadyAudiobookFirstAct(bookId: string): Promise<boolean>;
+  prepareAudiobookFirstAct(bookId: string, bookTitle: string): Promise<void>;
 }
 
 const defaultDeps: BookPrepDeps = {
@@ -110,6 +116,15 @@ const defaultDeps: BookPrepDeps = {
   getSpinePipeline: getChapterSpinePipeline,
   getFigures,
   isDemo: () => import.meta.env?.VITE_DEMO === "1",
+  shouldPrepareAudiobook: (_bookId, ft) =>
+    experimentOn("audiobook") && ft?.kind === "epub",
+  hasReadyAudiobookFirstAct: async (bookId) => {
+    const lecture = await loadAudiobookLecture(bookId);
+    return Boolean(lecture?.acts[0]?.status === "ready" && lecture.acts[0].sentences.length > 0);
+  },
+  prepareAudiobookFirstAct: async (bookId, bookTitle) => {
+    await prepareAudiobookFirstAct({ bookId, bookTitle });
+  },
 };
 
 /**
@@ -227,6 +242,7 @@ export function createBookPrepService(
   const deps: BookPrepDeps = { ...defaultDeps, ...overrides };
   const listeners = new Set<() => void>();
   const inFlight = new Map<string, Promise<void>>();
+  const audiobookPending = new Set<string>();
   const hydrated = new Set<string>();
   const pipelineUnsubs = new Map<string, () => void>();
   const byteCache = new Map<string, ArrayBuffer>();
@@ -298,6 +314,14 @@ export function createBookPrepService(
       const snap = pipeline.snapshot();
       const title = records[bookId]?.bookTitle || bookTitle;
       const derived = deriveBookPrepRecord(bookId, title, snap);
+      if (derived.status === "ready" && audiobookPending.has(bookId)) {
+        setRecord({ ...derived, status: "running", phase: "audiobook", error: null });
+        wasRunning = snap.running;
+        return;
+      }
+      if (derived.status === "failed") {
+        audiobookPending.delete(bookId);
+      }
       setRecord(derived);
       if (wasRunning && !snap.running) {
         onRunSettled(derived);
@@ -399,73 +423,79 @@ export function createBookPrepService(
 
     const task = (async () => {
       try {
-        const existingLive = deps.peekSpinePipeline(bookId);
-        if (existingLive) {
-          attachPipeline(bookId, bookTitle, existingLive);
-          await existingLive.retryFailedAndResume();
-          return;
-        }
+        let pipeline = deps.peekSpinePipeline(bookId);
+        let ft = await deps.getFulltext(bookId);
 
-        const existingFt = await deps.getFulltext(bookId);
-        if (!existingFt) {
-          setRecord({
-            bookId,
-            bookTitle,
-            status: "extracting",
-            phase: "extracting",
-            doneChapters: 0,
-            totalChapters: 0,
-            error: null,
-            isPaper: false,
-          });
-        }
-        const ft = existingFt ?? (await ensureFulltextHeadless(bookId));
-        if (ft.status !== "ok") {
-          const message = "This book has no readable text layer.";
-          setRecord({
-            bookId,
-            bookTitle,
-            status: "failed",
-            phase: "failed",
-            doneChapters: 0,
-            totalChapters: 0,
-            error: message,
-            isPaper: false,
-          });
-          onRunSettled(records[bookId]!);
-          return;
-        }
-
-        const paper = (await deps.hasPaperPrep(bookId).catch(() => false)) || deps.isPaper(ft);
-        if (paper) {
-          const readyRecord: BookPrepRecord = {
-            bookId,
-            bookTitle,
-            status: "ready",
-            phase: "done",
-            doneChapters: 0,
-            totalChapters: 0,
-            error: null,
-            isPaper: true,
-          };
-          setRecord(readyRecord);
-          if (modal.kind === "progress" && modal.bookId === bookId) {
-            setModal({ kind: "none" });
+        if (!pipeline) {
+          if (!ft) {
+            setRecord({
+              bookId,
+              bookTitle,
+              status: "extracting",
+              phase: "extracting",
+              doneChapters: 0,
+              totalChapters: 0,
+              error: null,
+              isPaper: false,
+            });
           }
-          return;
+          ft = ft ?? (await ensureFulltextHeadless(bookId));
+          if (ft.status !== "ok") {
+            const message = "This book has no readable text layer.";
+            setRecord({
+              bookId,
+              bookTitle,
+              status: "failed",
+              phase: "failed",
+              doneChapters: 0,
+              totalChapters: 0,
+              error: message,
+              isPaper: false,
+            });
+            onRunSettled(records[bookId]!);
+            return;
+          }
+
+          const paper = (await deps.hasPaperPrep(bookId).catch(() => false)) || deps.isPaper(ft);
+          if (paper) {
+            const readyRecord: BookPrepRecord = {
+              bookId,
+              bookTitle,
+              status: "ready",
+              phase: "done",
+              doneChapters: 0,
+              totalChapters: 0,
+              error: null,
+              isPaper: true,
+            };
+            setRecord(readyRecord);
+            if (modal.kind === "progress" && modal.bookId === bookId) {
+              setModal({ kind: "none" });
+            }
+            return;
+          }
+
+          const inputs: ChapterSpineInputs = {
+            fulltext: ft,
+            getBuffer: () => byteCache.get(bookId) ?? null,
+            getFigures: async () => (await deps.getFigures(bookId).catch(() => null))?.figures ?? [],
+            getEmphasisSignals: () => [],
+            getChatThreads: async () => [],
+          };
+
+          pipeline = deps.getSpinePipeline(bookId, bookTitle, inputs);
         }
 
-        const inputs: ChapterSpineInputs = {
-          fulltext: ft,
-          getBuffer: () => byteCache.get(bookId) ?? null,
-          getFigures: async () => (await deps.getFigures(bookId).catch(() => null))?.figures ?? [],
-          getEmphasisSignals: () => [],
-          getChatThreads: async () => [],
-        };
+        const needAudiobook =
+          deps.shouldPrepareAudiobook(bookId, ft) &&
+          !(await deps.hasReadyAudiobookFirstAct(bookId).catch(() => false));
+        if (needAudiobook) {
+          audiobookPending.add(bookId);
+        }
 
-        const pipeline = deps.getSpinePipeline(bookId, bookTitle, inputs);
+        const prevRecord = records[bookId];
         setRecord({
-          ...(records[bookId] ?? {
+          ...(prevRecord ?? {
             bookId,
             bookTitle,
             doneChapters: 0,
@@ -474,19 +504,39 @@ export function createBookPrepService(
           }),
           bookTitle,
           status: "running",
-          phase: records[bookId]?.phase === "chapters" ? "chapters" : "plan",
+          phase:
+            prevRecord?.phase === "chapters" || prevRecord?.phase === "audiobook"
+              ? prevRecord.phase
+              : "plan",
           error: null,
         });
         attachPipeline(bookId, bookTitle, pipeline);
         const startNoticeSeq = noticeSeq;
         await pipeline.retryFailedAndResume();
-        const latest = records[bookId];
-        if (
-          latest &&
-          ((latest.status === "ready" && noticeSeq === startNoticeSeq) ||
-            (latest.status === "failed" && modal.kind !== "failed"))
-        ) {
-          onRunSettled(latest);
+
+        const afterSpine = deriveBookPrepRecord(
+          bookId,
+          records[bookId]?.bookTitle || bookTitle,
+          pipeline.snapshot(),
+        );
+        if (afterSpine.status !== "ready") {
+          audiobookPending.delete(bookId);
+          setRecord(afterSpine);
+          if (afterSpine.status === "failed" && modal.kind !== "failed") {
+            onRunSettled(afterSpine);
+          }
+          return;
+        }
+
+        if (needAudiobook) {
+          setRecord({ ...afterSpine, status: "running", phase: "audiobook", error: null });
+          await deps.prepareAudiobookFirstAct(bookId, afterSpine.bookTitle);
+          audiobookPending.delete(bookId);
+        }
+
+        setRecord(afterSpine);
+        if (noticeSeq === startNoticeSeq) {
+          onRunSettled(afterSpine);
         }
       } catch (err) {
         const message = errMsg(err);
@@ -506,6 +556,7 @@ export function createBookPrepService(
         setRecord(failed);
         onRunSettled(failed);
       } finally {
+        audiobookPending.delete(bookId);
         inFlight.delete(bookId);
       }
     })();

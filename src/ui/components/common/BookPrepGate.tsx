@@ -34,6 +34,8 @@ function phaseText(
       });
     case "overview":
       return t("shell.bookPrep.phaseOverview");
+    case "audiobook":
+      return t("shell.bookPrep.phaseAudiobook");
     default:
       return t("shell.bookPrep.phasePlan");
   }
@@ -43,9 +45,10 @@ function progressPercent(record: BookPrepRecord | null): number | null {
   if (!record || record.phase === "extracting" || record.phase === "plan") {
     return null;
   }
-  if (record.phase === "overview") return 95;
+  if (record.phase === "audiobook") return 97;
+  if (record.phase === "overview") return 93;
   if (record.totalChapters <= 0) return null;
-  return Math.min(92, Math.max(8, Math.round((record.doneChapters / record.totalChapters) * 90)));
+  return Math.min(90, Math.max(8, Math.round((record.doneChapters / record.totalChapters) * 88)));
 }
 
 /**

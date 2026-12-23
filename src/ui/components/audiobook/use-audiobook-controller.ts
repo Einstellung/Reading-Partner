@@ -25,6 +25,7 @@ import {
   hasPlayheadLongSpeech,
 } from "../../../platform/app/platform";
 import { createDuplexInput } from "../../../radio-station";
+import { bookPrep } from "../../../reading/session/book-prep";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
 import { currentCompanionName } from "../base/use-companion-name";
 import { voiceArbiter, voiceReadiness, type VoiceLease } from "../../../voice";
@@ -546,6 +547,16 @@ function startBookSession(
     emit();
     if (loading) await loading;
     if (disposed || request !== id) return;
+    if (!player.getSnapshot().lecture && !focus) {
+      const refreshed = await loadAudiobookLecture(bookId).catch((error: unknown) => {
+        reportError(error);
+        return null;
+      });
+      if (disposed || request !== id) return;
+      if (refreshed && !player.getSnapshot().lecture) {
+        player.setLecture(refreshed);
+      }
+    }
 
     if (generation && (!focus || generation.focus === focus)) {
       if (generation.loaded) playOrResume();
@@ -1040,6 +1051,18 @@ function startBookSession(
   }).catch(reportError).finally(() => {
     loading = null;
   });
+  let lastPrepStatus = bookPrep.getRecord(bookId)?.status ?? null;
+  const unsubscribeBookPrep = bookPrep.subscribe(() => {
+    const nextStatus = bookPrep.getRecord(bookId)?.status ?? null;
+    const becameReady = nextStatus === "ready" && lastPrepStatus !== "ready";
+    lastPrepStatus = nextStatus;
+    if (!becameReady || disposed || player.getSnapshot().lecture || generation || loading) return;
+    loading = loadAudiobookLecture(bookId).then((lecture) => {
+      if (!disposed && lecture && !player.getSnapshot().lecture) player.setLecture(lecture);
+    }).catch(() => {}).finally(() => {
+      loading = null;
+    });
+  });
   const handleVisibilityChange = () => {
     if (disposed || typeof document === "undefined") return;
     syncChannelState();
@@ -1063,6 +1086,7 @@ function startBookSession(
     }
     cancelGeneration();
     cancelQa();
+    unsubscribeBookPrep();
     detach();
     player.pause();
     releasePlaybackLease();
