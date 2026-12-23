@@ -47,6 +47,8 @@ export interface TeleprompterPaneProps {
   scrollStyle?: CSSProperties;
   /** Where the "back to live" key floats, when a bar covers the pane's own bottom. */
   liveButtonBottom?: string;
+  /** A tap on the lecture closes a question (the phone): no resume key, and the hint says so. */
+  resumeByTap?: boolean;
 }
 
 interface IndexedSentence {
@@ -212,6 +214,7 @@ export function TeleprompterPane({
   bare = false,
   scrollStyle,
   liveButtonBottom,
+  resumeByTap = false,
 }: TeleprompterPaneProps) {
   const tr = useAudiobookText();
   const [draft, setDraft] = useState("");
@@ -505,10 +508,12 @@ export function TeleprompterPane({
                     >
                       {qaTurns.length === 0 && !qaBusy ? (
                         <div className="border-l-2 border-accent-line pl-4 text-caption text-muted-foreground">
-                          {tr(
-                            "audiobook.qaEmptyHint",
-                            "刚才停在这里，直接说出你的疑问，说完「OK，我懂了」就会继续讲。",
-                          )}
+                          {resumeByTap
+                            ? tr(
+                                "audiobook.phone.qaHint",
+                                "讲到这里停下了。直接说或打字提问，问完点一下屏幕就接着讲。",
+                              )
+                            : tr("audiobook.qaEmptyHint", "讲到这里停下了，直接说出你的疑问。")}
                         </div>
                       ) : (
                         <InlineQaConversation
@@ -591,15 +596,12 @@ export function TeleprompterPane({
                         )
                       : tr("audiobook.qaSpeakingHeader", "Lumen 正在语音回答")
                     : micActive
-                      ? tr(
-                          "audiobook.qaVoiceListeningHeader",
-                          "正在听你追问 · 说「OK，我懂了」原地继续讲",
-                        )
+                      ? tr("audiobook.qaVoiceListeningHeader", "正在听你追问")
                       : tr("audiobook.qaDrawerHeader", "插话提问 · 已暂停")}
               </span>
             </div>
 
-            {onResumeFromQa && (
+            {onResumeFromQa && !resumeByTap && (
               <Button
                 type="button"
                 variant="outline"
@@ -609,11 +611,7 @@ export function TeleprompterPane({
                 className="gap-1.5 rounded-full px-3 text-caption font-medium text-muted-foreground hover:text-foreground"
               >
                 <IconPlay size={11} />
-                <span>
-                  {micActive
-                    ? tr("audiobook.resumeVoiceHint", "说「OK 我懂了」继续")
-                    : tr("audiobook.resumeLecture", "懂了，继续讲书")}
-                </span>
+                <span>{tr("audiobook.resumeLecture", "懂了，继续讲书")}</span>
               </Button>
             )}
           </div>

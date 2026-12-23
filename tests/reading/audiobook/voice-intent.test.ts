@@ -31,23 +31,21 @@ test("treats spoken questions during playback as Q&A interrupts", () => {
   });
 });
 
-test("exits Q&A automatically on natural acknowledgements while guarding follow-up questions", () => {
+test("inside a question, acknowledgements go to the model rather than a phrase list", () => {
+  // Whether "懂了" closes the question or leads into the next one is the
+  // answering model's call (qa.ts AUDIOBOOK_RESUME_TOKEN).
   for (const phrase of [
     "OK，我懂了",
     "好的明白了",
     "懂了，继续讲书",
     "Got it, continue",
-    "谢谢，明白了",
+    "我懂了顺差，但是为什么美国愿意一直吸收资本？",
   ]) {
     expect(classifyAudiobookUtterance(phrase, { qaOpen: true })).toEqual({
-      kind: "resume_lecture",
+      kind: "question",
+      question: phrase,
     });
   }
-
-  expect(
-    classifyAudiobookUtterance("我懂了顺差，但是为什么美国愿意一直吸收资本？", { qaOpen: true }),
-  ).toEqual({
-    kind: "question",
-    question: "我懂了顺差，但是为什么美国愿意一直吸收资本？",
-  });
+  expect(classifyAudiobookUtterance("下一幕", { qaOpen: true })).toEqual({ kind: "next_act" });
+  expect(classifyAudiobookUtterance("收起", { qaOpen: true })).toEqual({ kind: "minimize" });
 });

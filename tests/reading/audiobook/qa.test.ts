@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import {
   askAudiobookQuestion,
+  AUDIOBOOK_RESUME_TOKEN,
+  gateResumeToken,
+  isResumeReply,
   registerAudiobookDemoHandlers,
   summarizeQaForPin,
 } from "../../../src/reading/audiobook/qa";
@@ -152,4 +155,59 @@ test("forwards streaming deltas from complete and emits demo answer deltas", asy
   } finally {
     unregisterEmpty();
   }
+});
+
+test("the model closing the question resumes, with nothing shown or spoken", async () => {
+  const chunks: string[] = [];
+  let system = "";
+  const result = await askAudiobookQuestion(
+    { lecture, act, sentence, question: "好，懂了", turns: prior, onDelta: (delta) => chunks.push(delta) },
+    {
+      loadFulltext: async () => ({ ...pages, outline: [], pages: [...pages.pages] }),
+      complete: async (sys, _prompt, _signal, onDelta) => {
+        system = sys;
+        onDelta?.(" [[RE");
+        onDelta?.("SUME]]");
+        return " [[RESUME]]";
+      },
+    },
+  );
+  expect(system).toContain(AUDIOBOOK_RESUME_TOKEN);
+  expect(result).toEqual({ answer: "", turns: prior, resume: true });
+  expect(chunks).toEqual([]);
+});
+
+test("a demo handler can close the question too", async () => {
+  const unregister = registerAudiobookDemoHandlers({ answerQa: async () => ({ answer: "", resume: true }) });
+  try {
+    const result = await askAudiobookQuestion({ lecture, act, sentence, question: "OK", turns: prior }, {});
+    expect(result).toEqual({ answer: "", turns: prior, resume: true });
+  } finally {
+    unregister();
+  }
+});
+
+test("the resume gate holds only what could still be the token", () => {
+  const out: string[] = [];
+  const gate = gateResumeToken((delta) => out.push(delta));
+  gate.push("[");
+  expect(out).toEqual([]);
+  gate.push("p.2] The cost");
+  gate.push(" of waiting.");
+  expect(out).toEqual(["[p.2] The cost", " of waiting."]);
+  expect(gate.resumed()).toBe(false);
+
+  const plain: string[] = [];
+  const direct = gateResumeToken((delta) => plain.push(delta));
+  direct.push("Because");
+  expect(plain).toEqual(["Because"]);
+
+  const closing = gateResumeToken((delta) => plain.push(delta));
+  closing.push("[[RESUME]]");
+  closing.push(" anything after");
+  expect(closing.resumed()).toBe(true);
+  expect(plain).toEqual(["Because"]);
+
+  expect(isResumeReply("  [[RESUME]]")).toBe(true);
+  expect(isResumeReply("No, [[RESUME]]")).toBe(false);
 });

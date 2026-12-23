@@ -199,4 +199,5 @@ export default {
   "audiobook.phone.actQueued": "待生成",
   "audiobook.phone.minutes": "{n} 分钟",
   "audiobook.phone.listening": "正在听：“{text}”",
+  "audiobook.phone.qaHint": "讲到这里停下了。直接说或打字提问，问完点一下屏幕就接着讲。",
 } satisfies Translation<typeof en>;

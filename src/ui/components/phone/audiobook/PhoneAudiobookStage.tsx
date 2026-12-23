@@ -144,11 +144,19 @@ export function PhoneAudiobookStage(props: PhoneAudiobookStageProps) {
     return () => clearTimeout(timer);
   }, [tapHint]);
 
-  // The shell's back: the sheet first, then back to the book with the lecture
-  // still going in the pill.
+  // The shell's back: the sheet first, then an open question (the lecture goes
+  // on), then back to the book with the lecture still going in the pill.
+  const { onResumeFromQa } = props;
   const dismiss = useMemo(
-    () => (!up ? null : sheetOpen ? () => setSheetOpen(false) : onMinimize),
-    [up, sheetOpen, onMinimize],
+    () =>
+      !up
+        ? null
+        : sheetOpen
+          ? () => setSheetOpen(false)
+          : qaOpen
+            ? onResumeFromQa
+            : onMinimize,
+    [up, sheetOpen, qaOpen, onResumeFromQa, onMinimize],
   );
   useEffect(() => {
     onBackChange?.(dismiss);
@@ -224,6 +232,12 @@ export function PhoneAudiobookStage(props: PhoneAudiobookStageProps) {
   const onTap = (event: MouseEvent) => {
     if (!isChromeTap(event.target)) return;
     setTapHint(false);
+    // A tap on the lecture while a question is open closes it and the lecture
+    // goes on from where it stopped.
+    if (qaOpen) {
+      onResumeFromQa();
+      return;
+    }
     if (pinned) return;
     setShown((on) => !on);
   };
@@ -285,6 +299,7 @@ export function PhoneAudiobookStage(props: PhoneAudiobookStageProps) {
           onVoiceUtterance={props.onVoiceUtterance}
           scrollStyle={{ paddingTop: TOP_ROOM, paddingBottom: qaOpen ? "1.25rem" : BOTTOM_ROOM }}
           liveButtonBottom={BOTTOM_ROOM}
+          resumeByTap
           className="h-full"
         />
       </div>

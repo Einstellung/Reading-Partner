@@ -34,12 +34,6 @@ const BACKCHANNELS = new Set([
   "er",
 ]);
 
-const RESUME_BASE_RE =
-  /^(?:ok|okay|好|好的|行|行吧|可以|可以了|没问题|没问题了|懂了|我懂了|ok我懂了|明白|明白了|我明白了|听懂了|清楚了|知道了|了解了|谢了|谢谢|继续|继续讲|继续吧|继续讲书|接着讲|往下讲|继续往下讲|回到讲书|回去继续|gotit|makessense|understood|continue|resume|keepgoing|backtolecture|thanks)+$/;
-
-const CONTRAST_OR_QUESTION_RE =
-  /(?:但是|不过|可是|然而|只是|为什么|为何|怎么|为啥|什么|吗|呢|\?|？)/;
-
 const NEXT_ACT_RE = /^(?:下一幕|下一章|下一段|跳到下一幕|往下跳一幕|next|nextact)$/;
 const PREV_ACT_RE = /^(?:上一幕|上一章|上一段|回到上一幕|previous|prevact|back)$/;
 const PAUSE_RE = /^(?:暂停|先停一下|停一下|先停|等一下|等一会|等会|休息一下|pause|stop)$/;
@@ -57,8 +51,9 @@ export function normalizeUtterance(raw: string): string {
 
 /**
  * Classify a live voice or typed utterance during lecture playback or Q&A so
- * hands-free listeners can interrupt by just speaking, control playback by
- * voice, and return to the lecture by saying "OK，我懂了".
+ * hands-free listeners can interrupt by just speaking and control playback by
+ * voice. Inside a question everything but act navigation goes to the model,
+ * which also decides when the reader is done and the lecture goes on.
  */
 export function classifyAudiobookUtterance(
   rawText: string,
@@ -71,29 +66,9 @@ export function classifyAudiobookUtterance(
   if (!norm) return { kind: "ignore" };
 
   if (options.qaOpen) {
-    // Allow natural acknowledgements ("OK我懂了", "明白了继续") to exit Q&A,
-    // while guarding "我懂了X，但是为什么Y？" from accidentally closing.
-    const hasQuestionPivot = CONTRAST_OR_QUESTION_RE.test(trimmed);
-    if (!hasQuestionPivot && RESUME_BASE_RE.test(norm)) {
-      return { kind: "resume_lecture" };
-    }
-    if (
-      hasQuestionPivot &&
-      /^(?:ok|okay|好|好的|行|懂了|我懂了|明白|明白了|清楚了|知道了|gotit|understood)[，,\s]*(?:谢谢|thanks)?$/.test(
-        trimmed.toLowerCase(),
-      )
-    ) {
-      return { kind: "resume_lecture" };
-    }
-    if (
-      /^(?:ok|okay|好|好的|行|懂了|我懂了|明白了|我明白了|听懂了|清楚了|知道了|了解了|继续|接着讲|回到讲书|gotit|understood|continue|resume)/i.test(
-        norm,
-      ) &&
-      !hasQuestionPivot &&
-      norm.length <= 14
-    ) {
-      return { kind: "resume_lecture" };
-    }
+    // Inside a question, whether the reader is asking more or closing it ("懂了",
+    // "好，接着讲", "got it") is the answering model's call (qa.ts
+    // AUDIOBOOK_RESUME_TOKEN), so only the navigation words are taken here.
     if (NEXT_ACT_RE.test(norm)) return { kind: "next_act" };
     if (PREV_ACT_RE.test(norm)) return { kind: "prev_act" };
     if (MINIMIZE_RE.test(norm)) return { kind: "minimize" };

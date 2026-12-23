@@ -41,6 +41,9 @@ export {
 
 export {
   askAudiobookQuestion,
+  AUDIOBOOK_RESUME_TOKEN,
+  gateResumeToken,
+  isResumeReply,
   registerAudiobookDemoHandlers,
   summarizeQaForPin,
   type AudiobookDemoHandlers,

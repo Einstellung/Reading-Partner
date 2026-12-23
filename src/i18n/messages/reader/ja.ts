@@ -201,4 +201,5 @@ export default {
   "audiobook.phone.actQueued": "待機中",
   "audiobook.phone.minutes": "{n} 分",
   "audiobook.phone.listening": "聞き取り中：「{text}」",
+  "audiobook.phone.qaHint": "ここで止めました。声か文字で質問して、終わったら画面をタップすると続きを話します。",
 } satisfies Translation<typeof en>;

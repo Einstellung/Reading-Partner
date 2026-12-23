@@ -69,10 +69,7 @@ export function QaInterruptDrawer({
           )}
           <span className="truncate">
             {micActive
-              ? tr(
-                  "audiobook.qaVoiceListeningHeader",
-                  "随时继续追问 · 说「OK，我懂了」自动收起",
-                )
+              ? tr("audiobook.qaVoiceListeningHeader", "正在听你追问")
               : tr("audiobook.qaDrawerHeader", "插话提问 · 暂停中")}
           </span>
         </div>
@@ -86,11 +83,7 @@ export function QaInterruptDrawer({
           className="gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted-foreground hover:text-foreground"
         >
           <IconPlay size={12} />
-          <span>
-            {micActive
-              ? tr("audiobook.resumeVoiceHint", "说「OK 我懂了」继续")
-              : tr("audiobook.resumeLecture", "懂了，继续讲书")}
-          </span>
+          <span>{tr("audiobook.resumeLecture", "懂了，继续讲书")}</span>
         </Button>
       </div>
 
