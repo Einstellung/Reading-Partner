@@ -14,13 +14,20 @@ export function serviceClient(): SupabaseClient {
 
 // The signed-in caller, from `Authorization: Bearer <access token>`. Null when
 // the header is missing or the token is not a live session's.
-export async function callerId(req: Request, admin: SupabaseClient): Promise<string | null> {
+export async function callerUser(
+  req: Request,
+  admin: SupabaseClient,
+): Promise<{ id: string; email: string | null } | null> {
   const header = req.headers.get("Authorization") ?? "";
   const jwt = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!jwt) return null;
   const { data, error } = await admin.auth.getUser(jwt);
   if (error || !data.user) return null;
-  return data.user.id;
+  return { id: data.user.id, email: data.user.email ?? null };
+}
+
+export async function callerId(req: Request, admin: SupabaseClient): Promise<string | null> {
+  return (await callerUser(req, admin))?.id ?? null;
 }
 
 export function json(body: unknown, status = 200): Response {

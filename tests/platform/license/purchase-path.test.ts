@@ -7,6 +7,7 @@ import {
   choosePurchasePath,
   type PathInputs,
 } from "../../../src/platform/license/purchase-path";
+import { requestCreemCheckoutUrl } from "../../../src/platform/license/web-checkout";
 
 const LINK = "https://buy.stripe.com/test_abc123";
 const USER = "0b6f3a52-6a8e-4c43-9a43-8b2d3f3b1c11";
@@ -70,4 +71,63 @@ test("no link, no URL", () => {
   expect(checkoutUrl("", USER, null)).toBeNull();
   expect(checkoutUrl("http://buy.stripe.com/x", USER, null)).toBeNull();
   expect(checkoutUrl("buy.stripe.com/x", USER, null)).toBeNull();
+});
+
+test("dynamic Creem checkout enables web path off store devices only", () => {
+  expect(path({ os: "macos", webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("web");
+  expect(path({ os: "windows", webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("web");
+  expect(path({ os: "android", androidDistribution: "direct", webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("web");
+  expect(path({ os: "ios", storeAvailable: false, webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("none");
+  expect(path({ os: "ios", storeAvailable: true, webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("store");
+  expect(path({ os: "android", androidDistribution: "play", storeAvailable: false, webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("none");
+  expect(path({ os: null, webCheckoutUrl: "", webCheckoutEnabled: true })).toBe("none");
+});
+
+test("requestCreemCheckoutUrl calls create-checkout, retries once on 401, and validates https", async () => {
+  const seen: Array<{ url: string; auth: string | null }> = [];
+  const backend = { url: "https://ref.supabase.co", key: "pk" };
+  let calls = 0;
+
+  const ok = await requestCreemCheckoutUrl({
+    backend,
+    session: async (opts) => ({
+      kind: "session",
+      session: {
+        accessToken: opts?.forceRefresh ? "tok-2" : "tok-1",
+        refreshToken: "r",
+        expiresAt: 9999999999999,
+        userId: USER,
+      },
+    }),
+    fetch: async (url, init) => {
+      seen.push({ url, auth: new Headers(init.headers).get("Authorization") });
+      calls++;
+      if (calls === 1) return new Response("expired", { status: 401 });
+      return new Response(JSON.stringify({ checkoutUrl: "https://creem.io/checkout/ch_123" }), { status: 200 });
+    },
+  });
+  expect(ok).toBe("https://creem.io/checkout/ch_123");
+  expect(seen).toEqual([
+    { url: "https://ref.supabase.co/functions/v1/create-checkout", auth: "Bearer tok-1" },
+    { url: "https://ref.supabase.co/functions/v1/create-checkout", auth: "Bearer tok-2" },
+  ]);
+
+  expect(
+    await requestCreemCheckoutUrl({
+      backend,
+      session: async () => ({ kind: "signed-out" }),
+      fetch: async () => new Response("{}", { status: 200 }),
+    }),
+  ).toBeNull();
+
+  expect(
+    await requestCreemCheckoutUrl({
+      backend,
+      session: async () => ({
+        kind: "session",
+        session: { accessToken: "t", refreshToken: "r", expiresAt: 9999999999999, userId: USER },
+      }),
+      fetch: async () => new Response(JSON.stringify({ checkoutUrl: "http://creem.io/insecure" }), { status: 200 }),
+    }),
+  ).toBeNull();
 });

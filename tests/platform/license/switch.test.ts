@@ -7,6 +7,7 @@ import { checkLicense, type CheckDeps } from "../../../src/platform/license/chec
 import {
   ANDROID_DISTRIBUTION,
   LICENSING_ENABLED,
+  WEB_CHECKOUT_ENABLED,
   WEB_CHECKOUT_URL,
 } from "../../../src/platform/license/config";
 import { createLicenseGate } from "../../../src/platform/license/gate";
@@ -16,6 +17,7 @@ test("licensing ships switched off", () => {
 });
 
 test("web checkout ships switched off, and the GitHub APK counts as direct", () => {
+  expect(WEB_CHECKOUT_ENABLED).toBe(false);
   expect(WEB_CHECKOUT_URL).toBe("");
   expect(ANDROID_DISTRIBUTION).toBe("direct");
 });

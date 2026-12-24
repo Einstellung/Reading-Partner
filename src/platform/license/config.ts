@@ -39,9 +39,13 @@ export const RECHECK_AFTER_MS = 6 * 60 * 60 * 1000;
 // A status request that has not answered by then counts as unreachable.
 export const STATUS_TIMEOUT_MS = 10_000;
 
-// The Stripe Payment Link for the lifetime unlock on devices without a store
-// purchase: the desktop and the Android APK from GitHub. Empty keeps web
-// checkout off; those devices then send the buyer to a phone or tablet.
+// Turns on dynamic Creem checkout via the create-checkout Edge Function on
+// desktop and direct Android APK builds. Ships off until Creem is live.
+export const WEB_CHECKOUT_ENABLED = false;
+
+// Legacy static Payment Link for web checkout. Empty keeps static web
+// checkout off; those devices then send the buyer to a phone or tablet unless
+// WEB_CHECKOUT_ENABLED is true.
 export const WEB_CHECKOUT_URL = "";
 
 // How this Android build is distributed. "direct" (the APK on GitHub) does not

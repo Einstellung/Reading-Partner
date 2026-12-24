@@ -17,6 +17,8 @@ export interface PathInputs {
   // purchasesAvailable(): the store plugin is configured and answers here.
   storeAvailable: boolean;
   webCheckoutUrl: string;
+  // Dynamic Creem checkout via the create-checkout Edge Function.
+  webCheckoutEnabled?: boolean;
 }
 
 // Devices that sell through an app store never link out to another checkout:
@@ -28,7 +30,9 @@ function isStoreDevice(os: string | null, distribution: AndroidDistribution): bo
 export function choosePurchasePath(i: PathInputs): PurchasePath {
   const storeDevice = isStoreDevice(i.os, i.androidDistribution);
   if (storeDevice) return i.storeAvailable ? "store" : "none";
-  if (i.os !== null && checkoutUrl(i.webCheckoutUrl, "user", null) !== null) return "web";
+  if (i.os !== null && (i.webCheckoutEnabled === true || checkoutUrl(i.webCheckoutUrl, "user", null) !== null)) {
+    return "web";
+  }
   return "none";
 }
 
