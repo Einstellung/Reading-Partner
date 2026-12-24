@@ -1,15 +1,19 @@
 # Lumen Static Website (`readwithlumen.com`)
 
-Static marketing and legal site deployed via **Cloudflare Pages** from `site/` (zero build step, zero external JS/font dependencies).
+Static marketing and legal site deployed via **Cloudflare Pages** from `site/` (zero build step, zero external JS dependencies).
 
 ## Structure
 
-- `index.html` — English-default landing page (SEO, AI crawlers, Creem review safe) with structured data (`SoftwareApplication` + `FAQPage`), Paper + Ink + Moss Green design system, feature spotlights, pricing, Cloudflare R2 downloads, TestFlight QR, and FAQ.
+- `index.html` — English-default landing page (SEO, AI crawlers, Creem review safe) with structured data (`SoftwareApplication` + `FAQPage`), Paper · Ink · Moss editorial design system, Newsreader + Inter typography, gallery-framed feature spotlights, strictly bounded iPad + iPhone composition, architectural hairline bento, pricing, flagship 2-tier Download Hub (Cloudflare R2 + iPad & iPhone TestFlight QR), and FAQ.
 - `i18n.js` — Lightweight zero-dependency `EN | 中文` switcher supporting `?lang=zh` / `?lang=en` and `localStorage["lumen-site-lang"]`. Swaps copy, `<html lang>`, `<title>`, `<meta description>`, and matched EN/ZH screenshots.
 - `styles.css` — Shared design tokens (matching the app's `src/styles.css` light & dark modes) used by both `index.html` and the legal pages.
 - `privacy.html`, `terms.html`, `refund.html` — Legal policy pages.
 - `robots.txt`, `sitemap.xml`, `llms.txt` — Search engine and AI crawler metadata.
-- `assets/` — v0.31.10 WebP screenshots (`{hero,visuals,audiobook,home,phone}-{en,zh}.webp`), social card (`og-hero.png`), app icon (`icon.png`), and iOS TestFlight QR (`testflight-qr.svg`).
+- `assets/` — Versioned v0.31.10 WebP screenshots (`{hero,visuals,audiobook,home,ipad,phone}-v2-{en,zh}.webp`), social card (`og-hero-v2.png`), app icon (`icon.png`), and iOS TestFlight QR (`testflight-qr.svg`).
+
+## Cache Busting
+
+All four HTML files reference `styles.css?v=20261224-2`, `i18n.js?v=20261224-2` (`index.html`), and versioned `*-v2-*` assets so Cloudflare Pages and browsers never serve stale stylesheets or screenshots.
 
 ## Local Preview
 
@@ -21,4 +25,4 @@ Open `http://127.0.0.1:8765/` for English or `http://127.0.0.1:8765/?lang=zh` fo
 
 ## Updating Screenshots
 
-Screenshots are captured from the built-in demo mode (`bun run demo`) at 2× DPI and encoded with Pillow to WebP (`1600px` wide desktop, `786px` wide mobile, `quality=88, method=6`), plus `og-hero.png` (`1280×800`).
+Screenshots are captured from the built-in demo mode (`bun run demo`) at 2× DPI and encoded with Pillow to WebP (`1600×1000` desktop, `1400×978` iPad, `786×1704` phone, `quality=88, method=6`), plus `og-hero-v2.png` (`1200×630`).

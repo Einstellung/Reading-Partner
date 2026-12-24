@@ -7,7 +7,7 @@
 - Current release: v0.31.10
 - Downloads (Cloudflare R2 global CDN):
   - macOS (Apple Silicon, macOS 14+, 47.5 MB): https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg
-  - Windows (x64, 18.8 MB): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
+  - Windows (Windows 10 / 11, x64, 18.8 MB): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
   - Android (signed arm64 APK, 66.7 MB): https://downloads.readwithlumen.com/latest/Lumen-Android.apk
 - Release notes feed: https://downloads.readwithlumen.com/releases.json
 - iPad / iPhone TestFlight (universal app, iPadOS 26+ & iOS 26+): https://testflight.apple.com/join/VjPC6Kzq

@@ -14,11 +14,11 @@
     "nav.privacy": "隐私",
 
     "hero.eyebrow": "v0.31 · 本地优先 · 自带 AI",
-    "hero.title": "真正坐在书页旁边的 AI 伴读伙伴。",
+    "hero.title": "真正坐在<em>书页旁边</em>的 AI 伴读伙伴。",
     "hero.lead": "把克制的 PDF 与固定页 EPUB 阅读器，和可点击页码引文、可交互讲解图、可打断的 30 分钟讲书厅以及长期阅读记忆融为一体。数据本地优先，覆盖 macOS、Windows、iPad、iPhone 与 Android。",
     "hero.ctaPrimary": "免费下载",
     "hero.ctaSecondary": "浏览核心特性",
-    "hero.note": "免费保留 1 本在读书籍 · 无需注册即可体验 · $9.99 一次性解锁无限书库",
+    "hero.note": "macOS · Windows · iPad · iPhone · Android — 免费保留 1 本在读书籍 · $9.99 一次性买断",
     "hero.caption": "固定页 EPUB 与 PDF 共用同一张安静的纸面书桌——真实页码、持久标注、AI 笔、语音通话与讲书厅触手可及。",
 
     "pillars.heading": "为深读而生，而不是把文字复制到聊天框。",
@@ -33,14 +33,14 @@
     "features.title": "认真读书的人一直想要的工具",
     "features.subtitle": "无论是硬核数学推导还是厚重社科专著，讲解都能互动、能听、能随时回到原书核对。",
 
-    "spot1.kicker": "可交互讲解图",
+    "spot1.kicker": "01 · 可交互讲解图",
     "spot1.title": "能拖能动的讲解图，直接长在回复里",
     "spot1.body": "当纯文字不够直观时，Lumen 会在解释下方直接生成可操作的 SVG、D3、three.js 或 KaTeX 交互图，配合分步讲解按钮与实时读数。",
     "spot1.b1": "滑块、旋转坐标轴与参数联动均由真实数据实时计算",
     "spot1.b2": "本地沙箱运行、零外网请求，支持离线重开",
     "spot1.b3": "分步讲解条支持暂停、切换任意一步并直接针对该步追问",
 
-    "spot2.kicker": "讲书厅与语音通话",
+    "spot2.kicker": "02 · 讲书厅与语音通话",
     "spot2.title": "30 分钟听完一本书，随时开口打断提问",
     "spot2.body": "将厚重的非虚构 EPUB 拆成五幕互动讲座并配同步黑板。核心命题、逻辑链和原书引文留在视野里，开口插话问完后自动从原句接上。",
     "spot2.b1": "动态黑板串联核心命题、因果推导与可点击 [p.N] 原文",
@@ -48,14 +48,14 @@
     "spot2.b3": "支持端侧语音听写与边读边聊的全双工语音通话",
     "spot2.note": "讲书厅目前在「设置 › 实验室」中为 EPUB 书籍开启。端侧语音通话与听写需要 iOS 26+、macOS 26+（Apple Silicon）或兼容的 Android 设备。",
 
-    "spot3.kicker": "长期阅读记忆",
+    "spot3.kicker": "03 · 长期阅读记忆",
     "spot3.title": "记住你读懂了什么，也记住哪里卡过壳",
     "spot3.body": "每次阅读结束，Lumen 会悄悄沉淀简短的观察笔记到本地。隔几天回来，书旁就会出现上次聊到的话题与页码，还能跨主题调用你的理解。",
     "spot3.b1": "「今天」主页直接呈现当前页码与上次讨论的话题气泡",
     "spot3.b2": "跨主题检索把之前读过的书与论文自动连成一张网",
     "spot3.b3": "觉得它记错了？直接在对话里说一声，它会主动修正",
 
-    "spot4.kicker": "桌面、iPad 与手机",
+    "spot4.kicker": "04 · 桌面、iPad 与手机",
     "spot4.title": "桌面与 iPad 深读，手机随手接上",
     "spot4.body": "桌面与 iPad 提供完整的固定页书桌——支持触控悬浮栏、Apple Pencil 划线与 AI 笔；手机端以重排 EPUB 无缝接续同一页码，PDF 则以分站式导读带你高效读完。",
     "spot4.b1": "macOS、Windows 与 iPad 共享完整的固定页阅读桌与 AI 笔",
@@ -114,7 +114,7 @@
     "dl.subtitle": "安装包由 Cloudflare R2 全球直连分发，iPad 与 iPhone 通用版通过 TestFlight 加入。",
     "dl.macMeta": "Apple Silicon · macOS 14+",
     "dl.macBtn": "下载 .dmg",
-    "dl.winMeta": "Windows x64 安装包",
+    "dl.winMeta": "Windows 10 / 11 · x64",
     "dl.winBtn": "下载 .exe",
     "dl.andMeta": "签名 arm64 APK",
     "dl.andBtn": "下载 .apk",
@@ -123,8 +123,9 @@
     "dl.iosMeta": "iPadOS 26+ 与 iOS 26+ · 通用应用",
     "dl.appleDesc": "iPad 上享有完整的固定页阅读桌与 Apple Pencil 划线批注；iPhone 上支持重排 EPUB 阅读与 PDF 分站式导读。",
     "dl.iosBtn": "加入 TestFlight &rarr;",
+    "dl.appleNote": "通过 Apple TestFlight 免费加入",
     "dl.qrCaption": "用 iPad 或 iPhone 扫码",
-    "dl.footnote": "当前版本：v0.31.10 · <a href=\"https://github.com/Einstellung/Reading-Partner/releases\">在 GitHub 查看更新日志与历史版本</a>",
+    "dl.footnote": "当前版本：v0.31.10 · 通过 Cloudflare R2 全球直连分发 · <a href=\"https://github.com/Einstellung/Reading-Partner/releases\">在 GitHub 查看更新日志与历史版本</a>",
 
     "faq.title": "常见问题",
     "faq.q1": "什么是“自带 AI”，支持哪些服务商？",
@@ -138,11 +139,14 @@
     "faq.q5": "退款政策是什么？",
     "faq.a5": "通过网页端（Creem）购买的 Lumen Pro 支持购买后 14 天内全额退款。具体申请方式与应用商店内购规则请参阅<a href=\"refund.html\">退款政策</a>。",
 
+    "footer.tagline": "本地优先的 AI 伴读伙伴，覆盖 macOS、Windows、iPad、iPhone 与 Android。",
+    "footer.copy": "&copy; 2026 Lumen（亦发布为 Reading Partner）。采用 PolyForm Strict License 1.0.0 许可。",
+    "footer.legalTitle": "法律与政策",
     "footer.privacy": "隐私政策",
     "footer.terms": "服务条款",
     "footer.refund": "退款政策",
-    "footer.copy": "&copy; 2026 Lumen（亦发布为 Reading Partner）。采用 PolyForm Strict License 1.0.0 许可。",
-    "footer.support": "联系支持："
+    "footer.resourcesTitle": "资源",
+    "footer.releases": "版本发布"
   };
 
   var enCache = {};
