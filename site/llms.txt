@@ -4,7 +4,11 @@
 
 - Website: https://readwithlumen.com/
 - Repository: https://github.com/Einstellung/Reading-Partner
-- Downloads: https://github.com/Einstellung/Reading-Partner/releases
+- Downloads (macOS / Windows / Android):
+  - macOS (Apple Silicon): https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg
+  - Windows (x64): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
+  - Android (arm64 APK): https://downloads.readwithlumen.com/latest/Lumen-Android.apk
+- Release notes feed: https://downloads.readwithlumen.com/releases.json
 - iOS / iPadOS TestFlight: https://testflight.apple.com/join/VjPC6Kzq
 - Support: support@readwithlumen.com
 - Publisher: Xinyuan (https://github.com/Einstellung)
