@@ -431,14 +431,22 @@ a:focus-visible {
 }
 
 html[lang^="zh"] .hero h1 {
-  max-width: 13ch;
-  line-height: 1.16;
+  max-width: none;
+  font-size: clamp(1.95rem, 4.6vw, 3.65rem);
+  line-height: 1.24;
   letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 html[lang^="zh"] .hero h1 em {
   font-style: normal;
   font-weight: 500;
+  font-synthesis-style: none;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .hero-lead {
@@ -618,12 +626,18 @@ html[lang^="zh"] .hero h1 em {
   text-wrap: balance;
 }
 
+html[lang^="zh"] .section-header h2 {
+  line-height: 1.24;
+  letter-spacing: -0.01em;
+}
+
 .section-header p {
   margin: 0 auto;
-  max-width: 38rem;
+  max-width: 42rem;
   color: var(--muted);
   font-size: 1.03rem;
   line-height: 1.62;
+  text-wrap: balance;
 }
 
 /* Feature Spotlights */
@@ -682,6 +696,11 @@ html[lang^="zh"] .hero h1 em {
   letter-spacing: -0.02em;
   line-height: 1.18;
   text-wrap: balance;
+}
+
+html[lang^="zh"] .spotlight-copy h3 {
+  line-height: 1.26;
+  letter-spacing: -0.01em;
 }
 
 .spotlight-copy p {

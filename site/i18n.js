@@ -14,7 +14,7 @@
     "nav.privacy": "隐私",
 
     "hero.eyebrow": "v0.31 · 本地优先 · 自带 AI",
-    "hero.title": "真正坐在<em>书页旁边</em>的 AI 伴读伙伴。",
+    "hero.title": "真正坐在<em>书页旁边</em>的<br>AI 伴读伙伴。",
     "hero.lead": "把克制的 PDF 与固定页 EPUB 阅读器，和可点击页码引文、可交互讲解图、可打断的 30 分钟讲书厅以及长期阅读记忆融为一体。数据本地优先，覆盖 macOS、Windows、iPad、iPhone 与 Android。",
     "hero.ctaPrimary": "免费下载",
     "hero.ctaSecondary": "浏览核心特性",
@@ -56,7 +56,7 @@
     "spot3.b3": "觉得它记错了？直接在对话里说一声，它会主动修正",
 
     "spot4.kicker": "04 · 桌面、iPad 与手机",
-    "spot4.title": "桌面与 iPad 深读，手机随手接上",
+    "spot4.title": "<span class=\"nowrap\">桌面与 iPad 深读，</span><span class=\"nowrap\">手机随手接上</span>",
     "spot4.body": "桌面与 iPad 提供完整的固定页书桌——支持触控悬浮栏、Apple Pencil 划线与 AI 笔；手机端以重排 EPUB 无缝接续同一页码，PDF 则以分站式导读带你高效读完。",
     "spot4.b1": "macOS、Windows 与 iPad 共享完整的固定页阅读桌与 AI 笔",
     "spot4.b2": "通过你自己的 Google Drive 文件夹同步页码、标注与对话",
@@ -110,8 +110,8 @@
     "pricing.footnote": "桌面端（macOS 与 Windows）及 Android 直接下载版的网页结账由 <strong>Creem</strong>（Merchant of Record）安全处理并自动计算税费；iOS 与 Google Play 内购分别由 Apple App Store 与 Google Play 处理。",
 
     "dl.kicker": "下载",
-    "dl.title": "桌面、iPad 与手机，现在即可开始",
-    "dl.subtitle": "安装包由 Cloudflare R2 全球直连分发，iPad 与 iPhone 通用版通过 TestFlight 加入。",
+    "dl.title": "<span class=\"nowrap\">桌面、iPad 与手机，</span><span class=\"nowrap\">现在即可开始</span>",
+    "dl.subtitle": "安装包由 Cloudflare R2 全球分发，iPad 与 iPhone 通过 TestFlight 安装。",
     "dl.macMeta": "Apple Silicon · macOS 14+",
     "dl.macBtn": "下载 .dmg",
     "dl.winMeta": "Windows 10 / 11 · x64",
