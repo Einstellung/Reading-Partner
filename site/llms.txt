@@ -1,0 +1,30 @@
+# Lumen: AI Reading Partner
+
+> Local-first AI reading partner for PDFs and EPUBs across macOS, Windows, iOS, iPadOS, and Android. Bring your own API key (BYOK), read with clickable page and figure citations, and keep your library on your device.
+
+- Website: https://readwithlumen.com/
+- Repository: https://github.com/Einstellung/Reading-Partner
+- Downloads: https://github.com/Einstellung/Reading-Partner/releases
+- Support: support@readwithlumen.com
+- Publisher: Xinyuan (https://github.com/Einstellung)
+- License: PolyForm Strict License 1.0.0
+
+## Key Features
+
+- **PDF & EPUB, One Desk**: EPUBs are laid out into fixed pages with stable real page numbers alongside PDFs, supporting highlights, underlines, ink, and full-text search.
+- **Clickable Citations & Lesson Prep**: Page references render as clickable chips that jump straight to the quoted sentence and highlight it in place. For surveys and technical books, Lumen prepares chapter spines and digests cited papers from arXiv and OpenAlex.
+- **Local-First & Cross-Device**: Books, annotations, conversations, and reading memory are stored locally on the device and optionally synced through the user's own Google Drive folder (`drive.file` scope).
+- **Bring Your Own API Key (BYOK)**: Users connect their own API keys (OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, or custom OpenAI-compatible endpoints). API requests go straight from the device to the selected provider with no resale or tracking SDKs.
+
+## Pricing
+
+- **Free ($0, no time limit)**: 1 active book or document at a time, full local PDF & EPUB reading, highlights, notes, and BYOK AI conversations. No account or credit card required.
+- **Lumen Pro ($9.99 USD, one-time purchase)**: Unlimited books and documents across macOS, Windows, iOS, and Android with one Lumen account, plus cross-device library sync via the user's own Google Drive. BYOK — AI usage is billed directly by the user's AI provider.
+- **Payments & Refunds**: Web checkout (macOS, Windows, direct Android APK) is processed by Creem as Merchant of Record. iOS and Google Play purchases are processed by Apple and Google. Web purchases include a 14-day full refund policy.
+
+## Legal & Policies
+
+- [Home](https://readwithlumen.com/)
+- [Privacy Policy](https://readwithlumen.com/privacy)
+- [Terms of Service](https://readwithlumen.com/terms)
+- [Refund Policy](https://readwithlumen.com/refund)

@@ -21,8 +21,8 @@ export const FREE_BOOK_LIMIT = 1;
 
 // Public legal links shown on the welcome and upgrade screens.
 export const LEGAL_URLS = {
-  terms: "https://einstellung.github.io/Reading-Partner/terms.html",
-  privacy: "https://einstellung.github.io/Reading-Partner/",
+  terms: "https://readwithlumen.com/terms",
+  privacy: "https://readwithlumen.com/privacy",
 } as const;
 
 // How long a verified answer stands in for the server when it cannot be
