@@ -56,6 +56,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc2RTcxRTQ2MTFBRDkxQUEKUldTcWthMFJSaDduZG1zZVU0Mm9USHlianFhM2dlVG8wb2VCWjdxaVBUVUQwRGZ0Y0FHSnBIYUoK",
       "endpoints": [
+        "https://downloads.readwithlumen.com/latest.json",
         "https://github.com/Einstellung/Reading-Partner/releases/latest/download/latest.json"
       ],
       "windows": {

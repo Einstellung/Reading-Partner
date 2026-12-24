@@ -4,6 +4,7 @@ import {
   fetchReleaseNotes,
   parseReleaseBody,
   parseVersion,
+  R2_RELEASES_API,
   RELEASES_API,
   releasesBetween,
   splitReleaseItem,
@@ -142,13 +143,13 @@ describe("releasesBetween", () => {
 });
 
 describe("fetchReleaseNotes", () => {
-  test("asks the releases API and cuts the answer to the range", async () => {
-    let asked = "";
+  test("asks R2 first and skips GitHub API when R2 succeeds", async () => {
+    const asked: string[] = [];
     const r = await fetchReleaseNotes("0.30.2", "0.30.3", async (url) => {
-      asked = url;
+      asked.push(url);
       return new Response(JSON.stringify([release("v0.30.3"), release("v0.30.2")]));
     });
-    expect(asked).toBe(RELEASES_API);
+    expect(asked).toEqual([R2_RELEASES_API]);
     expect(r.notes).toEqual([
       {
         version: "0.30.3",
@@ -161,7 +162,27 @@ describe("fetchReleaseNotes", () => {
     ]);
   });
 
-  test("throws on an HTTP failure", async () => {
+  test("falls back to GitHub API when R2 returns non-OK or throws", async () => {
+    const asked1: string[] = [];
+    const r1 = await fetchReleaseNotes("0.30.2", "0.30.3", async (url) => {
+      asked1.push(url);
+      if (url === R2_RELEASES_API) return new Response("not found", { status: 404 });
+      return new Response(JSON.stringify([release("v0.30.3")]));
+    });
+    expect(asked1).toEqual([R2_RELEASES_API, RELEASES_API]);
+    expect(r1.notes.map((n) => n.version)).toEqual(["0.30.3"]);
+
+    const asked2: string[] = [];
+    const r2 = await fetchReleaseNotes("0.30.2", "0.30.3", async (url) => {
+      asked2.push(url);
+      if (url === R2_RELEASES_API) throw new TypeError("network down");
+      return new Response(JSON.stringify([release("v0.30.3")]));
+    });
+    expect(asked2).toEqual([R2_RELEASES_API, RELEASES_API]);
+    expect(r2.notes.map((n) => n.version)).toEqual(["0.30.3"]);
+  });
+
+  test("throws when all endpoints fail", async () => {
     await expect(
       fetchReleaseNotes("0.30.2", "0.30.3", async () => new Response("rate limited", { status: 403 })),
     ).rejects.toThrow("HTTP 403");

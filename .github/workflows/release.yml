@@ -142,6 +142,36 @@ jobs:
       release_tag: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
     secrets: inherit
 
+  # Mirror all release artifacts, stable latest/* installer aliases, and
+  # R2-backed latest.json / releases.json manifests to Cloudflare R2
+  # (https://downloads.readwithlumen.com). Runs after app + android so a single
+  # job publishes a complete, atomic latest.json with both desktop platforms.
+  publish-r2:
+    needs: [app, android]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Publish release assets and manifests to Cloudflare R2
+        env:
+          TAG: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_PUBLIC_BASE: https://downloads.readwithlumen.com
+        run: |
+          if [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets are not set; skipping R2 publish."
+            exit 0
+          fi
+          bun scripts/publish-r2.ts
+
   # Delete workflow artifacts older than the current release line and the three
   # before it (scripts/prune-artifacts.ts; by version, never by date). `needs`
   # lists every other job. always() only keeps this job from being skipped
@@ -149,8 +179,8 @@ jobs:
   # every needed job succeeded, so a failed, skipped or cancelled release
   # deletes nothing. prune-artifacts.yml runs the same script by hand.
   prune-artifacts:
-    needs: [app, android]
-    if: always() && needs.app.result == 'success' && needs.android.result == 'success'
+    needs: [app, android, publish-r2]
+    if: always() && needs.app.result == 'success' && needs.android.result == 'success' && (needs.publish-r2.result == 'success' || needs.publish-r2.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       actions: write

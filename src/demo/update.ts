@@ -12,7 +12,7 @@ const NEWER = "0.30.3";
 const TOTAL_BYTES = Math.round(18.4 * 1024 * 1024);
 const DOWNLOAD_MS = 8000;
 const TICK_MS = 100;
-const RELEASES_HOST = "https://api.github.com/";
+const RELEASES_HOSTS = ["https://downloads.readwithlumen.com/", "https://api.github.com/"];
 
 export function wantsDemoUpdate(search: string): boolean {
   return new URLSearchParams(search).get("update") === "1";
@@ -56,14 +56,14 @@ export async function installDemoUpdate(): Promise<void> {
   let read = false;
   handleCommand("plugin:http|fetch", (args) => {
     const url = String((args.clientConfig as { url?: string } | undefined)?.url ?? "");
-    if (!url.startsWith(RELEASES_HOST)) throw "demo: the network is off";
+    if (!RELEASES_HOSTS.some((host) => url.startsWith(host))) throw "demo: the network is off";
     read = false;
     return 1;
   });
   handleCommand("plugin:http|fetch_send", () => ({
     status: 200,
     statusText: "OK",
-    url: `${RELEASES_HOST}repos/Einstellung/Reading-Partner/releases`,
+    url: `${RELEASES_HOSTS[0]}releases.json`,
     headers: [["content-type", "application/json"]],
     rid: 2,
   }));

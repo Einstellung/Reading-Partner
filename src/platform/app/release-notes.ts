@@ -8,8 +8,10 @@
 import { isTauri, type FetchFn } from "./host";
 import { cleanTauriFetch } from "./tauri-fetch";
 
-export const RELEASES_PAGE = "https://github.com/Einstellung/Reading-Partner/releases";
+export const RELEASES_PAGE = "https://readwithlumen.com/#download";
+export const R2_RELEASES_API = "https://downloads.readwithlumen.com/releases.json";
 export const RELEASES_API = "https://api.github.com/repos/Einstellung/Reading-Partner/releases?per_page=100";
+export const RELEASE_NOTES_ENDPOINTS = [R2_RELEASES_API, RELEASES_API] as const;
 
 // The most releases the dialog lists. Someone this far behind reads the
 // newest ones; the rest are a link away.
@@ -169,17 +171,26 @@ export function releasesBetween(
 
 const fetchOutside: FetchFn = (url, init) => fetch(url, init);
 
-/** Fetch the releases and cut them to the range. Throws on a network or HTTP failure. */
+/** Fetch the releases (R2 first, GitHub API fallback) and cut them to the range. Throws if all endpoints fail. */
 export async function fetchReleaseNotes(
   current: string,
   next: string,
   fetchImpl: FetchFn = isTauri() ? cleanTauriFetch : fetchOutside,
 ): Promise<ReleaseNotes> {
-  const res = await fetchImpl(RELEASES_API, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "Lumen" },
-  });
-  if (!res.ok) throw new Error(`GitHub releases: HTTP ${res.status}`);
-  const data: unknown = await res.json();
-  if (!Array.isArray(data)) throw new Error("GitHub releases: not a list");
-  return releasesBetween(data as GitHubRelease[], current, next);
+  let lastError: unknown;
+  for (const endpoint of RELEASE_NOTES_ENDPOINTS) {
+    try {
+      const accept = endpoint === R2_RELEASES_API ? "application/json" : "application/vnd.github+json";
+      const res = await fetchImpl(endpoint, {
+        headers: { Accept: accept, "User-Agent": "Lumen" },
+      });
+      if (!res.ok) throw new Error(`Releases (${endpoint}): HTTP ${res.status}`);
+      const data: unknown = await res.json();
+      if (!Array.isArray(data)) throw new Error(`Releases (${endpoint}): not a list`);
+      return releasesBetween(data as GitHubRelease[], current, next);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
