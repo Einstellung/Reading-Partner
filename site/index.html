@@ -134,7 +134,7 @@
         <p class="hero-lead" data-i18n="hero.lead">
           Lumen pairs a calm PDF and fixed-page EPUB reader with clickable page citations,
           live interactive diagrams, interruptible 30-minute audio lectures, and long-term reading memory —
-          stored locally across macOS, Windows, iOS, and Android.
+          stored locally across macOS, Windows, iPad, iPhone, and Android.
         </p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#download" data-i18n="hero.ctaPrimary">Download Free</a>
@@ -296,33 +296,48 @@
             </div>
           </article>
 
-          <!-- Spotlight 4: Desktop, iPad & Phone in Sync -->
-          <article class="spotlight spotlight-reverse spotlight-phone">
+          <!-- Spotlight 4: Desktop, iPad, iPhone & Android in Sync -->
+          <article class="spotlight spotlight-reverse spotlight-devices">
             <div class="spotlight-copy">
-              <span class="spotlight-kicker" data-i18n="spot4.kicker">Every Screen, In Sync</span>
-              <h3 data-i18n="spot4.title">Start on your desk, pick up on your phone</h3>
+              <span class="spotlight-kicker" data-i18n="spot4.kicker">Desktop, iPad &amp; Phone</span>
+              <h3 data-i18n="spot4.title">Built for your desk, iPad, and pocket</h3>
               <p data-i18n="spot4.body">
-                Desktop and iPad give you the full fixed-page reading desk. On the phone, EPUBs reflow cleanly with synced page numbers, and PDFs open as guided station-by-station audio and text lessons.
+                Read PDFs and fixed-page EPUBs at full size on desktop and iPad — complete with touch controls, Apple Pencil highlighting, and the AI pen. On your phone, EPUBs reflow cleanly at the same page number, and PDFs open as guided lessons.
               </p>
               <ul class="spotlight-points">
-                <li data-i18n="spot4.b1">Same page numbers, highlights, marks, and conversations across devices</li>
-                <li data-i18n="spot4.b2">Optional sync through a visible folder in your own Google Drive</li>
-                <li data-i18n="spot4.b3">Books download on demand on mobile to keep phone storage light</li>
+                <li data-i18n="spot4.b1">Full fixed-page reading desk &amp; AI pen on macOS, Windows, and iPad</li>
+                <li data-i18n="spot4.b2">Identical page numbers, marks, and threads synced via your Google Drive</li>
+                <li data-i18n="spot4.b3">On-demand mobile downloads keep iPhone &amp; Android storage light</li>
               </ul>
             </div>
-            <div class="spotlight-media phone-stage">
-              <div class="phone-frame">
-                <img
-                  src="assets/phone-en.webp"
-                  alt="Lumen mobile Today screen on phone showing Frankenstein at page 37 of 158 with recap bubble and topics shelf"
-                  width="786"
-                  height="1704"
-                  loading="lazy"
-                  data-i18n-src-en="assets/phone-en.webp"
-                  data-i18n-src-zh="assets/phone-zh.webp"
-                  data-i18n-alt-en="Lumen mobile Today screen on phone showing Frankenstein at page 37 of 158 with recap bubble and topics shelf"
-                  data-i18n-alt-zh="Lumen 手机端今天页：展示阅读进度 37 / 158、续读话题气泡与主题书架"
-                >
+            <div class="spotlight-media">
+              <div class="multi-device-stage">
+                <div class="ipad-frame">
+                  <img
+                    src="assets/ipad-en.webp"
+                    alt="Lumen on iPad landscape showing Newton's Optics PDF with floating touch toolbar, highlight, AI pen, and voice call controls"
+                    width="1400"
+                    height="973"
+                    loading="lazy"
+                    data-i18n-src-en="assets/ipad-en.webp"
+                    data-i18n-src-zh="assets/ipad-zh.webp"
+                    data-i18n-alt-en="Lumen on iPad landscape showing Newton's Optics PDF with floating touch toolbar, highlight, AI pen, and voice call controls"
+                    data-i18n-alt-zh="Lumen iPad 横屏界面：阅读牛顿《光学》PDF 论文，顶部悬浮触控工具栏集成高亮、AI 笔与语音通话"
+                  >
+                </div>
+                <div class="phone-frame-overlap">
+                  <img
+                    src="assets/phone-en.webp"
+                    alt="Lumen mobile Today screen on iPhone showing Frankenstein at page 37 of 158 with recap bubble and topics shelf"
+                    width="786"
+                    height="1704"
+                    loading="lazy"
+                    data-i18n-src-en="assets/phone-en.webp"
+                    data-i18n-src-zh="assets/phone-zh.webp"
+                    data-i18n-alt-en="Lumen mobile Today screen on iPhone showing Frankenstein at page 37 of 158 with recap bubble and topics shelf"
+                    data-i18n-alt-zh="Lumen iPhone 端今天页：展示阅读进度 37 / 158、续读话题气泡与主题书架"
+                  >
+                </div>
               </div>
             </div>
           </article>
@@ -462,36 +477,76 @@
       <div class="container">
         <div class="section-header">
           <span class="section-kicker" data-i18n="dl.kicker">Download</span>
-          <h2 data-i18n="dl.title">Ready on your desk and in your pocket</h2>
-          <p data-i18n="dl.subtitle">Direct installers served globally from Cloudflare R2, plus iOS &amp; iPadOS via TestFlight.</p>
+          <h2 data-i18n="dl.title">Ready on desktop, iPad, and phone</h2>
+          <p data-i18n="dl.subtitle">Direct installers served globally from Cloudflare R2, plus a universal iPad &amp; iPhone build on TestFlight.</p>
         </div>
 
-        <div class="download-grid">
-          <div class="download-card">
-            <h3>macOS</h3>
-            <p class="download-meta" data-i18n="dl.macMeta">Apple Silicon · macOS 14+ · 47.5 MB</p>
-            <a class="btn btn-secondary" href="https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg" data-i18n="dl.macBtn">Download .dmg</a>
-          </div>
-
-          <div class="download-card">
-            <h3>Windows</h3>
-            <p class="download-meta" data-i18n="dl.winMeta">Windows x64 installer · 18.8 MB</p>
-            <a class="btn btn-secondary" href="https://downloads.readwithlumen.com/latest/Lumen-Windows.exe" data-i18n="dl.winBtn">Download .exe</a>
-          </div>
-
-          <div class="download-card">
-            <h3>Android</h3>
-            <p class="download-meta" data-i18n="dl.andMeta">Signed arm64 APK · 66.7 MB</p>
-            <a class="btn btn-secondary" href="https://downloads.readwithlumen.com/latest/Lumen-Android.apk" data-i18n="dl.andBtn">Download .apk</a>
-          </div>
-
-          <div class="download-card">
-            <h3>iOS &amp; iPadOS</h3>
-            <p class="download-meta" data-i18n="dl.iosMeta">TestFlight beta · iOS 26+</p>
-            <div class="download-qr">
-              <img src="assets/testflight-qr.svg" alt="QR code to join Lumen on TestFlight" width="132" height="132" loading="lazy">
+        <div class="download-hub">
+          <div class="download-direct-grid">
+            <div class="download-card">
+              <div class="download-card-head">
+                <span class="platform-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+                </span>
+                <div class="download-card-title">
+                  <h3>macOS</h3>
+                </div>
+                <span class="size-pill">47.5 MB</span>
+              </div>
+              <p class="download-meta" data-i18n="dl.macMeta">Apple Silicon · macOS 14+</p>
+              <a class="btn btn-secondary" href="https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg" data-i18n="dl.macBtn">Download .dmg</a>
             </div>
-            <a class="btn btn-secondary" href="https://testflight.apple.com/join/VjPC6Kzq" data-i18n="dl.iosBtn">Join TestFlight</a>
+
+            <div class="download-card">
+              <div class="download-card-head">
+                <span class="platform-icon" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+                </span>
+                <div class="download-card-title">
+                  <h3>Windows</h3>
+                </div>
+                <span class="size-pill">18.8 MB</span>
+              </div>
+              <p class="download-meta" data-i18n="dl.winMeta">Windows x64 installer</p>
+              <a class="btn btn-secondary" href="https://downloads.readwithlumen.com/latest/Lumen-Windows.exe" data-i18n="dl.winBtn">Download .exe</a>
+            </div>
+
+            <div class="download-card">
+              <div class="download-card-head">
+                <span class="platform-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
+                </span>
+                <div class="download-card-title">
+                  <h3>Android</h3>
+                </div>
+                <span class="size-pill">66.7 MB</span>
+              </div>
+              <p class="download-meta" data-i18n="dl.andMeta">Signed arm64 APK</p>
+              <a class="btn btn-secondary" href="https://downloads.readwithlumen.com/latest/Lumen-Android.apk" data-i18n="dl.andBtn">Download .apk</a>
+            </div>
+          </div>
+
+          <div class="download-apple-card">
+            <div class="apple-info">
+              <div class="apple-head">
+                <span class="platform-icon" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="16" rx="2"/><rect x="14" y="10" width="8" height="11" rx="1.5"/><path d="M17.5 18h1"/></svg>
+                </span>
+                <h3 data-i18n="dl.appleTitle">iPad &amp; iPhone</h3>
+                <span class="apple-badge" data-i18n="dl.appleBadge">TestFlight Beta</span>
+              </div>
+              <p class="apple-meta" data-i18n="dl.iosMeta">iPadOS 26+ &amp; iOS 26+ · Universal App</p>
+              <p class="apple-desc" data-i18n="dl.appleDesc">
+                Full fixed-page reading desk with Apple Pencil marking on iPad, paired with reflowed EPUB reading and guided PDF lessons on iPhone.
+              </p>
+              <a class="btn btn-primary" href="https://testflight.apple.com/join/VjPC6Kzq" data-i18n="dl.iosBtn">Join TestFlight &rarr;</a>
+            </div>
+            <div class="apple-qr-panel">
+              <div class="download-qr">
+                <img src="assets/testflight-qr.svg" alt="QR code to join Lumen on TestFlight for iPad and iPhone" width="112" height="112" loading="lazy">
+              </div>
+              <span class="qr-caption" data-i18n="dl.qrCaption">Scan with iPad or iPhone</span>
+            </div>
           </div>
         </div>
 

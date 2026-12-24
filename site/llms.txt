@@ -10,7 +10,7 @@
   - Windows (x64, 18.8 MB): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
   - Android (signed arm64 APK, 66.7 MB): https://downloads.readwithlumen.com/latest/Lumen-Android.apk
 - Release notes feed: https://downloads.readwithlumen.com/releases.json
-- iOS / iPadOS TestFlight (iOS 26+): https://testflight.apple.com/join/VjPC6Kzq
+- iPad / iPhone TestFlight (universal app, iPadOS 26+ & iOS 26+): https://testflight.apple.com/join/VjPC6Kzq
 - Support: support@readwithlumen.com
 - Publisher: Xinyuan (https://github.com/Einstellung)
 - License: PolyForm Strict License 1.0.0
