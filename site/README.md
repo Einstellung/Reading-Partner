@@ -1,40 +1,24 @@
-# Lumen Static Website (`site/`)
+# Lumen Static Website (`readwithlumen.com`)
 
-Self-contained static product website for **Lumen** (<https://readwithlumen.com>), built with plain HTML/CSS and zero external CDN dependencies. Designed to deploy directly on **Cloudflare Pages** (commercial use allowed on the free tier) for Creem MoR review, App Store links, and search/AI indexing.
+Static marketing and legal site deployed via **Cloudflare Pages** from `site/` (zero build step, zero external JS/font dependencies).
 
-## Files
+## Structure
 
-- `index.html` — Product overview, screenshots, BYOK details, Phase 1 pricing (Free 1 active book / $9.99 one-time Lumen Pro), downloads, FAQ, OG/Twitter cards, and JSON-LD (`SoftwareApplication` + `FAQPage`).
-- `privacy.html` — Full Privacy Policy (`https://readwithlumen.com/privacy`).
-- `terms.html` — Terms of Service (`https://readwithlumen.com/terms`).
-- `refund.html` — 14-day Refund Policy (`https://readwithlumen.com/refund`).
-- `styles.css` — Shared editorial stylesheet with light and dark mode support.
-- `robots.txt` — Search and AI crawler allowance pointing to `sitemap.xml`.
-- `sitemap.xml` — Canonical XML sitemap for `https://readwithlumen.com`.
-- `llms.txt` — Concise factual product summary for AI agents and search tools.
-- `assets/` — Self-contained icon and screenshots copied from the repository.
-
-## Configured Domain & Contact
-
-- Canonical domain: `https://readwithlumen.com`
-- Support email: `support@readwithlumen.com` (configure Cloudflare Email Routing to forward this address to your personal inbox, and enter the exact same email in Creem **Settings → Business Details**).
+- `index.html` — English-default landing page (SEO, AI crawlers, Creem review safe) with structured data (`SoftwareApplication` + `FAQPage`), Paper + Ink + Moss Green design system, feature spotlights, pricing, Cloudflare R2 downloads, TestFlight QR, and FAQ.
+- `i18n.js` — Lightweight zero-dependency `EN | 中文` switcher supporting `?lang=zh` / `?lang=en` and `localStorage["lumen-site-lang"]`. Swaps copy, `<html lang>`, `<title>`, `<meta description>`, and matched EN/ZH screenshots.
+- `styles.css` — Shared design tokens (matching the app's `src/styles.css` light & dark modes) used by both `index.html` and the legal pages.
+- `privacy.html`, `terms.html`, `refund.html` — Legal policy pages.
+- `robots.txt`, `sitemap.xml`, `llms.txt` — Search engine and AI crawler metadata.
+- `assets/` — v0.31.10 WebP screenshots (`{hero,visuals,audiobook,home,phone}-{en,zh}.webp`), social card (`og-hero.png`), app icon (`icon.png`), and iOS TestFlight QR (`testflight-qr.svg`).
 
 ## Local Preview
 
-```bash
-python3 -m http.server 8787 --directory site
+```sh
+python3 -m http.server 8765 -d site
 ```
 
-Then open <http://127.0.0.1:8787/>.
+Open `http://127.0.0.1:8765/` for English or `http://127.0.0.1:8765/?lang=zh` for Simplified Chinese.
 
-## Deploy to Cloudflare Pages
+## Updating Screenshots
 
-1. Push `main` to GitHub (`git push origin main`).
-2. In Cloudflare Dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and select this repository.
-3. Build settings:
-   - **Root directory**: `site`
-   - **Build command**: *(leave empty)*
-   - **Build output directory**: *(leave default / `.`)*
-4. Deploy and attach custom domain **`readwithlumen.com`** (optionally add a 301 redirect from `www.readwithlumen.com` to `readwithlumen.com`).
-5. Enable **Email Routing** on `readwithlumen.com` and forward `support@readwithlumen.com` to your inbox.
-6. Once Creem approves your store and creates the $9.99 Lumen Pro product, replace `href="#download"` on the Lumen Pro button in `site/index.html` with your live Creem checkout URL.
+Screenshots are captured from the built-in demo mode (`bun run demo`) at 2× DPI and encoded with Pillow to WebP (`1600px` wide desktop, `786px` wide mobile, `quality=88, method=6`), plus `og-hero.png` (`1280×800`).

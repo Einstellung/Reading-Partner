@@ -1,30 +1,33 @@
 # Lumen: AI Reading Partner
 
-> Local-first AI reading partner for PDFs and EPUBs across macOS, Windows, iOS, iPadOS, and Android. Bring your own API key (BYOK), read with clickable page and figure citations, and keep your library on your device.
+> Local-first AI reading partner for PDFs and fixed-page EPUBs across macOS, Windows, iOS, iPadOS, and Android. Clickable page citations, interactive visual explainers, interruptible 30-minute audio lectures, long-term reading memory, and Bring Your Own AI (ChatGPT sign-in or 25+ API providers).
 
-- Website: https://readwithlumen.com/
+- Website: https://readwithlumen.com/ (English default with in-page EN / 中文 switcher)
 - Repository: https://github.com/Einstellung/Reading-Partner
-- Downloads (macOS / Windows / Android):
-  - macOS (Apple Silicon): https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg
-  - Windows (x64): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
-  - Android (arm64 APK): https://downloads.readwithlumen.com/latest/Lumen-Android.apk
+- Current release: v0.31.10
+- Downloads (Cloudflare R2 global CDN):
+  - macOS (Apple Silicon, macOS 14+, 47.5 MB): https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg
+  - Windows (x64, 18.8 MB): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
+  - Android (signed arm64 APK, 66.7 MB): https://downloads.readwithlumen.com/latest/Lumen-Android.apk
 - Release notes feed: https://downloads.readwithlumen.com/releases.json
-- iOS / iPadOS TestFlight: https://testflight.apple.com/join/VjPC6Kzq
+- iOS / iPadOS TestFlight (iOS 26+): https://testflight.apple.com/join/VjPC6Kzq
 - Support: support@readwithlumen.com
 - Publisher: Xinyuan (https://github.com/Einstellung)
 - License: PolyForm Strict License 1.0.0
 
 ## Key Features
 
-- **PDF & EPUB, One Desk**: EPUBs are laid out into fixed pages with stable real page numbers alongside PDFs, supporting highlights, underlines, ink, and full-text search.
-- **Clickable Citations & Lesson Prep**: Page references render as clickable chips that jump straight to the quoted sentence and highlight it in place. For surveys and technical books, Lumen prepares chapter spines and digests cited papers from arXiv and OpenAlex.
-- **Local-First & Cross-Device**: Books, annotations, conversations, and reading memory are stored locally on the device and optionally synced through the user's own Google Drive folder (`drive.file` scope).
-- **Bring Your Own API Key (BYOK)**: Users connect their own API keys (OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, or custom OpenAI-compatible endpoints). API requests go straight from the device to the selected provider with no resale or tracking SDKs.
+- **PDF & Fixed-Page EPUB, One Desk**: EPUBs are cut once into fixed pages with real page numbers alongside PDFs, supporting highlights, underlines, ink, AI pen threads, full-text search, and clickable `[p.N]` page citations that jump straight to the quoted sentence.
+- **Interactive Visual Explainers**: Live interactive SVG, D3, three.js, and KaTeX diagrams rendered inside a sandboxed offline frame right beneath the AI explanation, with step-by-step walkthrough controls.
+- **30-Minute Audio Lecture Hall & Voice Calls**: Turn nonfiction EPUBs into a multi-act lecture with synchronized blackboard cards (`thesis`, `chain`, `evidence` + `[p.N]`) and hands-free voice interruption (available via Settings › Experiments). On-device dictation and full-duplex voice calls run on iOS 26+, macOS 26+ Apple Silicon, and compatible Android devices.
+- **Reading Memory & Cross-Device Sync**: Distills observations into local notes so Lumen greets you with your exact page and last topic across devices. Optionally syncs through a visible "Reading Partner" folder in your own Google Drive (`drive.file` scope).
+- **Auto Lesson Prep, Link Intake & Retell**: Digests cited papers from arXiv and OpenAlex for surveys, builds chapter spines and graphs for books, binds pasted URLs into EPUBs on your shelf, and supports chapter-by-chapter examination plus talk rehearsals.
+- **Bring Your Own AI (BYOK)**: Sign in with your ChatGPT subscription (OAuth) or paste an API key from 25+ providers including OpenAI API, Gemini, DeepSeek, OpenRouter, xAI, Groq, Moonshot/Kimi, Qwen, MiniMax, Together, Fireworks, Cerebras, or custom OpenAI-compatible endpoints. API keys remain local and are never synced.
 
 ## Pricing
 
-- **Free ($0, no time limit)**: 1 active book or document at a time, full local PDF & EPUB reading, highlights, notes, and BYOK AI conversations. No account or credit card required.
-- **Lumen Pro ($9.99 USD, one-time purchase)**: Unlimited books and documents across macOS, Windows, iOS, and Android with one Lumen account, plus cross-device library sync via the user's own Google Drive. BYOK — AI usage is billed directly by the user's AI provider.
+- **Free ($0, no time limit)**: 1 active book or document at a time, full local PDF & EPUB reading, highlights, notes, clickable citations, interactive visuals, and Bring Your Own AI. No account or credit card required.
+- **Lumen Pro ($9.99 USD, one-time purchase)**: Unlimited books and documents across macOS, Windows, iOS, iPadOS, and Android with one Lumen account, plus cross-device library sync via your own Google Drive. Bring Your Own AI — usage is billed directly by your chosen AI provider.
 - **Payments & Refunds**: Web checkout (macOS, Windows, direct Android APK) is processed by Creem as Merchant of Record. iOS and Google Play purchases are processed by Apple and Google. Web purchases include a 14-day full refund policy.
 
 ## Legal & Policies
