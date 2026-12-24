@@ -492,10 +492,32 @@ code {
   color: var(--muted);
 }
 
+.download-qr {
+  align-self: center;
+  margin: 0 0 0.9rem;
+  padding: 0.45rem;
+  background: #ffffff;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.download-qr img {
+  display: block;
+  width: 136px;
+  height: 136px;
+}
+
 .download-card .btn {
   margin-top: auto;
   padding: 0.55rem 0.9rem;
   font-size: 0.88rem;
+}
+
+.download-footnote {
+  margin: 1.4rem 0 0;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--muted);
 }
 
 /* FAQ */

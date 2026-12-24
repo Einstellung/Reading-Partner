@@ -5,6 +5,7 @@
 - Website: https://readwithlumen.com/
 - Repository: https://github.com/Einstellung/Reading-Partner
 - Downloads: https://github.com/Einstellung/Reading-Partner/releases
+- iOS / iPadOS TestFlight: https://testflight.apple.com/join/VjPC6Kzq
 - Support: support@readwithlumen.com
 - Publisher: Xinyuan (https://github.com/Einstellung)
 - License: PolyForm Strict License 1.0.0
