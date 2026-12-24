@@ -11,7 +11,12 @@ export const LICENSING_ENABLED = false;
 // scripts/license-keygen.ts; the private half is the license-status
 // function's LICENSE_SIGNING_KEY secret. Null means not configured, and an
 // unconfigured check leaves the app open.
-export const LICENSE_PUBLIC_KEY: JsonWebKey | null = null;
+export const LICENSE_PUBLIC_KEY: JsonWebKey | null = {
+  kty: "EC",
+  crv: "P-256",
+  x: "TAl7I7JLNVrrpIbrOT8cm3kW99eEM67U0LF7KlHSVkM",
+  y: "UVMuoPLpa_eszkc-CDwlhJvRwFMolPtJuHJt7TCwh_w",
+};
 
 // The one-time purchase as the upgrade dialog states it.
 export const LIFETIME_PRICE = "US$9.99";
