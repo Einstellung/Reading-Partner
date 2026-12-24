@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../../../i18n";
 import type { VisualBody, VisualSemanticState } from "../../../visuals/contract";
 import {
   watchLiveVisual,
@@ -39,6 +40,7 @@ function formatLiveParams(state: VisualSemanticState | undefined): string {
 }
 
 function VisualCard({ body, onAskStep, speechDriver }: VisualPartProps) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const live = useRef<LiveVisualHandle>();
   const walkthrough = useRef<GuidedWalkthroughController>();
@@ -147,12 +149,12 @@ function VisualCard({ body, onAskStep, speechDriver }: VisualPartProps) {
   const action = status === "failed" ? "Try again" : "Open interactive visual";
   const activeStep = guide?.currentStep ?? null;
   const playLabel = guide?.status === "playing"
-    ? "暂停"
+    ? t("chat.visual.pause")
     : guide?.status === "finished"
-      ? "重新走一遍"
+      ? t("chat.visual.replay")
       : guide?.status === "paused"
-        ? "继续讲解"
-        : "带我走一遍";
+        ? t("chat.visual.resume")
+        : t("chat.visual.walkthrough");
   const paramsSummary = formatLiveParams(liveRecord?.state);
 
   return (
@@ -200,7 +202,7 @@ function VisualCard({ body, onAskStep, speechDriver }: VisualPartProps) {
                 disabled={guide.stepIndex <= 0}
                 onClick={() => void walkthrough.current?.prev()}
               >
-                上一步
+                {t("chat.visual.prev")}
               </button>
               <button
                 type="button"
@@ -208,26 +210,26 @@ function VisualCard({ body, onAskStep, speechDriver }: VisualPartProps) {
                 disabled={guide.stepIndex >= guide.totalSteps - 1}
                 onClick={() => void walkthrough.current?.next()}
               >
-                下一步
+                {t("chat.visual.next")}
               </button>
               <button
                 type="button"
                 className="min-h-11 rounded-md border border-border bg-background px-2.5 text-sm text-foreground can-hover:hover:bg-muted"
                 onClick={handleAskStep}
               >
-                问这一步
+                {t("chat.visual.askStep")}
               </button>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>{guide.stepIndex + 1} / {guide.totalSteps}</span>
-              <span>{guide.speechMode === "voice" ? "语音讲解" : "字幕跟读"}</span>
+              <span>{guide.speechMode === "voice" ? t("chat.visual.voiceMode") : t("chat.visual.captionMode")}</span>
               {guide.pauseReason === "user-interaction" && (
-                <span className="rounded bg-muted px-1.5 py-0.5 text-foreground">已暂停 · 自由探索</span>
+                <span className="rounded bg-muted px-1.5 py-0.5 text-foreground">{t("chat.visual.pausedExplore")}</span>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="讲解步骤">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("chat.visual.stepsLabel")}>
             {steps!.map((step, index) => {
               const selected = index === guide.stepIndex;
               return (
@@ -251,25 +253,25 @@ function VisualCard({ body, onAskStep, speechDriver }: VisualPartProps) {
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {activeStep.title && <span className="font-medium text-foreground">{activeStep.title}</span>}
               {(liveRecord?.state.highlight ?? activeStep.highlight) && (
-                <span>焦点：{liveRecord?.state.highlight ?? activeStep.highlight}</span>
+                <span>{t("chat.visual.focus", { value: liveRecord?.state.highlight ?? activeStep.highlight ?? "" })}</span>
               )}
               {paramsSummary && <span>{paramsSummary}</span>}
             </div>
             <p className="m-0 text-sm leading-relaxed text-foreground">{activeStep.narration}</p>
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-              观察结论：{liveRecord?.state.observation || activeStep.takeaway}
+              {t("chat.visual.observation", { value: liveRecord?.state.observation || activeStep.takeaway || "" })}
             </p>
           </div>
 
           {askNote && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-soft bg-background px-2.5 py-2 text-xs text-muted-foreground">
-              <span>已锁定当前步骤状态，可直接在下方追问：{askNote}</span>
+              <span>{t("chat.visual.askStepLocked", { question: askNote })}</span>
               <button
                 type="button"
                 className="min-h-8 rounded border border-border px-2 text-foreground can-hover:hover:bg-muted"
                 onClick={() => setAskNote(null)}
               >
-                收起
+                {t("chat.visual.dismiss")}
               </button>
             </div>
           )}
@@ -287,20 +289,20 @@ function VisualCard({ body, onAskStep, speechDriver }: VisualPartProps) {
             className="min-h-9 rounded border border-border bg-background px-2 text-xs text-foreground can-hover:hover:bg-muted"
             onClick={handleAskStep}
           >
-            问当前画面
+            {t("chat.visual.askFrame")}
           </button>
         </div>
       )}
 
       {!hasSteps && askNote && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-soft bg-background px-2.5 py-2 text-xs text-muted-foreground">
-          <span>已同步当前画面状态，可直接在下方追问：{askNote}</span>
+          <span>{t("chat.visual.askFrameLocked", { question: askNote })}</span>
           <button
             type="button"
             className="min-h-8 rounded border border-border px-2 text-foreground can-hover:hover:bg-muted"
             onClick={() => setAskNote(null)}
           >
-            收起
+            {t("chat.visual.dismiss")}
           </button>
         </div>
       )}

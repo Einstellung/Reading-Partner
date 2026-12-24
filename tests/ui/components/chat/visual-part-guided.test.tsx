@@ -43,13 +43,13 @@ describe("VisualPart guided walkthrough UI", () => {
       }),
     );
 
-    const playBtn = screen.getByRole("button", { name: "带我走一遍" });
+    const playBtn = screen.getByRole("button", { name: "Walk me through" });
     expect(playBtn).toBeTruthy();
     expect(screen.getByText(/1 \/ 4/)).toBeTruthy();
 
     // Start guided walkthrough
     fireEvent.click(playBtn);
-    expect(screen.getByRole("button", { name: "暂停" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
 
     // Jump to step 2 (53.1° -> 4.88)
     const step2Tab = screen.getByRole("tab", { name: /2\. 单方向投影方差变化/ });
@@ -64,14 +64,14 @@ describe("VisualPart guided walkthrough UI", () => {
     expect(stored?.state.params?.totalVariance).toBe(12);
 
     // Ask about current step pauses walkthrough and keeps state intact
-    const askBtn = screen.getByRole("button", { name: "问这一步" });
+    const askBtn = screen.getByRole("button", { name: "Ask this step" });
     fireEvent.click(askBtn);
 
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain("单方向投影方差变化");
     expect(asked[0]).toContain("projectedVariance=4.88");
     expect(visualStateStore.get(body.id)?.state.stepId).toBe("rotate-projected");
-    expect(screen.getByRole("button", { name: "继续讲解" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
   });
 
   test("omits walkthrough chrome for non-stepped interactive visuals", () => {
@@ -79,7 +79,7 @@ describe("VisualPart guided walkthrough UI", () => {
     const body = buildExperimentVisualBody(scenario, "interactive", `v-${"9".repeat(32)}`);
     const screen = render(createElement(VisualPart, { body }));
 
-    expect(screen.queryByRole("button", { name: "带我走一遍" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Walk me through" })).toBeNull();
     expect(screen.getByText(body.spec.caption)).toBeTruthy();
   });
 });

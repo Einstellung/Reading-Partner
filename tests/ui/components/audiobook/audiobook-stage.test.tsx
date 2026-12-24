@@ -310,7 +310,7 @@ test("renders pinned Q&A uncollapsed inline (right user / left AI) and progressi
   expect(inlinePin.querySelector('[data-qa-role="ai"]')?.textContent).toContain(
     "当企业与富裕阶层收入份额上升而居民消费不足时",
   );
-  expect(inlinePin.textContent).toContain("继续讲书");
+  expect(inlinePin.textContent).toContain("Back to lecture");
 });
 
 test("inline Q&A keeps both BlackboardPane and lecture text visible, submits follow-up, and resumes", () => {
