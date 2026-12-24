@@ -20,6 +20,7 @@ import { PAGINATION_VERSION } from "../../src/reading/epub/paginate";
 import { paginationFile, parsePagination } from "../../src/reading/epub/pagination-store";
 import { parseRecapCheck, recapFile, recapRevision, validRecap } from "../../src/reading/session/recap";
 import { restoreTarget } from "../../src/reading/epub/reader-logic";
+import { parseVisualBody } from "../../src/visuals/body";
 
 const ROOT = join(import.meta.dir, "../../src/demo");
 const scenarios = readdirSync(join(ROOT, "scenarios"));
@@ -93,13 +94,28 @@ describe("demo scenarios", () => {
         const marker = parseCoverFailure(JSON.parse(text(coverFailurePath(ids.get(book.key)!)) ?? "null"));
         expect(coverRetryDue(marker, 1_700_000_000_000)).toBe(false);
       }
+      let visualCount = 0;
       for (const [key, entry] of Object.entries(scenario.threads)) {
         const hash = ids.get(key) as string;
         expect(files.has(`threads-${hash}.json`)).toBe(true);
         const loaded = Object.values(await threads.load(hash));
         const book = loaded.find((t) => t.book);
         expect(book?.messages.length ?? 0).toBe(entry.book?.length ?? 0);
+        for (const thread of loaded) {
+          for (const message of thread.messages) {
+            for (const part of message.parts ?? []) {
+              if (part.type !== "trace") continue;
+              for (const tool of part.tools) {
+                if (tool.receipt?.link?.kind === "visual") {
+                  expect(parseVisualBody(tool.receipt.link)).not.toBeNull();
+                  visualCount++;
+                }
+              }
+            }
+          }
+        }
       }
+      if (name === "visuals") expect(visualCount).toBeGreaterThan(0);
       expect(JSON.parse(text("device.json") ?? "{}").defaultProviderId).toBe("openai-api");
       // Settings the app knows, so a misspelt key cannot fall silently back to a default.
       const settings = JSON.parse(text("settings.json") ?? "{}") as Record<string, unknown>;

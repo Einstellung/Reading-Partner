@@ -84,12 +84,12 @@ async function messages(
       }
     }
     for (const [j, visual] of (m.visuals ?? []).entries()) {
-      const id = `${prefix}-${i}-visual-${j}`;
+      const id = `v-${(await keyHash(`visual:${prefix}:${i}:${j}`)).slice(0, 32)}`;
       tools.push({
         name: "render_visual",
         label: "Rendering a visual",
         state: "done",
-        receipt: { label: "Rendered a visual", summary: visual.spec.summary, link: { kind: "visual", id, body: { ...visual, id } } },
+        receipt: { label: "Rendered a visual", summary: visual.spec.summary, link: { kind: "visual", ...visual, id } },
       });
     }
     if (tools.length) message.parts = [{ type: "text", text: m.text }, { type: "trace", tools }];
