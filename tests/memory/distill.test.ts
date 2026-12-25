@@ -1689,3 +1689,31 @@ test("the marks pass dates what it writes by when the marks were made", async ()
   expect(entry.created).toBe("2026-06-20");
   expect(entry.updated).toBe("2026-06-29");
 });
+
+test("distill and marks passes expose only observation tools without run_code or edit_data", async () => {
+  const seen: string[][] = [];
+  const captureRun = async (req: Parameters<SubagentTurnFn>[0]) => {
+    seen.push(req.tools.map((t) => t.name));
+    return { kind: "answer" as const, text: "done" };
+  };
+  const { pass, adapter } = makeStore();
+  await runDistillPass(passInput(), { store: pass, adapter, run: captureRun });
+  await runMarksDistillPass(
+    {
+      topicName: "JITs",
+      bookId: "b1",
+      bookName: "survey.pdf",
+      annotations: [{ id: "ann-1", page: 1, text: "quote", createdAt: JULY_17 }],
+      minNewMarks: 1,
+    },
+    { store: pass, adapter, run: captureRun },
+  );
+  expect(seen).toHaveLength(2);
+  for (const names of seen) {
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every((n) => n.startsWith("observation_"))).toBe(true);
+    expect(names).not.toContain("run_code");
+    expect(names).not.toContain("edit_data");
+    expect(names).not.toContain("undo_edit");
+  }
+});

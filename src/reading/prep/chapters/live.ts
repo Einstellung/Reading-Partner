@@ -135,6 +135,7 @@ function makeDeps(bookId: string, bookName: string, inputs: ChapterSpineInputs):
         chapters,
         tools,
         model: { providerId: model.providerId, modelId: model.modelId, reasoning: model.reasoning },
+        fulltext,
         figureCatalog,
         emphasis,
         chats,

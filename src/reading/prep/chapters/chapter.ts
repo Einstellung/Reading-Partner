@@ -15,10 +15,13 @@
 
 import { type ThinkingLevel } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
+import { streamChat } from "../../../ai/providers";
+import { estimateTextTokens } from "../../../budget";
 import type { AgentTool } from "../../../legion/durable/contract";
 import { runBackgroundTurn } from "../../../legion/durable/background";
 import { noteOf } from "../model-output";
 import { formatPages, formatSearch } from "../../../fulltext/format";
+import { newRunId } from "../../../platform/app/cache-telemetry";
 import { buildFigureTools, type FigureImage } from "../../figures/tools";
 import type { Figure } from "../../figures/types";
 import type { Fulltext } from "../../../fulltext/types";
@@ -30,6 +33,9 @@ import { pageRangeLabel } from "../../../ai/turn-view/tool-labels";
 import { t } from "../../../i18n";
 
 const CHAPTER_MAX_ROUNDS = 16;
+export const INLINE_CHAPTER_MAX_PAGES = 60;
+export const INLINE_CHAPTER_MAX_TOKENS = 32_000;
+export const CHAPTER_READ_MAX_PAGES = 25;
 
 // A detail signal: a place the user highlighted/underlined/annotated, and whether
 // it was discussed with the AI (an AI-pen thread). Fed to the prompt only to
@@ -138,8 +144,9 @@ export function chapterSystemPrompt(params: {
   chats?: string;
   instruction?: string;
   aiLanguage?: AiLanguage;
+  inline?: boolean;
 }): string {
-  const { bookName, chapter, chapters, figureCatalog, emphasis, chats, instruction, aiLanguage } =
+  const { bookName, chapter, chapters, figureCatalog, emphasis, chats, instruction, aiLanguage, inline } =
     params;
   const lines = [
     "You are preparing a book for a reading companion that teaches it a chapter at",
@@ -178,8 +185,12 @@ export function chapterSystemPrompt(params: {
   const lang = aiLanguageName(aiLanguage ?? "auto") ?? "English";
   lines.push(
     "",
-    "Read the chapter's pages with the tools before writing (read_pages, and",
-    `search_book / view_figure as needed). Then write it in ${lang} as markdown,`,
+    inline
+      ? "Read the chapter's pages provided below (using search_book / view_figure"
+      : "Read the chapter's pages with the tools before writing (read_pages, and",
+    inline
+      ? `only if needed). Then write it in ${lang} as markdown,`
+      : `search_book / view_figure as needed). Then write it in ${lang} as markdown,`,
     "450-750 words for substantive chapters (or 1-2 lines per section for pure",
     "front/back matter like acknowledgements, notes, references, or index), in",
     "exactly these six sections and in this order:",
@@ -222,6 +233,24 @@ export function chapterSystemPrompt(params: {
   return lines.join("\n");
 }
 
+// Inline the whole chapter when it fits in both page and token limits so a
+// chapter note finishes in one round instead of re-sending earlier pages.
+export function inlineChapterText(fulltext: Fulltext, chapter: SpineChapter): string | null {
+  if (fulltext.status !== "ok") return null;
+  const span = chapter.endPage - chapter.startPage + 1;
+  if (span <= 0 || span > INLINE_CHAPTER_MAX_PAGES) return null;
+  const text = formatPages(fulltext, chapter.startPage, chapter.endPage, undefined, INLINE_CHAPTER_MAX_PAGES);
+  return estimateTextTokens(text) <= INLINE_CHAPTER_MAX_TOKENS ? text : null;
+}
+
+export function inlineChapterMessage(chapter: SpineChapter, chapterText: string): string {
+  return (
+    `Here are the full pages for chapter ${chapter.index} ("${chapter.title}"), ` +
+    `pages ${chapter.startPage}-${chapter.endPage}:\n\n${chapterText}\n\n` +
+    "Write the spine now."
+  );
+}
+
 // The loop's kickoff message; the model pulls the chapter's pages itself.
 export function chapterKickoff(chapter: SpineChapter): string {
   return (
@@ -247,13 +276,13 @@ export function buildChapterTools(params: {
       label: (args) => pageRangeLabel(args),
       effect: "read",
       description:
-        "Read a 1-based, inclusive page range of the book (at most 10 pages per call).",
+        `Read a 1-based, inclusive page range of the book (at most ${CHAPTER_READ_MAX_PAGES} pages per call).`,
       parameters: Type.Object({
         from: Type.Number({ description: "First page (1-based)." }),
         to: Type.Number({ description: "Last page (1-based, inclusive)." }),
       }),
       execute: async (args) =>
-        formatPages(fulltext, Math.round(Number(args.from)), Math.round(Number(args.to))),
+        formatPages(fulltext, Math.round(Number(args.from)), Math.round(Number(args.to)), undefined, CHAPTER_READ_MAX_PAGES),
     },
     {
       name: "search_book",
@@ -280,7 +309,8 @@ export interface ChapterModel {
   reasoning?: ThinkingLevel;
 }
 
-// Run the chapter tool loop and resolve with the note body. Errors reject.
+// Run the chapter tool loop (or one inline call when the chapter fits and no
+// figure viewing is needed) and resolve with the note body. Errors reject.
 // onProgress reports the cumulative received character count (drives the
 // pipeline's stall watchdog and liveness counter). signal aborts the call.
 export function runSpineChapter(params: {
@@ -289,6 +319,7 @@ export function runSpineChapter(params: {
   chapters?: BookChapter[];
   tools: AgentTool[];
   model: ChapterModel;
+  fulltext?: Fulltext;
   figureCatalog?: string;
   emphasis?: string;
   chats?: string;
@@ -296,9 +327,26 @@ export function runSpineChapter(params: {
   aiLanguage?: AiLanguage;
   signal?: AbortSignal;
   onProgress?: (chars: number) => void;
+  stream?: typeof streamChat;
 }): Promise<string> {
-  const { bookName, chapter, chapters, tools, model, figureCatalog, emphasis, chats, instruction, aiLanguage, signal, onProgress } =
-    params;
+  const {
+    bookName,
+    chapter,
+    chapters,
+    tools,
+    model,
+    fulltext,
+    figureCatalog,
+    emphasis,
+    chats,
+    instruction,
+    aiLanguage,
+    signal,
+    onProgress,
+    stream = streamChat,
+  } = params;
+  const chapterText = fulltext ? inlineChapterText(fulltext, chapter) : null;
+  const inline = chapterText !== null;
   const systemPrompt = chapterSystemPrompt({
     bookName,
     chapter,
@@ -308,7 +356,52 @@ export function runSpineChapter(params: {
     chats,
     instruction,
     aiLanguage,
+    inline,
   });
+
+  if (inline) {
+    const task = inlineChapterMessage(chapter, chapterText);
+    const hasFigureTool = tools.some((t) => t.name === "view_figure");
+    if (!hasFigureTool) {
+      return new Promise<string>((resolve, reject) => {
+        let chars = 0;
+        const onDelta = (text: string) => {
+          chars += text.length;
+          onProgress?.(chars);
+        };
+        void stream({
+          providerId: model.providerId as never,
+          modelId: model.modelId,
+          systemPrompt,
+          messages: [{ role: "user", text: task }],
+          signal,
+          sessionId: newRunId(),
+          reasoning: model.reasoning,
+          spend: { caller: "notes" },
+          onDelta,
+          onThinking: onDelta,
+          onDone: (text) => {
+            const trimmed = text.trim();
+            if (trimmed) resolve(trimmed);
+            else reject(new Error("chapter note came back empty"));
+          },
+          onError: (message) => reject(new Error(message)),
+        });
+      });
+    }
+    return runBackgroundTurn({
+      name: "chapter-note",
+      systemPrompt,
+      task,
+      tools: tools.filter((t) => t.name !== "read_pages"),
+      maxRounds: CHAPTER_MAX_ROUNDS,
+      purpose: "chapter-note",
+      model,
+      surface: "notes",
+      ...(signal ? { signal } : {}),
+      ...(onProgress ? { onProgress } : {}),
+    }).then((outcome) => noteOf(outcome, "chapter note came back empty"));
+  }
 
   // A background run on the device's durable Harness: answer and thinking
   // characters both count as liveness for the pipeline's stall watchdog.

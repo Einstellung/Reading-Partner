@@ -434,3 +434,32 @@ test("prepareAudiobookFirstAct recovers a saved non-ready Act 1 and throws if Ac
   );
   expect(statuses(fail.saves[fail.saves.length - 1])).toEqual(["error", "pending", "pending", "pending", "pending"]);
 });
+
+test("act prompts put shared book context before per-act instructions and pass a book cacheKey", async () => {
+  const { deps } = fakeDeps();
+  const baseComplete = deps.complete;
+  const calls: { prompt: string; cacheKey?: string }[] = [];
+  deps.complete = async (system, prompt, signal, options) => {
+    calls.push({ prompt, ...(options?.cacheKey ? { cacheKey: options.cacheKey } : {}) });
+    return baseComplete(system, prompt, signal, options);
+  };
+  await generateAudiobookLecture(book, deps);
+  const actCalls = calls.filter((c) => c.prompt.includes("Write Act "));
+  expect(actCalls.length).toBeGreaterThanOrEqual(2);
+  for (const call of actCalls) {
+    expect(call.cacheKey).toBe(`audiobook:${book.bookId}`);
+  }
+  const [act2, act3] = actCalls;
+  const sharedEnd = act2.prompt.indexOf("Chapter table:");
+  expect(sharedEnd).toBeGreaterThan(0);
+  const prefixEnd = act2.prompt.indexOf("\n\n", sharedEnd);
+  expect(prefixEnd).toBeGreaterThan(sharedEnd);
+  expect(act3.prompt.slice(0, prefixEnd)).toBe(act2.prompt.slice(0, prefixEnd));
+  const sharedPrefix = act2.prompt.slice(0, prefixEnd);
+  expect(sharedPrefix).toContain(book.bookTitle);
+  expect(sharedPrefix).toContain("Global show blueprint");
+  expect(sharedPrefix).toContain("Whole-book synthesis:");
+  expect(sharedPrefix).toContain("Chapter table:");
+  expect(act2.prompt.indexOf("Write Act 2:")).toBeGreaterThan(prefixEnd);
+  expect(act3.prompt.indexOf("Previous act's closing narration:")).toBeGreaterThan(prefixEnd);
+});

@@ -302,8 +302,18 @@ export function distillThread(
   opts: DistillThreadOptions,
   minNewMessages = 1,
 ): Promise<void> {
+  return runDistillThread(opts, minNewMessages).then(() => undefined);
+}
+
+// Returns false when the pass ran and failed (or threw before starting), so the
+// sweep can back off instead of retrying the same subject every tick.
+async function runDistillThread(
+  opts: DistillThreadOptions,
+  minNewMessages = 1,
+): Promise<boolean> {
   const { threadId, messages } = opts;
-  return gate.run(threadId, async () => {
+  let ok = true;
+  await gate.run(threadId, async () => {
     let model: ResolvedModel | null = null;
     try {
       // Distillation thinks at the chat setting, not the pipelines' — it is a
@@ -343,6 +353,7 @@ export function distillThread(
       // Nothing new since the last pass over this thread. The ordinary case once a
       // sweep looks every ten minutes, and not worth a log line.
       if (!result.ran) return;
+      ok = result.ok;
       reportDistillOutcome(
         opts.topicId,
         { threadId, trigger: opts.trigger },
@@ -354,6 +365,7 @@ export function distillThread(
       // Cancellation is not a failure and is not logged as one: whoever raised the
       // signal already knows, and the stamps stay put so the next trigger redoes it.
       if (e instanceof StoppedError) return;
+      ok = false;
       // The pass never got as far as the sub-agent — no provider configured, or a
       // store read that threw. Same discipline as a pass that failed inside the run.
       console.warn("observation distillation could not start", e);
@@ -365,6 +377,7 @@ export function distillThread(
       reportSetupFailure(e, model);
     }
   });
+  return ok;
 }
 
 export interface DistillMarksOptions {
@@ -382,8 +395,13 @@ export interface DistillMarksOptions {
 // distillThread: never throws, never surfaces UI, a failed pass leaves the
 // book's mark cursor where it was.
 export function distillMarks(opts: DistillMarksOptions): Promise<void> {
+  return runDistillMarks(opts).then(() => undefined);
+}
+
+async function runDistillMarks(opts: DistillMarksOptions): Promise<boolean> {
   const key = `marks:${opts.bookId}`;
-  return gate.run(key, async () => {
+  let ok = true;
+  await gate.run(key, async () => {
     let model: ResolvedModel | null = null;
     try {
       model = await resolveModel("distill");
@@ -410,6 +428,7 @@ export function distillMarks(opts: DistillMarksOptions): Promise<void> {
         },
       );
       if (!result.ran) return;
+      ok = result.ok;
       reportDistillOutcome(
         opts.topicId,
         { bookId: opts.bookId, trigger: opts.trigger },
@@ -419,6 +438,7 @@ export function distillMarks(opts: DistillMarksOptions): Promise<void> {
       );
     } catch (e) {
       if (e instanceof StoppedError) return;
+      ok = false;
       console.warn("mark distillation could not start", e);
       logEvent(opts.topicId, "distill-failed", {
         bookId: opts.bookId,
@@ -428,6 +448,7 @@ export function distillMarks(opts: DistillMarksOptions): Promise<void> {
       reportSetupFailure(e, model);
     }
   });
+  return ok;
 }
 
 // --- conversations that hang off no book (memory/distill) ---
@@ -444,9 +465,9 @@ function distillSourceUnit(
   topicName: string,
   unit: SourceUnit,
   trigger: DistillTrigger,
-): Promise<void> {
+): Promise<boolean> {
   if (unit.cursor === "distilledMarks") {
-    return distillMarks({
+    return runDistillMarks({
       topicId,
       topicName,
       bookId: unit.id,
@@ -457,7 +478,7 @@ function distillSourceUnit(
     });
   }
   if (unit.retell) {
-    return distillRetell({
+    return runDistillRetell({
       topicId,
       topicName,
       retellId: unit.retell.retellId,
@@ -468,7 +489,7 @@ function distillSourceUnit(
       trigger,
     });
   }
-  return distillThread({
+  return runDistillThread({
     topicId,
     topicName,
     ...(unit.bookId ? { bookId: unit.bookId } : {}),
@@ -594,7 +615,7 @@ async function pinCountCursors(
 }
 
 // The one job the sweep picked, run as the pass it is.
-function runDistillJob(job: DistillJob, trigger: DistillTrigger): Promise<void> {
+function runDistillJob(job: DistillJob, trigger: DistillTrigger): Promise<boolean> {
   return distillSourceUnit(job.topicId, job.topicName, job.unit, trigger);
 }
 
@@ -630,6 +651,10 @@ function liveSweeps(): Sweeps {
 }
 
 let sweeps = liveSweeps();
+
+export function rebuildSweepsForTests(): void {
+  sweeps = liveSweeps();
+}
 
 export function sweepDistillation(trigger: DistillTrigger): Promise<void> {
   return sweeps.sweepDistillation(trigger);
@@ -669,8 +694,13 @@ export interface DistillRetellOptions {
 // of a retell goes through it; the other is the source table, through which the
 // sweep reaches a retell like any other conversation. The caller names which.
 export function distillRetell(opts: DistillRetellOptions): Promise<void> {
+  return runDistillRetell(opts).then(() => undefined);
+}
+
+async function runDistillRetell(opts: DistillRetellOptions): Promise<boolean> {
   const { threadId, topicId } = opts;
-  return gate.run(threadId, async () => {
+  let ok = true;
+  await gate.run(threadId, async () => {
     let model: ResolvedModel | null = null;
     try {
       // The chat thinking setting on the everyday model, like the reading pass.
@@ -700,6 +730,7 @@ export function distillRetell(opts: DistillRetellOptions): Promise<void> {
       // not something to log: the reader steps out to check the outline and comes
       // back. Nothing ran, so nothing changed.
       if (!result.ran) return;
+      ok = result.ok;
       reportDistillOutcome(
         topicId,
         { threadId, retellId: opts.retellId, trigger: opts.trigger },
@@ -709,6 +740,7 @@ export function distillRetell(opts: DistillRetellOptions): Promise<void> {
       );
     } catch (e) {
       if (e instanceof StoppedError) return;
+      ok = false;
       console.warn("retell distillation could not start", e);
       logEvent(topicId, "distill-failed", {
         threadId,
@@ -719,4 +751,5 @@ export function distillRetell(opts: DistillRetellOptions): Promise<void> {
       reportSetupFailure(e, model);
     }
   });
+  return ok;
 }

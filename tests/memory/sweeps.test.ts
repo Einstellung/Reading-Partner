@@ -7,6 +7,8 @@
 
 import { expect, test } from "bun:test";
 import {
+  SWEEP_BACKOFF_BASE_MS,
+  SWEEP_BACKOFF_MAX_MS,
   createDistillGate,
   createSweeps,
   type DistillTrigger,
@@ -299,4 +301,75 @@ test("binding the sweep once at startup and on every scheduled tick", async () =
   await settle();
   expect(h.jobs.map((j) => j.trigger)).toEqual(["startup", "foreground"]);
   expect(h.order).toEqual(["distill", "distill"]);
+});
+
+test("a failed subject backs off exponentially up to the cap and resets on success", async () => {
+  const h = new Harness();
+  let fail = true;
+  let attempts = 0;
+  const s = createSweeps({
+    ...h.deps(),
+    distill: async (job, trigger) => {
+      attempts += 1;
+      h.jobs.push({ job, trigger });
+      return !fail;
+    },
+  });
+
+  // Failure 1 -> retry in 30m.
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(1);
+  h.now += SWEEP_BACKOFF_BASE_MS - 1;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(1);
+
+  // Failure 2 -> retry in 1h.
+  h.now += 1;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(2);
+  h.now += SWEEP_BACKOFF_BASE_MS * 2 - 1;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(2);
+
+  // Failure 3 -> 2h, Failure 4 -> 4h, Failure 5 -> capped at 6h.
+  h.now += 1;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(3);
+  h.now += SWEEP_BACKOFF_BASE_MS * 4;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(4);
+  h.now += SWEEP_BACKOFF_BASE_MS * 8;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(5);
+  h.now += SWEEP_BACKOFF_MAX_MS - 1;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(5);
+
+  // Next attempt succeeds -> backoff resets immediately.
+  fail = false;
+  h.now += 1;
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(6);
+  await s.sweepDistillation("timer");
+  expect(attempts).toBe(7);
+});
+
+test("another eligible subject still runs while one subject is backed off", async () => {
+  const h = new Harness();
+  h.arrears = [owing("t1", 5), owing("t2", 2)];
+  const ran: string[] = [];
+  const s = createSweeps({
+    ...h.deps(),
+    distill: async (job) => {
+      ran.push(job.topicId);
+      return job.topicId !== "t1";
+    },
+  });
+
+  await s.sweepDistillation("timer");
+  expect(ran).toEqual(["t1"]);
+
+  // t1 is backed off, so t2 runs instead on the next tick.
+  await s.sweepDistillation("timer");
+  expect(ran).toEqual(["t1", "t2"]);
 });

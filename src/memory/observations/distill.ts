@@ -715,6 +715,8 @@ export function buildDistillAgent(
     maxRounds: DISTILL_MAX_ROUNDS,
     model,
     evidence: "optional",
+    codemode: false,
+    editData: false,
     briefTokenCap: DISTILL_BRIEF_TOKENS,
   };
 }
@@ -829,6 +831,8 @@ export function buildDistillSystemPrompt(input: DistillInput): string {
     "- Semantic check before writing: verify boundary conditions on generalizations",
     "  and keep local/projected quantities distinct from global/total invariants",
     "  (e.g. single-direction projected variance vs invariant total variance).",
+    "- Batch independent observation_update calls together in a single turn instead",
+    "  of issuing them one per round.",
     ...((input.silentMarks?.length ?? 0) > 0
       ? [
           "- Silent marks: the message below lists marks the reader made since the last",
@@ -1307,6 +1311,8 @@ export function buildMarksDistillSystemPrompt(input: MarksDistillInput): string 
     "  it came from.",
     "- A short or scattered stretch of marks may yield nothing worth keeping;",
     "  making no tool call at all is a fine outcome.",
+    "- Batch independent observation_update calls together in a single turn instead",
+    "  of issuing them one per round.",
     ...relationSection(input),
   ].join("\n");
 }
@@ -1345,6 +1351,8 @@ export function buildMarksDistillAgent(
     // marks makes no tool call at all, and "required" would file every one of
     // those as a failure and hold the cursor back.
     evidence: "optional",
+    codemode: false,
+    editData: false,
     briefTokenCap: DISTILL_BRIEF_TOKENS,
   };
 }

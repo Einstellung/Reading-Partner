@@ -48,15 +48,25 @@ test("an unreadable current book states the limitation", () => {
   expect(buildSystemPrompt({ ...base, fulltextAvailable: true })).not.toContain("not machine-readable");
 });
 
-test("the topic booklist renders one line per material with counts", () => {
+test("the topic booklist renders one line per material with annotation presence only", () => {
   const materials: BooklistItem[] = [
     { label: "Book A.pdf", pageCount: 210, annotationCount: 1, fulltextAvailable: true, isCurrent: false },
     { label: "Scan B.pdf", pageCount: 0, annotationCount: 0, fulltextAvailable: false, isCurrent: false },
   ];
   const out = buildSystemPrompt({ ...base, materials });
   expect(out).toContain("The materials in this topic:");
-  expect(out).toContain("- Book A.pdf — 210 pages, 1 annotation");
-  expect(out).toContain("- Scan B.pdf — full text not available, 0 annotations");
+  expect(out).toContain("- Book A.pdf — 210 pages, has annotations");
+  expect(out).toContain("- Scan B.pdf — full text not available, no annotations");
+
+  // Adding more highlights must keep the prompt byte-identical for prefix caching.
+  const more = buildSystemPrompt({
+    ...base,
+    materials: [
+      { label: "Book A.pdf", pageCount: 210, annotationCount: 5, fulltextAvailable: true, isCurrent: false },
+      { label: "Scan B.pdf", pageCount: 0, annotationCount: 0, fulltextAvailable: false, isCurrent: false },
+    ],
+  });
+  expect(more).toBe(out);
 });
 
 test("the book-level prompt drops every selection-derived part but keeps position", () => {

@@ -98,3 +98,25 @@ test("a digest the model fails rejects with the model's error", async () => {
   expect(await idle(t)).toBe(true);
   await t.runtime.close(ctx);
 });
+
+test("an inline chapter with figures keeps view_figure and drops read_pages", async () => {
+  const ft = pages(3);
+  const t = await open([fauxAssistantMessage(fauxText("Inline figure note."))]);
+  const note = await runSpineChapter({
+    bookName: "Oceans",
+    chapter,
+    fulltext: ft,
+    tools: buildChapterTools({
+      fulltext: ft,
+      figures: [{ id: "1", page: 2, caption: "Tide chart", source: { kind: "pdf", bbox: null } }],
+      modelSupportsImages: true,
+      renderImage: async () => null,
+    }),
+    model: MODEL,
+  });
+  expect(note).toBe("Inline figure note.");
+  expect(t.requests[0]!.join("\n")).toContain("Page 3 text about tides.");
+  expect(t.requests[0]!.join("\n")).not.toContain("read_pages(");
+  expect(await idle(t)).toBe(true);
+  await t.runtime.close(ctx);
+});

@@ -36,6 +36,7 @@ import { originLabel, parseOrigin } from "./delivery";
 import { appRunner } from "../legion/runner/runner";
 import type { Run } from "../legion/run";
 import { appData } from "../platform/app/appdata";
+import { localDate } from "../platform/std/day";
 
 export interface Soul {
   // statement_write, the conversation tools, the catalogue tools, the
@@ -308,15 +309,11 @@ export function runsForHere(
   return here.sort((a, b) => a.createdAt - b.createdAt).slice(0, OPEN_RUN_CAP);
 }
 
-/** How long ago something was set going, in the words a person would use. */
-function sentAgo(at: number, now: number): string {
-  const mins = Math.floor(Math.max(0, now - at) / 60_000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+/** Local wall-clock timestamp ("YYYY-MM-DD HH:MM") so the prompt stays byte-identical across turns. */
+function formatSentAt(at: number): string {
+  const d = new Date(at);
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${localDate(at)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** The first line of a brief, which is the sentence it opens with. */
@@ -339,13 +336,12 @@ export async function openRuns(threadId: string, bookId: string | undefined, ext
   const runs = await list().catch(() => [] as Run[]);
   const mine = runsForHere(runs, threadId, bookId);
   if (mine.length === 0) return "";
-  const now = Date.now();
   const lines: string[] = [];
   for (const run of mine) {
     const asked = await read(run.brief).then(briefLine).catch(() => "");
     const parts = [`[out] ${run.kind.replace(/[-_]/g, " ")}`];
     if (asked) parts.push(asked);
-    parts.push(`sent ${sentAgo(run.startedAt ?? run.createdAt, now)}`);
+    parts.push(`sent ${formatSentAt(run.startedAt ?? run.createdAt)}`);
     if (run.progress) parts.push(run.progress);
     lines.push(parts.join(" — "));
   }

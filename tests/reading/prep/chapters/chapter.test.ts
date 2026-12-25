@@ -5,10 +5,16 @@
 
 import { expect, test } from "bun:test";
 import {
+  CHAPTER_READ_MAX_PAGES,
+  INLINE_CHAPTER_MAX_PAGES,
+  buildChapterTools,
   chapterSystemPrompt,
   formatChatThreads,
+  inlineChapterText,
+  runSpineChapter,
   type ChatThread,
 } from "../../../../src/reading/prep/chapters/chapter";
+import { FULLTEXT_VERSION, type Fulltext } from "../../../../src/fulltext/types";
 import type { BookChapter } from "../../../../src/reading/chapters";
 import type { SpineChapter } from "../../../../src/reading/prep/chapters/types";
 
@@ -158,4 +164,74 @@ test("chapterSystemPrompt templates the output language into the write line, Eng
   expect(
     chapterSystemPrompt({ bookName: "Book", chapter: CHAPTER, aiLanguage: "auto" }),
   ).toContain("write it in English as markdown");
+});
+
+function makeFt(count: number, body = (p: number) => `Page ${p} content.`): Fulltext {
+  return {
+    version: FULLTEXT_VERSION,
+    status: "ok",
+    pages: Array.from({ length: count }, (_, i) => body(i + 1)),
+    outline: [],
+  };
+}
+
+test("inlineChapterText respects page and token limits", () => {
+  expect(inlineChapterText(makeFt(5), { ...CHAPTER, startPage: 1, endPage: 5 })).toContain("=== Page 5 ===");
+  expect(
+    inlineChapterText(makeFt(INLINE_CHAPTER_MAX_PAGES + 1), {
+      ...CHAPTER,
+      startPage: 1,
+      endPage: INLINE_CHAPTER_MAX_PAGES + 1,
+    }),
+  ).toBeNull();
+  expect(
+    inlineChapterText(
+      makeFt(40, () => "x".repeat(4000)),
+      { ...CHAPTER, startPage: 1, endPage: 40 },
+    ),
+  ).toBeNull();
+});
+
+test("buildChapterTools read_pages returns up to CHAPTER_READ_MAX_PAGES per call", async () => {
+  const ft = makeFt(CHAPTER_READ_MAX_PAGES + 5);
+  const tools = buildChapterTools({
+    fulltext: ft,
+    figures: [],
+    modelSupportsImages: false,
+    renderImage: async () => null,
+  });
+  const readPages = tools.find((t) => t.name === "read_pages")!;
+  expect(readPages.description).toContain(`at most ${CHAPTER_READ_MAX_PAGES} pages`);
+  const out = await readPages.execute({ from: 1, to: CHAPTER_READ_MAX_PAGES + 5 });
+  expect(out).toContain(`=== Page ${CHAPTER_READ_MAX_PAGES} ===`);
+  expect(out).not.toContain(`=== Page ${CHAPTER_READ_MAX_PAGES + 1} ===`);
+});
+
+test("runSpineChapter uses single-shot inline call when chapter fits and has no figure tool", async () => {
+  const ft = makeFt(3);
+  const calls: { text: string; systemPrompt?: string }[] = [];
+  let chars = 0;
+  const note = await runSpineChapter({
+    bookName: "Oceans",
+    chapter: { ...CHAPTER, startPage: 1, endPage: 3 },
+    tools: buildChapterTools({
+      fulltext: ft,
+      figures: [],
+      modelSupportsImages: false,
+      renderImage: async () => null,
+    }),
+    model: { providerId: "openai", modelId: "gpt-6.1-terra" },
+    fulltext: ft,
+    onProgress: (n) => (chars = n),
+    stream: async (opts) => {
+      calls.push({ text: opts.messages[0]?.text ?? "", systemPrompt: opts.systemPrompt });
+      opts.onDelta("  Inline spine.  ");
+      opts.onDone("  Inline spine.  ");
+    },
+  });
+  expect(note).toBe("Inline spine.");
+  expect(chars).toBeGreaterThan(0);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].text).toContain("Page 3 content.");
+  expect(calls[0].systemPrompt).toContain("provided below");
 });

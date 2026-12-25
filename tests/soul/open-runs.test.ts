@@ -74,13 +74,14 @@ test("nothing out adds not one byte", async () => {
   ).toBe("");
 });
 
-test("one line per run: the kind, what it was asked, how long ago, and where it is", async () => {
+test("one line per run: the kind, what it was asked, fixed sent timestamp, and where it is", async () => {
+  const sentAt = new Date(2026, 8, 18, 9, 5).getTime();
   const text = await openRuns("thread-1", undefined, {
     runs: async () => [
       run({
         id: "mine",
         kind: "literature-sweep",
-        createdAt: Date.now() - 90 * 60_000,
+        createdAt: sentAt,
         progress: "Reading the third paper",
         deliverTo: HERE,
       }),
@@ -89,8 +90,23 @@ test("one line per run: the kind, what it was asked, how long ago, and where it 
   });
   expect(text).toContain("still waiting on");
   expect(text).toContain(
-    "[out] literature sweep — Find what has been published on inline caches. — sent 1 hour ago — Reading the third paper",
+    "[out] literature sweep — Find what has been published on inline caches. — sent 2026-09-18 09:05 — Reading the third paper",
   );
+
+  // Repeated calls for the same run stay byte-identical as wall-clock time advances.
+  const again = await openRuns("thread-1", undefined, {
+    runs: async () => [
+      run({
+        id: "mine",
+        kind: "literature-sweep",
+        createdAt: sentAt,
+        progress: "Reading the third paper",
+        deliverTo: HERE,
+      }),
+    ],
+    readBrief: async () => "\nFind what has been published on inline caches.\nThen say which.",
+  });
+  expect(again).toBe(text);
 });
 
 test("a brief that will not read leaves the line with what is known", async () => {
@@ -100,6 +116,6 @@ test("a brief that will not read leaves the line with what is known", async () =
       throw new Error("gone");
     },
   });
-  expect(text).toContain("[out] literature — sent ");
+  expect(text).toMatch(/\[out\] literature — sent \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
   expect(text).not.toContain("——");
 });

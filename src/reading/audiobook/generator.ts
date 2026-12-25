@@ -31,7 +31,7 @@ export interface AudiobookGenerationInput {
 }
 
 export interface AudiobookGeneratorDeps {
-  complete?(system: string, prompt: string, signal: AbortSignal): Promise<string>;
+  complete?(system: string, prompt: string, signal: AbortSignal, options?: { cacheKey?: string }): Promise<string>;
   loadLecture?(bookId: string): Promise<AudiobookLecture | null>;
   saveLecture?(lecture: AudiobookLecture): Promise<void>;
   loadFulltext?(bookId: string): Promise<Fulltext | null>;
@@ -49,10 +49,14 @@ const BACK_MATTER_TITLE =
   /^(?:致谢|献词|注释|参考文献|参考资料|索引|目录|版权页?|作者的?说明|acknowledg(?:e)?ments?|dedication|notes|endnotes|references|bibliography|index|contents|table\s+of\s+contents|copyright)\s*$/i;
 
 const defaults: GeneratorDeps = {
-  async complete(system, prompt, signal) {
+  async complete(system, prompt, signal, options) {
     const { callModel } = await import("../../ai/model-call");
     throwIfAborted(signal);
-    return callModel("prep", "plan", system, prompt, { signal, onProgress() {} });
+    return callModel("prep", "plan", system, prompt, {
+      signal,
+      onProgress() {},
+      ...(options?.cacheKey ? { cacheKey: options.cacheKey } : {}),
+    });
   },
   loadLecture: async (bookId) => (await import("./store")).loadAudiobookLecture(bookId),
   saveLecture: async (lecture) => (await import("./store")).saveAudiobookLecture(lecture),
@@ -181,14 +185,25 @@ function actSourceChapters(sources: BookSources, act: AudiobookAct, position: nu
   return [...sample(overlapping, 6)];
 }
 
-async function actSourceContext(
+function sharedActContext(sources: BookSources): string {
+  const { chapters, overview } = sources;
+  const total = pageCount(sources);
+  return [
+    total ? `EPUB pages: ${total}` : "",
+    overview?.trim() ? `Whole-book synthesis:\n${overview.trim().slice(0, 12000)}` : "",
+    formatChapterTable(chapters),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+async function actSpecificSourceContext(
   sources: BookSources,
   act: AudiobookAct,
   position: number,
   count: number,
 ): Promise<string> {
-  const { chapters, fulltext, overview, readSpine } = sources;
-  const total = pageCount(sources);
+  const { fulltext, readSpine } = sources;
   const pickedChapters = actSourceChapters(sources, act, position, count);
   const spines = await Promise.all(
     pickedChapters.map(async (chapter) => {
@@ -218,9 +233,6 @@ async function actSourceContext(
   const sampledPages = sample([...pageCandidates].sort((a, b) => a - b), 8);
 
   return [
-    total ? `EPUB pages: ${total}` : "",
-    overview?.trim() ? `Whole-book synthesis:\n${overview.trim().slice(0, 12000)}` : "",
-    formatChapterTable(chapters),
     ...spines.filter(Boolean),
     fulltext?.status === "ok"
       ? sampledPages.map((page) => formatPages(fulltext, page, page, BOOK_PAGE_LABEL)).join("\n\n")
@@ -415,7 +427,8 @@ async function generateAct(
   signal: AbortSignal,
 ): Promise<AudiobookAct> {
   throwIfAborted(signal);
-  const source = await actSourceContext(sources, act, position, lecture.acts.length);
+  const shared = sharedActContext(sources);
+  const source = await actSpecificSourceContext(sources, act, position, lecture.acts.length);
   throwIfAborted(signal);
   const outline = lecture.acts.map(({ index, title, subtitle, sourceChapters, hookQuestion, closingBridge, pageRange }) => ({
     act: index + 1,
@@ -451,17 +464,22 @@ async function generateAct(
     .filter(Boolean)
     .join("\n");
 
+  // Shared cross-act material leads so every act of the same book hits the
+  // provider's prompt-cache prefix; per-act context and brief trail at the end.
   const prompt = [
     bookContext(lecture, hostName),
     `Global show blueprint (all acts are already locked — do not spoil later acts' centerpieces):\n${JSON.stringify(outline)}`,
+    ACT_CONTENT,
+    shared,
+    source,
     leadIn && `Previous act's closing narration: ${leadIn}`,
     actBrief,
-    ACT_CONTENT,
-    source,
   ]
     .filter(Boolean)
     .join("\n\n");
-  const { cards, sentences } = modelObject(await deps.complete(LECTURE_SYSTEM, prompt, signal));
+  const { cards, sentences } = modelObject(
+    await deps.complete(LECTURE_SYSTEM, prompt, signal, { cacheKey: `audiobook:${lecture.bookId}` }),
+  );
   const parsed = normalizeAudiobookLecture({ ...lecture, acts: [{ ...act, cards, sentences }] });
   if (!parsed?.acts[0]) throw new Error(`Invalid audiobook act ${act.index + 1}.`);
   return completeAct(parsed.acts[0], pageCount(sources));

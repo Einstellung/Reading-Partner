@@ -388,3 +388,16 @@ test("the run is named after its definition", async () => {
   expect(result.outcome).toBe("answered");
   expect(runner.requests[0]?.name).toBe("research_literature");
 });
+
+test("codemode and editData opt-outs omit run_code, edit_data and undo_edit", async () => {
+  const runner = loopRunner([{ text: "done" }]);
+  await runSubagent(
+    { definition: definition({ codemode: false, editData: false }), task: "curate" },
+    { run: runner.run },
+  );
+  const names = runner.requests[0]?.tools.map((t) => t.name) ?? [];
+  expect(names).not.toContain("run_code");
+  expect(names).not.toContain("edit_data");
+  expect(names).not.toContain("undo_edit");
+  expect(names).toEqual(definition().tools.map((t) => t.name));
+});

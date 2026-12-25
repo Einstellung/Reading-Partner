@@ -142,7 +142,10 @@ export function toolLines(names: readonly string[]): string[] {
 
 function booklistLine(m: BooklistItem): string {
   const pages = m.fulltextAvailable ? `${m.pageCount} pages` : "full text not available";
-  const anns = `${m.annotationCount} annotation${m.annotationCount === 1 ? "" : "s"}`;
+  // Presence only, never the exact count: this block sits in the stable cache
+  // prefix above chapterTable, inlineBody and prepNotes, so an incrementing
+  // count invalidated every cached token below it whenever the reader highlighted.
+  const anns = m.annotationCount > 0 ? "has annotations" : "no annotations";
   const current = m.isCurrent ? " (current)" : "";
   return `- ${m.label} — ${pages}, ${anns}${current}`;
 }

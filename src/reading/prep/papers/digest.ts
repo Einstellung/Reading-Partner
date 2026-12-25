@@ -6,6 +6,7 @@
 
 import { type ThinkingLevel } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
+import { estimateTextTokens } from "../../../budget";
 import type { AgentTool } from "../../../legion/durable/contract";
 import { runBackgroundTurn } from "../../../legion/durable/background";
 import { noteOf } from "../model-output";
@@ -18,7 +19,9 @@ import type { PrepPaper } from "./types";
 import { pageRangeLabel } from "../../../ai/turn-view/tool-labels";
 import { t } from "../../../i18n";
 
-export const SHORT_PAPER_MAX = 10;
+export const SHORT_PAPER_MAX = 25;
+export const SHORT_PAPER_MAX_TOKENS = 32_000;
+export const DIGEST_READ_MAX_PAGES = 20;
 const DIGEST_MAX_ROUNDS = 12;
 
 export function digestSystemPrompt(
@@ -109,13 +112,13 @@ export function buildDigestTools(ft: Fulltext): AgentTool[] {
       label: (args) => pageRangeLabel(args),
       effect: "read",
       description:
-        "Read a 1-based, inclusive page range of the paper (at most 10 pages per call).",
+        `Read a 1-based, inclusive page range of the paper (at most ${DIGEST_READ_MAX_PAGES} pages per call).`,
       parameters: Type.Object({
         from: Type.Number({ description: "First page (1-based)." }),
         to: Type.Number({ description: "Last page (1-based, inclusive)." }),
       }),
       execute: async (args) =>
-        formatPages(ft, Math.round(Number(args.from)), Math.round(Number(args.to))),
+        formatPages(ft, Math.round(Number(args.from)), Math.round(Number(args.to)), undefined, DIGEST_READ_MAX_PAGES),
     },
     {
       name: "search_paper",
@@ -163,7 +166,8 @@ export function runDigest(params: {
 }): Promise<string> {
   const { paper, surveyName, fulltext, model, signal, onProgress, figureCatalog, isArticle, aiLanguage } = params;
   const systemPrompt = digestSystemPrompt(paper, surveyName, figureCatalog, isArticle, aiLanguage);
-  const short = fulltext.pages.length <= SHORT_PAPER_MAX;
+  const inlineMsg = fulltext.pages.length <= SHORT_PAPER_MAX ? inlineDigestMessage(fulltext) : null;
+  const short = inlineMsg !== null && estimateTextTokens(inlineMsg) <= SHORT_PAPER_MAX_TOKENS;
 
   return new Promise<string>((resolve, reject) => {
     let chars = 0;
@@ -181,12 +185,12 @@ export function runDigest(params: {
     };
     const onError = (message: string) => reject(new Error(message));
 
-    if (short) {
+    if (short && inlineMsg !== null) {
       void streamChat({
         providerId: model.providerId,
         modelId: model.modelId,
         systemPrompt,
-        messages: [{ role: "user", text: inlineDigestMessage(fulltext) }],
+        messages: [{ role: "user", text: inlineMsg }],
         signal,
         // One digest is one exchange about one paper, with no turn before or
         // after it, so a fresh id per call is the whole truth. The tool-loop

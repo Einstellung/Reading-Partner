@@ -69,6 +69,11 @@ export interface SubagentDefinition {
   // nested run must not be able to push the caller's next round over the window,
   // and the one thing that crosses back is this text.
   briefTokenCap?: number;
+  // Optional opt-outs for headless programmatic passes that only use their own
+  // narrow tool set and never compute over reads or edit app data. Both default
+  // to true so existing sub-agents keep run_code and edit_data.
+  codemode?: boolean;
+  editData?: boolean;
 }
 
 // Model turns a sub-agent gets when its definition does not say. Below the

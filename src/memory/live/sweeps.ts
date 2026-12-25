@@ -7,8 +7,16 @@
 // screen. That is not a rule to keep only in live.ts, where the only way to
 // reach it is a real model call.
 
-import { SWEEP_INTERVAL_MS, selectDistillJob, type DistillJob, type TopicArrears } from "../observations/arrears";
+import { SWEEP_INTERVAL_MS, selectDistillJob, type DistillJob, type SourceUnit, type TopicArrears } from "../observations/arrears";
 import type { Shell } from "../../platform/app/shell";
+
+/** Exponential backoff for a subject whose distillation pass failed. */
+export const SWEEP_BACKOFF_BASE_MS = 30 * 60_000;
+export const SWEEP_BACKOFF_MAX_MS = 6 * 60 * 60_000;
+
+export function sweepSubjectKey(unit: SourceUnit): string {
+  return unit.cursor === "distilledMarks" ? `marks:${unit.id}` : unit.id;
+}
 
 /** How a shell paces the timer half of the sweep. */
 export interface SweepCadence {
@@ -73,8 +81,9 @@ export interface SweepDeps {
   // being written are left out — a pass over half a sentence is a pass over the
   // wrong transcript.
   collectArrears(isThreadBusy: (threadId: string) => boolean): Promise<TopicArrears[]>;
-  // Run the one job the sweep picked. Never throws.
-  distill(job: DistillJob, trigger: DistillTrigger): Promise<void>;
+  // Run the one job the sweep picked. Never throws; returning false marks a
+  // failed pass so the sweep backs off before retrying the same subject.
+  distill(job: DistillJob, trigger: DistillTrigger): Promise<boolean | void>;
   now(): number;
   // Bind the recurring ticks — the timer and the return to the foreground — and
   // return the undo. The startup tick is not one of these; it has already
@@ -99,6 +108,24 @@ export function createSweeps(deps: SweepDeps): Sweeps {
   // place that knows.
   let threadBusy: (threadId: string) => boolean = () => false;
   let sweeping = false;
+  // Per-subject failure backoff so a broken pass does not spin every sweep tick.
+  const failures = new Map<string, { count: number; retryAt: number }>();
+
+  function recordFailure(key: string): void {
+    const count = (failures.get(key)?.count ?? 0) + 1;
+    const delay = Math.min(SWEEP_BACKOFF_MAX_MS, SWEEP_BACKOFF_BASE_MS * 2 ** (count - 1));
+    failures.set(key, { count, retryAt: deps.now() + delay });
+  }
+
+  function eligibleArrears(topics: TopicArrears[], now: number): TopicArrears[] {
+    if (failures.size === 0) return topics;
+    const out: TopicArrears[] = [];
+    for (const topic of topics) {
+      const units = topic.units.filter((u) => (failures.get(sweepSubjectKey(u.unit))?.retryAt ?? 0) <= now);
+      if (units.length > 0) out.push({ ...topic, units });
+    }
+    return out;
+  }
 
   async function sweepDistillation(trigger: DistillTrigger): Promise<void> {
     // A pass already running is this tick's one pass, whoever started it. Two at
@@ -107,9 +134,18 @@ export function createSweeps(deps: SweepDeps): Sweeps {
     if (sweeping || deps.gate.busy()) return;
     sweeping = true;
     try {
-      const job = selectDistillJob(await deps.collectArrears(threadBusy), deps.now());
+      const arrears = await deps.collectArrears(threadBusy);
+      const job = selectDistillJob(eligibleArrears(arrears, deps.now()), deps.now());
       if (!job) return;
-      await deps.distill(job, trigger);
+      const key = sweepSubjectKey(job.unit);
+      try {
+        const outcome = await deps.distill(job, trigger);
+        if (outcome === false) recordFailure(key);
+        else failures.delete(key);
+      } catch (e) {
+        recordFailure(key);
+        deps.warn("observation sweep failed", e);
+      }
     } catch (e) {
       // Reading the arrears is file I/O over data the reader owns; a sweep that
       // cannot read them says so once and waits for the next one.

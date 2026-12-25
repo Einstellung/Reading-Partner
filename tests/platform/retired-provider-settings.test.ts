@@ -10,7 +10,7 @@ import { defaultModelFor, listProviders, resolveCall, signedInProvider } from ".
 import type { ProviderId } from "../../src/ai/auth/provider-ids";
 import { runDreamIfOwed } from "../../src/memory/dream/live";
 import { registerDistillSource } from "../../src/memory/distill/sources";
-import { sweepDistillation } from "../../src/memory/live/live";
+import { rebuildSweepsForTests, sweepDistillation } from "../../src/memory/live/live";
 import { serializeObservation } from "../../src/memory/observations/files";
 import { initDeviceSettings } from "../../src/platform/app/device";
 import * as events from "../../src/platform/app/events";
@@ -47,6 +47,7 @@ const realFetch = globalThis.fetch;
 beforeEach(() => {
   disk = installAppData();
   rebuildSettingsStoreForTests();
+  rebuildSweepsForTests();
   logged = [];
   fetched = [];
   spyOn(events, "logEvent").mockImplementation((_topicId, type, payload = {}) => {

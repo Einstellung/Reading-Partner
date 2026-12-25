@@ -176,6 +176,8 @@ export function buildRetellDistillSystemPrompt(input: RetellDistillInput): strin
     "  line). Numbers, not ids — the program holds the ids.",
     "- A short or shallow stretch of conversation may yield nothing worth keeping;",
     "  making no tool call at all is a fine outcome.",
+    "- Batch independent observation_update calls together in a single turn instead",
+    "  of issuing them one per round.",
     "",
     "Current observation index for this topic:",
     input.indexText.trim() || "(empty)",
@@ -223,6 +225,8 @@ export function buildRetellDistillAgent(
     maxRounds: DISTILL_MAX_ROUNDS,
     model,
     evidence: "optional",
+    codemode: false,
+    editData: false,
     briefTokenCap: DISTILL_BRIEF_TOKENS,
   };
 }

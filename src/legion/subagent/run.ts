@@ -207,6 +207,13 @@ export async function runSubagent(
   onProgress?.({ phase: "started", label, round: 0, roundsAllowed: reserved });
 
   try {
+    let tools = instrument(definition.tools, tally, (tool) =>
+      onProgress?.({ phase: "tool", label, round: rounds, roundsAllowed: reserved, tool }),
+    );
+    if (definition.codemode !== false) tools = withCodemode(tools);
+    if (definition.editData !== false) {
+      tools = withEditData(tools, request.edit ?? { initiator: {} });
+    }
     const outcome = await deps.run({
       name: definition.name,
       systemPrompt: subagentSystemPrompt(definition, tokenCap),
@@ -219,14 +226,7 @@ export async function runSubagent(
       // edit_data and undo_edit after it (docs/platform/687). A worker has no
       // card of its own: a change that waits for the reader is kept under its
       // run, for the conversation it is delivered to.
-      tools: withEditData(
-        withCodemode(
-          instrument(definition.tools, tally, (tool) =>
-            onProgress?.({ phase: "tool", label, round: rounds, roundsAllowed: reserved, tool }),
-          ),
-        ),
-        request.edit ?? { initiator: {} },
-      ),
+      tools,
       maxRounds: reserved,
       purpose: definition.purpose ?? "chat",
       model: definition.model,
