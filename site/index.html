@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
-  <link rel="stylesheet" href="styles.css?v=20261224-3">
+  <link rel="stylesheet" href="styles.css?v=20261224-4">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -129,6 +129,32 @@
   </header>
 
   <main>
+    <section class="checkout-banner" id="checkout-success" hidden aria-live="polite">
+      <div class="container">
+        <div class="checkout-card">
+          <button type="button" class="checkout-close" id="checkout-dismiss" aria-label="Dismiss">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+          <div class="checkout-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6 7.4-8"/></svg>
+          </div>
+          <div class="checkout-body">
+            <span class="checkout-kicker" data-i18n="checkout.kicker">Lumen Pro unlocked</span>
+            <h2 data-i18n="checkout.title">Thank you for supporting Lumen.</h2>
+            <p class="checkout-lead" data-i18n="checkout.lead">
+              Your one-time purchase is confirmed. Return to the Lumen app and click <strong>Refresh</strong> (or reopen the app) to activate your unlimited library across macOS, Windows, iOS, iPadOS, and Android.
+            </p>
+            <div class="checkout-footer">
+              <p class="checkout-meta" data-i18n="checkout.meta">
+                Activation usually takes a few seconds. Creem has emailed your receipt. Need help? <a href="mailto:support@readwithlumen.com">support@readwithlumen.com</a>
+              </p>
+              <a class="btn btn-secondary checkout-dl-btn" href="#download" data-i18n="checkout.download">Download on another device</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="hero">
       <div class="container">
         <span class="hero-eyebrow" data-i18n="hero.eyebrow">Local-first · Bring Your Own AI</span>
@@ -683,6 +709,6 @@
     </div>
   </footer>
 
-  <script src="i18n.js?v=20261224-3" defer></script>
+  <script src="i18n.js?v=20261224-4" defer></script>
 </body>
 </html>

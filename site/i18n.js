@@ -146,7 +146,13 @@
     "footer.terms": "服务条款",
     "footer.refund": "退款政策",
     "footer.resourcesTitle": "资源",
-    "footer.releases": "版本发布"
+    "footer.releases": "版本发布",
+
+    "checkout.kicker": "Lumen Pro 已解锁",
+    "checkout.title": "感谢支持 Lumen。",
+    "checkout.lead": "你的一次性买断支付已确认。回到 Lumen 应用点击<strong>刷新</strong>（或重新打开应用），即可在 macOS、Windows、iOS、iPadOS 与 Android 上解锁无限书库。",
+    "checkout.meta": "权益通常会在几秒内生效，收据已由 Creem 发送至你的邮箱。如需帮助，请联系 <a href=\"mailto:support@readwithlumen.com\">support@readwithlumen.com</a>",
+    "checkout.download": "在其他设备下载"
   };
 
   var enCache = {};
@@ -195,6 +201,11 @@
       btn.setAttribute("aria-pressed", btn.getAttribute("data-lang") === next ? "true" : "false");
     }
 
+    var dismissBtn = document.getElementById("checkout-dismiss");
+    if (dismissBtn) {
+      dismissBtn.setAttribute("aria-label", next === "zh" ? "关闭提示" : "Dismiss");
+    }
+
     if (persist) {
       try {
         localStorage.setItem(STORAGE_KEY, next);
@@ -221,4 +232,26 @@
   } catch (e) {}
 
   if (initial === "zh") applyLang("zh", false);
+
+  try {
+    var checkoutBanner = document.getElementById("checkout-success");
+    var checkoutParams = new URLSearchParams(window.location.search);
+    if (checkoutBanner && checkoutParams.get("checkout") === "success") {
+      checkoutBanner.hidden = false;
+      var checkoutDismiss = document.getElementById("checkout-dismiss");
+      if (checkoutDismiss) {
+        checkoutDismiss.addEventListener("click", function () {
+          checkoutBanner.hidden = true;
+          try {
+            var cleanParams = new URLSearchParams(window.location.search);
+            var drop = ["checkout", "checkout_id", "order_id", "customer_id", "subscription_id", "product_id", "request_id", "signature"];
+            for (var d = 0; d < drop.length; d++) cleanParams.delete(drop[d]);
+            var qs = cleanParams.toString();
+            var cleanUrl = window.location.pathname + (qs ? "?" + qs : "") + window.location.hash;
+            window.history.replaceState(null, "", cleanUrl);
+          } catch (e) {}
+        });
+      }
+    }
+  } catch (e) {}
 })();
