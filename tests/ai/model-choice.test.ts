@@ -69,7 +69,7 @@ test("the default is the preferred model or a model with the widest window", () 
 	const preferred: Partial<Record<ProviderId, string>> = {
 		openai: "gpt-6.1-terra",
 		"openai-api": "gpt-6.1-terra",
-		google: "gemini-pro-latest",
+		google: "gemini-helium",
 	};
 	for (const id of PROVIDER_IDS) {
 		const picked = defaultModelFor(id);

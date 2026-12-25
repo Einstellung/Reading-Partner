@@ -365,11 +365,11 @@ export function isSelectableModel(id: ProviderId, modelId: string | null): boole
 // lists no models at all, which callers must handle rather than assume away.
 // A provider's default when it is not simply the largest context window.
 // Gemini's widest window is shared by every model since 2.5, so the rule alone
-// would land on the oldest of them; the alias follows Google's current Pro.
+// would land on the oldest of them; pick the current default Gemini model explicitly.
 const PREFERRED_MODEL: Partial<Record<ProviderId, string>> = {
 	openai: "gpt-6.1-terra",
 	"openai-api": "gpt-6.1-terra",
-	google: "gemini-pro-latest",
+	google: "gemini-helium",
 };
 
 export function defaultModelFor(id: ProviderId): string | null {
