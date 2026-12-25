@@ -13,7 +13,7 @@
     "nav.download": "下载",
     "nav.privacy": "隐私",
 
-    "hero.eyebrow": "v0.31 · 本地优先 · 自带 AI",
+    "hero.eyebrow": "本地优先 · 自带 AI",
     "hero.title": "真正坐在<em>书页旁边</em>的<br>AI 伴读伙伴。",
     "hero.lead": "把克制的 PDF 与固定页 EPUB 阅读器，和可点击页码引文、可交互讲解图、可打断的 30 分钟讲书厅以及长期阅读记忆融为一体。数据本地优先，覆盖 macOS、Windows、iPad、iPhone 与 Android。",
     "hero.ctaPrimary": "免费下载",
@@ -29,7 +29,7 @@
     "pillars.p3Title": "真正属于你的本地文件",
     "pillars.p3Body": "书籍、高亮、笔记、对话和阅读记忆都以文件形式保存在本机，可选通过你自己的 Google Drive 文件夹透明同步。",
 
-    "features.kicker": "Lumen v0.31 核心体验",
+    "features.kicker": "Lumen 核心体验",
     "features.title": "认真读书的人一直想要的工具",
     "features.subtitle": "无论是硬核数学推导还是厚重社科专著，讲解都能互动、能听、能随时回到原书核对。",
 
@@ -125,7 +125,7 @@
     "dl.iosBtn": "加入 TestFlight &rarr;",
     "dl.appleNote": "通过 Apple TestFlight 免费加入",
     "dl.qrCaption": "用 iPad 或 iPhone 扫码",
-    "dl.footnote": "当前版本：v0.31.10 · 通过 Cloudflare R2 全球直连分发 · <a href=\"https://github.com/Einstellung/Reading-Partner/releases\">在 GitHub 查看更新日志与历史版本</a>",
+    "dl.footnote": "通过 Cloudflare R2 全球直连分发 · <a href=\"https://github.com/Einstellung/Reading-Partner/releases\">在 GitHub 查看更新日志与历史版本</a>",
 
     "faq.title": "常见问题",
     "faq.q1": "什么是“自带 AI”，支持哪些服务商？",

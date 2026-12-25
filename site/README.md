@@ -13,7 +13,7 @@ Static marketing and legal site deployed via **Cloudflare Pages** from `site/` (
 
 ## Cache Busting
 
-All four HTML files reference `styles.css?v=20261224-3`, `i18n.js?v=20261224-2` (`index.html`), and versioned `*-v2-*` assets so Cloudflare Pages and browsers never serve stale stylesheets or screenshots.
+All four HTML files reference `styles.css?v=20261224-3`, `i18n.js?v=20261224-3` (`index.html`), and versioned `*-v2-*` assets so Cloudflare Pages and browsers never serve stale stylesheets or screenshots.
 
 ## Local Preview
 

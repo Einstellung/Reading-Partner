@@ -4,7 +4,6 @@
 
 - Website: https://readwithlumen.com/ (English default with in-page EN / 中文 switcher)
 - Repository: https://github.com/Einstellung/Reading-Partner
-- Current release: v0.31.10
 - Downloads (Cloudflare R2 global CDN):
   - macOS (Apple Silicon, macOS 14+, 47.5 MB): https://downloads.readwithlumen.com/latest/Lumen-macOS.dmg
   - Windows (Windows 10 / 11, x64, 18.8 MB): https://downloads.readwithlumen.com/latest/Lumen-Windows.exe
