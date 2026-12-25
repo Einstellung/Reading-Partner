@@ -28,6 +28,7 @@ export interface EpubReaderPaneProps {
   onChangeViewState: (s: ViewState) => void;
   onChangeViewStats: (s: ViewStats) => void;
   onSaveAnnotations: (anns: Annotation[]) => void;
+  onDeleteAnnotations?: (ids: string[]) => void;
   onSelectAnnotations: (ids: string[]) => void;
   onSetAnnotationPopup: (params?: AnnotationPopupParams) => void;
   onQuoteHighlightChange?: (active: boolean) => void;
@@ -64,6 +65,7 @@ function EpubReaderPaneImpl(props: EpubReaderPaneProps) {
         onChangeViewStats: (s) => propsRef.current.onChangeViewStats(s),
         onQuoteHighlightChange: (a) => propsRef.current.onQuoteHighlightChange?.(a),
         onSaveAnnotations: (anns) => propsRef.current.onSaveAnnotations(anns),
+        onDeleteAnnotations: (ids) => propsRef.current.onDeleteAnnotations?.(ids),
         onSelectAnnotations: (ids) => propsRef.current.onSelectAnnotations(ids),
         onAnnotationPopup: (params) => propsRef.current.onSetAnnotationPopup(params),
         onSelection: (selection) => propsRef.current.onSelection?.(selection),

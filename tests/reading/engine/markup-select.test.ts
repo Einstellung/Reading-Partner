@@ -68,6 +68,29 @@ test("without the selection plugin's state the plugin's own rects are kept", asy
   expect(selected).toEqual([created[0].obj.id]);
 });
 
+test("when allowSelection returns false, no annotation is created (blocks double/triple-click instant selection)", async () => {
+  const created: { page: number; obj: PdfAnnotationObject }[] = [];
+  const selected: string[] = [];
+  const handler = markupSelectionHandler(
+    () => ({ selection: { start: { page: 0, index: 1 }, end: { page: 0, index: 5 } }, geometry: { 0: page() } }),
+    () => false,
+  );
+  handler.handle(
+    {
+      documentId: "doc",
+      getTool: () => ({ defaults: { opacity: 0.4 } as Partial<PdfAnnotationObject>, behavior: { selectAfterCreate: false } }),
+      createAnnotation: (p, obj) => void created.push({ page: p, obj }),
+      selectAnnotation: (_p, id) => void selected.push(id),
+    },
+    [{ pageIndex: 0, rect: { origin: { x: 0, y: 0 }, size: { width: 40, height: 60 } }, segmentRects: loose }],
+    async () => "words",
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(created).toEqual([]);
+  expect(selected).toEqual([]);
+});
+
 test("both markup tools carry the handler, and nothing else about them changes", () => {
   const handler = markupSelectionHandler(() => null);
   const tools = markupToolOverrides(handler);

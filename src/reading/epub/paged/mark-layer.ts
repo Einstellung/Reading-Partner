@@ -30,10 +30,12 @@ import { pointerKindOf, routePointer, toolKindOf, type ToolKind } from "../../en
 import {
   DEFAULT_MARK_COLOR,
   epubInkOf,
+  epubPositionOf,
   markKind,
   newEpubInk,
   type MarkKind,
 } from "../annotation";
+import { parseCfiStart } from "../file/cfi";
 import { caretAtPoint, charSpanUnder, charUnder, rangeBetween, strokeRange, type CaretPoint, type CharSpan } from "../caret";
 import { colorOf, createMarkPainter, rangeForMark, type SpineText } from "../mark-draw";
 import type { PageCard } from "./page-card";
@@ -77,11 +79,15 @@ export interface MarkHost {
   /** The ingestion side of a spine item, or null when there is none. */
   spineOf(index: number): SpineText | null;
   onSave(annotations: Annotation[]): void;
+  onDelete?(ids: string[]): void;
   onSelect(ids: string[]): void;
   onPopup(params?: AnnotationPopupParams): void;
   /** The finger's selection appeared, moved on screen, or went (null). */
   onSelection(selection: ReaderSelection | null): void;
 }
+
+/** Minimum pointer travel (viewport px) before a text-pen drag starts marking. */
+const TEXT_DRAG_MIN_PX = 6;
 
 /** The blue a finger's selection is drawn in, the phone's (flow-marks.ts). */
 const SELECTION_COLOR = "#3f7ff0";
@@ -114,6 +120,9 @@ type Drag =
       color: string;
       /** The character the pen came down on. */
       start: CharSpan;
+      originX: number;
+      originY: number;
+      moved: boolean;
       range: Range | null;
     }
   | {
@@ -182,6 +191,11 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
   function pageIndexOf(ann: Annotation): number | null {
     const raw = (ann.position as { pageIndex?: unknown } | undefined)?.pageIndex;
     return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : null;
+  }
+
+  function spineOfMark(ann: Annotation): number | null {
+    const pos = epubPositionOf(ann);
+    return pos ? (parseCfiStart(pos.value)?.spineIndex ?? null) : null;
   }
 
   /** The card's tree and spine item, for the shared mark lookup. */
@@ -306,10 +320,149 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
 
   // --- writing a mark -----------------------------------------------------
 
+  type HighlightMerge =
+    | { status: "contained" }
+    | { status: "write"; range: Range; gone: string[]; comment?: string };
+
+  // W3C DOM boundary-point comparison using Node.compareDocumentPosition
+  // (avoids happy-dom's inverted Range.compareBoundaryPoints).
+  function childIndexContaining(parent: Node, descendant: Node): number {
+    let cur: Node | null = descendant;
+    while (cur && cur.parentNode !== parent) cur = cur.parentNode;
+    if (!cur) return -1;
+    let i = 0;
+    for (let s = parent.firstChild; s; s = s.nextSibling) {
+      if (s === cur) return i;
+      i++;
+    }
+    return -1;
+  }
+
+  function compareDomPoint(aNode: Node, aOffset: number, bNode: Node, bOffset: number): number | null {
+    if (aNode === bNode) return aOffset - bOffset;
+    const pos = aNode.compareDocumentPosition(bNode);
+    if (pos & Node.DOCUMENT_POSITION_DISCONNECTED) return null;
+    if (pos & Node.DOCUMENT_POSITION_CONTAINED_BY) {
+      const idx = childIndexContaining(aNode, bNode);
+      if (idx < 0) return null;
+      return aOffset <= idx ? -1 : 1;
+    }
+    if (pos & Node.DOCUMENT_POSITION_CONTAINS) {
+      const idx = childIndexContaining(bNode, aNode);
+      if (idx < 0) return null;
+      return idx < bOffset ? -1 : 1;
+    }
+    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+    return null;
+  }
+
+  function mergeHighlight(card: PageCard, range: Range): HighlightMerge {
+    if (card.spine === null) return { status: "write", range, gone: [] };
+    const candidates: { ann: Annotation; range: Range }[] = [];
+    for (const ann of marks.values()) {
+      if (markKind(ann) !== "highlight" || spineOfMark(ann) !== card.spine) continue;
+      const other = rangeForMark(rangesOf(card), ann);
+      if (!other) continue;
+      candidates.push({ ann, range: other });
+    }
+    for (const c of candidates) {
+      const s = compareDomPoint(c.range.startContainer, c.range.startOffset, range.startContainer, range.startOffset);
+      const e = compareDomPoint(c.range.endContainer, c.range.endOffset, range.endContainer, range.endOffset);
+      if (s !== null && e !== null && s <= 0 && e >= 0) {
+        return { status: "contained" };
+      }
+    }
+    const merged = range.cloneRange();
+    const absorbed = new Set<string>();
+    const gone: string[] = [];
+    const comments: string[] = [];
+    const seenComments = new Set<string>();
+    let expanded = false;
+    do {
+      expanded = false;
+      for (const c of candidates) {
+        if (absorbed.has(c.ann.id)) continue;
+        const cEndVsMStart = compareDomPoint(
+          c.range.endContainer,
+          c.range.endOffset,
+          merged.startContainer,
+          merged.startOffset,
+        );
+        const cStartVsMEnd = compareDomPoint(
+          c.range.startContainer,
+          c.range.startOffset,
+          merged.endContainer,
+          merged.endOffset,
+        );
+        if (cEndVsMStart === null || cStartVsMEnd === null || cEndVsMStart < 0 || cStartVsMEnd > 0) {
+          continue;
+        }
+        absorbed.add(c.ann.id);
+        gone.push(c.ann.id);
+        const sCmp = compareDomPoint(
+          c.range.startContainer,
+          c.range.startOffset,
+          merged.startContainer,
+          merged.startOffset,
+        );
+        if (sCmp !== null && sCmp < 0) {
+          merged.setStart(c.range.startContainer, c.range.startOffset);
+        }
+        const eCmp = compareDomPoint(
+          c.range.endContainer,
+          c.range.endOffset,
+          merged.endContainer,
+          merged.endOffset,
+        );
+        if (eCmp !== null && eCmp > 0) {
+          merged.setEnd(c.range.endContainer, c.range.endOffset);
+        }
+        const raw = typeof c.ann.comment === "string" ? c.ann.comment.trim() : "";
+        if (raw && !seenComments.has(raw)) {
+          seenComments.add(raw);
+          comments.push(raw);
+        }
+        expanded = true;
+      }
+    } while (expanded);
+    return {
+      status: "write",
+      range: merged,
+      gone,
+      ...(comments.length > 0 ? { comment: comments.join("\n\n") } : {}),
+    };
+  }
+
+  function applyHighlightMerge(gone: string[], mark: Annotation): Annotation[] {
+    const goneAnns: Annotation[] = [];
+    for (const id of gone) {
+      const prev = marks.get(id);
+      if (prev) goneAnns.push(prev);
+      marks.delete(id);
+      selected.delete(id);
+    }
+    marks.set(mark.id, mark);
+    if (gone.length > 0) host.onDelete?.(gone);
+    host.onSave([mark]);
+    repaintSheetsOf([...goneAnns, mark]);
+    return goneAnns;
+  }
+
   function commitText(d: Extract<Drag, { kind: "text" }>): boolean {
     const card = d.card;
     if (!d.range || card.spine === null) return false;
-    const mark = textMarkOf(d.range, {
+    let targetRange = d.range;
+    let gone: string[] = [];
+    let comment: string | undefined;
+    if (d.stroke === "highlight") {
+      const merged = mergeHighlight(card, d.range);
+      if (merged.status === "contained") return true;
+      targetRange = merged.range;
+      gone = merged.gone;
+      comment = merged.comment;
+    }
+    const built = textMarkOf(targetRange, {
       spine: card.spine,
       stroke: d.stroke,
       color: d.color,
@@ -319,10 +472,9 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
       now: new Date().toISOString(),
       id: crypto.randomUUID(),
     });
-    if (!mark) return false;
-    marks.set(mark.id, mark);
-    host.onSave([mark]);
-    repaintSheetsOf([mark]);
+    if (!built) return false;
+    const mark = comment ? ({ ...built, comment } as Annotation) : built;
+    applyHighlightMerge(gone, mark);
     return true;
   }
 
@@ -360,16 +512,20 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
     const at = card.fromViewport({ x: clientX, y: clientY });
     const drawn = painted.get(pageIndex);
     if (!drawn) return null;
-    // Last painted first: the newest mark is the one on top.
+    // An underline wins over a highlight it runs through: it is a door into a
+    // conversation. Within each kind, last painted (newest) wins.
+    let fallback: PaintedMark | null = null;
     for (let i = drawn.length - 1; i >= 0; i--) {
       const mark = drawn[i];
       const hit =
         mark.kind === "ink"
           ? pathsHit(mark.paths, at, Math.max(HIT_PAD, mark.width))
           : rectsHit(mark.rects, at);
-      if (hit) return { card, mark };
+      if (!hit) continue;
+      if (mark.kind === "underline") return { card, mark };
+      if (!fallback) fallback = mark;
     }
-    return null;
+    return fallback ? { card, mark: fallback } : null;
   }
 
   function tapAt(clientX: number, clientY: number): boolean {
@@ -421,6 +577,11 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
       return true;
     }
     if (toolId !== "highlight" && toolId !== "underline") return false;
+    // Pressing an existing mark opens it instead of starting a duplicate stroke.
+    // An AI underline may still start over a yellow highlight (a short click < 6px
+    // still falls through to tapAt on pointerUp).
+    const hit = markAt(e.clientX, e.clientY);
+    if (hit && (toolId === "highlight" || hit.mark.kind === "underline")) return false;
     const caret = caretAtPoint(card.shadow, card.mounted.root, e.clientX, e.clientY);
     // Off the words: the page keeps the pointer, so a stroke started in the
     // margin scrolls instead of marking nothing.
@@ -428,7 +589,18 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
     // The character the pen came down on, not the boundary nearest it
     // (docs/pitfall/676): it is in the stroke whichever way the pen goes.
     const start = charSpanUnder(caret, e.clientX, e.clientY);
-    drag = { kind: "text", pointerId: e.pointerId, card, stroke: toolId, color: toolColor, start, range: null };
+    drag = {
+      kind: "text",
+      pointerId: e.pointerId,
+      card,
+      stroke: toolId,
+      color: toolColor,
+      start,
+      originX: e.clientX,
+      originY: e.clientY,
+      moved: false,
+      range: null,
+    };
     return true;
   }
 
@@ -440,6 +612,10 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
       drag.points.push(p);
       paintDraft();
       return;
+    }
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.originX, e.clientY - drag.originY) < TEXT_DRAG_MIN_PX) return;
+      drag.moved = true;
     }
     const root = drag.card.mounted?.root;
     if (!root) return;
@@ -594,7 +770,20 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
   function saveSelection(spec: SelectionMarkSpec): Annotation[] {
     const s = sel;
     if (!s || selecting || s.card.spine === null) return [];
-    const mark = textMarkOf(s.range, {
+    let targetRange = s.range;
+    let gone: string[] = [];
+    let comment: string | undefined;
+    if (spec.stroke === "highlight") {
+      const merged = mergeHighlight(s.card, s.range);
+      if (merged.status === "contained") {
+        textSelect.clear();
+        return [];
+      }
+      targetRange = merged.range;
+      gone = merged.gone;
+      comment = merged.comment;
+    }
+    const mark = textMarkOf(targetRange, {
       spine: s.card.spine,
       stroke: spec.stroke,
       color: spec.color,
@@ -606,10 +795,12 @@ export function createMarkLayer(host: MarkHost): MarkLayer {
     });
     textSelect.clear();
     if (!mark) return [];
-    const saved = spec.aiThreadId ? ({ ...mark, aiThreadId: spec.aiThreadId } as Annotation) : mark;
-    marks.set(saved.id, saved);
-    host.onSave([saved]);
-    repaintSheetsOf([saved]);
+    const saved = {
+      ...mark,
+      ...(comment ? { comment } : {}),
+      ...(spec.aiThreadId ? { aiThreadId: spec.aiThreadId } : {}),
+    } as Annotation;
+    applyHighlightMerge(gone, saved);
     return [saved];
   }
 

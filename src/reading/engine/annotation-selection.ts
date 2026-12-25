@@ -29,11 +29,18 @@
 // untouched, which `selectionChanged` below already reads as nothing to say.
 export const SELECT_AFTER_CREATE = false;
 
-// The selection plugin's registration. Its marquee is on by default in pointer
-// mode: a drag off the words draws a box, and the annotation plugin selects
-// every mark the box touches and the host opens the editor over them. Nothing
-// in the reader uses a box selection, so it is off (docs/pitfall/embedpdf/679).
-export const SELECTION_CONFIG = { marquee: { enabled: false } };
+// The selection plugin's registration:
+// - No marquee: a drag off the words used to draw a box and open the editor
+//   over every mark it touched (docs/pitfall/embedpdf/679).
+// - minSelectionDragDistance: 6 page units (default 3) so a slightly shaky
+//   click does not commit a stray 1-character mark in pen mode.
+// - toleranceFactor: 0.75 glyph heights (default 1.5) so pressing whitespace
+//   beside a line does not snap onto nearby text and start highlighting.
+export const SELECTION_CONFIG = {
+  marquee: { enabled: false },
+  minSelectionDragDistance: 6,
+  toleranceFactor: 0.75,
+};
 
 // Whether an emission carries a selection that actually moved.
 //

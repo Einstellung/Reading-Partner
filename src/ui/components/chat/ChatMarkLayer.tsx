@@ -13,7 +13,12 @@ import {
 	useState,
 	type RefObject,
 } from 'react';
-import { createStrokeGate, type ChatMarkDraw } from '../../../reading/chat-marks';
+import {
+	createStrokeGate,
+	locateChatMarks,
+	type ChatMarkDraw,
+	type ChatMarkSpan,
+} from '../../../reading/chat-marks';
 import type { Annotation, MarkPen } from '../../../platform/app/reader-contract';
 import {
 	boxesHold,
@@ -33,12 +38,41 @@ import {
 	beginPenDrag,
 	createGestureLatch,
 	dragOffset,
+	dragPassedThreshold,
 	drawFromSpan,
+	mergeChatHighlightSpan,
 	movePenDrag,
 	penDragSpan,
 	routeChatPointer,
 	type PenDrag,
 } from './chat-pen-drag';
+
+function buildMergedChatDraw(
+	index: RenderedText,
+	span: ChatMarkSpan,
+	messageTs: number,
+	pen: MarkPen,
+	host: ChatMarkHost,
+): { draw: ChatMarkDraw | null; contained: boolean } {
+	if (pen === 'highlight') {
+		const res = mergeChatHighlightSpan(
+			span,
+			locateChatMarks(index.text, host.marks, host.threadId, messageTs),
+		);
+		if (res.status === 'contained') return { draw: null, contained: true };
+		const draw = drawFromSpan(index, res.span, messageTs, pen);
+		if (!draw) return { draw: null, contained: false };
+		return {
+			draw: {
+				...draw,
+				...(res.replaceIds.length > 0 ? { replaceIds: res.replaceIds } : {}),
+				...(res.comment ? { comment: res.comment } : {}),
+			},
+			contained: false,
+		};
+	}
+	return { draw: drawFromSpan(index, span, messageTs, pen), contained: false };
+}
 
 // What a conversation needs to carry marks: the pen the top bar has selected,
 // the book's marks so the ones on these replies can be drawn back, and the two
@@ -174,6 +208,8 @@ export function ChatMarkLayer({
 		// offset the drag holds is an offset into this one reply.
 		let drag: PenDrag | null = null;
 		let index: RenderedText | null = null;
+		let dragOrigin: { x: number; y: number } | null = null;
+		let moved = false;
 
 		// What stops the page from scrolling out under the ink. touch-action
 		// cannot name a stylus — on iPadOS a Pencil drag is a pan like any other —
@@ -214,6 +250,8 @@ export function ChatMarkLayer({
 			if (at === null) return;
 			index = walked;
 			drag = beginPenDrag(messageTs, e.pointerId, at);
+			dragOrigin = { x: e.clientX, y: e.clientY };
+			moved = false;
 			// The native selection this press would otherwise start, and the mouse
 			// events compatible with it, both gone: the stroke is the gesture now,
 			// and the click that would close it would land on words that by then
@@ -229,6 +267,10 @@ export function ChatMarkLayer({
 
 		const onMove = (e: PointerEvent) => {
 			if (!drag || !index || e.pointerId !== drag.pointerId) return;
+			if (!moved) {
+				if (!dragOrigin || !dragPassedThreshold(dragOrigin, { x: e.clientX, y: e.clientY })) return;
+				moved = true;
+			}
 			const box = el.getBoundingClientRect();
 			const caret = caretOffsetAt(index, doc, e.clientX, e.clientY);
 			const next = movePenDrag(drag, dragOffset(caret, e.clientY, box, index.text.length));
@@ -243,11 +285,15 @@ export function ChatMarkLayer({
 			const walked = index;
 			drag = null;
 			index = null;
+			dragOrigin = null;
+			moved = false;
 			doc.removeEventListener('touchmove', onTouchMove);
 			setPending((prev) => (prev.length === 0 ? prev : []));
 			if (!commit || !walked) return;
 			const span = penDragSpan(held);
-			const draw = span ? drawFromSpan(walked, span, held.messageTs, pen) : null;
+			const draw = span
+				? buildMergedChatDraw(walked, span, held.messageTs, pen, host).draw
+				: null;
 			if (!draw) return;
 			host.onDraw(draw);
 			// The click that closes this drag lands on words that now carry a mark
@@ -361,8 +407,17 @@ export function usePenStrokes(list: RefObject<HTMLElement>, host: ChatMarkHost |
 			if (start === null || end === null) return;
 			// The same offsets-to-stroke step the direct path takes, so the two
 			// gestures cannot describe the same words differently.
-			const draw = drawFromSpan(index, { start, end }, Number(row.getAttribute('data-reply-ts')), pen);
-			if (!draw) return;
+			const { draw, contained } = buildMergedChatDraw(
+				index,
+				{ start, end },
+				Number(row.getAttribute('data-reply-ts')),
+				pen,
+				host,
+			);
+			if (!draw) {
+				if (contained) sel.removeAllRanges();
+				return;
+			}
 			host.onDraw(draw);
 			strokes.drew();
 			sel.removeAllRanges();

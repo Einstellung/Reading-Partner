@@ -2,9 +2,8 @@
 // PDF, foliate-js for an EPUB. Lifted out of App, where the choice was two
 // sibling branches passing the same ten handlers.
 //
-// The engines differ in one thing the shell can see — an EPUB's marks are never
-// deleted through the engine, they are rewritten — so onDeleteAnnotations goes
-// only to the PDF one. Everything else is the same book, said twice.
+// The engines share the same annotation callbacks, including onDeleteAnnotations
+// for highlights absorbed by a merge.
 //
 // The key is the book id on both, so switching books remounts the engine rather
 // than handing a new file to a viewer still holding the old one.
@@ -60,6 +59,7 @@ export default function BookPane({ book, ...on }: BookPaneProps) {
       {...shared}
       bookId={book.docId}
       className="block"
+      onDeleteAnnotations={on.onDeleteAnnotations}
     />
   ) : (
     <EmbedReaderPane

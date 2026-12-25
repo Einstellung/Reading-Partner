@@ -335,9 +335,12 @@ export default function EmbedPdfView(props: EmbedPdfViewProps): ReactNode {
   // Page sizes (unscaled PDF points) so the overlay can scale page-space rects
   // to the current page box. Filled once the document opens.
   const pageSizesRef = useRef<{ width: number; height: number }[]>([]);
-  // The selection plugin's state, for the markup tools' selection handler
-  // (markup-select.ts). Reached once the registry is up.
+  // The selection plugin's state and drag-vs-instant guard, for the markup
+  // tools' selection handler (markup-select.ts). Reached once the registry is up.
   const selectionStateRef = useRef<(documentId: string) => MarkupSelectionState | null>(() => null);
+  const dragSelectionRef = useRef<Map<string, boolean>>(new Map());
+  const unsubBeginSelRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => unsubBeginSelRef.current?.(), []);
 
   // Initial reading layout (paged vs vertical), decided by the shell and carried
   // in the restored view state. Captured once at mount to seed the scroll/zoom
@@ -411,7 +414,16 @@ export default function EmbedPdfView(props: EmbedPdfViewProps): ReactNode {
         // A markup is drawn at the same opacity whether it was just made or
         // just re-imported (convert.ts owns the number), and on line boxes
         // whether a finger or a pen selected it (markup-select.ts).
-        tools: markupToolOverrides(markupSelectionHandler((id) => selectionStateRef.current(id))),
+        tools: markupToolOverrides(
+          markupSelectionHandler(
+            (id) => selectionStateRef.current(id),
+            (id) => {
+              const ok = dragSelectionRef.current.get(id) ?? false;
+              dragSelectionRef.current.set(id, false);
+              return ok;
+            },
+          ),
+        ),
       }),
     ],
     // The buffer identifies the document; other props are read live via propsRef.
@@ -424,15 +436,30 @@ export default function EmbedPdfView(props: EmbedPdfViewProps): ReactNode {
     // `!engine` guard, so engine is non-null here.
     if (!engine) return;
     const selection = registry.getPlugin("selection") as {
-      provides?: () => { getState: (documentId: string) => MarkupSelectionState };
+      provides?: () => {
+        getState: (documentId: string) => MarkupSelectionState & { selecting?: boolean };
+        onBeginSelection?: (handler: (ev: { documentId: string }) => void) => () => void;
+      };
     } | null;
+    const selApi = selection?.provides?.();
     selectionStateRef.current = (documentId) => {
       try {
-        return selection?.provides?.().getState(documentId) ?? null;
+        return selApi?.getState(documentId) ?? null;
       } catch {
         return null;
       }
     };
+    unsubBeginSelRef.current?.();
+    // A real drag emits onBeginSelection while state.selecting === true;
+    // double/triple-click applyInstantSelection dispatches endSelection first.
+    unsubBeginSelRef.current =
+      selApi?.onBeginSelection?.((ev) => {
+        try {
+          dragSelectionRef.current.set(ev.documentId, selApi.getState(ev.documentId).selecting === true);
+        } catch {
+          dragSelectionRef.current.set(ev.documentId, false);
+        }
+      }) ?? null;
     try {
       await wireEngine(registry, propsRef, engine, setQuoteHlRef, setFingerSelRef, pageSizesRef, pagedRef);
     } catch (e) {

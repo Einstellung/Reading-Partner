@@ -209,3 +209,77 @@ test("deleting a mark takes it out of the map, the file and the editor", () => {
   expect(view.unsetAnnotations).toHaveBeenCalledWith(["m1"]);
   expect(annotations.deleteAnnotations).toHaveBeenCalledWith(BOOK, ["m1"]);
 });
+
+test("a contained PDF highlight is removed from the engine and never added to traceAnns", () => {
+  const { result, view } = mount({ aiPen: false });
+  const existing = pageMark("h1", {
+    position: { pageIndex: 0, rects: [[10, 700, 120, 714]] },
+    text: "attention heads are three",
+  });
+  act(() => result.current.marks.showMarks([existing]));
+
+  const dup = pageMark("h2", {
+    position: { pageIndex: 0, rects: [[30, 700, 80, 714]] },
+    text: "heads are",
+  });
+  act(() => result.current.doors.onSaveAnnotations([dup]));
+
+  expect(view.unsetAnnotations).toHaveBeenCalledWith(["h2"]);
+  expect(result.current.marks.traceAnns.map((a) => a.id)).toEqual(["h1"]);
+  expect(annotations.saveAnnotations).not.toHaveBeenCalled();
+});
+
+test("an overlapping PDF highlight merges into one mark and removes the old one", () => {
+  const { result, view } = mount({ aiPen: false });
+  const existing = pageMark("h1", {
+    position: { pageIndex: 0, rects: [[10, 700, 90, 714]] },
+    text: "attention heads are",
+    comment: "note",
+  });
+  act(() => result.current.marks.showMarks([existing]));
+
+  const overlap = pageMark("h2", {
+    position: { pageIndex: 0, rects: [[60, 700, 150, 714]] },
+    text: "heads are three matrices",
+  });
+  act(() => result.current.doors.onSaveAnnotations([overlap]));
+
+  expect(view.unsetAnnotations).toHaveBeenCalledWith(["h1"]);
+  expect(view.setAnnotations).toHaveBeenCalledTimes(1);
+  expect(result.current.marks.traceAnns.map((a) => a.id)).toEqual(["h2"]);
+  const merged = result.current.marks.annsRef.current.get("h2")!;
+  expect(merged.position).toEqual({ pageIndex: 0, rects: [[10, 700, 150, 714]] });
+  expect(merged.text).toBe("attention heads are three matrices");
+  expect(merged.comment).toBe("note");
+});
+
+test("drawChatMark with replaceIds drops absorbed highlights from traceAnns and save", () => {
+  const { result, doors } = mount({ aiPen: false });
+  const lesson = { threadId: "lesson", isBook: true, view: "chat-main" };
+  doors.currentCall.mockReturnValue(lesson as never);
+
+  const oldChatMark: Annotation = {
+    id: "c1",
+    type: "highlight",
+    text: "three matrices",
+    chatAnchor: { threadId: "lesson", messageTs: 2, text: "three matrices", occurrence: 0, pen: "highlight" },
+  };
+  act(() => result.current.marks.showMarks([oldChatMark]));
+
+  act(() =>
+    result.current.doors.drawChatMark({
+      messageTs: 2,
+      text: "are three matrices",
+      occurrence: 0,
+      pen: "highlight",
+      replaceIds: ["c1"],
+      comment: "keep",
+    }),
+  );
+
+  expect(result.current.marks.traceAnns.length).toBe(1);
+  expect(result.current.marks.traceAnns[0].id).not.toBe("c1");
+  expect(result.current.marks.traceAnns[0].text).toBe("are three matrices");
+  expect(result.current.marks.traceAnns[0].comment).toBe("keep");
+  expect(annotations.saveAnnotations).toHaveBeenCalled();
+});

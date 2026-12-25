@@ -12,7 +12,9 @@ import {
   beginPenDrag,
   createGestureLatch,
   dragOffset,
+  dragPassedThreshold,
   drawFromSpan,
+  mergeChatHighlightSpan,
   movePenDrag,
   penDragSpan,
   routeChatPointer,
@@ -150,4 +152,51 @@ test("an empty or blank span is no stroke", () => {
   expect(drawFromSpan(REPLY, { start: 9, end: 9 }, 2, "highlight")).toBeNull();
   expect(drawFromSpan(REPLY, { start: 11, end: 9 }, 2, "highlight")).toBeNull();
   expect(drawFromSpan({ text: "a b", breaks: [] }, { start: 1, end: 2 }, 2, "ai")).toBeNull();
+});
+
+test("dragPassedThreshold requires at least 6 px of movement by default", () => {
+  expect(dragPassedThreshold({ x: 10, y: 10 }, { x: 13, y: 14 })).toBe(false); // 5 px
+  expect(dragPassedThreshold({ x: 10, y: 10 }, { x: 16, y: 10 })).toBe(true); // 6 px
+  expect(dragPassedThreshold({ x: 10, y: 10 }, { x: 13, y: 16 })).toBe(true); // ~6.7 px
+});
+
+test("mergeChatHighlightSpan handles containment, overlap, bridging, comments, and ignores underlines", () => {
+  const located = (
+    id: string,
+    start: number,
+    end: number,
+    type: "highlight" | "underline" = "highlight",
+    comment?: string,
+  ) => ({
+    annotation: { id, type, ...(comment ? { comment } : {}) },
+    anchor: { threadId: "lesson", messageTs: 2, text: "x", occurrence: 0, pen: type },
+    span: { start, end },
+  });
+
+  // Contained inside an existing highlight.
+  expect(mergeChatHighlightSpan({ start: 5, end: 10 }, [located("h1", 2, 12)])).toEqual({
+    status: "contained",
+  });
+
+  // Partial overlap merges and keeps comment.
+  expect(mergeChatHighlightSpan({ start: 8, end: 18 }, [located("h1", 2, 12, "highlight", "note 1")])).toEqual({
+    status: "write",
+    span: { start: 2, end: 18 },
+    replaceIds: ["h1"],
+    comment: "note 1",
+  });
+
+  // Bridging two highlights merges all three and deduplicates notes.
+  expect(
+    mergeChatHighlightSpan({ start: 10, end: 22 }, [
+      located("h1", 2, 12, "highlight", "note 1"),
+      located("h2", 20, 30, "highlight", "note 2"),
+      located("u1", 0, 40, "underline", "ignore me"),
+    ]),
+  ).toEqual({
+    status: "write",
+    span: { start: 2, end: 30 },
+    replaceIds: ["h1", "h2"],
+    comment: "note 1\n\nnote 2",
+  });
 });

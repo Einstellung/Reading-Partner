@@ -514,3 +514,55 @@ test("a stylus press that never moved takes no stroke", async () => {
     restore();
   }
 });
+
+test("a micro-jitter drag shorter than 6 px takes no stroke", async () => {
+  const drawn: ChatMarkDraw[] = [];
+  const view = await renderChat(messages, host("highlight", drawn));
+  const restore = caretsByX(textNodeHolding(view.container, REPLY));
+  try {
+    await dragAcross(replyBody(view), 20, 23, "mouse");
+    expect(drawn).toEqual([]);
+  } finally {
+    restore();
+  }
+});
+
+test("an overlapping highlight merges into existing chat mark and carries replaceIds and comment; contained highlight emits nothing", async () => {
+  const drawn: ChatMarkDraw[] = [];
+  const existing: Annotation = {
+    id: "c1",
+    type: "highlight",
+    color: "#ffd400",
+    text: "heads are three",
+    comment: "keep note",
+    chatAnchor: {
+      threadId: "lesson",
+      messageTs: 2,
+      text: "heads are three",
+      occurrence: 0,
+      pen: "highlight",
+    },
+  };
+  const view = await renderChat(messages, { ...host("highlight", drawn), marks: [existing] });
+  const restore = caretsByX(textNodeHolding(view.container, REPLY));
+  try {
+    // Contained inside "heads are three" (offsets 10..25): emits nothing.
+    await dragAcross(replyBody(view), 11, 20, "mouse");
+    expect(drawn).toEqual([]);
+
+    // Overlapping "are three matrices" (offsets 16..34): merges to "heads are three matrices" (10..34).
+    await dragAcross(replyBody(view), 16, 34, "mouse");
+    expect(drawn).toEqual([
+      {
+        messageTs: 2,
+        text: "heads are three matrices",
+        occurrence: 0,
+        pen: "highlight",
+        replaceIds: ["c1"],
+        comment: "keep note",
+      },
+    ]);
+  } finally {
+    restore();
+  }
+});

@@ -82,7 +82,7 @@ export interface MarkStore {
   patchAnnotation(id: string, patch: Partial<Annotation>): void;
   // Write a mark drawn on a reply into the file of the conversation it is on,
   // which is not this document's when a supplement is on screen (docs/67).
-  persistChatMark(mark: Annotation, home: string | null): void;
+  persistChatMark(mark: Annotation, home: string | null, replaceIds?: readonly string[]): void;
   onPanePointerUp(e: React.PointerEvent): void;
   onDeleteAnnotations(ids: string[]): void;
   // Every mark of the book that was just opened (session/open-book.ts).
@@ -121,8 +121,13 @@ export function useMarks({ viewRef, docIdRef }: MarksHost): MarkStore {
   // were drawn. The file being written to is one this session does not hold, so
   // what it already has is read back and the mark merged into it.
   const persistChatMark = useCallback(
-    (mark: Annotation, home: string | null) => {
+    (mark: Annotation, home: string | null, replaceIds?: readonly string[]) => {
       const docId = docIdRef.current;
+      const gone = new Set(replaceIds ?? []);
+      for (const id of gone) {
+        annsRef.current.delete(id);
+        elsewhereRef.current.delete(id);
+      }
       annsRef.current.set(mark.id, mark);
       if (!home || home === docId) {
         persistAnnotations();
@@ -131,7 +136,10 @@ export function useMarks({ viewRef, docIdRef }: MarksHost): MarkStore {
       elsewhereRef.current.set(mark.id, home);
       persistAnnotations();
       void peekAnnotations(home)
-        .then((existing) => saveAnnotations(home, withMark(existing, mark)))
+        .then((existing) => {
+          const filtered = gone.size > 0 ? existing.filter((a) => !gone.has(a.id)) : existing;
+          saveAnnotations(home, withMark(filtered, mark));
+        })
         .catch((e) => console.error("failed to save a mark on a reply", e));
     },
     [docIdRef, persistAnnotations],

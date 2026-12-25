@@ -119,6 +119,8 @@ export interface EpubReaderCallbacks {
   onQuoteHighlightChange(active: boolean): void;
   /** A mark the reader just drew, for the shell to persist (and to open on). */
   onSaveAnnotations(annotations: Annotation[]): void;
+  /** Marks absorbed into a merged highlight, for the shell to drop. */
+  onDeleteAnnotations?(ids: string[]): void;
   onSelectAnnotations(ids: string[]): void;
   onAnnotationPopup(params?: AnnotationPopupParams): void;
   /** The finger's selection appeared, moved on screen, or went (null). */
@@ -364,6 +366,7 @@ export async function createEpubReader(opts: EpubReaderOptions): Promise<EpubRea
     pagination,
     spineOf,
     onSave: (annotations) => callbacks.onSaveAnnotations(annotations),
+    onDelete: (ids) => callbacks.onDeleteAnnotations?.(ids),
     onSelect: (ids) => callbacks.onSelectAnnotations(ids),
     onPopup: (params) => callbacks.onAnnotationPopup(params),
     onSelection: (selection) => callbacks.onSelection(selection),

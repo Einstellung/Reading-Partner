@@ -51,6 +51,8 @@ test("outside a tool change, a selection opens the editor and a deselection clos
   expect(popupEffect(null, false)).toBe("close");
 });
 
-test("the selection plugin is registered without its marquee", () => {
+test("the selection plugin is registered without its marquee and with tightened drag/snap thresholds", () => {
   expect(SELECTION_CONFIG.marquee.enabled).toBe(false);
+  expect(SELECTION_CONFIG.minSelectionDragDistance).toBe(6);
+  expect(SELECTION_CONFIG.toleranceFactor).toBe(0.75);
 });

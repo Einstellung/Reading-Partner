@@ -148,3 +148,222 @@ describe("the sheets a mark may show on", () => {
     expect(sheetMayShowMark(pagination, first[0], false, second[0])).toBe(false);
   });
 });
+
+describe("pen drag deadzone, existing-mark hit test, and highlight merge", () => {
+  function rangeForOffsets(owner: Document, root: Element, startOffset: number, endOffset: number): Range {
+    const text = extractDocumentText(root);
+    const from = runAt(text.runs, startOffset);
+    const to = runAt(text.runs, endOffset);
+    if (!from || !to) throw new Error("no runs");
+    const range = owner.createRange();
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    return range;
+  }
+
+  function pointerEvent(type: string, x: number, y: number, pointerId = 1): PointerEvent {
+    return { type, clientX: x, clientY: y, pointerId, pointerType: "mouse" } as PointerEvent;
+  }
+
+  function interactiveSheet(html: string, spine: number, rectsOf?: (r: Range) => DOMRect[]) {
+    const owner = new DOMParser().parseFromString(html, "application/xhtml+xml");
+    // Bun's XML DOM Range omits getClientRects(); return [] so charUnder keeps the caret.
+    const rawCreateRange = owner.createRange.bind(owner);
+    owner.createRange = () => {
+      const r = rawCreateRange();
+      if (typeof (r as { getClientRects?: unknown }).getClientRects !== "function") {
+        (r as unknown as { getClientRects: () => DOMRect[] }).getClientRects = () => [];
+      }
+      return r;
+    };
+    const root = owner.documentElement as Element;
+    const overlay = owner.createElement("div");
+    const text = extractDocumentText(root);
+    // Map clientX (offset relative to BODY_BOX.left) straight to a text offset.
+    const shadow = {
+      caretRangeFromPoint: (clientX: number, clientY: number) => {
+        if (clientY < BODY_BOX.top || clientY > BODY_BOX.top + 40) return null;
+        const offset = Math.max(0, Math.min(Math.round(clientX - BODY_BOX.left), Math.max(0, text.text.length - 1)));
+        const pt = runAt(text.runs, offset);
+        if (!pt) return null;
+        const r = owner.createRange();
+        r.setStart(pt.node, pt.offset);
+        r.setEnd(pt.node, pt.offset);
+        return r;
+      },
+    } as unknown as ShadowRoot;
+    const card = {
+      el: owner.createElement("div"),
+      shadow,
+      spine,
+      mounted: { root, clip: overlay, columns: overlay, overlay, ready: Promise.resolve() },
+      overlay,
+      show: async () => {},
+      clear: () => {},
+      setScale: () => {},
+      toViewport: (p: { x: number; y: number }) => p,
+      fromViewport: (p: { x: number; y: number }) => p,
+      rangeOf: (cfi: string) => {
+        const parsed = parseEpubRangeCfi(cfi);
+        return parsed ? resolveRange(root, parsed) : null;
+      },
+      rectsOf:
+        rectsOf ??
+        (() => [{ left: BODY_BOX.left + 10, top: BODY_BOX.top + 10, width: 40, height: 18 }] as unknown as DOMRect[]),
+      showColumnOf: () => false,
+    } satisfies PageCard;
+    return { card, root, owner };
+  }
+
+  test("a drag shorter than 6 px draws no mark and opens the mark under it on release", async () => {
+    const { parsed, pagination, spineOf } = await book();
+    const doc = parsed.docs[0];
+    const { card, root, owner } = interactiveSheet(doc.html, doc.index);
+    const saved: Annotation[] = [];
+    const popups: (Annotation | undefined)[] = [];
+    const layer = createMarkLayer({
+      owner,
+      authorName: "Reader",
+      cardAt: () => card,
+      pageOfCard: () => 0,
+      cardOfPage: (i) => (i === 0 ? card : null),
+      pagination,
+      spineOf,
+      onSave: (anns) => saved.push(...anns),
+      onSelect: () => {},
+      onPopup: (p) => popups.push(p?.annotation),
+      onSelection: () => {},
+    });
+    layer.reset([]);
+    layer.paint(card, 0);
+    layer.setTool({ type: "highlight", color: "#ffd400" });
+
+    // Micro-jitter of 3 px on blank text draws nothing.
+    expect(layer.pointerDown(pointerEvent("pointerdown", BODY_BOX.left + 20, BODY_BOX.top + 15))).toBe(true);
+    layer.pointerMove(pointerEvent("pointermove", BODY_BOX.left + 23, BODY_BOX.top + 15));
+    expect(layer.pointerUp(pointerEvent("pointerup", BODY_BOX.left + 23, BODY_BOX.top + 15))).toBe(true);
+    expect(saved).toEqual([]);
+    expect(popups).toEqual([]);
+
+    // Same mark now painted: clicking on it in highlight mode returns false so tapAt opens it.
+    const existing = textMarkOf(rangeForOffsets(owner, root, 10, 40), {
+      spine: doc.index,
+      stroke: "highlight",
+      color: "#ffd400",
+      spineOf,
+      pagination,
+      authorName: "Reader",
+      now: "2026-09-27T08:00:00.000Z",
+      id: "m-existing",
+    })!;
+    layer.reset([existing]);
+    layer.paint(card, 0);
+    expect(layer.pointerDown(pointerEvent("pointerdown", BODY_BOX.left + 20, BODY_BOX.top + 15))).toBe(false);
+    expect(layer.tapAt(BODY_BOX.left + 20, BODY_BOX.top + 15)).toBe(true);
+    expect(popups.map((a) => a?.id)).toEqual(["m-existing"]);
+  });
+
+  test("AI pen yields to an existing underline and tapAt prefers underline over overlapping highlight", async () => {
+    const { parsed, pagination, spineOf } = await book();
+    const doc = parsed.docs[0];
+    const { card, root, owner } = interactiveSheet(doc.html, doc.index);
+    const hl = textMarkOf(rangeForOffsets(owner, root, 10, 40), {
+      spine: doc.index,
+      stroke: "highlight",
+      color: "#ffd400",
+      spineOf,
+      pagination,
+      authorName: "Reader",
+      now: "2026-09-27T08:00:00.000Z",
+      id: "hl-1",
+    })!;
+    const ul = textMarkOf(rangeForOffsets(owner, root, 15, 35), {
+      spine: doc.index,
+      stroke: "underline",
+      color: "#a28ae5",
+      spineOf,
+      pagination,
+      authorName: "Reader",
+      now: "2026-09-27T08:00:00.000Z",
+      id: "ul-1",
+    })!;
+    const popups: (Annotation | undefined)[] = [];
+    const layer = createMarkLayer({
+      owner,
+      authorName: "Reader",
+      cardAt: () => card,
+      pageOfCard: () => 0,
+      cardOfPage: (i) => (i === 0 ? card : null),
+      pagination,
+      spineOf,
+      onSave: () => {},
+      onSelect: () => {},
+      onPopup: (p) => popups.push(p?.annotation),
+      onSelection: () => {},
+    });
+    // Put highlight after underline so newest-first alone would pick highlight.
+    layer.reset([ul, hl]);
+    layer.paint(card, 0);
+    layer.setTool({ type: "underline", color: "#a28ae5" });
+    expect(layer.pointerDown(pointerEvent("pointerdown", BODY_BOX.left + 20, BODY_BOX.top + 15))).toBe(false);
+    expect(layer.tapAt(BODY_BOX.left + 20, BODY_BOX.top + 15)).toBe(true);
+    expect(popups.map((a) => a?.id)).toEqual(["ul-1"]);
+  });
+
+  test("overlapping highlight merges and deletes old mark preserving its comment; contained highlight is a no-op", async () => {
+    const { parsed, pagination, spineOf } = await book();
+    const doc = parsed.docs[0];
+    // Position the existing highlight off the test drag start point so pointerDown starts a drag.
+    const { card, root, owner } = interactiveSheet(doc.html, doc.index, () => [
+      { left: BODY_BOX.left + 200, top: BODY_BOX.top + 10, width: 20, height: 18 } as unknown as DOMRect,
+    ]);
+    const existing = {
+      ...textMarkOf(rangeForOffsets(owner, root, 20, 50), {
+        spine: doc.index,
+        stroke: "highlight",
+        color: "#ffd400",
+        spineOf,
+        pagination,
+        authorName: "Reader",
+        now: "2026-09-27T08:00:00.000Z",
+        id: "old-1",
+      })!,
+      comment: "keep this note",
+    } as Annotation;
+    const saved: Annotation[] = [];
+    const deleted: string[] = [];
+    const layer = createMarkLayer({
+      owner,
+      authorName: "Reader",
+      cardAt: () => card,
+      pageOfCard: () => 0,
+      cardOfPage: (i) => (i === 0 ? card : null),
+      pagination,
+      spineOf,
+      onSave: (anns) => saved.push(...anns),
+      onDelete: (ids) => deleted.push(...ids),
+      onSelect: () => {},
+      onPopup: () => {},
+      onSelection: () => {},
+    });
+    layer.reset([existing]);
+    layer.paint(card, 0);
+    layer.setTool({ type: "highlight", color: "#ffd400" });
+
+    // Contained drag [25..40] inside [20..50]: nothing saved or deleted.
+    expect(layer.pointerDown(pointerEvent("pointerdown", BODY_BOX.left + 25, BODY_BOX.top + 15))).toBe(true);
+    layer.pointerMove(pointerEvent("pointermove", BODY_BOX.left + 40, BODY_BOX.top + 15));
+    expect(layer.pointerUp(pointerEvent("pointerup", BODY_BOX.left + 40, BODY_BOX.top + 15))).toBe(true);
+    expect(saved).toEqual([]);
+    expect(deleted).toEqual([]);
+
+    // Overlapping drag [10..35] overlapping [20..50]: merges to [10..50], deletes old-1, keeps comment.
+    expect(layer.pointerDown(pointerEvent("pointerdown", BODY_BOX.left + 10, BODY_BOX.top + 15))).toBe(true);
+    layer.pointerMove(pointerEvent("pointermove", BODY_BOX.left + 35, BODY_BOX.top + 15));
+    expect(layer.pointerUp(pointerEvent("pointerup", BODY_BOX.left + 35, BODY_BOX.top + 15))).toBe(true);
+    expect(deleted).toEqual(["old-1"]);
+    expect(saved.length).toBe(1);
+    expect(saved[0].comment).toBe("keep this note");
+    expect(String(saved[0].text ?? "").length).toBeGreaterThan(String(existing.text ?? "").length);
+  });
+});

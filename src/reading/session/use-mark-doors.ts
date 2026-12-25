@@ -24,6 +24,7 @@ import {
   type Thread,
   type ThreadMessage,
 } from "../../platform/app/threads";
+import { mergePdfHighlight } from "../engine/pdf-mark-merge";
 import { asideAnchorAt } from "../aside";
 import type { CallRow, CallState } from "../turn/call-state";
 import {
@@ -179,21 +180,40 @@ export function useMarkDoors(host: MarkDoorsHost): MarkDoors {
     (incoming: Annotation[]) => {
       let aiCreated: { annotation: Annotation; threadId: string } | null = null;
       let newMark = false;
+      let changed = false;
       for (const a of incoming) {
         const { onlyTextOrComment, ...clean } = a as Annotation & { onlyTextOrComment?: boolean };
         void onlyTextOrComment;
         const isNew = !annsRef.current.has(clean.id);
-        if (isNew) newMark = true;
         const prev = annsRef.current.get(clean.id);
         let entry = prev ? { ...prev, ...clean } : clean;
         const fromSelection = savingSelectionRef.current || selectionMarksRef.current.delete(clean.id);
+        if (isNew && entry.type === "highlight" && !entry.aiThreadId && (!aiPenRef.current || fromSelection)) {
+          const merged = mergePdfHighlight(entry, annsRef.current.values());
+          if (merged.kind === "contained") {
+            viewRef.current?.unsetAnnotations([entry.id]);
+            continue;
+          }
+          if (merged.kind === "merged") {
+            viewRef.current?.unsetAnnotations(merged.replaceIds);
+            for (const id of merged.replaceIds) annsRef.current.delete(id);
+            annsRef.current.set(merged.annotation.id, merged.annotation);
+            viewRef.current?.setAnnotations([merged.annotation]);
+            newMark = true;
+            changed = true;
+            continue;
+          }
+        }
+        if (isNew) newMark = true;
         if (isNew && aiPenRef.current && !entry.aiThreadId && !fromSelection) {
           const threadId = crypto.randomUUID();
           entry = { ...entry, aiThreadId: threadId };
           aiCreated = { annotation: entry, threadId };
         }
         annsRef.current.set(clean.id, entry);
+        changed = true;
       }
+      if (!changed) return;
       persistAnnotations();
       syncTraceList();
       // A new mark is the only signal for the highlight trigger (docs/09): page
@@ -344,6 +364,7 @@ export function useMarkDoors(host: MarkDoorsHost): MarkDoors {
       persistChatMark(
         mark,
         threadHome(lesson, { bookId: bookIdRef.current, docId: docIdRef.current }),
+        draw.replaceIds,
       );
       syncTraceList();
       // No prep trigger: that frontier is measured in pages and this mark is on

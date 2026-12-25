@@ -67,12 +67,18 @@ export function markupSegments(selections: MarkupSelection[], state: MarkupSelec
  * The tools' `selectionHandler`: the plugin's text-markup handler, field for
  * field, on line boxes. `stateOf` reads the selection plugin for a document;
  * the plugin clears its selection right after calling the handler, so the
- * boxes are worked out before anything is awaited.
+ * boxes are worked out before anything is awaited. When `allowSelection`
+ * returns false (e.g. double/triple-click instant selection in pen mode), no
+ * annotation is written.
  */
-export function markupSelectionHandler(stateOf: (documentId: string) => MarkupSelectionState | null) {
+export function markupSelectionHandler(
+  stateOf: (documentId: string) => MarkupSelectionState | null,
+  allowSelection?: (documentId: string) => boolean,
+) {
   return {
     toolId: "__textMarkup__",
     handle(context: MarkupHandlerContext, selections: MarkupSelection[], getText: () => Promise<string | undefined>) {
+      if (allowSelection && !allowSelection(context.documentId)) return;
       const tool = context.getTool();
       if (!tool) return;
       for (const selection of markupSegments(selections, stateOf(context.documentId))) {

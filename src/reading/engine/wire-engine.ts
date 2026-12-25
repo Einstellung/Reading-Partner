@@ -1094,6 +1094,10 @@ export async function wireEngine(
           const c = (obj as { color?: string }).color;
           if (c !== undefined) Object.assign(patch, markupColorPatch(c));
           if (typeof obj.contents === "string") patch.contents = obj.contents;
+          if (obj.rect) patch.rect = obj.rect;
+          if ("segmentRects" in obj && Array.isArray(obj.segmentRects)) {
+            patch.segmentRects = obj.segmentRects;
+          }
           annScope.updateAnnotation(pageOf.get(obj.id)!, obj.id, patch);
         } else {
           pageOf.set(obj.id, obj.pageIndex);

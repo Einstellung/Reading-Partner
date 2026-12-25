@@ -295,6 +295,10 @@ export interface ChatMarkDraw {
   display?: string;
   occurrence: number;
   pen: MarkPen;
+  // Existing highlight ids absorbed when a highlight overlaps them.
+  replaceIds?: string[];
+  // Preserved user notes from absorbed highlights.
+  comment?: string;
 }
 
 export interface NewChatMark extends ChatMarkDraw {
@@ -340,6 +344,7 @@ export function buildChatMark(input: NewChatMark): Annotation | null {
     text: chatMarkWords(input),
     dateCreated: stamp,
     dateModified: stamp,
+    ...(input.comment ? { comment: input.comment } : {}),
     ...(input.aiThreadId ? { aiThreadId: input.aiThreadId } : {}),
     chatAnchor: {
       threadId: input.threadId,

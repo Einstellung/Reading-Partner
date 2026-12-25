@@ -11,7 +11,7 @@
 // reply it started in, and what a finished drag is worth.
 
 import type { MarkPen } from "../../../platform/app/reader-contract";
-import type { ChatMarkDraw, ChatMarkSpan } from "../../../reading/chat-marks";
+import type { ChatMarkDraw, ChatMarkSpan, LocatedChatMark } from "../../../reading/chat-marks";
 import { occurrenceAt } from "../../../reading/chat-marks";
 import { spacedSlice, type RenderedText } from "./chat-mark-dom";
 import {
@@ -106,6 +106,64 @@ export function createGestureLatch(): GestureLatch {
       held = true;
     },
     taken: () => held,
+  };
+}
+
+/** Minimum pointer travel (viewport px) before a chat-pen drag starts marking. */
+export const CHAT_DRAG_MIN_PX = 6;
+
+export function dragPassedThreshold(
+  origin: { x: number; y: number },
+  at: { x: number; y: number },
+  minPx = CHAT_DRAG_MIN_PX,
+): boolean {
+  return Math.hypot(at.x - origin.x, at.y - origin.y) >= minPx;
+}
+
+export type ChatHighlightMerge =
+  | { status: "contained" }
+  | { status: "write"; span: ChatMarkSpan; replaceIds: string[]; comment?: string };
+
+export function mergeChatHighlightSpan(
+  span: ChatMarkSpan,
+  existing: readonly LocatedChatMark[],
+): ChatHighlightMerge {
+  const highlights = existing.filter((m) => m.annotation.type === "highlight");
+  for (const m of highlights) {
+    if (m.span.start <= span.start && m.span.end >= span.end) {
+      return { status: "contained" };
+    }
+  }
+  let start = span.start;
+  let end = span.end;
+  const absorbed = new Set<string>();
+  const replaceIds: string[] = [];
+  const comments: string[] = [];
+  const seenComments = new Set<string>();
+  let expanded = false;
+  do {
+    expanded = false;
+    for (const m of highlights) {
+      if (absorbed.has(m.annotation.id)) continue;
+      if (m.span.start <= end && m.span.end >= start) {
+        absorbed.add(m.annotation.id);
+        replaceIds.push(m.annotation.id);
+        start = Math.min(start, m.span.start);
+        end = Math.max(end, m.span.end);
+        const raw = typeof m.annotation.comment === "string" ? m.annotation.comment.trim() : "";
+        if (raw && !seenComments.has(raw)) {
+          seenComments.add(raw);
+          comments.push(raw);
+        }
+        expanded = true;
+      }
+    }
+  } while (expanded);
+  return {
+    status: "write",
+    span: { start, end },
+    replaceIds,
+    ...(comments.length > 0 ? { comment: comments.join("\n\n") } : {}),
   };
 }
 
