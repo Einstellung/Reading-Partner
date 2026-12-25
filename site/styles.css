@@ -993,10 +993,21 @@ html[lang^="zh"] .spotlight-copy h3 {
 .price-value {
   color: var(--fg-strong);
   font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-variant-numeric: proportional-nums;
   font-size: 2.9rem;
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.04;
+}
+
+.price-currency {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.62em;
+  vertical-align: 0.22em;
+  margin-right: 0.06em;
+  opacity: 0.72;
 }
 
 .price-period {
