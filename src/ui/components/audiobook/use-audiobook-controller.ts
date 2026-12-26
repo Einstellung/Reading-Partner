@@ -3,6 +3,7 @@ import {
   appendPinnedQa,
   askAudiobookQuestion,
   AUDIOBOOK_TOOL_PROMPT,
+  audiobookFile,
   AudiobookPlayer,
   buildAudiobookTools,
   classifyAudiobookUtterance,
@@ -24,6 +25,7 @@ import {
   hasNativeSpeech,
   hasPlayheadLongSpeech,
 } from "../../../platform/app/platform";
+import { registerPullRoute } from "../../../platform/sync/pull-routes";
 import { createDuplexInput } from "../../../radio-station";
 import { bookPrep } from "../../../reading/session/book-prep";
 import { attachToCall, setCallNarrating } from "../../../soul/voice/live/call-host";
@@ -1069,6 +1071,31 @@ function startBookSession(
       loading = null;
     });
   });
+  let pullSeq = 0;
+  const unregisterPull = registerPullRoute({
+    id: `audiobook:${bookId}`,
+    matches: (path) => path === audiobookFile(bookId),
+    onPulled: () => {
+      if (disposed || generation) return;
+      const seq = ++pullSeq;
+      void (async () => {
+        if (loading) await loading;
+        if (disposed || generation || seq !== pullSeq) return;
+        const incoming = await loadAudiobookLecture(bookId).catch(() => null);
+        if (disposed || generation || seq !== pullSeq || !incoming) return;
+        const current = player.getSnapshot().lecture;
+        if (!current) {
+          player.setLecture(incoming);
+        } else if (
+          incoming.updatedAt > current.updatedAt &&
+          !wantsPlayback(player.getSnapshot()) &&
+          !qa
+        ) {
+          player.setLecture(keepReaderEdits(incoming, current));
+        }
+      })();
+    },
+  });
   const handleVisibilityChange = () => {
     if (disposed || typeof document === "undefined") return;
     syncChannelState();
@@ -1092,6 +1119,7 @@ function startBookSession(
     }
     cancelGeneration();
     cancelQa();
+    unregisterPull();
     unsubscribeBookPrep();
     detach();
     player.pause();

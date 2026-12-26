@@ -191,8 +191,7 @@ export function chapterSystemPrompt(params: {
     inline
       ? `only if needed). Then write it in ${lang} as markdown,`
       : `search_book / view_figure as needed). Then write it in ${lang} as markdown,`,
-    "450-750 words for substantive chapters (or 1-2 lines per section for pure",
-    "front/back matter like acknowledgements, notes, references, or index), in",
+    "450-750 words for substantive chapters, in",
     "exactly these six sections and in this order:",
     "",
     "## Covers",

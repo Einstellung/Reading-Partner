@@ -26,3 +26,11 @@ export {
   type TableChapter,
 } from "./table";
 export { chaptersFromOutline, outlineEntries, MIN_OUTLINE_ENTRIES } from "./outline";
+export {
+  classifyNonBodyChapters,
+  filterContentChapters,
+  isNonBodyChapterTitle,
+  isNonBodyEpubTypes,
+  isSubstantiveMatterTitle,
+  NON_BODY_EPUB_TYPES,
+} from "./matter";

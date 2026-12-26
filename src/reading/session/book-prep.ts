@@ -7,9 +7,15 @@ import { ensureFulltext, getFulltext } from "../../fulltext/store";
 import type { Fulltext } from "../../fulltext/types";
 import { formatOfBytes, readLibraryBook, type BookFormat } from "../../platform/app/library";
 import { experimentOn } from "../../platform/experiments/state";
+import { registerPullRoute, type PullRoute } from "../../platform/sync/pull-routes";
 import { errMsg } from "../../platform/std/errors";
-import { loadAudiobookLecture, prepareAudiobookFirstAct } from "../audiobook";
+import {
+  audiobookBookIdOf,
+  loadAudiobookLecture,
+  prepareAudiobookFirstAct,
+} from "../audiobook";
 import { extractEpubFulltext } from "../epub/live";
+import { isEpubFulltextFresh } from "../epub/fulltext";
 import { getFigures } from "../figures";
 import {
   getChapterSpinePipeline,
@@ -106,6 +112,7 @@ const defaultDeps: BookPrepDeps = {
       bookId,
       buffer,
       format === "epub" ? (buf) => extractEpubFulltext(bookId, buf) : undefined,
+      format === "epub" ? (ft) => isEpubFulltextFresh(ft) : undefined,
     ),
   readLibraryBook,
   formatOfBytes,
@@ -149,8 +156,9 @@ export function deriveBookPrepRecord(
     };
   }
 
-  const totalChapters = s.chapters.length;
-  const doneChapters = s.chapters.filter((c) => c.status === "done").length;
+  const activeChapters = s.chapters.filter((c) => c.status !== "skipped");
+  const totalChapters = activeChapters.length;
+  const doneChapters = activeChapters.filter((c) => c.status === "done").length;
   const failedChapter = s.chapters.find((c) => c.status === "failed");
   const hasFailure =
     s.planStatus === "failed" || Boolean(failedChapter) || s.overviewStatus === "failed";
@@ -225,12 +233,21 @@ export interface BookPrepService {
   subscribe(listener: () => void): () => void;
   getRecord(bookId: string): BookPrepRecord | null;
   hydrateBook(bookId: string, bookTitle: string): Promise<void>;
+  handlePulledPaths(paths: readonly string[]): void;
   promptAfterImport(bookId: string, bookTitle: string): Promise<void>;
   confirmImportPrompt(): void;
   dismissModal(): void;
   requestEntry(bookId: string, bookTitle: string, entry: BookPrepEntryKind): boolean;
   retryFromModal(): void;
   startPreparation(bookId: string, bookTitle: string): Promise<void>;
+}
+
+const PREP_DIR_PATH = /^prep-([^/]+)\//;
+
+export function bookIdFromPrepOrAudiobookPath(path: string): string | null {
+  const prep = PREP_DIR_PATH.exec(path);
+  if (prep) return prep[1];
+  return audiobookBookIdOf(path);
 }
 
 /**
@@ -243,6 +260,7 @@ export function createBookPrepService(
   const listeners = new Set<() => void>();
   const inFlight = new Map<string, Promise<void>>();
   const audiobookPending = new Set<string>();
+  const audiobookReady = new Set<string>();
   const hydrated = new Set<string>();
   const pipelineUnsubs = new Map<string, () => void>();
   const byteCache = new Map<string, ArrayBuffer>();
@@ -334,7 +352,7 @@ export function createBookPrepService(
 
   async function ensureFulltextHeadless(bookId: string): Promise<Fulltext> {
     const cached = await deps.getFulltext(bookId);
-    if (cached) return cached;
+    if (cached && (cached.kind !== "epub" || isEpubFulltextFresh(cached))) return cached;
     const bytes = await deps.readLibraryBook(bookId);
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     byteCache.set(bookId, buffer);
@@ -360,10 +378,11 @@ export function createBookPrepService(
       return;
     }
 
-    const [paperPrep, savedSpine, ft] = await Promise.all([
+    const [paperPrep, savedSpine, ft, readyAudiobook] = await Promise.all([
       deps.hasPaperPrep(bookId).catch(() => false),
       deps.loadSpineState(bookId).catch(() => null),
       deps.getFulltext(bookId).catch(() => null),
+      deps.hasReadyAudiobookFirstAct(bookId).catch(() => false),
     ]);
 
     // Another call may have started live prep while disk checks were in flight.
@@ -377,6 +396,19 @@ export function createBookPrepService(
       return;
     }
 
+    if (readyAudiobook) audiobookReady.add(bookId);
+    else audiobookReady.delete(bookId);
+
+    const dismissProgressIfReady = (status: BookPrepStatus) => {
+      if (
+        modal.kind === "progress" &&
+        modal.bookId === bookId &&
+        (status === "ready" || (modal.entry === "audiobook" && readyAudiobook))
+      ) {
+        setModal({ kind: "none" });
+      }
+    };
+
     hydrated.add(bookId);
     if (paperPrep || (ft?.status === "ok" && deps.isPaper(ft))) {
       setRecord({
@@ -389,18 +421,19 @@ export function createBookPrepService(
         error: null,
         isPaper: true,
       });
+      dismissProgressIfReady("ready");
       return;
     }
 
     if (savedSpine) {
       const normalized = normalizeChapterSpineOnLoad(savedSpine);
-      setRecord(
-        deriveBookPrepRecord(bookId, bookTitle, {
-          running: false,
-          state: normalized,
-          activity: null,
-        }),
-      );
+      const derived = deriveBookPrepRecord(bookId, bookTitle, {
+        running: false,
+        state: normalized,
+        activity: null,
+      });
+      setRecord(derived);
+      dismissProgressIfReady(derived.status);
       return;
     }
 
@@ -414,6 +447,7 @@ export function createBookPrepService(
       error: null,
       isPaper: false,
     });
+    dismissProgressIfReady("idle");
   }
 
   async function startPreparation(bookId: string, bookTitle: string): Promise<void> {
@@ -425,6 +459,9 @@ export function createBookPrepService(
       try {
         let pipeline = deps.peekSpinePipeline(bookId);
         let ft = await deps.getFulltext(bookId);
+        if (ft && ft.kind === "epub" && !isEpubFulltextFresh(ft)) {
+          ft = null;
+        }
 
         if (!pipeline) {
           if (!ft) {
@@ -486,9 +523,9 @@ export function createBookPrepService(
           pipeline = deps.getSpinePipeline(bookId, bookTitle, inputs);
         }
 
-        const needAudiobook =
-          deps.shouldPrepareAudiobook(bookId, ft) &&
-          !(await deps.hasReadyAudiobookFirstAct(bookId).catch(() => false));
+        const hasAudiobook = await deps.hasReadyAudiobookFirstAct(bookId).catch(() => false);
+        if (hasAudiobook) audiobookReady.add(bookId);
+        const needAudiobook = deps.shouldPrepareAudiobook(bookId, ft) && !hasAudiobook;
         if (needAudiobook) {
           audiobookPending.add(bookId);
         }
@@ -531,6 +568,7 @@ export function createBookPrepService(
         if (needAudiobook) {
           setRecord({ ...afterSpine, status: "running", phase: "audiobook", error: null });
           await deps.prepareAudiobookFirstAct(bookId, afterSpine.bookTitle);
+          audiobookReady.add(bookId);
           audiobookPending.delete(bookId);
         }
 
@@ -575,6 +613,20 @@ export function createBookPrepService(
     },
     getRecord: (bookId) => records[bookId] ?? null,
     hydrateBook,
+    handlePulledPaths(paths) {
+      const bookIds = new Set<string>();
+      for (const path of paths) {
+        const id = bookIdFromPrepOrAudiobookPath(path);
+        if (id) bookIds.add(id);
+      }
+      for (const bookId of bookIds) {
+        hydrated.delete(bookId);
+        const status = records[bookId]?.status;
+        if (!inFlight.has(bookId) && status !== "running" && status !== "extracting") {
+          void hydrateBook(bookId, records[bookId]?.bookTitle ?? "");
+        }
+      }
+    },
     async promptAfterImport(bookId, bookTitle) {
       if (!bookId || deps.isDemo()) return;
       await hydrateBook(bookId, bookTitle);
@@ -597,7 +649,13 @@ export function createBookPrepService(
     requestEntry(bookId, bookTitle, entry) {
       if (!bookId || deps.isDemo()) return true;
       const rec = records[bookId];
-      if (rec?.status === "ready" || rec?.isPaper) return true;
+      if (
+        rec?.status === "ready" ||
+        rec?.isPaper ||
+        (entry === "audiobook" && audiobookReady.has(bookId))
+      ) {
+        return true;
+      }
       setModal({ kind: "progress", bookId, bookTitle, entry });
       if (!rec || rec.status === "idle" || rec.status === "failed") {
         void startPreparation(bookId, bookTitle);
@@ -615,3 +673,13 @@ export function createBookPrepService(
 }
 
 export const bookPrep: BookPrepService = createBookPrepService();
+
+export const BOOK_PREP_PULL_ROUTE: PullRoute = {
+  id: "book-prep",
+  matches: (path) => bookIdFromPrepOrAudiobookPath(path) !== null,
+  onPulled: (paths) => {
+    bookPrep.handlePulledPaths(paths);
+  },
+};
+
+registerPullRoute(BOOK_PREP_PULL_ROUTE);

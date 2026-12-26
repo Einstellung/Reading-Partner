@@ -373,3 +373,40 @@ test("resume: a book name left percent-encoded by an iOS import is decoded", asy
   await p.ensureStarted();
   expect(p.snapshot().state?.bookName).toBe("中文.pdf");
 });
+
+test("skipped chapters are excluded from generation and overview, and can be prepared manually", async () => {
+  const generated: number[] = [];
+  let overviewIndexes: number[] = [];
+  const { deps } = makeFakes({
+    plan: async () => ({
+      source: "outline",
+      chapters: [
+        { ...chapter(1, "Cover"), status: "skipped" },
+        chapter(2, "1: Opening"),
+        { ...chapter(3, "Glossary"), status: "skipped" },
+      ],
+    }),
+    chapter: async ({ chapter: c }) => {
+      generated.push(c.index);
+      return `spine ${c.index}`;
+    },
+    overview: async (chs) => {
+      overviewIndexes = chs.map((c) => c.index);
+      return "graph";
+    },
+  });
+
+  const p = new ChapterSpinePipeline("b", "Book.epub", deps, TEST_CONFIG);
+  await p.ensureStarted();
+  expect(generated).toEqual([2]);
+  expect(overviewIndexes).toEqual([2]);
+  expect(p.snapshot().state?.overviewStatus).toBe("done");
+  expect(statuses(p)).toEqual({ 1: "skipped", 2: "done", 3: "skipped" });
+
+  // Reader manually opts in to prepare the skipped Glossary chapter.
+  p.generateChapter(3);
+  await drain(p);
+  expect(generated).toEqual([2, 3]);
+  expect(statuses(p)).toEqual({ 1: "skipped", 2: "done", 3: "done" });
+  expect(p.snapshot().state?.overviewStatus).toBe("stale");
+});

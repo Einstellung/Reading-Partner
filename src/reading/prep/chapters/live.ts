@@ -21,7 +21,12 @@ import {
   type ChatThread,
   type EmphasisSignal,
 } from "./chapter";
-import { outlineEntries, pickChapterTable, type TableChapter } from "../../chapters";
+import {
+  classifyNonBodyChapters,
+  outlineEntries,
+  pickChapterTable,
+  type TableChapter,
+} from "../../chapters";
 import { CHAPTER_SPINE_PLAN_SYSTEM_PROMPT, parseChapterSpinePlan, planUserMessage } from "./plan";
 import type { SpineChapter } from "./types";
 import { overviewSystemPrompt, overviewUserMessage } from "./overview";
@@ -48,16 +53,18 @@ export interface ChapterSpineInputs {
 }
 
 // A row of the book's chapter table as a chapter of this run: nothing prepared
-// yet. The printed chapter number is not carried into the state file — it is a
-// function of the title, and a persisted copy is one more thing to keep true.
-function pending(c: TableChapter): SpineChapter {
-  return {
+// yet (or "skipped" for auto-excluded non-body matter). The printed chapter
+// number is not carried into the state file — it is a function of the title,
+// and a persisted copy is one more thing to keep true.
+function toSpineChapters(table: readonly TableChapter[], outline: ChapterSpineInputs["fulltext"]["outline"]): SpineChapter[] {
+  const skipFlags = classifyNonBodyChapters(table, outline);
+  return table.map((c, i) => ({
     index: c.index,
     title: c.title,
     startPage: c.startPage,
     endPage: c.endPage,
-    status: "pending",
-  };
+    status: skipFlags[i] ? "skipped" : "pending",
+  }));
 }
 
 function makeDeps(bookId: string, bookName: string, inputs: ChapterSpineInputs): ChapterSpineDeps {
@@ -78,7 +85,7 @@ function makeDeps(bookId: string, bookName: string, inputs: ChapterSpineInputs):
       const fromOutline = pickChapterTable([outlineEntries(fulltext.outline, total)], fulltext, {
         fromFirstPage: true,
       });
-      if (fromOutline) return { chapters: fromOutline.map(pending), source: "outline" };
+      if (fromOutline) return { chapters: toSpineChapters(fromOutline, fulltext.outline), source: "outline" };
       // Resolved up front only so the parse can be attributed to the model that
       // produced it; the call itself resolves the same settings again.
       const model = await resolveModel("prep");
@@ -97,7 +104,7 @@ function makeDeps(bookId: string, bookName: string, inputs: ChapterSpineInputs):
       // no chapters at all here (a lecture, which can fall back to page ranges,
       // decides that differently).
       const filtered = pickChapterTable([parsed], fulltext, { fromFirstPage: true });
-      return { chapters: (filtered ?? parsed).map(pending), source: "ai" };
+      return { chapters: toSpineChapters(filtered ?? parsed, fulltext.outline), source: "ai" };
     },
 
     async generateChapter({ chapter, chapters, instruction }, opts) {

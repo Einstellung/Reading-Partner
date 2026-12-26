@@ -309,11 +309,16 @@ export class ChapterSpinePipeline extends ObservableRun<ChapterSpineState | null
   }
 
   // Prepare one chapter on demand: the way back for a chapter left pending by a
-  // stop, without re-running the whole book. No-op while running.
+  // stop, or manually opting in to a skipped front/back-matter chapter, without
+  // re-running the whole book. No-op while running.
   generateChapter(index: number): void {
     if (this.running || !this.state) return;
     const ch = this.state.chapters.find((c) => c.index === index);
-    if (!ch || ch.status !== "pending") return;
+    if (!ch || (ch.status !== "pending" && ch.status !== "skipped")) return;
+    if (ch.status === "skipped") {
+      ch.status = "pending";
+      if (this.state.overviewStatus === "done") this.state.overviewStatus = "stale";
+    }
     ch.error = undefined;
     this.targets = new Set([index]);
     void this.persist();
@@ -338,12 +343,12 @@ export class ChapterSpinePipeline extends ObservableRun<ChapterSpineState | null
     void this.kick();
   }
 
-  // Every chapter has a spine, so the graph can be drawn. Under whole-book
-  // preparation there is no chapter the pass is allowed to leave out: an edge
-  // missing because a chapter was never written reads exactly like a chapter
-  // nothing depends on.
+  // Every active (non-skipped) chapter has a spine, so the graph can be drawn.
+  // Skipped front/back matter stays in the table for page boundaries but is
+  // never prepared or fed into the graph unless the reader opts in.
   private allChaptersSettled(s: ChapterSpineState): boolean {
-    return s.chapters.length > 0 && s.chapters.every((c) => c.status === "done");
+    const active = s.chapters.filter((c) => c.status !== "skipped");
+    return active.length > 0 && active.every((c) => c.status === "done");
   }
 
   // The graph is due when the chapters are settled and it isn't already done,
@@ -416,11 +421,18 @@ export class ChapterSpinePipeline extends ObservableRun<ChapterSpineState | null
   // `targets`, when set, narrows the run to a single chapter.
   private async runChapters(): Promise<void> {
     const s = this.state!;
-    const table = s.chapters.map(toBookChapter);
+    const activeTable = s.chapters.filter((c) => c.status !== "skipped").map(toBookChapter);
     const due = s.chapters.filter(
       (c) => c.status === "pending" && (!this.targets || this.targets.has(c.index)),
     );
-    await Promise.all(due.map((ch) => this.runChapter(ch, table)));
+    await Promise.all(
+      due.map((ch) => {
+        const table = activeTable.some((c) => c.index === ch.index)
+          ? activeTable
+          : [...activeTable, toBookChapter(ch)].sort((a, b) => a.index - b.index);
+        return this.runChapter(ch, table);
+      }),
+    );
   }
 
   private async runChapter(ch: SpineChapter, table: BookChapter[]): Promise<void> {
@@ -466,6 +478,7 @@ export class ChapterSpinePipeline extends ObservableRun<ChapterSpineState | null
     try {
       const inputs: { index: number; title: string; body: string }[] = [];
       for (const c of s.chapters) {
+        if (c.status !== "done") continue;
         const body = (await this.deps.readChapter(c.index)) ?? "";
         inputs.push({ index: c.index, title: c.title, body });
       }

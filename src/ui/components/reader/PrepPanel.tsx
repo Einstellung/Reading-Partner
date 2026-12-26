@@ -162,6 +162,7 @@ const CHAPTER_STATUS_STYLE: Record<SpineChapter["status"], string> = {
   running: "bg-amber-100 text-amber-700",
   done: "bg-green-100 text-green-700",
   failed: "bg-red-100 text-red-700",
+  skipped: "bg-muted-soft text-neutral-400",
 };
 
 // The paper half's controls and state, exactly as reading/prep/papers/use-prep
@@ -435,7 +436,11 @@ function ChapterSection({
     <div className={SECTION}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-foreground">
+          <div
+            className={`text-[13px] font-semibold ${
+              chapter.status === "skipped" ? "text-neutral-400" : "text-foreground"
+            }`}
+          >
             {chapter.index}. {chapter.title}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
@@ -462,9 +467,9 @@ function ChapterSection({
             {t("reader.prep.retry")}
           </Button>
         )}
-        {/* A chapter left pending by a Stop: the way back without re-running the
-            whole book. */}
-        {chapter.status === "pending" && !disabled && (
+        {/* A chapter left pending by a Stop, or auto-skipped front/back matter:
+            the way back without re-running the whole book. */}
+        {(chapter.status === "pending" || chapter.status === "skipped") && !disabled && (
           <Button type="button" variant="outline" size="xs" className="text-neutral-500" onClick={onGenerate}>
             {t("reader.prep.prepare")}
           </Button>
@@ -548,7 +553,8 @@ function ChapterPrep({ chapters }: { chapters: ChapterPrepBindings }) {
     };
   }, [signature, state, loadOverview, loadChapter]);
 
-  const doneCount = state.chapters.filter((c) => c.status === "done").length;
+  const activeChapters = state.chapters.filter((c) => c.status !== "skipped");
+  const doneCount = activeChapters.filter((c) => c.status === "done").length;
 
   return (
     <div className="flex h-full flex-col">
@@ -572,7 +578,7 @@ function ChapterPrep({ chapters }: { chapters: ChapterPrepBindings }) {
           error={state.planError}
           activity={planActivity}
           runningText={t("reader.prep.readingStructure")}
-          doneText={t("reader.prep.chaptersReady", { done: doneCount, total: state.chapters.length })}
+          doneText={t("reader.prep.chaptersReady", { done: doneCount, total: activeChapters.length })}
           onRetry={onRetryPlan}
           running={running}
         />

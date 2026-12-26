@@ -94,3 +94,13 @@ test("the formatted list says where the structure came from", () => {
   const none = buildSkeleton({ spineChapters: null, outline: [], pageCount: 9 });
   expect(formatSkeleton(none, new Map())).toContain("one stretch");
 });
+
+test("skips auto-excluded front/back matter chapters in the notes plan", () => {
+  const withSkipped: SpineChapter[] = [
+    { index: 1, title: "Cover", startPage: 1, endPage: 2, status: "skipped" },
+    { index: 2, title: "Chapter 1", startPage: 3, endPage: 40, status: "done" },
+    { index: 3, title: "Index", startPage: 41, endPage: 50, status: "skipped" },
+  ];
+  const s = buildSkeleton({ spineChapters: withSkipped, outline: [], pageCount: 50 });
+  expect(s.chapters.map((c) => c.title)).toEqual(["Chapter 1"]);
+});

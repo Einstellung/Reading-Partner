@@ -145,6 +145,26 @@ describe("deriveBookPrepRecord", () => {
     );
     expect(ready.status).toBe("ready");
     expect(ready.phase).toBe("done");
+
+    const readyWithSkipped = deriveBookPrepRecord(
+      "b1",
+      "Outlive",
+      makeSnap(
+        false,
+        makeState({
+          planStatus: "done",
+          overviewStatus: "done",
+          chapters: [
+            makeChapter(1, "skipped"),
+            makeChapter(2, "done"),
+            makeChapter(3, "skipped"),
+          ],
+        }),
+      ),
+    );
+    expect(readyWithSkipped.status).toBe("ready");
+    expect(readyWithSkipped.doneChapters).toBe(1);
+    expect(readyWithSkipped.totalChapters).toBe(1);
   });
 });
 
@@ -429,5 +449,46 @@ describe("BookPrepService", () => {
     expect(act1Calls).toBe(0);
     expect(service.getRecord("b1")?.status).toBe("ready");
     expect(service.getSnapshot().lastReadyNotice?.bookId).toBe("b1");
+  });
+
+  test("handlePulledPaths re-hydrates an idle book when prep state arrives over sync", async () => {
+    let savedSpine: ReturnType<typeof makeState> | null = null;
+    const service = createBookPrepService(
+      makeDeps({
+        loadSpineState: async () => savedSpine,
+      }),
+    );
+
+    await service.hydrateBook("b1", "Outlive");
+    expect(service.getRecord("b1")?.status).toBe("idle");
+
+    savedSpine = makeState({
+      planStatus: "done",
+      overviewStatus: "done",
+      chapters: [makeChapter(1, "done")],
+    });
+    service.handlePulledPaths(["prep-b1/chapters/state.json"]);
+    await new Promise((r) => setTimeout(r, 15));
+
+    expect(service.getRecord("b1")?.status).toBe("ready");
+    expect(service.getRecord("b1")?.bookTitle).toBe("Outlive");
+  });
+
+  test("handlePulledPaths marks audiobook ready when audiobook JSON arrives over sync", async () => {
+    let readyAudiobook = false;
+    const service = createBookPrepService(
+      makeDeps({
+        hasReadyAudiobookFirstAct: async () => readyAudiobook,
+      }),
+    );
+
+    await service.hydrateBook("b1", "Outlive");
+    expect(service.getRecord("b1")?.status).toBe("idle");
+
+    readyAudiobook = true;
+    service.handlePulledPaths(["audiobook-b1.json"]);
+    await new Promise((r) => setTimeout(r, 15));
+
+    expect(service.requestEntry("b1", "Outlive", "audiobook")).toBe(true);
   });
 });

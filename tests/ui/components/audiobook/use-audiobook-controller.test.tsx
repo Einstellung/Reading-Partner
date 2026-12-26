@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import * as audiobook from "../../../../src/reading/audiobook";
 import * as platform from "../../../../src/platform/app/platform";
 import * as radioStation from "../../../../src/radio-station";
+import { dispatchPull } from "../../../../src/platform/sync/pull-routes";
 import {
   callExtra,
   callNarrating,
@@ -903,4 +904,34 @@ test("reloads a background-pregenerated Act 1 on openLecture and plays immediate
   await act(async () => {
     done.resolve(pregenerated);
   });
+});
+
+test("dispatchPull reloads audiobook lecture while open session is idle and adopts newer copy when paused", async () => {
+  const initial = lectureFixture();
+  const newer: audiobook.AudiobookLecture = {
+    ...initial,
+    updatedAt: initial.updatedAt + 10,
+    acts: initial.acts.map((act, idx) =>
+      idx === 0 ? { ...act, title: "全球失衡（更新）" } : act,
+    ),
+  };
+  let stored: audiobook.AudiobookLecture | null = null;
+  spyOn(audiobook, "loadAudiobookLecture").mockImplementation(async () => stored);
+  spyOn(audiobook, "updateAudiobookCursor").mockResolvedValue(null);
+
+  const { result } = mountController();
+  await waitFor(() => expect(result.current.hasLecture).toBe(false));
+
+  stored = initial;
+  await act(async () => {
+    dispatchPull([audiobook.audiobookFile(BOOK_ID)]);
+  });
+  await waitFor(() => expect(result.current.hasLecture).toBe(true));
+  expect(result.current.stageProps.lecture?.acts[0].title).toBe("全球失衡");
+
+  stored = newer;
+  await act(async () => {
+    dispatchPull([audiobook.audiobookFile(BOOK_ID)]);
+  });
+  await waitFor(() => expect(result.current.stageProps.lecture?.acts[0].title).toBe("全球失衡（更新）"));
 });

@@ -463,3 +463,68 @@ test("act prompts put shared book context before per-act instructions and pass a
   expect(act2.prompt.indexOf("Write Act 2:")).toBeGreaterThan(prefixEnd);
   expect(act3.prompt.indexOf("Previous act's closing narration:")).toBeGreaterThan(prefixEnd);
 });
+
+test("omits skipped and non-body chapters from blueprint table, dossiers, lead pages, and act context", async () => {
+  const { deps, prompts, spineReads } = fakeDeps();
+  const chapters = [
+    { index: 1, title: "Cover", startPage: 1, endPage: 1, status: "skipped" as const },
+    { index: 2, title: "Contents", startPage: 2, endPage: 2, status: "skipped" as const },
+    { index: 3, title: "Preface", startPage: 3, endPage: 3, status: "done" as const },
+    { index: 4, title: "Introduction", startPage: 4, endPage: 4, status: "done" as const },
+    { index: 5, title: "1: Core Idea", startPage: 5, endPage: 6, status: "done" as const },
+    { index: 6, title: "Glossary", startPage: 7, endPage: 7, status: "skipped" as const },
+    { index: 7, title: "Bibliography", startPage: 8, endPage: 8, status: "skipped" as const },
+    { index: 8, title: "Index", startPage: 9, endPage: 9, status: "skipped" as const },
+    { index: 9, title: "A Note on the Author", startPage: 10, endPage: 10, status: "skipped" as const },
+  ];
+  deps.loadChapterSpineState = async (bookId) => ({
+    version: 2,
+    bookId,
+    bookName: book.bookTitle,
+    createdAt: 0,
+    planStatus: "done",
+    overviewStatus: "done",
+    chapters,
+  });
+  deps.loadFulltext = async () => ({
+    version: 1,
+    kind: "epub",
+    status: "ok",
+    outline: [],
+    pages: [
+      "COVER_MARKER",
+      "CONTENTS_MARKER",
+      "PREFACE_MARKER",
+      "INTRO_MARKER",
+      "CH1_A_MARKER",
+      "CH1_B_MARKER",
+      "GLOSSARY_MARKER",
+      "BIB_MARKER",
+      "INDEX_MARKER",
+      "AUTHOR_NOTE_MARKER",
+    ],
+  });
+  await prepareAudiobookFirstAct(book, deps);
+  expect(spineReads).toEqual([3, 4, 5]);
+  const blueprint = prompts[0];
+  expect(blueprint).toContain("ch.3 Preface");
+  expect(blueprint).toContain("ch.4 Introduction");
+  expect(blueprint).toContain("ch.5 1: Core Idea");
+  expect(blueprint).toContain("PREFACE_MARKER");
+  for (const banned of [
+    "ch.1 Cover",
+    "ch.2 Contents",
+    "ch.6 Glossary",
+    "ch.7 Bibliography",
+    "ch.8 Index",
+    "ch.9 A Note on the Author",
+    "COVER_MARKER",
+    "CONTENTS_MARKER",
+    "GLOSSARY_MARKER",
+    "BIB_MARKER",
+    "INDEX_MARKER",
+    "AUTHOR_NOTE_MARKER",
+  ]) {
+    expect(blueprint).not.toContain(banned);
+  }
+});

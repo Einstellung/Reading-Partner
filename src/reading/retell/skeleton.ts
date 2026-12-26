@@ -19,7 +19,9 @@ export interface SkeletonInput {
 }
 
 function withSpine(chapters: SpineChapter[]): RetellChapter[] {
-  return chapters.map((c) => ({
+  const active = chapters.filter((c) => c.status !== "skipped");
+  const pool = active.length > 0 ? active : chapters;
+  return pool.map((c) => ({
     index: c.index,
     title: c.title,
     startPage: c.startPage,

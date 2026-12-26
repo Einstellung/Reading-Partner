@@ -43,7 +43,13 @@ export {
   parsePagination,
   putPagination,
 } from "./pagination-store";
-export { fulltextFrom, outlineFor, type EpubFulltext } from "./fulltext";
+export {
+  EPUB_FULLTEXT_VERSION,
+  fulltextFrom,
+  isEpubFulltextFresh,
+  outlineFor,
+  type EpubFulltext,
+} from "./fulltext";
 export { extractEpubFulltext } from "./live";
 export { acquireEpub, ensurePagination, heldEpub, preparePagination, releaseEpub } from "./book-cache";
 export { remapEpubAnnotations } from "./migrate";

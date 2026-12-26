@@ -3,6 +3,7 @@ import type { Fulltext } from "../../fulltext/types";
 import { AbortError, throwIfAborted } from "../../platform/app/abort";
 import { companionNameOf, DEFAULT_COMPANION_NAME, loadSettings } from "../../platform/app/settings";
 import { asArray, isObject, readObject } from "../../platform/std/json";
+import { filterContentChapters } from "../chapters";
 import type { ChapterSpineState, SpineChapter } from "../prep/chapters";
 import { getAudiobookDemoHandlers } from "./qa";
 import {
@@ -44,9 +45,6 @@ export interface AudiobookGeneratorDeps {
 
 type GeneratorDeps = Required<AudiobookGeneratorDeps>;
 type PageRange = NonNullable<AudiobookAct["pageRange"]>;
-
-const BACK_MATTER_TITLE =
-  /^(?:致谢|献词|注释|参考文献|参考资料|索引|目录|版权页?|作者的?说明|acknowledg(?:e)?ments?|dedication|notes|endnotes|references|bibliography|index|contents|table\s+of\s+contents|copyright)\s*$/i;
 
 const defaults: GeneratorDeps = {
   async complete(system, prompt, signal, options) {
@@ -127,9 +125,18 @@ function pageCount(sources: BookSources): number {
   return Math.max(0, ...sources.chapters.map((chapter) => chapter.endPage));
 }
 
-function mainChapters(chapters: readonly SpineChapter[]): readonly SpineChapter[] {
-  const filtered = chapters.filter((c) => !BACK_MATTER_TITLE.test(c.title.trim()));
-  return filtered.length >= 2 ? filtered : chapters;
+function mainChapters(chapters: readonly SpineChapter[], fulltext: Fulltext | null): SpineChapter[] {
+  return filterContentChapters(chapters, fulltext?.outline);
+}
+
+function contentPagePool(fulltext: Fulltext, contentChapters: readonly SpineChapter[]): number[] {
+  if (fulltext.status !== "ok") return [];
+  const all = fulltext.pages.flatMap((body, idx) => (body.trim() ? [idx + 1] : []));
+  if (contentChapters.length === 0) return all;
+  const scoped = all.filter((page) =>
+    contentChapters.some((ch) => page >= ch.startPage && page <= ch.endPage),
+  );
+  return scoped.length > 0 ? scoped : all;
 }
 
 function formatChapterTable(chapters: readonly SpineChapter[]): string {
@@ -140,7 +147,7 @@ function formatChapterTable(chapters: readonly SpineChapter[]): string {
 async function blueprintContext(sources: BookSources): Promise<string> {
   const { chapters, fulltext, overview, readSpine } = sources;
   const total = pageCount(sources);
-  const contentChapters = mainChapters(chapters);
+  const contentChapters = mainChapters(chapters, fulltext);
   const perChapterLimit = contentChapters.length > 12 ? 950 : 1500;
   const dossiers = await Promise.all(
     contentChapters.map(async (chapter) => {
@@ -150,15 +157,12 @@ async function blueprintContext(sources: BookSources): Promise<string> {
         : "";
     }),
   );
-  const available =
-    fulltext?.status === "ok"
-      ? fulltext.pages.flatMap((body, idx) => (body.trim() ? [idx + 1] : []))
-      : [];
+  const available = fulltext?.status === "ok" ? contentPagePool(fulltext, contentChapters) : [];
   const leadPages = [...new Set([...available.slice(0, 3), ...sample(available, 5)])];
   return [
     total ? `Book length: ${total} pages` : "",
     overview?.trim() ? `Whole-book dossier & cross-chapter synthesis:\n${overview.trim().slice(0, 16000)}` : "",
-    formatChapterTable(chapters),
+    formatChapterTable(contentChapters),
     dossiers.filter(Boolean).length > 0
       ? `Chapter dossiers:\n${dossiers.filter(Boolean).join("\n\n")}`
       : "",
@@ -171,7 +175,8 @@ async function blueprintContext(sources: BookSources): Promise<string> {
 }
 
 function actSourceChapters(sources: BookSources, act: AudiobookAct, position: number, count: number): SpineChapter[] {
-  const byIndex = new Map(sources.chapters.map((ch) => [ch.index, ch]));
+  const contentChapters = mainChapters(sources.chapters, sources.fulltext);
+  const byIndex = new Map(contentChapters.map((ch) => [ch.index, ch]));
   if (act.sourceChapters && act.sourceChapters.length > 0) {
     const picked = act.sourceChapters
       .map((idx) => byIndex.get(idx))
@@ -179,19 +184,20 @@ function actSourceChapters(sources: BookSources, act: AudiobookAct, position: nu
     if (picked.length > 0) return picked.slice(0, 6);
   }
   const range = sourceRange(act, position, count, sources);
-  if (!range) return [...mainChapters(sources.chapters)].slice(0, 6);
+  if (!range) return contentChapters.slice(0, 6);
   const [start, end] = range;
-  const overlapping = sources.chapters.filter((ch) => ch.startPage <= end && ch.endPage >= start);
+  const overlapping = contentChapters.filter((ch) => ch.startPage <= end && ch.endPage >= start);
   return [...sample(overlapping, 6)];
 }
 
 function sharedActContext(sources: BookSources): string {
-  const { chapters, overview } = sources;
+  const { chapters, fulltext, overview } = sources;
+  const contentChapters = mainChapters(chapters, fulltext);
   const total = pageCount(sources);
   return [
     total ? `EPUB pages: ${total}` : "",
     overview?.trim() ? `Whole-book synthesis:\n${overview.trim().slice(0, 12000)}` : "",
-    formatChapterTable(chapters),
+    formatChapterTable(contentChapters),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -412,9 +418,13 @@ function sourceRange(act: AudiobookAct, position: number, count: number, sources
   if (act.pageRange && act.pageRange[0] <= total) {
     return [act.pageRange[0], Math.min(total, act.pageRange[1])];
   }
-  const step = total / count;
-  const start = Math.floor(position * step) + 1;
-  return [start, Math.max(start, Math.floor((position + 1) * step))];
+  const contentChapters = mainChapters(sources.chapters, sources.fulltext);
+  const spanStart = contentChapters.length > 0 ? Math.min(...contentChapters.map((c) => c.startPage)) : 1;
+  const spanEnd = contentChapters.length > 0 ? Math.min(total, Math.max(...contentChapters.map((c) => c.endPage))) : total;
+  const spanLen = Math.max(1, spanEnd - spanStart + 1);
+  const step = spanLen / count;
+  const start = spanStart + Math.floor(position * step);
+  return [start, Math.max(start, Math.min(spanEnd, spanStart + Math.floor((position + 1) * step) - 1))];
 }
 
 async function generateAct(

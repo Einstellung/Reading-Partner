@@ -21,19 +21,29 @@ export interface NavEntry {
   level: number;
 }
 
+export interface LandmarkEntry {
+  epubTypes: string[];
+  /** Archive entry the link points at, resolved against the list's own path. */
+  entry: string;
+  /** The link's fragment, when it has one. */
+  fragment: string | null;
+}
+
 export interface NavLists {
   toc: NavEntry[];
   pageList: NavEntry[];
+  landmarks: LandmarkEntry[];
 }
 
 // An HTML parse turns epub:type into a plain attribute with a colon in its name,
 // an XML parse into a namespaced one. Both spellings are the same markup.
-function epubType(el: Element): string {
-  return (el.getAttributeNS(EPUB_NS, "type") ?? el.getAttribute("epub:type") ?? "").trim();
+export function epubTypeTokens(el: Element): string[] {
+  const raw = (el.getAttributeNS(EPUB_NS, "type") ?? el.getAttribute("epub:type") ?? "").trim();
+  return raw ? raw.split(/\s+/).filter(Boolean) : [];
 }
 
 export function hasEpubType(el: Element, type: string): boolean {
-  return epubType(el).split(/\s+/).includes(type);
+  return epubTypeTokens(el).includes(type);
 }
 
 function parseMarkup(source: string): Document | null {
@@ -75,12 +85,30 @@ function firstList(nav: Element): Element | null {
   return null;
 }
 
+function readLandmarks(nav: Element, from: string, out: LandmarkEntry[]): void {
+  for (const el of Array.from(nav.getElementsByTagNameNS("*", "a"))) {
+    const href = el.getAttribute("href");
+    if (!href) continue;
+    const types = epubTypeTokens(el);
+    if (types.length === 0) continue;
+    out.push({
+      epubTypes: types,
+      entry: resolveZipPath(from, href),
+      fragment: hrefFragment(href),
+    });
+  }
+}
+
 /** The EPUB 3 navigation document. Missing lists come back empty, never null. */
 export function parseNavDocument(source: string, navEntry: string): NavLists {
-  const lists: NavLists = { toc: [], pageList: [] };
+  const lists: NavLists = { toc: [], pageList: [], landmarks: [] };
   const doc = parseMarkup(source);
   if (!doc) return lists;
   for (const nav of Array.from(doc.getElementsByTagNameNS("*", "nav"))) {
+    if (hasEpubType(nav, "landmarks")) {
+      if (lists.landmarks.length === 0) readLandmarks(nav, navEntry, lists.landmarks);
+      continue;
+    }
     const target = hasEpubType(nav, "toc")
       ? lists.toc
       : hasEpubType(nav, "page-list")
@@ -113,7 +141,7 @@ function readNavPoints(parent: Element, from: string, level: number, out: NavEnt
 
 /** The EPUB 2 NCX: navMap for the table of contents, pageList for the pages. */
 export function parseNcx(source: string, ncxEntry: string): NavLists {
-  const lists: NavLists = { toc: [], pageList: [] };
+  const lists: NavLists = { toc: [], pageList: [], landmarks: [] };
   const doc = parseMarkup(source);
   if (!doc) return lists;
   const navMap = doc.getElementsByTagNameNS("*", "navMap")[0];

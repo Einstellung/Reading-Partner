@@ -22,13 +22,11 @@ export const CHAPTER_SPINE_VERSION = 2 as const;
 // normalized back to "pending" on load so a restart resumes.
 export type PhaseStatus = "pending" | "running" | "done" | "failed";
 
-// A chapter has no state of its own beyond the phase it is in. There used to be
-// a "skipped" — the reader had marked nothing in the chapter's page range, back
-// when preparation followed the highlight frontier — and preparation is
-// whole-book now (docs/09, 2026-08-19): the questions a spine answers ("should I
-// start at chapter 3?") are about the chapters the reader has not reached, so
-// there is nothing to skip.
-export type ChapterStatus = PhaseStatus;
+// "skipped" marks auto-excluded front/back matter (cover, TOC, copyright,
+// acknowledgements, bibliography, glossary, index, colophon). Its page range
+// stays in the table so neighboring chapters never swallow it, and the reader
+// can still prepare it manually from the Prep panel.
+export type ChapterStatus = PhaseStatus | "skipped";
 
 // The second pass adds one more state: "stale" — the chapter graph was written,
 // then a chapter was regenerated, so its edges may be out of date. It is not

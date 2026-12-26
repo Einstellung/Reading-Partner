@@ -27,12 +27,14 @@ import {
   KEPT_ARTICLES_PULL_ROUTE,
   SHELF_PULL_ROUTE,
 } from "../../../src/reading/pull-routes";
+import { BOOK_PREP_PULL_ROUTE } from "../../../src/reading/session/book-prep";
 import { SETTINGS_PULL_ROUTE } from "../../../src/ui/components/common/useShellBootstrap";
 
 // Every route there is. A route declared in a module nobody lists here leaves
 // its files looking unclaimed, so the list grows by being forced to.
 const ROUTES: PullMatcher[] = [
   BOOK_CACHE_PULL_ROUTE,
+  BOOK_PREP_PULL_ROUTE,
   SHELF_PULL_ROUTE,
   KEPT_ARTICLES_PULL_ROUTE,
   SETTINGS_PULL_ROUTE,
@@ -60,9 +62,6 @@ const NO_IN_MEMORY_STATE: Record<string, string> = {
     "a kept article's body is read when the article is opened, and the file is named " +
     "after its own bytes, so a pull can add one but never change the one on screen",
   "visuals/": "the graphic reads its immutable first-frame PNG when it opens",
-  "prep-": "a document's prep material is read when the document it belongs to opens",
-  "audiobook-":
-    "a book's lecture is read from disk when its lecture stage opens, and the store holds no cache between calls",
   "legion/ledger/":
     "a day's ledger is read when the fold pass runs and when somebody opens the dead letters, " +
     "and the file is append-only, so a pull can add a line but never change one (docs/55)",
@@ -167,6 +166,8 @@ test("the routes claim the files their subscribers used to", () => {
   expect(claim("threads-abc123.json")).toBe("book-caches");
   expect(claim("annotations-abc123.json")).toBe("book-caches");
   expect(claim("threads-retell-t1.json")).toBe("book-caches");
+  expect(claim("prep-abc/chapters/state.json")).toBe("book-prep");
+  expect(claim("audiobook-abc.json")).toBe("book-prep");
 });
 
 // The bodies are the point of the split (docs/21): the index stays hot and

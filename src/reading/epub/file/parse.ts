@@ -69,13 +69,14 @@ export function parseEpub(bytes: Uint8Array): EpubBook {
 // otherwise. A book that has both and lists nothing useful in the first falls
 // through to the second rather than being left without a table of contents.
 function readNav(zip: EpubZip, pkg: EpubPackage): NavLists {
-  const lists: NavLists = { toc: [], pageList: [] };
+  const lists: NavLists = { toc: [], pageList: [], landmarks: [] };
   if (pkg.navEntry) {
     const source = zip.text(pkg.navEntry);
     if (source !== null) {
       const parsed = parseNavDocument(source, pkg.navEntry);
       lists.toc = parsed.toc;
       lists.pageList = parsed.pageList;
+      lists.landmarks = parsed.landmarks;
     }
   }
   if (pkg.ncxEntry && (lists.toc.length === 0 || lists.pageList.length === 0)) {

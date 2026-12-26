@@ -78,9 +78,12 @@ export interface ChapterSpine {
 export async function loadChapterSpine(bookId: string): Promise<ChapterSpine> {
   const state = await loadChapterSpineState(bookId).catch(() => null);
   if (!state || state.chapters.length === 0) return { outlines: [], progress: null };
-  const settled = state.chapters.filter((c) => c.status === "done" || c.status === "failed").length;
+  const active = state.chapters.filter((c) => c.status !== "skipped");
+  const settled = active.filter((c) => c.status === "done" || c.status === "failed").length;
   const progress =
-    settled >= state.chapters.length ? null : { done: settled, total: state.chapters.length };
+    active.length === 0 || settled >= active.length
+      ? null
+      : { done: settled, total: active.length };
   const done = state.chapters.filter((c) => c.status === "done");
   const bodies = await Promise.all(
     done.map((c) => readChapterSpine(bookId, c.index).catch(() => null)),

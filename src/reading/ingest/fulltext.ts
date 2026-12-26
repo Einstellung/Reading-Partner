@@ -12,8 +12,8 @@
 
 import { ensureFulltext, type Fulltext } from "../../fulltext";
 import type { BookFormat } from "../../platform/app/library";
+import { isEpubFulltextFresh } from "../epub/fulltext";
 import { extractEpubFulltext } from "../epub/live";
-import { PAGINATION_VERSION } from "../epub/paginate";
 
 /**
  * The document's full text, cached under its own id.
@@ -32,7 +32,7 @@ export function ensureDocumentFulltext(
         docId,
         buffer,
         (b) => extractEpubFulltext(docId, b),
-        (ft) => !stale && ft.paginationVersion === PAGINATION_VERSION,
+        (ft) => !stale && isEpubFulltextFresh(ft),
       )
     : ensureFulltext(docId, buffer);
 }
